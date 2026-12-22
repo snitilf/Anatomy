@@ -214,5 +214,5 @@ export const ways: [string, (o: Awaited<ReturnType<typeof unsaved>>) => void, ()
   ['the same folder', () => click('Pick again'), opened],
   ['a board saved in this browser', () => click('Open saved'), other],
   ['an example', () => click('Open example'), other],
-  ['the start screen', () => click('Start screen'), () => screen.findByRole('heading', { name: 'Open a project folder to see its anatomy.' })],
+  ['the start screen', () => click('Start screen'), () => screen.findByRole('heading', { level: 1, name: 'Your maps' })],
 ]

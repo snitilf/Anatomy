@@ -44,7 +44,9 @@ describe('a script that fails to load', () => {
     press(screen.getByRole('button', { name: 'Settings' }))
     fireEvent.click(await screen.findByRole('menuitem', { name: 'How to make a board' }))
     expect(await screen.findByText('The dialog could not load.')).toBeInTheDocument()
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Open a project folder to see its anatomy.' })).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'See your project as a map.' })).toBeInTheDocument())
+    // The steps of the start page come with the same script: the examples stay without them.
+    expect(screen.getByRole('button', { name: 'Anatomy itself' })).toBeInTheDocument()
   })
 
   it('says so when the command menu cannot load, and the app stays', async () => {
@@ -55,7 +57,7 @@ describe('a script that fails to load', () => {
     })
     expect(await screen.findByText('The command menu could not load.')).toBeInTheDocument()
     expect(screen.queryByRole('dialog', { name: 'Command menu' })).not.toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Open a project folder to see its anatomy.' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'See your project as a map.' })).toBeInTheDocument()
   })
 
   it('says so when the shortcut sheet cannot load, and the app stays', async () => {
@@ -66,7 +68,7 @@ describe('a script that fails to load', () => {
     })
     expect(await screen.findByText('The shortcut sheet could not load.')).toBeInTheDocument()
     expect(screen.queryByRole('dialog', { name: 'Keyboard shortcuts', hidden: true })).not.toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Open a project folder to see its anatomy.' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'See your project as a map.' })).toBeInTheDocument()
   })
 
   it('says so in place of the Overview page when it cannot load, and the map is one tab away', async () => {

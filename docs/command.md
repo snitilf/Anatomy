@@ -47,6 +47,9 @@ The command does not open your home folder or the top of the disk, unless `.anat
 It writes nothing into the project.
 If the project has no board, the page shows **Copy prompt**, and that button writes the files for your agent.
 
+With no board on the page, the home page shows a card for each folder that you opened lately, up to 30, with a picture of its map.
+The **Open** menu lists the last five.
+
 ## Where no browser can open
 
 With `--no-open`, over ssh, on Linux with no display, and when `CI` is set, the command prints an address and opens no browser.
@@ -75,7 +78,7 @@ The tab then says that Anatomy stopped: run `anatomy` again.
 
 Your notes on a project are in its `.anatomy` folder.
 The browser keeps your notes on the built-in examples and on a board file that an older Anatomy opened, and words that you typed but did not add.
-The start page can open, download, or delete each of those boards.
+The home page lists each of those boards under **Kept in this browser**, where you can open, download, or delete it.
 To move the notes of a download into a project, save its `board` as `.anatomy/board.json` and its `layer` as `.anatomy/layer.json`, in a project that has neither file.
 
 A page at `localhost` moves on to `127.0.0.1`, unless the browser keeps a board at `localhost`.

@@ -15,8 +15,9 @@ test.describe('the empty screen', () => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto('/')
 
-    await expect(page.getByRole('heading', { name: 'Anatomy is running.' })).toBeVisible()
-    await expect(page.getByRole('main')).toContainText('To open your project here, run this again in its folder.')
+    await expect(page.getByRole('heading', { level: 1, name: 'See your project as a map.' })).toBeVisible()
+    await expect(page.getByTestId('start-steps').getByRole('listitem').first()).toContainText('In the project folder.')
+    await expect(page.getByTestId('start-steps').getByRole('button', { name: 'Copy command' })).toBeVisible()
     // Nothing here opens a folder or a file: the command does.
     await expect(page.getByRole('button', { name: /^Open (folder|file)$/ })).toHaveCount(0)
     await expect(page.locator('input[type="file"]')).toHaveCount(0)
@@ -30,8 +31,8 @@ test.describe('the empty screen', () => {
       expect(box).not.toBeNull()
       expect(box!.width).toBeGreaterThan(120)
       expect(box!.height).toBeGreaterThan(70)
-      expect(await svg.locator('[data-outline-card]').count()).toBeGreaterThan(0)
-      expect(await svg.locator('[data-outline-line]').count()).toBeGreaterThan(0)
+      expect(await svg.locator('[data-outline-cards]').count()).toBeGreaterThan(0)
+      expect(await svg.locator('[data-outline-lines]').count()).toBeGreaterThan(0)
     }
 
     const steps = page.getByTestId('start-steps').getByRole('listitem')
@@ -123,7 +124,7 @@ test.describe('the empty screen', () => {
     test('keeps previews, steps, and buttons inside the viewport without horizontal scroll', async ({ page }) => {
       await page.goto('/')
 
-      await expect(page.getByRole('heading', { name: 'Anatomy is running.' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'See your project as a map.' })).toBeVisible()
 
       for (const example of EXAMPLES) {
         const preview = page.getByTestId(`example-preview-${example.id}`)

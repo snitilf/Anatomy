@@ -2,6 +2,7 @@ import type { Board } from '../board/schema'
 import type { UserItem, Layer, Note } from '../layer/model'
 import { noteStatus, wasSent } from '../layer/status'
 import { must } from '../util/must.ts'
+import { STATE_TONE } from './tones'
 
 /**
  * Where an item the user made stands in the round trip to the agent. Every place that shows the state reads it from here,
@@ -22,23 +23,7 @@ export const STATE_WORD: Record<ItemState, string> = {
   relinking: 'Needs relinking',
 }
 
-/**
- * The color of each state, one per state. The plain token is for the glyph and the -text token is for the word.
- * Not sent is still only the user's, so it is blue. Sent, declined and left out wait on nothing, so they are neutral. An answer is
- * what needs the user, so it is amber. Kept and adopted are done, so they are green. A part that may be out of date, or a
- * note that lost its part, needs a check, so they are yellow.
- */
-export const STATE_TONE: Record<ItemState, { glyph: string; text: string }> = {
-  unsent: { glyph: '--yours', text: '--yours-text' },
-  skipped: { glyph: '--fg-3', text: '--fg-3' },
-  sent: { glyph: '--fg-3', text: '--fg-3' },
-  answered: { glyph: '--attention', text: '--attention-text' },
-  kept: { glyph: '--success', text: '--success-text' },
-  adopted: { glyph: '--success', text: '--success-text' },
-  declined: { glyph: '--fg-3', text: '--fg-3' },
-  outdated: { glyph: '--warning', text: '--warning-text' },
-  relinking: { glyph: '--warning', text: '--warning-text' },
-}
+export { STATE_TONE }
 
 /** The color of a state's word, or of a count that sits with its glyph, as a style a component can set. */
 export const stateTextColor = (state: ItemState): { color: string } => ({ color: `var(${STATE_TONE[state].text})` })
