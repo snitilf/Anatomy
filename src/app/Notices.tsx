@@ -3,7 +3,7 @@ import { Copy, Info, WarningCircle } from '../icons/icons'
 import { toast } from './toast'
 import { useShallow } from 'zustand/react/shallow'
 import { copyText } from './clipboard'
-import { focusInstead } from './drawerFocus'
+import { leaveNotice } from './noticeFocus'
 import { problemsForAgent } from './problemsText'
 import { useAppDispatch, useAppStore } from './store'
 import buttons from './buttons.module.css'
@@ -49,7 +49,7 @@ export function Notices() {
                 type="button"
                 className={clsx(buttons.button, buttons.quiet)}
                 onClick={(event) => {
-                  focusInstead({ notice: event.currentTarget.closest('[data-notice]') })
+                  leaveNotice(event.currentTarget)
                   dispatch({ type: 'dismissErrors' })
                 }}
               >
@@ -86,7 +86,7 @@ export function Notices() {
                       type="button"
                       className={clsx(buttons.button, buttons.primary, buttons.small)}
                       onClick={(event) => {
-                        focusInstead({ notice: event.currentTarget.closest('[data-notice]') })
+                        leaveNotice(event.currentTarget)
                         w.action?.run()
                       }}
                     >
@@ -100,7 +100,7 @@ export function Notices() {
               type="button"
               className={clsx(buttons.button, buttons.quiet)}
               onClick={(event) => {
-                focusInstead({ notice: event.currentTarget.closest('[data-notice]') })
+                leaveNotice(event.currentTarget)
                 for (const w of warnings) w.action?.dismissed?.()
                 dispatch({ type: 'dismissWarnings' })
               }}

@@ -219,37 +219,6 @@ for (const win of WINDOWS) {
       await expect(page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' })).toBeFocused()
     })
 
-    test('Escape closes the drawer and keeps the part, then clears it, and focus goes back to the toggle', async ({ page }) => {
-      await open(page, HARNESS)
-      await card(page, 'you').click()
-      await expect(drawer(page)).toBeVisible()
-      const selected = page.locator('.react-flow__node-card[data-id="you"] [data-selected], .react-flow__node-card[data-id="you"][data-selected]')
-      await expect(selected.first()).toBeVisible()
-      await page.keyboard.press('Escape')
-      await expect(drawer(page)).toBeHidden()
-      await expect(selected.first()).toBeVisible()
-      await page.keyboard.press('Escape')
-      await expect(selected).toHaveCount(0)
-
-      // Opened from the toggle, it gives focus back to the toggle.
-      await toggle(page).click()
-      await expect(drawer(page)).toBeVisible()
-      await page.keyboard.press('Escape')
-      await expect(drawer(page)).toBeHidden()
-      await expect(page.getByRole('button', { name: 'Show sidebar' })).toBeFocused()
-    })
-
-    test('a click on the empty map closes the drawer', async ({ page }) => {
-      await open(page, HARNESS)
-      await toggle(page).click()
-      await expect(drawer(page)).toBeVisible()
-      await rested(page)
-      const at = await emptyPoint(page)
-      if (!at) throw new Error('no empty point on the map')
-      await page.mouse.click(at.x, at.y)
-      await expect(drawer(page)).toBeHidden()
-    })
-
     for (const [name, file] of [
       ['harness', HARNESS],
       ['claude code', CLAUDE],

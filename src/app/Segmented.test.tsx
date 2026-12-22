@@ -172,7 +172,7 @@ describe('Segmented with a hint on its options', () => {
 
   it('shows the hint and its keys when a tab takes focus from the keyboard', async () => {
     render(<Harness kind="tabs" options={hinted} />)
-    fireEvent.keyDown(document.body, { key: 'Shift' })
+    fireEvent.keyDown(document.body, { key: 'Tab' })
     act(() => screen.getByRole('tab', { name: 'Overview' }).focus())
     const tip = await screen.findByRole('tooltip')
     expect(tip).toHaveTextContent('Overview')

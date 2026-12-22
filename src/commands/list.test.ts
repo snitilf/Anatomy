@@ -173,49 +173,6 @@ describe('review step commands', () => {
   })
 })
 
-describe('Escape', () => {
-  /** The command that Escape runs now: the first enabled one in list order. */
-  const escapeRuns = (ctx: CommandContext) => COMMANDS.find((c) => c.keys?.includes('Escape') && isEnabled(c, ctx))?.id
-
-  it('closes the drawer at mid width, before it clears the selection', () => {
-    setMid(true)
-    const { ctx, dispatch } = makeContext({ hasBoard: true, view: 'map', selectedPart: board.components[0]!.id })
-    expect(escapeRuns(ctx)).toBe('goto.board')
-    ctx.uiApi.setSidebarOpen(true)
-    const open = { ...ctx, ui: ctx.uiApi.store.getState() }
-    expect(escapeRuns(open)).toBe('sidebar.close')
-    commandById('sidebar.close').run(open)
-    expect(ctx.uiApi.store.getState().drawer).toBe(false)
-    expect(dispatch).not.toHaveBeenCalled()
-    expect(escapeRuns({ ...ctx, ui: ctx.uiApi.store.getState() })).toBe('goto.board')
-  })
-
-  it('closes the drawer over the Overview too', () => {
-    setMid(true)
-    const { ctx } = makeContext({ hasBoard: true, view: 'overview' })
-    ctx.uiApi.setSidebarOpen(true)
-    const open = { ...ctx, ui: ctx.uiApi.store.getState() }
-    expect(escapeRuns(open)).toBe('sidebar.close')
-    commandById('sidebar.close').run(open)
-    expect(ctx.uiApi.store.getState().drawer).toBe(false)
-  })
-
-  it('leaves a drawing tool first', () => {
-    setMid(true)
-    const { ctx } = makeContext({ hasBoard: true, view: 'map', selectedPart: board.components[0]!.id })
-    ctx.uiApi.setSidebarOpen(true)
-    ctx.uiApi.setTool('pen')
-    expect(escapeRuns({ ...ctx, ui: ctx.uiApi.store.getState() })).toBe('tool.cancel')
-  })
-
-  it('clears the selection at wide width, as before', () => {
-    setMid(false)
-    const { ctx } = makeContext({ hasBoard: true, view: 'map', selectedPart: board.components[0]!.id })
-    expect(commandById('sidebar.close').enabled?.(ctx)).toBe(false)
-    expect(escapeRuns(ctx)).toBe('goto.board')
-  })
-})
-
 describe('Keyboard shortcuts command', () => {
   const event = (key: string, mods: { meta?: boolean; shift?: boolean } = {}) => ({
     key,

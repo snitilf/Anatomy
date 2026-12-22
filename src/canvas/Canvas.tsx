@@ -13,7 +13,7 @@ import {
 } from '@xyflow/react'
 import '@xyflow/react/dist/base.css'
 import { DUR } from '../app/motion'
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import { buildSteps } from './slices'
 import { sameRects, solve } from './solve'
 import { currentStep } from '../scenarios/step'
@@ -21,7 +21,8 @@ import { deletedToast } from '../notes/undoToast'
 import { useShallow } from 'zustand/react/shallow'
 import { useAppDispatch, useAppStore, useAppStoreApi } from '../app/store'
 import { useUi, useUiApi } from '../app/ui'
-import { editsText } from '../commands/keys'
+import { clearSelection } from '../app/stepBack'
+import { editsText, matches } from '../commands/keys'
 import { CARD_MAX, CARD_MIN, groupAreas, placeCards, snap, type CardPlacement } from '../layout/cards'
 import type { Point, Rect, Size } from '../layout/geometry'
 import { freePlace } from '../layout/freePlace'
@@ -73,7 +74,8 @@ import { CameraContext, CameraSlotContext, GLIDE_MS, prefersStillness, type Came
 import { DIRECTIONS } from './focusOrder'
 import { Camera, DetailMode, KeepInLimits, KeepSelectionInView, LabelMode, LabelScale, StepFocus, WheelZoom, StepOffScreen } from './CameraControls'
 import { FAR_ENTER, FAR_EXIT, hiddenDetailText, labelStep, type DetailLevel } from './far'
-import { forgetOpener, selectQuietly } from '../app/drawerFocus'
+import { focusByHand, mapItself, selectQuietly } from '../app/drawerFocus'
+import { takeInHand } from '../app/inHand'
 import { bundleSelection } from '../app/boardState'
 import type { Selection } from '../app/state'
 import { showView } from '../app/viewActions'
@@ -265,6 +267,8 @@ interface Hold {
   before: View
   /** Set synchronously by Escape. The pointer may still be down, and its moves are ignored until the release. */
   cancelled: boolean
+  /** Ends the hold that Escape has on the cards. */
+  release: () => void
   /** The edges and middles of the other cards in view, for the alignment guides. */
   targets: SnapTargets
   /** Snapping reach in board pixels at the zoom of the moment. */
@@ -310,6 +314,19 @@ function carried(view: View, hold: Hold, dx: number, dy: number): View {
 }
 
 const clampTo = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value))
+
+/** The one style rule for the card under the pointer: its own lines come forward and the rest step back. No render. */
+function hoverRule(id: string, far: boolean): string {
+  // The far view: the lines are out of the picture, so only the part's own come in, solid, and the bundles step back.
+  if (far)
+    return `[data-hover-scope][data-far] g[data-ends~="${id}"] { opacity: 1 !important; --line-ink: var(--fg-2); }
+[data-hover-scope][data-far] g[data-ends~="${id}"] .react-flow__edge-path { stroke-dasharray: none !important; stroke-width: calc(2px * var(--label-scale, 1)) !important; }
+[data-hover-scope] [data-bundle] { opacity: var(--spot-line); }`
+  return `${stepBackRules(`[data-ends~="${id}"]`)}
+[data-hover-scope] [data-ends~="${id}"] { opacity: 1; --line-ink: var(--fg-2); }
+[data-hover-scope][data-labels="quiet"] [data-label][data-ends~="${id}"],
+[data-hover-scope] [data-no-room][data-ends~="${id}"] { visibility: visible !important; }`
+}
 
 /** More connections than this, or more than this many per card, and labels give way below the full-label zoom. */
 const CROWDED_LINES = 20
@@ -1221,9 +1238,12 @@ export function Canvas() {
     if (step && chosenTool !== 'select') uiApi.setTool('select')
   }, [step, chosenTool, uiApi])
 
+  // A map that goes away with cards in hand holds nothing any more.
+  useEffect(() => () => hold.current?.release(), [])
+
   /** Picks cards up: remembers the map for Escape, and the other cards in view for the guides. */
   const pickUp = useCallback(
-    (ids: readonly string[], kind: Hold['kind'], group?: string) => {
+    (ids: readonly string[], kind: Hold['kind'], group?: string, cancel: () => void = cancelHold) => {
       const before = viewRef.current
       if (!before) return
       const flow = flowRef.current
@@ -1235,6 +1255,7 @@ export function Canvas() {
         kind,
         before,
         cancelled: false,
+        release: takeInHand(cancel),
         targets: new SnapTargets(inView(others, viewport, size)),
         reach: SNAP_PX / viewport.zoom,
         ...(group ? { group } : {}),
@@ -1242,13 +1263,14 @@ export function Canvas() {
       if (hoverStyle.current) hoverStyle.current.textContent = ''
       setView((v) => (v ? { ...v, interaction: next(v.interaction, { type: 'pickUp', ids, kind }), dropped: undefined } : v))
     },
-    [camera],
+    [camera, cancelHold],
   )
 
   /** Lets go of the cards in hand. Returns the hold, unless Escape cancelled it. */
   const letGo = useCallback((): Hold | undefined => {
     const held = hold.current
     hold.current = undefined
+    held?.release()
     guides.current?.hide()
     const dropped = held && !held.cancelled ? held : undefined
     setView((v) => (v ? { ...v, interaction: next(v.interaction, { type: 'release' }), dropped } : v))
@@ -1332,7 +1354,6 @@ export function Canvas() {
       const e = event as MouseEvent
       if (playing.current || !onMid() || typeof e.clientX !== 'number') return
       if (Math.hypot(e.clientX - pressedAt.current.x, e.clientY - pressedAt.current.y) >= 5) return
-      forgetOpener()
       uiApi.setSidebarOpen(true)
     },
     [uiApi],
@@ -1409,33 +1430,30 @@ export function Canvas() {
     const name = id === undefined ? undefined : current.board.components.find((c) => c.id === id)?.label
     if (id === undefined || name === undefined || !current.rects[id]) return
     mapBox.current?.querySelector<HTMLElement>(`.react-flow__node-card[data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true })
-    pickUp([id], 'drag')
+    pickUp([id], 'drag', undefined, () => endMove('putBack'))
     moving.current = { id, dx: 0, dy: 0 }
     setMoveOn(true)
     setSaid(`Moving ${name}. Arrow keys move it, Enter drops it, Escape puts it back.`)
-  }, [pickUp, store])
+  }, [pickUp, endMove, store])
   useLayoutEffect(() => {
     startMoveRef.current = startMove
   })
 
-  // Keys while cards are held. A part in move mode takes the arrows, Enter and M. Escape puts back what is in hand and leaves
-  // the selection and focus alone.
+  // Keys for a part in move mode: the arrows, Enter and M. Escape puts it back, as for anything in hand (`takeInHand`).
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const held = hold.current
-      if (!held) return
       const mode = moving.current
-      const direction = mode && !event.ctrlKey && !event.metaKey && !event.altKey ? DIRECTIONS[event.key] : undefined
-      const drop = mode && !event.ctrlKey && !event.metaKey && !event.altKey && (event.key === 'Enter' || event.key.toLowerCase() === 'm')
-      if (event.key !== 'Escape' && !direction && !drop) return
+      if (!held || !mode) return
+      const plain = !event.ctrlKey && !event.metaKey && !event.altKey
+      const direction = plain ? DIRECTIONS[event.key] : undefined
+      const drop = (plain && event.key === 'Enter') || matches('M', event)
+      if (!direction && !drop) return
       event.stopPropagation()
       event.preventDefault()
-      if (event.key === 'Escape') {
-        if (mode) endMove('putBack')
-        else cancelHold()
-      } else if (drop) {
+      if (drop) {
         if (!event.repeat) endMove('drop')
-      } else if (mode && direction && !held.cancelled) {
+      } else if (direction && !held.cancelled) {
         const by = (event.shiftKey ? 4 : 1) * LANE
         mode.dx += direction === 'left' ? -by : direction === 'right' ? by : 0
         mode.dy += direction === 'up' ? -by : direction === 'down' ? by : 0
@@ -1450,7 +1468,7 @@ export function Canvas() {
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [cancelHold, endMove, camera])
+  }, [endMove, camera])
   // Focus that leaves the part, or a walkthrough that starts, ends move mode as Escape does.
   useEffect(() => {
     if (step && moving.current) endMove('putBack')
@@ -1471,10 +1489,7 @@ export function Canvas() {
         return
       }
       // A click on a part opens the drawer, including the one that is selected already, whose selection does not change.
-      if (!playing.current && onMid()) {
-        forgetOpener()
-        uiApi.setSidebarOpen(true)
-      }
+      if (!playing.current && onMid()) uiApi.setSidebarOpen(true)
       if (!playing.current) return
       pickedOnMap.current = node.id
       dispatch({ type: 'select', selection: { type: 'component', id: node.id } })
@@ -1532,26 +1547,24 @@ export function Canvas() {
     },
   })
 
-  // The card under the pointer brings its own lines forward and lets the rest step back. One style rule, no render.
-  const onNodeMouseEnter = useCallback((_: unknown, node: { id: string }) => {
+  // The card under the pointer is lit when the pointer moves. A map that zooms, glides or pans under a still pointer keeps
+  // its light where it was, so it does not run over one card after another.
+  const pointerAt = useRef<Point>(undefined)
+  const light = useCallback((id: string | undefined) => {
     const style = hoverStyle.current
-    if (!style || hold.current || node.id.startsWith('group:')) return
-    const id = CSS.escape(node.id)
-    if (farRef.current) {
-      // The far view: the lines are out of the picture, so only the part's own come in, solid, and the bundles step back.
-      style.textContent = `[data-hover-scope][data-far] g[data-ends~="${id}"] { opacity: 1 !important; --line-ink: var(--fg-2); }
-[data-hover-scope][data-far] g[data-ends~="${id}"] .react-flow__edge-path { stroke-dasharray: none !important; stroke-width: calc(2px * var(--label-scale, 1)) !important; }
-[data-hover-scope] [data-bundle] { opacity: var(--spot-line); }`
-      return
-    }
-    style.textContent = `${stepBackRules(`[data-ends~="${id}"]`)}
-[data-hover-scope] [data-ends~="${id}"] { opacity: 1; --line-ink: var(--fg-2); }
-[data-hover-scope][data-labels="quiet"] [data-label][data-ends~="${id}"],
-[data-hover-scope] [data-no-room][data-ends~="${id}"] { visibility: visible !important; }`
+    const rule = id === undefined || id.startsWith('group:') ? '' : hoverRule(CSS.escape(id), farRef.current)
+    if (style && style.textContent !== rule) style.textContent = rule
   }, [])
-  const onNodeMouseLeave = useCallback(() => {
-    if (hoverStyle.current) hoverStyle.current.textContent = ''
-  }, [])
+  const onMouseMove = useCallback(
+    ({ clientX, clientY, buttons, target }: ReactMouseEvent) => {
+      const at = pointerAt.current
+      if (at && at.x === clientX && at.y === clientY) return
+      pointerAt.current = { x: clientX, y: clientY }
+      if (buttons !== 0 || hold.current || !(target instanceof Element)) return
+      light(target.closest('.react-flow__node[data-id]')?.getAttribute('data-id') ?? undefined)
+    },
+    [light],
+  )
 
   const onEdgeClick = useCallback(
     (_: unknown, edge: { id: string }) => {
@@ -1580,6 +1593,8 @@ export function Canvas() {
       selectQuietly('mark', id)
       dispatch({ type: 'select', selection: { type: 'mark', id } })
       if (ONE_USE_TOOLS.has(used)) uiApi.setTool('select')
+      // The surface takes no focus, so it goes to the map, and the keys go on working.
+      focusByHand(mapItself())
     },
     [dispatch, uiApi],
   )
@@ -1587,23 +1602,37 @@ export function Canvas() {
   const onInkSelect = useCallback((id: string) => dispatch({ type: 'select', selection: { type: 'mark', id } }), [dispatch])
   const onInkMoved = useCallback((id: string, mark: Mark) => dispatch({ type: 'markChanged', id, mark }), [dispatch])
 
+  // A click beside a part does what Escape does to the selection and the drawer.
   const onPaneClick = useCallback(() => {
-    dispatch({ type: 'select', selection: { type: 'board' } })
-    // A click on the empty map puts the drawer away.
-    if (onMid() && uiApi.store.getState().tool === 'select') uiApi.setSidebarOpen(false)
-  }, [dispatch, uiApi])
+    const picked = store.getState().selection
+    if (uiApi.store.getState().tool !== 'select') dispatch({ type: 'select', selection: { type: 'board' } })
+    else if (picked && picked.type !== 'board') clearSelection(dispatch, uiApi)
+    // With nothing to clear, a click on the empty map puts the drawer away.
+    else if (onMid()) uiApi.setSidebarOpen(false)
+  }, [dispatch, store, uiApi])
+
+  // Under the held Space alone, the cards stay focusable, so the focus stays on the one that has it.
+  const props = mapProps(activeTool, step ? 'select' : chosenTool)
+  // Under a tool that was chosen the cards take no focus, so the map takes it from the one that had it.
+  useLayoutEffect(() => {
+    if (!props.nodesFocusable && document.activeElement?.closest('.react-flow__node, .react-flow__edge')) focusByHand(mapItself())
+  }, [props.nodesFocusable])
 
   if (!board || !graph) return null
-  const props = mapProps(activeTool)
 
   return (
     <div
       ref={mapBox}
       className={styles.canvas}
       onKeyDownCapture={(e) => {
-        // Escape never selects. React Flow takes it as a selection key on a focused card or connection, so it stops here.
-        if (e.key === 'Escape' && e.target instanceof Element && e.target.closest('.react-flow__node, .react-flow__edge')) e.stopPropagation()
+        // Escape never selects, and Space pans. React Flow takes both as selection keys on a focused card or connection, so
+        // they stop here. A button inside one keeps its Space.
+        if (!(e.target instanceof Element)) return
+        const card = e.target.closest('.react-flow__node, .react-flow__edge')
+        if (card && (e.key === 'Escape' || (e.key === ' ' && card === e.target))) e.stopPropagation()
       }}
+      onMouseMove={onMouseMove}
+      onMouseLeave={() => light(undefined)}
       data-labels={quiet || far ? 'quiet' : undefined}
       data-detail={detail}
       data-far={far || undefined}
@@ -1646,8 +1675,6 @@ export function Canvas() {
           onNodeDragStop={onDragStop}
           onNodeClick={onNodeClick}
           onEdgeClick={onEdgeClick}
-          onNodeMouseEnter={onNodeMouseEnter}
-          onNodeMouseLeave={onNodeMouseLeave}
           autoPanOnNodeDrag={false}
           panOnScroll={false}
           zoomOnScroll
@@ -1752,7 +1779,11 @@ function SpaceHand() {
     const down = (event: KeyboardEvent) => {
       if (event.code !== 'Space' || event.repeat || event.metaKey || event.ctrlKey || event.altKey) return
       const target = event.target
-      if (editsText(target) || (target instanceof Element && target.closest('button, a, [role="menu"], [role="dialog"], dialog, [role="listbox"]'))) return
+      if (
+        editsText(target) ||
+        (target instanceof Element && target.closest('button, a, [data-mark], [role="menu"], [role="dialog"], dialog, [role="listbox"]'))
+      )
+        return
       event.preventDefault()
       uiApi.setSpaceHand(true)
     }
@@ -1760,12 +1791,12 @@ function SpaceHand() {
       if (event.code === 'Space') uiApi.setSpaceHand(false)
     }
     const release = () => uiApi.setSpaceHand(false)
-    window.addEventListener('keydown', down)
-    window.addEventListener('keyup', up)
+    window.addEventListener('keydown', down, true)
+    window.addEventListener('keyup', up, true)
     window.addEventListener('blur', release)
     return () => {
-      window.removeEventListener('keydown', down)
-      window.removeEventListener('keyup', up)
+      window.removeEventListener('keydown', down, true)
+      window.removeEventListener('keyup', up, true)
       window.removeEventListener('blur', release)
       release()
     }

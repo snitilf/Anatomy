@@ -1,5 +1,6 @@
 {
  "e2e/a11y.spec.ts": 7.02,
+ "e2e/any-keys.spec.ts": 4.28,
  "e2e/apply.spec.ts": 6.7,
  "e2e/approve.spec.ts": 23.87,
  "e2e/arrowheads.spec.ts": 3.93,
@@ -33,6 +34,7 @@
  "e2e/harden.spec.ts": 2.49,
  "e2e/home-page.spec.ts": 5.87,
  "e2e/identity.spec.ts": 1.26,
+ "e2e/interaction.spec.ts": 1.8,
  "e2e/journey.spec.ts": 11.2,
  "e2e/label-room.spec.ts": 3.78,
  "e2e/labelcutout.spec.ts": 3.35,

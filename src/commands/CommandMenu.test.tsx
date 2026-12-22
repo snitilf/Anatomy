@@ -59,6 +59,15 @@ describe('the command menu', () => {
     expect(document.querySelectorAll('[cmdk-item] kbd').length).toBeGreaterThan(0)
   })
 
+  it('leaves Escape to an input method that is composing a word', async () => {
+    await renderRefund()
+    const field = (await openMenu()).getByRole('combobox')
+    fireEvent.keyDown(field, { key: 'Escape', isComposing: true })
+    expect(screen.getByRole('dialog', { name: 'Command menu' })).toBeInTheDocument()
+    fireEvent.keyDown(field, { key: 'Escape' })
+    expect(screen.queryByRole('dialog', { name: 'Command menu' })).not.toBeInTheDocument()
+  })
+
   it('starts a drawing tool from its key below the wide layout', async () => {
     atMidWidth()
     await renderRefund()

@@ -71,5 +71,7 @@ export interface Command {
   searchOnly?: boolean
   /** The keys work in a text field too. */
   inFields?: boolean
+  /** Holding the key runs it again and again. Only what takes one more step does. */
+  repeat?: boolean
   run(ctx: CommandContext): void
 }

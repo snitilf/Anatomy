@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type HTMLAttributes } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import buttons from '../app/buttons.module.css'
 import { Excerpt } from '../app/Fold'
-import { focusInstead } from '../app/drawerFocus'
+import { leaveField } from '../app/drawerFocus'
 import { Kbd } from '../app/Kbd'
 import { useKeepTheirs, useWhenLost } from '../app/otherWindow'
 import { Segmented, type SegmentedOption } from '../app/Segmented'
@@ -224,9 +224,12 @@ function NoteText({ text }: { text: string }) {
   )
 }
 
+/** A field the user asked for takes the words to go on with, not words to go in front. */
+const caretToEnd = (field: HTMLTextAreaElement | null) => field?.setSelectionRange(field.value.length, field.value.length)
+
 /**
- * The note's words in a field, with Save and Cancel. Cmd or Ctrl with Enter saves, and Escape cancels. Words that are not
- * saved are kept as a draft, which brings the field back. `focus` is for a field that the user asked for.
+ * The note's words in a field, with Save and Cancel. Cmd or Ctrl with Enter saves. Escape closes a field with unchanged
+ * words, and leaves one with changed words as it is. Words that are not saved are kept as a draft, which brings the field back. `focus` is for a field that the user asked for.
  */
 export function NoteEditor({ note, onClose, focus }: { note: Note; onClose: () => void; focus: boolean }) {
   const dispatch = useAppDispatch()
@@ -275,6 +278,7 @@ export function NoteEditor({ note, onClose, focus }: { note: Note; onClose: () =
         maxLength={LAYER_LIMITS.noteText}
         rows={3}
         autoFocus={focus}
+        ref={focus ? caretToEnd : undefined}
         onChange={(event) => change(event.target.value)}
         onKeyDown={(event) => {
           if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
@@ -282,7 +286,8 @@ export function NoteEditor({ note, onClose, focus }: { note: Note; onClose: () =
             save()
           } else if (event.key === 'Escape') {
             event.stopPropagation()
-            close()
+            if (isDraft(draft, start)) leaveField(event.currentTarget)
+            else close()
           }
         }}
       />
@@ -569,11 +574,10 @@ export function Composer({ target, onFocusChange }: { target: Target; onFocusCha
             onKeyDown={(event) => {
               if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
                 event.preventDefault()
-                submit(true)
-              } else if (event.key === 'Escape') {
-                event.currentTarget.blur()
-                focusInstead({ fromDrawer: true })
-              }
+                // An empty field has nothing to add, so the key does what it does everywhere else.
+                if (!empty) submit(true)
+                else if (!event.repeat) ui.setSendOpen(true)
+              } else if (event.key === 'Escape') leaveField(event.currentTarget)
             }}
           />
           {!active && (

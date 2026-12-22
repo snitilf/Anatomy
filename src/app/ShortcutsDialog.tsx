@@ -7,6 +7,7 @@ import { COMMANDS } from '../commands/list'
 import type { Command } from '../commands/types'
 import buttons from './buttons.module.css'
 import { GESTURES } from './gestures'
+import { handBack, keepTab } from './dialogFocus'
 import { Kbd } from './Kbd'
 import styles from './ShortcutsDialog.module.css'
 
@@ -35,7 +36,7 @@ interface Row {
   keys: string[]
 }
 
-/** The rows that no command owns: Escape is taken by four commands that each act in their own state, so one row speaks for them. */
+/** The rows that no command owns: several commands take Escape, each in its own state, so one row speaks for them. */
 const FIXED: Partial<Record<Section, readonly Row[]>> = {
   General: [{ label: 'Close or go back', keys: ['Esc'] }],
 }
@@ -77,6 +78,7 @@ export function ShortcutsDialog({ open, onClose }: ShortcutsDialogProps) {
         closedByProp.current = true
         el.close()
       } else el.removeAttribute('open')
+      handBack(el)
     }
   }, [open])
 
@@ -110,7 +112,9 @@ export function ShortcutsDialog({ open, onClose }: ShortcutsDialogProps) {
       ref={dialog}
       className={styles.dialog}
       aria-labelledby="shortcuts-title"
-      onClose={() => {
+      onKeyDown={keepTab}
+      onClose={(event) => {
+        handBack(event.currentTarget)
         setQuery('')
         // Tell the owner only about a close it did not ask for, such as Esc. A late event for its own close must not shut a sheet that opened again.
         if (closedByProp.current) closedByProp.current = false
@@ -135,6 +139,12 @@ export function ShortcutsDialog({ open, onClose }: ShortcutsDialogProps) {
             autoComplete="off"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              // The browser would empty the field and wait for a second press.
+              if (event.key !== 'Escape') return
+              event.preventDefault()
+              onClose()
+            }}
           />
         </label>
         <button type="button" className={clsx(buttons.button, buttons.quiet, buttons.icon)} onClick={onClose} aria-label="Close">

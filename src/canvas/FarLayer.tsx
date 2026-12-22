@@ -145,6 +145,7 @@ export const FarLayer = memo(function FarLayer({
   const tip = useRef<HTMLDivElement>(null)
   const shown = useRef<string | undefined>(undefined)
   const pressed = useRef<{ x: number; y: number } | undefined>(undefined)
+  const pointer = useRef<{ x: number; y: number } | undefined>(undefined)
 
   /** Names a bundle in the shared tag at a point of the board, inside the map, and lifts its two ends. */
   const show = useCallback(
@@ -185,22 +186,24 @@ export const FarLayer = memo(function FarLayer({
     [],
   )
 
-  const onOver = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.pointerType === 'touch') return
-    const unit = unitOf(event.target)
-    const id = unit?.dataset.unit
-    if (!id || id === shown.current) return
+  // Only a pointer that really moved names a bundle. A zoom or a pan slides lines under a still one, and a drag passes over
+  // many: neither may flicker through them.
+  const onMove = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === 'touch' || event.buttons !== 0) return
+    const last = pointer.current
+    if (last && last.x === event.clientX && last.y === event.clientY) return
+    pointer.current = { x: event.clientX, y: event.clientY }
+    const id = unitOf(event.target)?.dataset.unit
+    if (!id) return hide()
+    if (id === shown.current) return
     // The tag is at the pointer, in board pixels: the layer sits at the board's origin.
     const origin = layer.current?.getBoundingClientRect()
     const zoom = viewportStore.getState().transform[2]
     if (!origin || zoom <= 0) return
     show(id, { x: (event.clientX - origin.left) / zoom, y: (event.clientY - origin.top) / zoom })
   }
-  const onOut = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.pointerType === 'touch') return
-    const unit = unitOf(event.target)
-    if (unit && unitOf(event.relatedTarget) === unit) return
-    if (unit) hide()
+  const onLeave = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType !== 'touch') hide()
   }
   const onFocus = (event: FocusEvent<HTMLDivElement>) => {
     const id = unitOf(event.target)?.dataset.unit
@@ -241,8 +244,8 @@ export const FarLayer = memo(function FarLayer({
       <div
         ref={layer}
         className={styles.layer}
-        onPointerOver={onOver}
-        onPointerOut={onOut}
+        onPointerMove={onMove}
+        onPointerLeave={onLeave}
         onPointerDown={onPress}
         onFocus={onFocus}
         onBlur={onBlur}

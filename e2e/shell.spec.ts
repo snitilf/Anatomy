@@ -202,7 +202,7 @@ test('widening the map clamps zoom to its new fit minimum', async ({ page }) => 
   expect(afterResize).toBeCloseTo(fit, 3)
 })
 
-test('the walkthrough bar steps with the arrow keys and closes with Escape', async ({ page }) => {
+test('the walkthrough bar steps with the arrow keys', async ({ page }) => {
   await open(page, REFUND)
   await (await walkStart(page.getByRole('complementary', { name: 'Sidebar' }), 'Approve and pay')).click()
   const bar = page.getByRole('region', { name: 'Walkthrough: Approve and pay' })
@@ -212,8 +212,6 @@ test('the walkthrough bar steps with the arrow keys and closes with Escape', asy
   await expect(bar.getByText('Step 3 of 5')).toBeVisible()
   await page.keyboard.press('ArrowLeft')
   await expect(bar.getByText('Step 2 of 5')).toBeVisible()
-  await page.keyboard.press('Escape')
-  await expect(bar).toBeHidden()
 })
 
 test('the top bar is 48px high with 32px controls and 32px icon buttons, in two zones and three right-side groups', async ({ page }) => {

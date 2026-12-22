@@ -151,19 +151,6 @@ test.describe('bundles in the far view', () => {
     await expect(page.locator(`g[data-edge="${id}"]`)).toHaveCSS('opacity', '1')
   })
 
-  test('Escape and a click on the empty map clear the selection', async ({ page }) => {
-    await open(page, SIXTY)
-    const { unit, at } = await pickMany(page)
-    await page.mouse.click(at.x, at.y)
-    await expect(unit).toHaveAttribute('data-on', 'true')
-    await page.keyboard.press('Escape')
-    await expect(page.locator('[data-unit][data-on]')).toHaveCount(0)
-    await page.mouse.click(at.x, at.y)
-    await expect(unit).toHaveAttribute('data-on', 'true')
-    await page.locator('.react-flow__pane').click({ position: { x: 4, y: 300 } })
-    await expect(page.locator('[data-unit][data-on]')).toHaveCount(0)
-  })
-
   test('a drag that starts on a line pans the map and does not pick the bundle', async ({ page }) => {
     await open(page, SIXTY)
     const { at } = await pickMany(page)

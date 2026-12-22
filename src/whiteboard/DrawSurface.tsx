@@ -1,5 +1,6 @@
 import { useReactFlow, ViewportPortal } from '@xyflow/react'
 import { useEffect, useRef, type PointerEvent } from 'react'
+import { takeInHand } from '../app/inHand'
 import type { Point } from '../layout/geometry'
 import { simplifyStroke } from '../layer/edits'
 import type { Mark } from '../layer/model'
@@ -24,6 +25,9 @@ interface Gesture {
   shift: boolean
   points: Point[]
   frame: number
+  /** Escape dropped it. The pointer may still be down, and its moves and its release then do nothing. */
+  dropped?: boolean
+  release?: () => void
 }
 
 /**
@@ -39,7 +43,9 @@ export function DrawSurface({ tool, onDrawn }: { tool: Tool; onDrawn: (drawn: Dr
 
   useEffect(
     () => () => {
-      if (gesture.current) cancelAnimationFrame(gesture.current.frame)
+      if (!gesture.current) return
+      cancelAnimationFrame(gesture.current.frame)
+      gesture.current.release?.()
     },
     [],
   )
@@ -84,12 +90,17 @@ export function DrawSurface({ tool, onDrawn }: { tool: Tool; onDrawn: (drawn: Dr
       frame: 0,
     }
     gesture.current = g
+    g.release = takeInHand(() => {
+      g.dropped = true
+      cancelAnimationFrame(g.frame)
+      clear()
+    })
     schedule()
   }
 
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     const g = gesture.current
-    if (!g || event.pointerId !== g.pointer) return
+    if (!g || g.dropped || event.pointerId !== g.pointer) return
     // A pen or a fast mouse sends several points per frame. All of them make the line.
     const events = tool === 'pen' && typeof event.nativeEvent.getCoalescedEvents === 'function' ? event.nativeEvent.getCoalescedEvents() : [event.nativeEvent]
     for (const e of events.length > 0 ? events : [event.nativeEvent]) {
@@ -105,9 +116,10 @@ export function DrawSurface({ tool, onDrawn }: { tool: Tool; onDrawn: (drawn: Dr
     const g = gesture.current
     if (!g || event.pointerId !== g.pointer) return
     gesture.current = undefined
+    g.release?.()
     if (g.frame) cancelAnimationFrame(g.frame)
     clear()
-    if (!commit) return
+    if (!commit || g.dropped) return
     const end = toBoard(event)
     const zoom = flow.getViewport().zoom
     const click = Math.hypot(event.clientX - g.startScreen.x, event.clientY - g.startScreen.y) < CLICK_PX

@@ -199,7 +199,7 @@ describe('walkthroughs', () => {
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
     // The same button, focused later from the keyboard, shows its tooltip.
     act(() => next.blur())
-    fireEvent.keyDown(document.body, { key: 'Shift' })
+    fireEvent.keyDown(document.body, { key: 'Tab' })
     act(() => next.focus())
     expect(await screen.findByRole('tooltip')).toHaveTextContent('Next')
   })
@@ -290,7 +290,7 @@ describe('walkthroughs', () => {
 })
 
 describe('Escape on the map', () => {
-  it('gives focus back to the card that was focused when the sidebar button disappears', async () => {
+  it('gives focus to the map, not back to a card, when the button that had it disappears', async () => {
     const { container } = await renderRefund()
     const card = container.querySelector<HTMLElement>('.react-flow__node[data-id="payout-preview"]')
     expect(card).not.toBeNull()
@@ -302,17 +302,34 @@ describe('Escape on the map', () => {
     back.focus()
     fireEvent.keyDown(back, { key: 'Escape' })
     await waitFor(() => expect(within(panel).getByRole('heading', { name: /Refund approval/ })).toBeInTheDocument())
-    await waitFor(() => expect(document.activeElement).not.toBe(document.body))
-    expect(card).toHaveFocus()
+    await waitFor(() => expect(container.querySelector('[data-map-focus]')).toHaveFocus())
   })
 
-  it('falls back to the panel heading when no map element had focus', async () => {
-    await renderRefund()
+  it('gives focus to the map when no card had it', async () => {
+    const { container } = await renderRefund()
     await openOnMap('Manager approval')
-    const panel = screen.getByTestId('inspector')
     const back = within(screen.getByRole('navigation', { name: 'Where you are' })).getByRole('button', { current: 'location' })
     back.focus()
     fireEvent.keyDown(back, { key: 'Escape' })
-    await waitFor(() => expect(within(panel).getByRole('heading', { name: /Refund approval/ })).toHaveFocus())
+    await waitFor(() => expect(container.querySelector('[data-map-focus]')).toHaveFocus())
+  })
+})
+
+describe('the focus that starts a walkthrough', () => {
+  it('shows no ring after the pointer, and shows it after a key', async () => {
+    await renderRefund()
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+    const next = () => within(bar()).getByRole('button', { name: 'Next' })
+    const asked = () => focus.mock.calls[focus.mock.contexts.lastIndexOf(next())]?.[0]
+    const start = startOf(walk.title)
+    fireEvent.pointerDown(start)
+    fireEvent.click(start)
+    expect(asked()).toEqual({ preventScroll: true, focusVisible: false })
+    fireEvent.keyDown(next(), { key: 'Escape' })
+    const again = startOf(walk.title)
+    fireEvent.keyDown(again, { key: 'Enter' })
+    fireEvent.click(again)
+    expect(asked()).toEqual({ preventScroll: true, focusVisible: true })
+    focus.mockRestore()
   })
 })

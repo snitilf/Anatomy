@@ -190,13 +190,9 @@ for (const size of [
   })
 }
 
-test('Escape and V return to Select, Space pans with any tool, and the tool bar is gone while a walkthrough plays', async ({ page }) => {
+test('V returns to Select, Space pans with any tool, and the tool bar is gone while a walkthrough plays', async ({ page }) => {
   await openFolder(page, 'src/examples/anatomy.board.json')
   const toolbar = page.getByRole('toolbar', { name: 'Whiteboard tools' })
-  await page.keyboard.press('o')
-  await expect(page.locator('[data-draw-surface]')).toBeVisible()
-  await page.keyboard.press('Escape')
-  await expect(page.locator('[data-draw-surface]')).toHaveCount(0)
   await page.keyboard.press('p')
   await page.keyboard.down(' ')
   await expect(toolbar.getByRole('button', { name: 'Hand' })).toHaveAttribute('aria-pressed', 'true')

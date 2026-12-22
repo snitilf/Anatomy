@@ -3,6 +3,7 @@ import { useStore, type StoreApi } from 'zustand'
 import { createStore } from 'zustand/vanilla'
 import type { Note } from '../layer/model'
 import type { Tool } from '../whiteboard/tools'
+import { loadedBoardCode } from './boardCode'
 import { onMid, useMid } from './useMid'
 import { entryBoard, viewFromHash, type View } from './view'
 import { showView } from './viewActions'
@@ -21,6 +22,8 @@ export interface UiState {
   overviewSidebar: boolean
   /** The sidebar drawer at mid width. It starts closed on every board and is never kept; `sidebar.open` is for the docked sidebar. */
   drawer: boolean
+  /** The user opened the drawer with its toggle, so it stays until they close it. One that opened by itself goes with what it opened for. */
+  drawerByUser: boolean
   /** The window or the view took the drawer away, so it went without animation. A key's motion is stopped by tokens.css. */
   drawerInstant: boolean
   /** Which sidebar groups the user opened or closed, by group name. A group that is not here follows its default. */
@@ -157,6 +160,7 @@ export function createUi(): UiApi {
     sidebar: typeof window === 'undefined' ? { open: true } : readSidebar(),
     overviewSidebar: false,
     drawer: false,
+    drawerByUser: false,
     drawerInstant: false,
     groups: typeof window === 'undefined' ? {} : readGroups(),
     view: typeof window === 'undefined' ? 'map' : viewFromHash(window.location.hash),
@@ -174,7 +178,12 @@ export function createUi(): UiApi {
     store.setState({ sidebar })
     writeSidebar(sidebar, store.getState().groups)
   }
-  const setDrawer = (drawer: boolean) => store.setState({ drawer, drawerInstant: false })
+  // Who opened the drawer is settled as it opens. Asking for one that is open already changes nothing about that.
+  const setDrawer = (drawer: boolean, byUser = false) => {
+    const opens = drawer && !store.getState().drawer
+    if (opens && !byUser) loadedBoardCode()?.boardFocus.forgetOpener()
+    store.setState({ drawer, drawerInstant: false, ...(opens ? { drawerByUser: byUser } : {}) })
+  }
   const api: UiApi = {
     store,
     setSidebarOpen: (open) => {
@@ -184,7 +193,7 @@ export function createUi(): UiApi {
       setSidebar({ ...store.getState().sidebar, open })
     },
     toggleSidebar: () => {
-      if (onMid()) return setDrawer(!store.getState().drawer)
+      if (onMid()) return setDrawer(!store.getState().drawer, true)
       if (store.getState().view === 'overview') return store.setState({ overviewSidebar: !store.getState().overviewSidebar })
       const s = store.getState().sidebar
       setSidebar({ ...s, open: !s.open })
@@ -212,10 +221,11 @@ export function createUi(): UiApi {
       if (about !== undefined) store.setState({ overviewAbout: undefined })
       return about
     },
-    setMenuOpen: (menuOpen) => store.setState({ menuOpen }),
+    // A layer that opens over the page takes the Send popover with it, so two never wait for Escape.
+    setMenuOpen: (menuOpen) => store.setState(menuOpen ? { menuOpen, sendOpen: false } : { menuOpen }),
     setSendOpen: (sendOpen) => store.setState({ sendOpen }),
-    setHowToOpen: (howToOpen) => store.setState({ howToOpen }),
-    setShortcutsOpen: (shortcutsOpen) => store.setState({ shortcutsOpen }),
+    setHowToOpen: (howToOpen) => store.setState(howToOpen ? { howToOpen, sendOpen: false } : { howToOpen }),
+    setShortcutsOpen: (shortcutsOpen) => store.setState(shortcutsOpen ? { shortcutsOpen, sendOpen: false } : { shortcutsOpen }),
     askComposer: (draft) => store.setState((s) => ({ composer: s.composer + 1, composerDraft: draft })),
     setTool: (tool) => store.setState({ tool }),
     setSpaceHand: (spaceHand) => store.setState({ spaceHand }),

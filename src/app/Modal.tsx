@@ -1,4 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { loadedBoardCode } from './boardCode'
+import { keepTab } from './dialogFocus'
 import styles from './Modal.module.css'
 
 /**
@@ -21,6 +23,7 @@ export function Modal({ title, onCancel, children }: { title: string; onCancel: 
         else el.removeAttribute('open')
       }
       if (opener?.isConnected && opener !== document.body) opener.focus()
+      else loadedBoardCode()?.boardFocus.focusIfNone()
     }
   }, [])
 
@@ -29,6 +32,7 @@ export function Modal({ title, onCancel, children }: { title: string; onCancel: 
       ref={dialog}
       className={styles.dialog}
       aria-labelledby={titleId}
+      onKeyDown={keepTab}
       onCancel={(event) => {
         event.preventDefault()
         onCancel()

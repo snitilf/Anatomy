@@ -1,6 +1,7 @@
 import { Tooltip } from '@base-ui/react/tooltip'
 import { useRender } from '@base-ui/react/use-render'
 import { useEffect, useState, type ReactElement, type Ref, type RefObject } from 'react'
+import { focusWasMoved } from './inputMode'
 import { Kbd } from './Kbd'
 import styles from './Tip.module.css'
 
@@ -14,7 +15,6 @@ export function Tip({
   keys,
   side = 'bottom',
   holdWhile = false,
-  consumeReturnFocus,
   container,
   children,
 }: {
@@ -23,43 +23,35 @@ export function Tip({
   side?: 'top' | 'bottom' | 'left' | 'right'
   /** True while a popup from this control is open. The tooltip stays shut then, and does not open again when focus comes back. */
   holdWhile?: boolean
-  consumeReturnFocus?: () => boolean
   /** Where the tooltip is drawn. A control inside a modal dialog needs the dialog, or the tooltip sits behind it. */
   container?: RefObject<HTMLElement | null>
   children: ReactElement
 }) {
   const [open, setOpen] = useState(false)
-  useEffect(() => {
-    // Only a control that gets focus back from a popup listens. A map holds a tooltip on every mark, and those stay idle.
-    if (!consumeReturnFocus) return
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Tab') consumeReturnFocus?.()
-    }
-    document.addEventListener('keydown', onKeyDown, true)
-    return () => document.removeEventListener('keydown', onKeyDown, true)
-  }, [consumeReturnFocus])
   if (holdWhile && open) setOpen(false)
+  // Escape closes the tooltip and goes on to what is under it, so one press does both, whoever else takes the key.
+  useEffect(() => {
+    if (!open) return
+    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && setOpen(false)
+    document.addEventListener('keydown', onKey, true)
+    return () => document.removeEventListener('keydown', onKey, true)
+  }, [open])
   return (
     <Tooltip.Root
       open={open}
       onOpenChange={(next, details) => {
-        if (next && details.reason === 'trigger-focus' && consumeReturnFocus?.()) return
+        // The library takes the key for itself alone, unless told otherwise. The effect above has closed the tooltip.
+        if (details.reason === 'escape-key') {
+          details.allowPropagation()
+          return details.cancel()
+        }
+        // Focus that the app moved, such as back to a button whose menu closed, is no question about the button.
+        if (next && details.reason === 'trigger-focus' && !focusWasMoved()) return
         if (next && holdWhile) return
         setOpen(next)
       }}
     >
-      <Tooltip.Trigger
-        render={<Bare control={children} />}
-        onBlur={() => {
-          consumeReturnFocus?.()
-        }}
-        onPointerDown={() => {
-          consumeReturnFocus?.()
-        }}
-        onKeyDown={() => {
-          consumeReturnFocus?.()
-        }}
-      />
+      <Tooltip.Trigger render={<Bare control={children} />} />
       <Tooltip.Portal container={container}>
         <Tooltip.Positioner className={styles.positioner} side={side} sideOffset={8} collisionPadding={8}>
           <Tooltip.Popup className={styles.tip} role="tooltip">
@@ -82,7 +74,11 @@ function Bare({
   ref,
   'data-popup-open': _shown,
   ...props
-}: { control: ReactElement; ref?: Ref<Element>; 'data-popup-open'?: string } & Record<string, unknown>) {
+}: {
+  control: ReactElement
+  ref?: Ref<Element>
+  'data-popup-open'?: string
+} & Record<string, unknown>) {
   return useRender({ render: control, props, ref })
 }
 

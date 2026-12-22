@@ -1,7 +1,7 @@
 import { Command as Cmdk } from 'cmdk'
 import { Check } from '../icons/icons'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { focusInstead } from '../app/drawerFocus'
+import { loadedBoardCode } from '../app/boardCode'
 import { Kbd } from '../app/Kbd'
 import { useAppStore, useAppStoreApi } from '../app/store'
 import { useUi, useUiApi } from '../app/ui'
@@ -90,8 +90,8 @@ function useReturnFocus(ran: { current: boolean }) {
       setTimeout(() => {
         const active = document.activeElement
         if (active && active !== document.body) return
-        if (opener?.isConnected && !opener.closest('[inert]')) opener.focus({ preventScroll: true })
-        else focusInstead({ fromDrawer: Boolean(opener?.closest('[aria-label="Sidebar"]')) })
+        if (opener?.isConnected && opener !== document.body && !opener.closest('[inert]')) opener.focus({ preventScroll: true })
+        else loadedBoardCode()?.boardFocus.focusInstead({ fromDrawer: Boolean(opener?.closest('[aria-label="Sidebar"]')) })
       }, 0)
     },
     [opener, ran],
