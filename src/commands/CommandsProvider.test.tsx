@@ -151,7 +151,7 @@ describe('the button a key stands for', () => {
     playWalkthrough()
     const buttons = [...document.querySelectorAll('button[data-command]')]
     const ids = buttons.map((b) => b.getAttribute('data-command'))
-    const expected = ['menu', 'sidebar.toggle', 'shortcuts', 'view.map', 'view.overview', 'undo', 'zoom.in', 'zoom.reset', 'walkthrough.next']
+    const expected = ['menu', 'sidebar.toggle', 'view.map', 'view.overview', 'undo', 'zoom.in', 'zoom.reset', 'walkthrough.next']
     for (const id of expected) expect(ids).toContain(id)
     for (const button of buttons) {
       const command = COMMANDS.find((c) => c.id === button.getAttribute('data-command'))

@@ -1,32 +1,32 @@
 import { clsx } from 'clsx'
-import { SlidersHorizontal } from '../icons/icons'
+import { Lifebuoy } from '../icons/icons'
 import { useState, useSyncExternalStore } from 'react'
 import { toast } from './toast'
 import buttons from './buttons.module.css'
-import { settingsMenuScript } from './onDemand'
+import { helpMenuScript } from './onDemand'
 import { Tip } from './Tip'
 
 /**
- * The Settings button of the top bar. The menu and the menu library under it are about 40 KB, so they have a script of
+ * The Help button of the top bar. The menu and the menu library under it are about 40 KB, so they have a script of
  * their own that loads once the page is idle (`main.tsx`). Until then a plain button that looks the same stands
  * in, and a press on it opens the menu as soon as the script is there. The real menu takes over only while the pointer
  * and the focus are elsewhere, so a tooltip that shows or a focused button never changes under the user.
  */
-export function SettingsButton({ className }: { className?: string | undefined }) {
-  const loaded = useSyncExternalStore(settingsMenuScript.subscribe, settingsMenuScript.loaded)
+export function HelpButton({ className }: { className?: string | undefined }) {
+  const loaded = useSyncExternalStore(helpMenuScript.subscribe, helpMenuScript.loaded)
   const [pressed, setPressed] = useState(false)
   const [hovered, setHovered] = useState(false)
   const [focused, setFocused] = useState(false)
   // Once the menu has taken over it stays: the button it replaced can no longer say that the pointer left.
   const [menu, setMenu] = useState(false)
   if (!menu && loaded && (pressed || (!hovered && !focused))) setMenu(true)
-  if (menu) return <settingsMenuScript.Component className={className} openAtMount={pressed} />
+  if (menu) return <helpMenuScript.Component className={className} openAtMount={pressed} />
   return (
-    <Tip label="Settings">
+    <Tip label="Help">
       <button
         type="button"
         className={clsx(buttons.button, buttons.quiet, buttons.icon, className)}
-        aria-label="Settings"
+        aria-label="Help"
         aria-haspopup="menu"
         aria-expanded={false}
         onPointerEnter={() => setHovered(true)}
@@ -35,14 +35,14 @@ export function SettingsButton({ className }: { className?: string | undefined }
         onBlur={() => setFocused(false)}
         onClick={() => {
           setPressed(true)
-          void settingsMenuScript.load().then((ok) => {
+          void helpMenuScript.load().then((ok) => {
             if (ok) return
-            toast.error('The Settings menu could not load.')
+            toast.error('The Help menu could not load.')
             setPressed(false)
           })
         }}
       >
-        <SlidersHorizontal size={14} />
+        <Lifebuoy size={14} />
       </button>
     </Tip>
   )

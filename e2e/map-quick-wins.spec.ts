@@ -172,7 +172,7 @@ test.describe('a toast away from the map', () => {
   test('in the how-to dialog it is centered on the window', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write'])
     await page.goto('/')
-    await page.getByRole('button', { name: 'Settings' }).click()
+    await page.getByRole('button', { name: 'Help' }).click()
     await page.getByRole('menuitem', { name: 'How to make a board' }).click()
     const dialog = page.getByRole('dialog', { name: 'How to make a board' })
     await dialog.getByRole('button', { name: 'Copy prompt' }).click()

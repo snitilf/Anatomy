@@ -47,6 +47,12 @@ vi.mock(import('../workspace/folder'), async (original) => (await import('../tes
 beforeAll(installDialogStubs)
 beforeEach(resetBrowserStorage)
 
+/** An answer that names a part the board does not have: a warning of the board that the reader is shown. */
+const NAMES_A_MISSING_PART = {
+  respondsTo: 'feedback-aaaaaa',
+  items: [{ feedbackId: 'note-zzzzzz', status: 'answered', text: 'Done.', changed: ['no-such-part'] }],
+}
+
 describe('a layer file that somebody else writes', () => {
   it('shows the notes of another window after the save that met them', async () => {
     const { folder } = await page()
@@ -469,13 +475,12 @@ describe('a layer file that somebody else writes', () => {
 
   it('is not named over a board that opened while the save waited, and the warnings of that board stay', async () => {
     const { folder, release } = await hanging()
-    const next = JSON.parse(otherBoard) as { components: { lesson?: string }[] }
-    next.components[0]!.lesson = 'approval-gate'
+    const next = { ...(JSON.parse(otherBoard) as object), responses: NAMES_A_MISSING_PART }
     act(() => {
       openBoardText(JSON.stringify(next), 'other.board.json')
     })
     await leaveAnyway()
-    const warning = () => screen.queryByText(/has a "lesson" field, which is no longer used/)
+    const warning = () => screen.queryByText(/says it changed "no-such-part"/)
     await waitFor(() => expect(warning()).not.toBeNull())
     expect(await notice()).toBeNull()
     release()
@@ -530,12 +535,11 @@ describe('a layer file that somebody else writes', () => {
   })
 
   it('shows every notice of an open, next to the warnings of the board', async () => {
-    const board = JSON.parse(refundRaw) as { components: { lesson?: string }[] }
-    board.components[0]!.lesson = 'approval-gate'
+    const board = { ...(JSON.parse(refundRaw) as object), responses: NAMES_A_MISSING_PART }
     const parked = serializeLayer({ ...NOTHING, notes: [noteOf('parked', 'note-aaaaaa')] })
     const live = JSON.stringify({ ...NOTHING, notes: [noteOf('live', 'note-aaaaaa')], somethingNew: 1 })
     await page(repo({ [FILES.board]: JSON.stringify(board), [FILES.layer]: live, [parkedFile(NOTHING.boardId)]: parked }))
-    expect(screen.getByText(/has a "lesson" field, which is no longer used/)).toBeInTheDocument()
+    expect(screen.getByText(/says it changed "no-such-part"/)).toBeInTheDocument()
     expect(screen.getByText(/Some saved work is from a newer version of Anatomy/)).toBeInTheDocument()
     expect(screen.getByText(/Another window changed the same notes/)).toBeInTheDocument()
   })

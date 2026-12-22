@@ -28,9 +28,9 @@ describe('the top bar', () => {
     window.history.replaceState(null, '', '/')
   })
 
-  it('holds the board name, the two places, Search, Send, the sidebar, the shortcuts and the settings, in that order', async () => {
+  it('holds the board name, the two places, Search, Send, the sidebar and Help, in that order', async () => {
     const bar = await loadRefund()
-    const names = [/^Refund approval/, 'Map', 'Overview', /^Search/, /^Send/, 'Hide sidebar', 'Keyboard shortcuts', 'Settings']
+    const names = [/^Refund approval/, 'Map', 'Overview', /^Search/, /^Send/, 'Hide sidebar', 'Help']
     const found = names.map((name) => bar.getByRole('button', { name }))
     for (const [i, el] of found.entries()) {
       const next = found[i + 1]
@@ -66,11 +66,11 @@ describe('the top bar', () => {
     expect(screen.getByRole('heading', { level: 1, name: /^Refund approval/ })).toHaveClass('sr-only')
   })
 
-  it('shows the key of Search and of the shortcuts the way the command has it', async () => {
+  it('shows the key of Search the way the command has it, and has no shortcuts button', async () => {
     const bar = await loadRefund()
     const keys = (id: string) => COMMANDS.find((c) => c.id === id)?.keys?.[0]
     expect(bar.getByRole('button', { name: /^Search/ })).toHaveAttribute('aria-keyshortcuts', ariaShortcut(keys(BAR_COMMANDS.search)))
-    expect(bar.getByRole('button', { name: 'Keyboard shortcuts' })).toHaveAttribute('aria-keyshortcuts', ariaShortcut(keys(BAR_COMMANDS.shortcuts)))
+    expect(bar.queryByRole('button', { name: 'Keyboard shortcuts' })).not.toBeInTheDocument()
   })
 
   it('has no action that the command menu lacks: each control is a command, listed, with a label', () => {
@@ -83,12 +83,12 @@ describe('the top bar', () => {
     // The command menu itself is the one that is not listed in itself.
     for (const id of ids.filter((id) => id !== BAR_COMMANDS.search)) expect(COMMANDS.find((c) => c.id === id)?.unlisted, `${id} is in the menu`).not.toBe(true)
     // Where a key is set, it is one key per command: no other command takes it on the same view.
-    for (const id of [BAR_COMMANDS.map, BAR_COMMANDS.overview, BAR_COMMANDS.sidebar, BAR_COMMANDS.send, BAR_COMMANDS.shortcuts]) {
+    for (const id of [BAR_COMMANDS.map, BAR_COMMANDS.overview, BAR_COMMANDS.sidebar, BAR_COMMANDS.send]) {
       expect(COMMANDS.find((c) => c.id === id)?.keys?.length, `${id} has keys`).toBeGreaterThan(0)
     }
   })
 
-  it('opens the command menu from Search and the shortcuts from its button', async () => {
+  it('opens the command menu from Search', async () => {
     const bar = await loadRefund()
     fireEvent.click(bar.getByRole('button', { name: /^Search/ }))
     expect(await screen.findByRole('dialog', { name: 'Command menu' })).toBeInTheDocument()

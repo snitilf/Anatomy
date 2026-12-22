@@ -5,7 +5,7 @@ import { expect, test } from './test.ts'
 import { nextFrame, open } from './helpers.ts'
 
 /*
- * The Places bar: the board name with its menu, Map and Overview, then Search, Send to agent, the sidebar, the shortcuts and the settings.
+ * The Places bar: the board name with its menu, Map and Overview, then Search, Send to agent, the sidebar and Help.
  * It is 48px high in both views, nothing moves when the view changes, and it folds by what it measures, never by the width of the window.
  */
 
@@ -70,10 +70,10 @@ async function select(page: Page) {
   await expect(page.getByRole('navigation', { name: 'Where you are' })).toBeVisible()
 }
 
-test('the bar lists the board name, Map and Overview, then Search, Send, the sidebar, the shortcuts and the settings, in that order', async ({ page }) => {
+test('the bar lists the board name, Map and Overview, then Search, Send, the sidebar and Help, in that order', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, REFUND)
-  const names = ['board', 'map', 'overview', 'Search', 'Send to agent', 'sidebar', 'Keyboard shortcuts', 'Settings']
+  const names = ['board', 'map', 'overview', 'Search', 'Send to agent', 'sidebar', 'Help']
   const found = await boxes(page)
   const order = names.map((n) => found.find((b) => b.name.startsWith(n) || b.name === n))
   for (const [i, box] of order.entries()) expect(box, `${names[i]} is in the bar`).toBeDefined()
@@ -215,28 +215,28 @@ test('the keys agree with the bar: G O and G M move the lit place, ] moves the s
 })
 
 for (const how of ['pointer', 'keyboard'] as const) {
-  test(`Settings pressed by ${how} before its menu script arrives opens the menu when it does, and Escape gives the focus back`, async ({ page }) => {
+  test(`Help pressed by ${how} before its menu script arrives opens the menu when it does, and Escape gives the focus back`, async ({ page }) => {
     // The menu has a script of its own that loads when the page is idle. Hold it back, so the press lands on the button that stands in.
     let release = () => {}
     const held = new Promise<void>((resolve) => (release = resolve))
-    await page.route(/\/assets\/SettingsMenu-[^/]*\.js$/, async (route) => {
+    await page.route(/\/assets\/HelpMenu-[^/]*\.js$/, async (route) => {
       await held
       await route.continue()
     })
     await page.goto('/')
-    const settings = bar(page).getByRole('button', { name: 'Settings' })
-    if (how === 'pointer') await settings.click()
+    const help = bar(page).getByRole('button', { name: 'Help' })
+    if (how === 'pointer') await help.click()
     else {
-      await settings.focus()
+      await help.focus()
       await page.keyboard.press('Enter')
     }
     await expect(page.getByRole('menu')).toHaveCount(0)
     release()
     await expect(page.getByRole('menuitem', { name: /^Keyboard shortcuts/ })).toBeVisible()
-    await expect(settings).toHaveAttribute('aria-expanded', 'true')
+    await expect(help).toHaveAttribute('aria-expanded', 'true')
     await page.keyboard.press('Escape')
     await expect(page.getByRole('menu')).toHaveCount(0)
-    await expect(settings).toBeFocused()
+    await expect(help).toBeFocused()
   })
 }
 
@@ -282,7 +282,10 @@ test.describe('no dialog shows a focus ring on the field it focuses at open', ()
     {
       name: 'the shortcuts',
       title: 'Keyboard shortcuts',
-      byPointer: (page) => bar(page).getByRole('button', { name: 'Keyboard shortcuts' }).click(),
+      byPointer: async (page) => {
+        await bar(page).getByRole('button', { name: 'Help' }).click()
+        await page.getByRole('menuitem', { name: /^Keyboard shortcuts/ }).click()
+      },
       byKeyboard: (page) => page.keyboard.press('Shift+?'),
     },
     {

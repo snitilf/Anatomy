@@ -21,6 +21,9 @@ const SIZES = [
   { width: 1440, height: 900 },
 ]
 
+/** The bar of the walkthrough that plays. The panel names the step too, so a step is read here. */
+const walkBar = (page: Page) => page.getByRole('region', { name: /^Walkthrough: / })
+
 interface FarNameCheck {
   detail: string | null
   shown: number
@@ -171,7 +174,7 @@ test.describe('far-view group names keep clear of tiles, tags, counts, and bundl
     await showSidebar(page)
     await (await walkStart(page, 'Fix a failing test')).click()
     for (let step = 1; step <= 6; step++) {
-      await expect(page.getByText(new RegExp(`^Step ${step} of 6$`))).toBeVisible()
+      await expect(walkBar(page).getByText(new RegExp(`^Step ${step} of 6$`))).toBeVisible()
       await settleMap(page, 250, 3000)
       await fitBoard(page)
       await expect(page.locator('[data-detail]')).toHaveAttribute('data-detail', 'far')
@@ -264,10 +267,10 @@ async function openLitStep(page: Page, step = 2) {
     .getByRole('option', { name: /Whole board walk/ })
     .first()
     .click()
-  await expect(page.getByText(/^Step 1 of 4$/)).toBeVisible()
+  await expect(walkBar(page).getByText(/^Step 1 of 4$/)).toBeVisible()
   for (let at = 2; at <= step; at++) {
     await page.keyboard.press('ArrowRight')
-    await expect(page.getByText(new RegExp(`^Step ${at} of 4$`))).toBeVisible()
+    await expect(walkBar(page).getByText(new RegExp(`^Step ${at} of 4$`))).toBeVisible()
   }
   await fitBoard(page)
   await expect(page.locator('[data-detail]')).toHaveAttribute('data-detail', 'far')
@@ -295,7 +298,7 @@ test('far view: the tags of a lit step never cover each other, a group name, or 
   for (const step of [2, 3]) {
     if (step > 2) {
       await page.keyboard.press('ArrowRight')
-      await expect(page.getByText(new RegExp(`^Step ${step} of 4$`))).toBeVisible()
+      await expect(walkBar(page).getByText(new RegExp(`^Step ${step} of 4$`))).toBeVisible()
       await fitBoard(page)
     }
     await expect(page.locator('[data-detail]')).toHaveAttribute('data-detail', 'far')
@@ -316,9 +319,9 @@ test('far view: a pointer resting on a tile never changes which tags stay up', a
   await expect(page.locator(`.react-flow__node[data-id="${tile!.id}"] [data-name-tag]`)).toHaveCSS('visibility', 'visible')
   // The camera comes to rest again with the pointer still on the tile.
   await page.keyboard.press('ArrowLeft')
-  await expect(page.getByText(/^Step 1 of 4$/)).toBeVisible()
+  await expect(walkBar(page).getByText(/^Step 1 of 4$/)).toBeVisible()
   await page.keyboard.press('ArrowRight')
-  await expect(page.getByText(/^Step 2 of 4$/)).toBeVisible()
+  await expect(walkBar(page).getByText(/^Step 2 of 4$/)).toBeVisible()
   await fitBoard(page)
   await settledTags(page)
   await page.mouse.move(20, 300)

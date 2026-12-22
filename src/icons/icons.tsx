@@ -32,6 +32,7 @@ import {
   info,
   key,
   keyboard,
+  lifebuoy,
   lightbulb,
   lineSegment,
   listDashes,
@@ -48,7 +49,6 @@ import {
   quotes,
   robot,
   sidebarSimple,
-  slidersHorizontal,
   squaresFour,
   trash,
   warningCircle,
@@ -86,6 +86,7 @@ export const House: IconComponent = (props) => <Icon d={house} {...props} />
 export const Info: IconComponent = (props) => <Icon d={info} {...props} />
 export const Key: IconComponent = (props) => <Icon d={key} {...props} />
 export const Keyboard: IconComponent = (props) => <Icon d={keyboard} dense {...props} />
+export const Lifebuoy: IconComponent = (props) => <Icon d={lifebuoy} {...props} />
 export const Lightbulb: IconComponent = (props) => <Icon d={lightbulb} {...props} />
 export const LineSegment: IconComponent = (props) => <Icon d={lineSegment} {...props} />
 export const ListDashes: IconComponent = (props) => <Icon d={listDashes} {...props} />
@@ -104,7 +105,6 @@ export const Quotes: IconComponent = (props) => <Icon d={quotes} {...props} />
 export const Robot: IconComponent = (props) => <Icon d={robot} {...props} />
 /** Mirrored, because the app's sidebar is on the right and Phosphor draws it on the left. */
 export const SidebarSimple: IconComponent = (props) => <Icon d={sidebarSimple} mirrored {...props} />
-export const SlidersHorizontal: IconComponent = (props) => <Icon d={slidersHorizontal} {...props} />
 export const SquaresFour: IconComponent = (props) => <Icon d={squaresFour} dense {...props} />
 export const Trash: IconComponent = (props) => <Icon d={trash} {...props} />
 export const WarningCircle: IconComponent = (props) => <Icon d={warningCircle} {...props} />

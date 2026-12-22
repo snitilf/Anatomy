@@ -601,6 +601,13 @@ describe('reducer: notices', () => {
     expect(said(reducer(state, { type: 'boardOpened', board: { ...board, id: 'another' }, warnings: [] }))).toEqual([])
   })
 
+  it('does not show the reader the warning about a field that is no longer used, and keeps the others', () => {
+    const retired = { path: 'components[0].lesson', code: 'retired-field' as const, message: 'has a retired field' }
+    const missing = { path: 'responses', code: 'changed-not-on-board' as const, message: 'names a missing part' }
+    const state = reducer(initialState, { type: 'boardOpened', board: refundBoard(), warnings: [retired, missing] })
+    expect(said(state)).toEqual(['names a missing part'])
+  })
+
   it('takes back one notice, and leaves the others', () => {
     const state = run(opened(), also('one'), also('two'))
     expect(said(reducer(state, { type: 'dismissWarnings', message: 'one' }))).toEqual(['two'])

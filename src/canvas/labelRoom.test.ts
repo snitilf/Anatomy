@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { overlaps, inflate, type Rect } from '../layout/geometry'
-import { groupNameRect, nameRoom, nameScaleCap } from './bands'
+import { groupNameRect, NAME_LEAST, nameRoom, nameScaleCap } from './bands'
 import { FAR_ENTER, labelScale, labelStep } from './far'
 import {
   LABEL_CLEAR,
@@ -149,21 +149,27 @@ describe('placeLabel and the scale', () => {
 })
 
 describe('the name of a group', () => {
-  it('grows with the scale up to the width of its area, and never past it', () => {
-    const area = { x: 0, y: 0, width: 220, height: 200, label: 'Inside the transformer' }
-    const cap = nameScaleCap(area)
-    expect(cap).toBeGreaterThanOrEqual(1)
-    for (const step of LABEL_STEPS) {
-      const rect = groupNameRect(area, step / 10)
-      expect(rect.x + rect.width).toBeLessThanOrEqual(area.x + area.width - 12 + 0.01)
+  it('is 12px where it fits, shrinks to 11px at most, and past that is as wide as its area', () => {
+    const label = 'Inside the transformer'
+    for (const width of [120, 170, 200, 220, 320, 900]) {
+      const area = { x: 0, y: 0, width, height: 200, label }
+      for (const step of LABEL_STEPS) {
+        const scale = step / 10
+        // The scale the name is drawn at, read from the height of the words.
+        const drawn = (groupNameRect(area, scale).height - 4) / (12 * 1.22)
+        expect(drawn / scale).toBeGreaterThanOrEqual(NAME_LEAST - 1e-9)
+        expect(drawn / scale).toBeLessThanOrEqual(1 + 1e-9)
+        if (nameScaleCap(area) >= scale) expect(drawn).toBeCloseTo(scale)
+        expect(groupNameRect(area, scale).x + groupNameRect(area, scale).width).toBeLessThanOrEqual(area.width - 12 + 0.01)
+      }
     }
-    expect(groupNameRect(area, 3).width).toBeCloseTo(groupNameRect(area, cap).width)
   })
 
-  it('is cut at full size only when it is too long for its area at full size', () => {
+  it('is cut, at the least size, when it is too long for its area', () => {
     const narrow = { x: 0, y: 0, width: 120, height: 200, label: 'A rather long name for a narrow group' }
-    expect(nameScaleCap(narrow)).toBe(1)
+    expect(nameScaleCap(narrow)).toBeLessThan(NAME_LEAST)
     expect(groupNameRect(narrow, 2).width).toBeCloseTo(nameRoom(narrow) + 8)
+    expect(groupNameRect(narrow, 2).height).toBeCloseTo(12 * 1.22 * 2 * NAME_LEAST + 4)
   })
 
   it('stays inside the band at the top of its area at every scale', () => {

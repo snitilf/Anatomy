@@ -121,6 +121,24 @@ async function expectShut(holder: Locator, kind: 'new' | 'changed' | 'removed') 
   await expect(word(holder)).toBeHidden()
 }
 
+/** The marked lines whose bead does not show, or does not have its middle on a point of the line. */
+const beadsOffTheirLines = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('[data-edge-revision]')].flatMap((mark) => {
+      const id = mark.dataset.edge!
+      if (getComputedStyle(mark).opacity === '0') return [`${id}: not shown`]
+      const bead = mark.querySelector('[data-bead]')!.getBoundingClientRect()
+      const path = document.querySelector<SVGPathElement>(`.react-flow__edge[data-id="${CSS.escape(id)}"] .react-flow__edge-path`)!
+      const m = path.getScreenCTM()!
+      let least = Infinity
+      for (let l = 0; l <= path.getTotalLength(); l += 0.5) {
+        const p = path.getPointAtLength(l).matrixTransform(m)
+        least = Math.min(least, Math.hypot(p.x - bead.x - bead.width / 2, p.y - bead.y - bead.height / 2))
+      }
+      return least <= 1.5 ? [] : [`${id}: ${least.toFixed(1)}px off its line`]
+    }),
+  )
+
 /** The marked parts whose bead lies over a word of their card, measured on the text itself. */
 const coveredWords = (page: Page) =>
   page.evaluate(() =>
@@ -177,6 +195,7 @@ for (const file of BOARDS) {
       })
     })
     expect(onCards).toEqual([])
+    await expect.poll(() => beadsOffTheirLines(page)).toEqual([])
 
     // The removed part is a faint ghost where it was.
     const ghost = page.getByRole('img', { name: `${removed.label}, removed in revision ${revision}` })
@@ -247,6 +266,7 @@ for (const file of BOARDS) {
       await expect(map).toHaveAttribute('data-detail', level)
       await settle(page)
       expect(await coveredWords(page), `covered at the ${level} level`).toEqual([])
+      expect(await beadsOffTheirLines(page), `beads of lines at the ${level} level`).toEqual([])
       await page.keyboard.press('ControlOrMeta+Minus')
     }
   })

@@ -472,8 +472,8 @@ export const STATES: readonly State[] = [
     does: {
       Escape: ['layers: -; focus: on map web-form', 'selected: -; focus: the map'],
       Beside: ['selected: -; layers: -; focus: the map'],
-      Enter: ['focus: status Sent 4 items'],
-      Space: ['focus: status Sent 4 items'],
+      Enter: ['focus: status Prompt copied. Paste it to your agent.Se'],
+      Space: ['focus: status Prompt copied. Paste it to your agent.Se'],
       ArrowRight: [],
       Tab: ['layers: tooltip Hide sidebar]; focus: button Hide sidebar'],
     },
@@ -510,9 +510,9 @@ export const STATES: readonly State[] = [
     },
   },
   {
-    name: 'settings menu, over a selected part',
+    name: 'help menu, over a selected part',
     does: {
-      Escape: ['layers: -; focus: button Settings', 'selected: -; focus: the map'],
+      Escape: ['layers: -; focus: button Help', 'selected: -; focus: the map'],
       Enter: [],
       Space: [],
       ArrowRight: [],
@@ -520,16 +520,16 @@ export const STATES: readonly State[] = [
     },
     enter: async (page) => {
       await pickCard(page)
-      await bar(page, 'Settings').click()
+      await bar(page, 'Help').click()
       await expect(page.locator('[role="menu"]')).toBeVisible()
     },
   },
   {
-    name: 'command menu, from the settings menu',
+    name: 'command menu, from the help menu',
     does: { Escape: ['layers: -; focus: on map web-form', 'selected: -; focus: the map'] },
     enter: async (page) => {
       await pickCard(page)
-      await bar(page, 'Settings').click()
+      await bar(page, 'Help').click()
       await expect(page.locator('[role="menu"]')).toBeVisible()
       await menu(page)
     },
@@ -882,7 +882,7 @@ export const STATES: readonly State[] = [
       Enter: [],
       Space: [],
       ArrowRight: [],
-      Tab: ['focus: button Waiting for you'],
+      Tab: ['focus: button Show more'],
     },
     size: MID,
     enter: async (page) => {

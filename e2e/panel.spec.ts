@@ -56,12 +56,15 @@ for (const size of SIZES) {
       const edges = async () => {
         const area = await box(scroll)
         const title = await box(side.locator('[data-scroll] h3').first().locator('xpath=ancestor::section[1]'))
-        return { left: title.left - area.left, right: area.right - title.right, top: title.top - area.top }
+        // The goal of the board stands over the first section.
+        const goal = await box(side.locator('[data-scroll] p').first())
+        return { left: title.left - area.left, right: area.right - title.right, top: goal.top - area.top, goalLeft: goal.left - area.left }
       }
-      // The first view: its first section starts at the top inset.
+      // The first view: the goal starts at the top inset, on the edge of the sections.
       const first = await edges()
       expectNear(first.left, 24, 'left inset, first view')
       expectNear(first.right, 24, 'right inset, first view')
+      expectNear(first.goalLeft, 24, 'left inset of the goal')
       expectNear(first.top, 24, 'top inset, first view')
       // A part with a long explanation scrolls, and its edges stay where they were.
       await card(page, 'create-endpoint').click()
@@ -214,7 +217,8 @@ test('Review with nothing left says so in one line, and closes with its cross', 
   // The button in the bar goes when nothing is in Review; the cross in the panel is the way out.
   await expect(page.getByRole('banner').getByRole('button', { name: /^Review/ })).toHaveCount(0)
   await side.getByRole('button', { name: 'Close review' }).click()
-  await expect(side.getByRole('region', { name: 'Waiting for you' })).toBeVisible()
+  await expect(side.getByRole('region', { name: 'Walkthroughs' })).toBeVisible()
+  await expect(side.getByRole('region', { name: 'Waiting for you' })).toHaveCount(0)
 })
 
 /** Samples the panel on every frame: where the title and the note field are, and how many pictures of an old view there are. */
