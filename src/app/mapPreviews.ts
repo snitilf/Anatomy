@@ -1,6 +1,7 @@
 import { LIMITS } from '../board/limits'
-import { geometrySteps, type Geometry } from '../canvas/mapGeometry'
-import { placeCards } from '../layout/cards'
+import { bundleSteps, type Bundle } from '../canvas/bundleRoutes'
+import { bundleGroups } from '../canvas/bundles'
+import { groupAreas, placeCards } from '../layout/cards'
 import { roundLine } from '../layer/round'
 import { MAX_WALL_FOLDERS, openStore, type BoardStore } from '../workspace/db'
 import { FILES, type FileStamp, type Folder } from '../workspace/folder'
@@ -32,9 +33,9 @@ interface PreviewOptions {
   now?: Date
 }
 
-/** The geometry, in steps: it runs for a slice of time and then gives the page a turn, so the home page stays quick. */
-async function solve(board: Parameters<typeof geometrySteps>[0], rects: Parameters<typeof geometrySteps>[1], options: PreviewOptions): Promise<Geometry> {
-  const steps = geometrySteps(board, rects)
+/** The lines between the groups, in steps: it runs for a slice of time and then gives the page a turn, so the home page stays quick. */
+async function solve(board: Parameters<typeof bundleSteps>[0], rects: Parameters<typeof bundleSteps>[1], options: PreviewOptions): Promise<Bundle[]> {
+  const steps = bundleSteps(board, rects, bundleGroups(board))
   let began = performance.now()
   for (;;) {
     const step = steps.next()
@@ -48,7 +49,7 @@ async function solve(board: Parameters<typeof geometrySteps>[0], rects: Paramete
 }
 
 /**
- * The picture of a board as the map would show it when it opens: the board is parsed, the layer is read with it (a layer that does not
+ * The picture of a board as the map would show it from far away when it opens: the board is parsed, the layer is read with it (a layer that does not
  * read, or that belongs to another board, counts as none), and the real reducer opens the board, so places, answers and changes are
  * what the map shows. `waiting` is the line of Review. Pure: it reads text and writes nothing.
  */
@@ -63,15 +64,15 @@ export async function previewOf(boardText: string, layerValue: unknown, options:
   const { board } = state
   if (!board) return { kind: 'broken' }
   const rects = placeCards(board, state.layer ?? { positions: {}, sizes: {} })
-  const geometry = await solve(board, rects, options)
+  const bundles = await solve(board, rects, options)
   const waiting = roundLine(roundCounts(board, state.layer, state.changes))
-  return { kind: 'map', outline: buildOutline(board, rects, geometry), ...(waiting === undefined ? {} : { waiting }) }
+  return { kind: 'map', outline: buildOutline(board, rects, groupAreas(board, rects), bundles), ...(waiting === undefined ? {} : { waiting }) }
 }
 
 // ---- The cache. One value in the browser database, which holds the pictures of the recent folders and when each was made. ----
 
 /** The version of the picture and of its stamp. A new one drops every cached picture. */
-const FORMAT = 1
+const FORMAT = 2
 
 /** The stamp of a folder: the format, then `lastModified` and `size` of board.json, and the same of layer.json. A file that is missing is -1 and -1. */
 const stampOf = (board: FileStamp | undefined, layer: FileStamp | undefined): number[] => [

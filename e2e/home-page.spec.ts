@@ -123,7 +123,11 @@ async function fits(page: Page) {
     const cut = [...page_.querySelectorAll('button, a')]
       .filter((control) => {
         const box = control.getBoundingClientRect()
-        return box.width > 0 && (box.left < 0 || box.right > window_ || control.scrollWidth > control.clientWidth + 1)
+        // The scroll width also counts the unseen area around an icon that takes the click, so what the control holds has to stick out too.
+        const range = document.createRange()
+        range.selectNodeContents(control)
+        const spills = control.scrollWidth > control.clientWidth + 1 && range.getBoundingClientRect().right > box.right + 1
+        return box.width > 0 && (box.left < 0 || box.right > window_ || spills)
       })
       .map((control) => control.getAttribute('aria-label') ?? control.textContent)
     return { sideways: Math.max(document.documentElement.scrollWidth - window_, page_.scrollWidth - page_.clientWidth), cut }

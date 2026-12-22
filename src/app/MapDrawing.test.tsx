@@ -23,4 +23,23 @@ describe('MapDrawing', () => {
   it('widens only the side that is short', () => {
     expect(viewOf(320, 36)).toBe('0 -44.5 320 125')
   })
+
+  it('rounds each corner of a line, at most to the middle of its shorter side', () => {
+    const drawn = (line: string) =>
+      render(<MapDrawing outline={[280, 170, 1, 0, 0, [], 60, 20, [8, 8], line]} />)
+        .container.querySelector('[data-outline-lines]')
+        ?.getAttribute('d')
+    expect(drawn('M0 0H40V30')).toBe('M0 0L35 0Q40 0 40 5L40 30')
+    expect(drawn('M0 0H40V4')).toBe('M0 0L35 0Q40 0 40 2L40 4')
+    expect(drawn('M0 0H40')).toBe('M0 0L40 0')
+  })
+
+  it('draws the cards over the lines, and draws no lines for a map that has none', () => {
+    const shapes = (line: string) =>
+      [...render(<MapDrawing outline={[280, 170, 1, 0, 0, [], 60, 20, [8, 8], line]} />).container.querySelectorAll('path')].map((path) =>
+        path.getAttributeNames().find((name) => name.startsWith('data-')),
+      )
+    expect(shapes('M0 0H40')).toEqual(['data-outline-lines', 'data-outline-cards', 'data-outline-bars'])
+    expect(shapes('')).toEqual(['data-outline-cards', 'data-outline-bars'])
+  })
 })

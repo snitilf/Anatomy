@@ -1,5 +1,5 @@
+import { hueOf } from '../board/hue.ts'
 import type { Board } from '../board/schema.ts'
-import type { Geometry } from '../canvas/mapGeometry.ts'
 import type { Point, Rect } from '../layout/geometry.ts'
 import { must } from '../util/must.ts'
 import type { PackedOutline } from './outline.ts'
@@ -43,13 +43,21 @@ function shiftedPath(points: readonly Point[], dx: number, dy: number): string {
 }
 
 /**
- * Computes a compact, deterministic packed map outline from a parsed board, the places of its cards, and the geometry that
- * the map solves from them: the same card places, group areas, and line routes that the map draws.
+ * Computes a compact, deterministic packed map outline from a parsed board, the places of its cards, the areas of its groups, and the
+ * lines of the far view of the map: one between each two groups that are joined, however many connections it stands for. At the size of
+ * a picture the connections themselves are a tangle.
  */
-export function buildOutline(board: Board, rects: Readonly<Record<string, Rect>>, geometry: Geometry): PackedOutline {
+export function buildOutline(
+  board: Board,
+  rects: Readonly<Record<string, Rect>>,
+  areas: Readonly<Record<string, Rect>>,
+  bundles: readonly { points: readonly Point[] }[],
+): PackedOutline {
   const boxes = Object.values(rects)
-  const rawGroups: (Rect & { hue: number })[] = geometry.groups.map(({ x, y, width, height, hue }) => ({ x, y, width, height, hue }))
-  const routes = geometry.edges
+  const rawGroups = board.groups.flatMap((g, i) => {
+    const area = areas[g.id]
+    return area ? [{ ...area, hue: hueOf(i) }] : []
+  })
 
   let minX = Infinity
   let minY = Infinity
@@ -65,8 +73,8 @@ export function buildOutline(board: Board, rects: Readonly<Record<string, Rect>>
 
   for (const r of boxes) includeRect(r)
   for (const g of rawGroups) includeRect(g)
-  for (const route of routes.values()) {
-    for (const p of route.points) {
+  for (const { points } of bundles) {
+    for (const p of points) {
       if (p.x < minX) minX = p.x
       if (p.y < minY) minY = p.y
       if (p.x > maxX) maxX = p.x
@@ -99,10 +107,8 @@ export function buildOutline(board: Board, rects: Readonly<Record<string, Rect>>
   const cardW = uniform ? first.w : 0
   const cardH = uniform ? first.h : 0
   const cards = uniform ? cardRects.flatMap((r) => [r.x, r.y]) : cardRects.flatMap((r) => [r.x, r.y, r.w, r.h])
-  const lines = board.relationships
-    .map((r) => routes.get(r.id))
-    .filter((route): route is NonNullable<typeof route> => route !== undefined)
-    .map((route) => shiftedPath(route.points, ox, oy))
+  const lines = bundles
+    .map(({ points }) => shiftedPath(points, ox, oy))
     .filter((d) => d.length > 0)
     .join(';')
 

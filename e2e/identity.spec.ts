@@ -27,7 +27,7 @@ test.describe('the icon of the page', () => {
     expect(svg).not.toContain('prefers-color-scheme')
   })
 
-  test('paints only its coral, on no tile', async ({ page, request }) => {
+  test('paints the mark in one ink on one dark tile with round corners', async ({ page, request }) => {
     await page.goto('/')
     const href = await page.locator('link[rel="icon"]').getAttribute('href')
     const svg = await (await request.get(new URL(href!, page.url()).href)).text()
@@ -40,13 +40,30 @@ test.describe('the icon of the page', () => {
       canvas.width = canvas.height = 64
       const ctx = canvas.getContext('2d')!
       ctx.drawImage(img, 0, 0, 64, 64)
-      const seen = new Set<string>()
+      const spread = (color: string) => {
+        const channels = color.split(',').map(Number)
+        return Math.max(...channels) - Math.min(...channels)
+      }
+      const seen: Record<string, number> = {}
       const data = ctx.getImageData(0, 0, 64, 64).data
-      for (let i = 0; i < data.length; i += 4) if (data[i + 3] === 255) seen.add(`${data[i]},${data[i + 1]},${data[i + 2]}`)
-      return { seen: [...seen], corners: [0, 63 * 4, 63 * 64 * 4, (64 * 64 - 1) * 4].map((i) => data[i + 3]) }
+      for (let i = 0; i < data.length; i += 4)
+        if (data[i + 3] === 255) {
+          const color = `${data[i]},${data[i + 1]},${data[i + 2]}`
+          seen[color] = (seen[color] ?? 0) + 1
+        }
+      // The two flat colors, most used first. The rest are the few soft pixels on the edge of the mark.
+      const flat = Object.entries(seen)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 2)
+      return {
+        flat: flat.map(([color]) => color),
+        gray: Object.keys(seen).every((color) => spread(color) <= 3),
+        corners: [0, 63 * 4, 63 * 64 * 4, (64 * 64 - 1) * 4].map((i) => data[i + 3]),
+      }
     }, svg)
-    // One flat color on no tile, which reads on the tab bar of a system that is light or dark: every solid pixel is #cf3f27.
-    expect(result.seen).toEqual(['207,63,39'])
+    // The ground and the ink of the app, #131416 and #eaebec, so it reads on the tab bar of a system that is light or dark.
+    expect(result.flat).toEqual(['19,20,22', '234,235,236'])
+    expect(result.gray).toBe(true)
     expect(result.corners).toEqual([0, 0, 0, 0])
   })
 })
