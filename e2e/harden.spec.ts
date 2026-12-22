@@ -257,8 +257,9 @@ test('a menu grows from its button and leaves faster, and a key or less motion t
   const button = (await help.boundingBox())!
   const box = (await menu.boundingBox())!
   const origin = await menu.evaluate((el) => getComputedStyle(el).transformOrigin.split(' ').map(Number.parseFloat))
-  expect(box.x + origin[0]!).toBeGreaterThanOrEqual(button.x)
-  expect(box.x + origin[0]!).toBeLessThanOrEqual(button.x + button.width)
+  // Within a pixel, as the place of the menu is not a whole number.
+  expect(box.x + origin[0]!).toBeGreaterThanOrEqual(button.x - 1)
+  expect(box.x + origin[0]!).toBeLessThanOrEqual(button.x + button.width + 1)
   expect(origin[1]!).toBeLessThanOrEqual(0)
 
   // Away in 120 ms. The way out has few frames, so it is read in the page.
@@ -280,11 +281,11 @@ test('a menu grows from its button and leaves faster, and a key or less motion t
   await page.keyboard.press('Escape')
   await expect(menu).toHaveCount(0)
 
-  // With less motion it fades in 120 ms and never scales.
+  // With less motion it is there at once too.
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await help.click()
-  await expect(menu).toHaveCSS('transition-property', 'opacity')
-  await expect(menu).toHaveCSS('transition-duration', '0.12s')
+  await expect(menu).toHaveCSS('transition-duration', '0s')
+  await expect(menu).toHaveCSS('opacity', '1', { timeout: 0 })
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--press').trim())).toBe('1')
 })
 

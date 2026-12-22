@@ -1,5 +1,9 @@
 .line :global(.react-flow__edge-path) {
   vector-effect: non-scaling-stroke;
+}
+
+/* A chosen line has its width on the first frame. */
+.line:not([data-active]) :global(.react-flow__edge-path) {
   transition: stroke-width var(--dur-quick) var(--ease-out);
 }
 

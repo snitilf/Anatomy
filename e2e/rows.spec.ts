@@ -140,7 +140,7 @@ interface Seen {
   left: number
   right: number
   chosen: boolean
-  duration: string
+  eases: string
   animated: boolean
   list: number
   /** The cell of the row in its list (its `li`, else the row), and the row that fills the next cell. */
@@ -177,7 +177,8 @@ const seen = (scope: Locator): Promise<Seen[]> =>
         left: box.left,
         right: box.right,
         chosen: el.matches("[aria-current]:not([aria-current='false']), [data-picked='true'], [data-selected='true']"),
-        duration: before.transitionDuration,
+        // The layer that a press lays over the fill is a shadow, and it alone eases.
+        eases: before.transitionDuration.split(', ').every((time) => time === '0s') ? '' : before.transitionProperty,
         animated: document.getAnimations().some((a) => {
           const target = (a.effect as KeyframeEffect | null)?.target
           return target === el
@@ -223,7 +224,7 @@ const groundOf = (row: Locator): Promise<[number, number, number]> =>
   })
 
 for (const kind of KINDS) {
-  test(`rows of ${kind.name}: one fill, no animation, whole target, one height`, async ({ page }) => {
+  test(`rows of ${kind.name}: one fill, only a press eases, whole target, one height`, async ({ page }) => {
     const scope = await kind.setup(page)
     await expect(scope).toBeVisible()
     // The pointer starts away from every row, so nothing is lit before it moves.
@@ -239,7 +240,7 @@ for (const kind of KINDS) {
       else if (kind.size === 'both') expect([32, 52, 44, 64], `row ${row.i} is ${row.height} high`).toContainEqual(Math.round(row.height))
       // A name that wraps adds whole lines of 20.
       else expect((Math.round(row.height) - 12) % 20, `row ${row.i} is ${row.height} high`).toBe(0)
-      expect(row.duration, `row ${row.i} has a transition`).toMatch(/^0s(, 0s)*$/)
+      expect(['', 'box-shadow'], `row ${row.i} eases more than the layer of a press`).toContain(row.eases)
     }
 
     // Rows of one list touch: no dead gap to the next row (its neighbor may give 2px of room to an open one).

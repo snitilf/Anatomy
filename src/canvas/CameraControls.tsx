@@ -15,7 +15,7 @@ import { uncoveredArea, type Limits, type MapArea } from './framing'
 import { detailFor, FAR_ENTER, labelScale, labelStep, nextDetail, type DetailLevel } from './far'
 
 /** How long the camera glides to a walkthrough step. */
-const STEP_MS = DUR.long
+const STEP_MS = 300
 /** How long past its duration a step's glide may run before the map says it settled anyway: a backstop only. */
 const BACKSTOP_MS = 250
 /** How long the camera glides to uncover a part for the sidebar drawer: as long as the drawer takes to slide in. */
