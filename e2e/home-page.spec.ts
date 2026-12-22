@@ -177,6 +177,9 @@ test('with one map, the page is a wall: the command beside the title, one card o
   // The column is 960px with three places and two gaps of 24px, and a single map takes two of them.
   await expect.poll(() => widthOf(cards(page).first())).toBe(632)
   await expect(main(page).getByRole('heading', { level: 2 })).toHaveText(['Examples'])
+  // The examples step back: a row each that opens one, and no Play beside it.
+  await expect(main(page).getByRole('region', { name: 'Examples' }).getByRole('button')).toHaveCount(3)
+  await expect(main(page).getByRole('button', { name: /^Play / })).toHaveCount(0)
   await fitsEverySize(page)
 })
 

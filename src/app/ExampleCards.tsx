@@ -17,10 +17,10 @@ const hasWalkthrough = (example: Example) => example.walkthroughs > 0
 
 /**
  * One example as a button. The title names it, and the description and counts are its description.
- * An example with a walkthrough also offers its first, as a button of its own beside the card, never inside it, and named
+ * With `offer` it also offers its first walkthrough, as a button of its own beside the card, never inside it, and named
  * after the example so three buttons do not share one name.
  */
-function ExampleCard({ example }: { example: Example }) {
+function ExampleCard({ example, offer }: { example: Example; offer: boolean }) {
   const { openText } = useWorkspace()
   const { context } = useCommands()
   const id = useId()
@@ -53,7 +53,7 @@ function ExampleCard({ example }: { example: Example }) {
           </small>
         </span>
       </button>
-      {hasWalkthrough(example) && (
+      {offer && (
         <button
           type="button"
           className={clsx(buttons.button, buttons.small, styles.offer)}
@@ -69,8 +69,8 @@ function ExampleCard({ example }: { example: Example }) {
 }
 
 /**
- * The examples, which are clearly examples: whole cards for someone with no map yet, and small rows once there are maps of
- * the user's own.
+ * The examples, which are clearly examples: whole cards for someone with no map yet, and small rows, with no Play, once there are
+ * maps of the user's own.
  */
 export function ExampleCards({ small }: { small?: boolean }) {
   return (
@@ -80,8 +80,8 @@ export function ExampleCards({ small }: { small?: boolean }) {
       </h2>
       <ul className={styles.examples}>
         {EXAMPLES.map((example) => (
-          <li key={example.id} className={styles.item} data-offer={hasWalkthrough(example) || undefined}>
-            <ExampleCard example={example} />
+          <li key={example.id} className={styles.item} data-offer={(!small && hasWalkthrough(example)) || undefined}>
+            <ExampleCard example={example} offer={!small && hasWalkthrough(example)} />
           </li>
         ))}
       </ul>
