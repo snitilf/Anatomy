@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { DUR, EASE_IN_OUT, EASE_OUT } from './motion'
+import { EASE_IN_OUT, EASE_OUT } from './curves'
+import { DUR } from './motion'
 
 /** The value of a token as tokens.css first defines it, which is the one with no mark on the root. */
 const token = (name: string) => new RegExp(`\\n\\s*${name}:\\s*([^;]+);`).exec(readFileSync('src/styles/tokens.css', 'utf8'))?.[1]

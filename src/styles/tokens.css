@@ -209,8 +209,8 @@
   --ring-gap: 2px;
 
   /*
-   * Motion. Every duration and curve of a style sheet is one of these, and scale.test.ts holds it. `src/app/motion.ts` gives
-   * the same ones to JavaScript. What leaves takes one step less than what arrives.
+   * Motion. Every duration and curve of a style sheet is one of these, and scale.test.ts holds it. `src/app/motion.ts` and
+   * `curves.ts` give the same ones to JavaScript. What leaves takes one step less than what arrives.
    */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   /* Something that crosses the map from one place to another: the tip of a line that draws. */

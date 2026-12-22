@@ -1,6 +1,7 @@
 import { Component, type ReactNode, type RefObject } from 'react'
 import { lastInputWasKeyboard } from '../app/inputMode'
-import { DUR, EASE_OUT } from '../app/motion'
+import { EASE_OUT } from '../app/curves'
+import { DUR } from '../app/motion'
 import { prefersStillness } from '../canvas/cameraContext'
 import { picture } from './picture'
 import styles from './Sidebar.module.css'
