@@ -5,7 +5,7 @@
  */
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { open, openStandInFolder, settleMap, showSidebar, viewport, writeStandInFile, type FolderFile } from './helpers.ts'
+import { open, openStandInFolder, settleMap, showSidebar, writeStandInFile, type FolderFile } from './helpers.ts'
 
 const BOARD = 'e2e/fixtures/url-shortener.board.json'
 
@@ -32,23 +32,6 @@ async function breakFile(page: Page, board: FolderFile & { revision: number }) {
 }
 
 test.describe('Escape in the note box', () => {
-  test('goes to the selected card, and the next Escape clears the selection and goes to the map', async ({ page }) => {
-    await open(page, BOARD)
-    await settleMap(page)
-    await page.locator('.react-flow__node-card').first().click()
-    await expect(selectedCard(page)).toHaveCount(1)
-    const card = selectedCard(page)
-    await noteBox(page).click()
-    const before = await viewport(page)
-    await page.keyboard.press('Escape')
-    await expect(card).toBeFocused()
-    expect(await viewport(page)).toBe(before)
-    // Giving the focus to the card did not select anything new, and the key that works from a card is the next Escape.
-    await page.keyboard.press('Escape')
-    await expect(selectedCard(page)).toHaveCount(0)
-    await expect(map(page)).toBeFocused()
-  })
-
   test('goes to the map when no card is selected', async ({ page }) => {
     await open(page, BOARD)
     await settleMap(page)

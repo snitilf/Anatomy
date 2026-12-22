@@ -10,6 +10,7 @@ import { refundBoard } from '../layer/testBoards'
 import { placeCards } from '../layout/cards'
 import { freeStep } from '../test/boards'
 import { Shellless } from '../test/Shellless'
+import { putBackInHand } from '../app/inHand'
 import { Canvas } from './Canvas'
 
 const board = refundBoard()
@@ -138,7 +139,7 @@ describe('a card in hand while another window writes', () => {
     const t = open()
     const { home } = dragging(t)
     t.comesIn(aMove)
-    act(() => void fireEvent.keyDown(document.body, { key: 'Escape' }))
+    act(() => void putBackInHand())
     expect(t.place(mine)).toEqual(home)
     expect(t.place(theirs)).toEqual(FAR)
     t.release(110 + AWAY.x, 104 + AWAY.y)
@@ -150,7 +151,7 @@ describe('a card in hand while another window writes', () => {
     const t = open()
     dragging(t)
     t.comesIn(() => ({ positions: { [mine]: FAR } }))
-    act(() => void fireEvent.keyDown(document.body, { key: 'Escape' }))
+    act(() => void putBackInHand())
     expect(t.place(mine)).toEqual(FAR)
     t.release(110 + AWAY.x, 104 + AWAY.y)
     expect(t.layer().positions[mine]).toEqual(FAR)
@@ -186,7 +187,7 @@ describe('a part in move mode while another window writes', () => {
     t.key('m')
     t.key('ArrowDown')
     expect(t.place(mine).y).toBeGreaterThan(home.y)
-    t.key('Escape')
+    act(() => void putBackInHand())
     expect(t.place(mine)).toEqual(home)
     expect(t.moves()).toEqual([])
   })

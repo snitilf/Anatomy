@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { enterDrawer, focusInstead, forgetOpener, leaveDrawer, selectQuietly, takeQuiet } from './drawerFocus'
+import { leaveNotice } from './noticeFocus'
 import { stubMatchMedia } from '../test/matchMedia'
 
 const page = (card: boolean) => {
@@ -26,17 +27,18 @@ describe('where focus goes when the drawer closes', () => {
     expect(el('other')).toHaveFocus()
   })
 
-  it('to the selected card once the opener is forgotten, as after a part was picked', () => {
+  it('to the map once the opener is forgotten, as after a part was picked, and never to a card', () => {
     const el = page(true)
+    document.body.insertAdjacentHTML('beforeend', '<div id="map" data-map-focus tabindex="-1"></div>')
     el('other').focus()
     enterDrawer()
     forgetOpener()
     el('inside').focus()
     leaveDrawer()
-    expect(el('card')).toHaveFocus()
+    expect(el('map')).toHaveFocus()
   })
 
-  it('to the toggle when there is no opener and no selected card', () => {
+  it('to the toggle when there is no opener and no map', () => {
     const el = page(false)
     el('inside').focus()
     leaveDrawer()
@@ -116,15 +118,15 @@ describe('where focus goes when the control that had it is gone', () => {
 
   it('to the first button of another notice, but never the one being dismissed', () => {
     const el = page({ map: true, notices: 2 })
-    focusInstead({ notice: el('n0') })
+    leaveNotice(el('b0'))
     expect(el('b1')).toHaveFocus()
-    focusInstead({ notice: el('n1') })
+    leaveNotice(el('b1'))
     expect(el('b0')).toHaveFocus()
   })
 
   it('to the card when the dismissed notice is the only one', () => {
     const el = page({ map: true, notices: 1 })
-    focusInstead({ notice: el('n0') })
+    leaveNotice(el('b0'))
     expect(el('card')).toHaveFocus()
   })
 })

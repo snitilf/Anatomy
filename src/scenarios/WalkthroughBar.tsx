@@ -3,12 +3,14 @@ import { CaretRight, Play } from '../icons/icons'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import buttons from '../app/buttons.module.css'
+import { focusByHand } from '../app/drawerFocus'
 import { lastInputWasKeyboard } from '../app/inputMode'
 import { Kbd } from '../app/Kbd'
 import { useAppStore } from '../app/store'
 import { Tip } from '../app/Tip'
 import { useUi } from '../app/ui'
 import { useCommand, useCommands, type CommandView } from '../commands/context'
+import { ariaShortcut } from '../commands/keys'
 import { currentStep } from './step'
 import styles from './WalkthroughBar.module.css'
 
@@ -22,6 +24,8 @@ function IconStep({ view, label, disabled }: { view: CommandView; label: string;
         className={clsx(buttons.button, buttons.quiet, buttons.small, buttons.icon)}
         aria-label={label}
         aria-disabled={disabled || undefined}
+        aria-keyshortcuts={ariaShortcut(view.command.keys?.[0])}
+        data-command={view.command.id}
         onClick={() => !disabled && view.run()}
       >
         <Icon size={14} />
@@ -46,35 +50,20 @@ export function WalkthroughBar() {
   const offScreen = useUi((u) => u.offScreen)
   const nextButton = useRef<HTMLButtonElement>(null)
   const [instant] = useState(lastInputWasKeyboard)
-  const startedFocus = useRef(false)
   const step = currentStep({ board, walkthrough })
   const running = step !== undefined
 
   // Focus moves to Next, so the arrow keys and Enter work at once.
   useEffect(() => {
     if (!running) return
-    // The focus that starts the walkthrough is not a request for the tooltip, which would cover the caption.
-    startedFocus.current = true
-    nextButton.current?.focus({ preventScroll: true })
-    // If Next already had focus nothing opened, so the flag must not wait for a later, real keyboard focus.
-    const settled = requestAnimationFrame(() => {
-      startedFocus.current = false
-    })
-    return () => cancelAnimationFrame(settled)
+    focusByHand(nextButton.current)
     // A new walkthrough played from the last step of another starts with focus on Next too.
   }, [running, step?.scenario.id])
-  const quietFocus = useCallback(() => {
-    const was = startedFocus.current
-    startedFocus.current = false
-    return was
-  }, [])
   // The hint goes once every part shows. Focus that was on it goes back to Next.
   const keepFocus = useCallback((hint: HTMLButtonElement) => {
     return () => {
       if (document.activeElement !== hint) return
-      startedFocus.current = true
-      nextButton.current?.focus({ preventScroll: true })
-      startedFocus.current = false
+      focusByHand(nextButton.current)
     }
   }, [])
 
@@ -137,6 +126,8 @@ export function WalkthroughBar() {
             type="button"
             className={clsx(buttons.button, buttons.quiet, buttons.small, styles.esc)}
             aria-label="Close walkthrough"
+            aria-keyshortcuts={ariaShortcut(close.command.keys?.[0])}
+            data-command={close.command.id}
             onClick={() => close.run()}
           >
             <Kbd hidden>Esc</Kbd>
@@ -144,12 +135,14 @@ export function WalkthroughBar() {
         </Tip>
         <IconStep view={previous} label="Previous" disabled={step.index === 0} />
         {/* One button for the main action, so it keeps its place and its focus from the first step to the last. */}
-        <Tip label={last ? 'Done' : 'Next'} keys={(last ? close : next).shortcut} side="top" consumeReturnFocus={quietFocus}>
+        <Tip label={last ? 'Done' : 'Next'} keys={(last ? close : next).shortcut} side="top">
           <button
             ref={nextButton}
             type="button"
             className={clsx(buttons.button, buttons.primary, buttons.small, styles.main)}
             onClick={() => (last ? close : next).run()}
+            aria-keyshortcuts={ariaShortcut((last ? close : next).command.keys?.[0])}
+            data-command={(last ? close : next).command.id}
           >
             {last ? (
               'Done'

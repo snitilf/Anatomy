@@ -1,0 +1,213 @@
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { putBackInHand, takeInHand } from '../app/inHand'
+import { AppStoreContext, createAppStore } from '../app/store'
+import { createUi, useUiApi, type UiApi } from '../app/ui'
+import { MID } from '../app/useMid'
+import { Sidebar } from '../inspector/Sidebar'
+import { refundBoard } from '../layer/testBoards'
+import { stubMatchMedia } from '../test/matchMedia'
+import { Shellless } from '../test/Shellless'
+import { clearSelection, closeReview } from '../app/stepBack'
+import { ESCAPE } from './escape'
+import { COMMANDS } from './list'
+
+const realMatchMedia = window.matchMedia
+const now = new Date('2026-01-01T00:00:00.000Z')
+const part = refundBoard().components[0]!.id
+
+const midWidth = () => {
+  window.matchMedia = stubMatchMedia((query) => query === MID).matchMedia
+}
+
+beforeEach(() => window.localStorage.clear())
+afterEach(() => {
+  window.matchMedia = realMatchMedia
+})
+
+describe('the order in which Escape is taken', () => {
+  it('is the tool, the walkthrough, the selection, Review, then the drawer', () => {
+    expect(ESCAPE.map((c) => c.id)).toEqual(['tool.cancel', 'walkthrough.close', 'goto.board', 'review.close', 'sidebar.close'])
+    expect(COMMANDS.filter((c) => ESCAPE.includes(c))).toEqual(ESCAPE)
+  })
+
+  it('leaves the key to no other command', () => {
+    expect(COMMANDS.filter((c) => c.keys?.includes('Escape')).map((c) => c.id)).toEqual(ESCAPE.map((c) => c.id))
+  })
+})
+
+describe('clearing the selection', () => {
+  it('is offered where the map is drawn, or where the sidebar describes it', () => {
+    const command = ESCAPE.find((c) => c.id === 'goto.board')!
+    const ui = createUi()
+    const visible = () => command.visible!({ state: { board: refundBoard() }, ui: ui.store.getState() } as never)
+    ui.setViewState('overview')
+    ui.setSidebarOpen(false)
+    expect(visible()).toBe(true)
+    ui.showOverview('walks')
+    expect(visible()).toBe(false)
+    ui.setViewState('map')
+    expect(visible()).toBe(true)
+  })
+
+  it('stays in Review, with the focus on its heading', async () => {
+    const store = createAppStore()
+    store.dispatch({ type: 'boardOpened', board: refundBoard(), warnings: [], now })
+    store.dispatch({ type: 'noteAdded', kind: 'question', text: 'why this part', target: { type: 'component', id: part }, id: 'note-rrrrrr', now })
+    let ui: UiApi | undefined
+    function Grab() {
+      ui = useUiApi()
+      return null
+    }
+    render(
+      <AppStoreContext.Provider value={store}>
+        <Shellless shell={{ toBoard: () => clearSelection(store.dispatch, ui!) }}>
+          <Grab />
+          <Sidebar />
+        </Shellless>
+      </AppStoreContext.Provider>,
+    )
+    // As after a press on a row of Review: something is selected, and Review is in front.
+    act(() => store.dispatch({ type: 'select', selection: { type: 'component', id: part } }))
+    act(() => ui!.setTab('review'))
+    const heading = await screen.findByRole('heading', { level: 2, name: 'Review' })
+    const inside = screen.getByRole('button', { name: 'Close review' })
+    act(() => inside.focus())
+    await act(async () => fireEvent.keyDown(inside, { key: 'Escape' }))
+    expect(store.store.getState().selection).toEqual({ type: 'board' })
+    expect(ui!.store.getState().tab).toBe('review')
+    expect(heading).toHaveFocus()
+  })
+})
+
+describe('the drawer at mid width', () => {
+  beforeEach(midWidth)
+  const cleared = (ui: ReturnType<typeof createUi>) => {
+    const dispatch = vi.fn()
+    clearSelection(dispatch, ui)
+    expect(dispatch).toHaveBeenCalledWith({ type: 'select', selection: { type: 'board' } })
+    return ui.store.getState().drawer
+  }
+
+  it('that opened by itself goes with the selection', () => {
+    const ui = createUi()
+    ui.setSidebarOpen(true)
+    expect(cleared(ui)).toBe(false)
+  })
+
+  it('that the user opened stays, also after a part is picked in it', () => {
+    const ui = createUi()
+    ui.toggleSidebar()
+    ui.setSidebarOpen(true)
+    expect(cleared(ui)).toBe(true)
+  })
+
+  it('stays while Review is in it, and goes when Review closes with nothing picked', () => {
+    const ui = createUi()
+    ui.setTab('review')
+    ui.setSidebarOpen(true)
+    expect(cleared(ui)).toBe(true)
+    closeReview(ui, { type: 'board' })
+    expect(ui.store.getState()).toMatchObject({ tab: 'details', drawer: false })
+  })
+
+  it('that the user opened stays when Review closes', () => {
+    const ui = createUi()
+    ui.toggleSidebar()
+    ui.setTab('review')
+    closeReview(ui, undefined)
+    expect(ui.store.getState().drawer).toBe(true)
+  })
+
+  it('that opened for Review stays when it closes onto a selection', () => {
+    const ui = createUi()
+    ui.setTab('review')
+    ui.setSidebarOpen(true)
+    closeReview(ui, { type: 'component', id: part })
+    expect(ui.store.getState().drawer).toBe(true)
+  })
+})
+
+describe('the thing in hand', () => {
+  it('is put back until it is let go, and then Escape is free', () => {
+    const cancel = vi.fn()
+    expect(putBackInHand()).toBe(false)
+    const release = takeInHand(cancel)
+    expect(putBackInHand()).toBe(true)
+    expect(putBackInHand()).toBe(true)
+    release()
+    expect(putBackInHand()).toBe(false)
+    expect(cancel).toHaveBeenCalledTimes(2)
+  })
+
+  it('that is let go as it is put back still takes the key', () => {
+    const release = takeInHand(() => release())
+    expect(putBackInHand()).toBe(true)
+    expect(putBackInHand()).toBe(false)
+  })
+})
+
+describe('Escape in a note field', () => {
+  let made = 0
+
+  /** A board with one note, whose field is open. */
+  function editing() {
+    const store = createAppStore()
+    store.dispatch({ type: 'boardOpened', board: refundBoard(), warnings: [], now })
+    store.dispatch({ type: 'noteAdded', kind: 'note', text: 'first words', target: { type: 'board' }, id: `note-aaaaa${++made}`, now })
+    render(
+      <AppStoreContext.Provider value={store}>
+        <Shellless>
+          <Sidebar />
+        </Shellless>
+      </AppStoreContext.Provider>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Edit note' }))
+    const field = screen.getByRole('textbox', { name: 'Edit note' })
+    act(() => field.focus())
+    return { field, notes: () => store.store.getState().layer!.notes.map((n) => n.text) }
+  }
+  const type = (field: HTMLElement, value: string) => fireEvent.change(field, { target: { value } })
+
+  it('has the caret after the words', () => {
+    const { field } = editing()
+    expect(field).toHaveProperty('selectionStart', 'first words'.length)
+  })
+
+  it('closes the field when the words are unchanged', () => {
+    const { field } = editing()
+    fireEvent.keyDown(field, { key: 'Escape' })
+    expect(screen.queryByRole('textbox', { name: 'Edit note' })).not.toBeInTheDocument()
+  })
+
+  it('leaves changed words in the field, and focus on the panel heading', () => {
+    const { field, notes } = editing()
+    type(field, 'typed words')
+    fireEvent.keyDown(field, { key: 'Escape' })
+    expect(screen.getByRole('textbox', { name: 'Edit note' })).toHaveValue('typed words')
+    expect(document.activeElement).toHaveAttribute('tabindex', '-1')
+    expect(document.activeElement?.tagName).toBe('H2')
+    expect(notes()).toEqual(['first words'])
+  })
+
+  it('belongs to the input method while it composes, as Cmd+Enter does', () => {
+    const { field, notes } = editing()
+    fireEvent.keyDown(field, { key: 'Escape', isComposing: true })
+    expect(field).toHaveFocus()
+    type(field, 'typed words')
+    fireEvent.keyDown(field, { key: 'Enter', metaKey: true, isComposing: true })
+    fireEvent.keyDown(field, { key: 'Escape', keyCode: 229 })
+    expect(field).toHaveFocus()
+    expect(notes()).toEqual(['first words'])
+  })
+
+  it('is the same for the field at the foot of the panel', () => {
+    editing()
+    const composer = screen.getByRole('textbox', { name: /^Add a/ })
+    act(() => composer.focus())
+    fireEvent.keyDown(composer, { key: 'Escape', isComposing: true })
+    expect(composer).toHaveFocus()
+    fireEvent.keyDown(composer, { key: 'Escape' })
+    expect(document.activeElement?.tagName).toBe('H2')
+  })
+})

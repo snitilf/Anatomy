@@ -6,6 +6,7 @@ import { createStore } from 'zustand/vanilla'
 import { AppStoreContext } from '../app/store'
 import { initialState, reducer, type Action } from '../app/state'
 import { refundBoard } from '../layer/testBoards'
+import { putBackInHand } from '../app/inHand'
 import { Canvas } from './Canvas'
 import { freeStep } from '../test/boards'
 import { Shellless } from '../test/Shellless'
@@ -91,7 +92,7 @@ describe('dragging a card', () => {
     expect(t.node().style.transform).not.toBe(start)
     t.dispatch.mockClear()
     act(() => {
-      fireEvent.keyDown(document.body, { key: 'Escape' })
+      act(() => void putBackInHand())
     })
     expect(t.node().style.transform).toBe(start)
     // The pointer is still down. Moving on does not bring the card back.

@@ -1,6 +1,6 @@
 import { Menu } from '@base-ui/react/menu'
 import { clsx } from 'clsx'
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { Lifebuoy } from '../icons/icons'
 import { useCommand } from '../commands/context'
 import buttons from './buttons.module.css'
@@ -8,6 +8,7 @@ import { Kbd } from './Kbd'
 import menu from './menu.module.css'
 import rows from './rows.module.css'
 import { Tip } from './Tip'
+import { useUi } from './ui'
 
 export interface HelpMenuProps {
   className?: string | undefined
@@ -34,8 +35,12 @@ export function HelpMenu({ className, openAtMount = false }: HelpMenuProps) {
     trigger.current?.focus()
     run()
   }
+  const [open, setOpen] = useState(openAtMount)
+  // The command menu opens by its key from here too, and never on top of another menu.
+  const commandMenu = useUi((u) => u.menuOpen)
+  if (commandMenu && open) setOpen(false)
   return (
-    <Menu.Root defaultOpen={openAtMount} onOpenChangeComplete={runPicked}>
+    <Menu.Root open={open} onOpenChange={setOpen} onOpenChangeComplete={runPicked}>
       <Tip label="Help">
         <Menu.Trigger ref={trigger} className={clsx(buttons.button, buttons.quiet, buttons.icon, className)} aria-label="Help">
           <Lifebuoy size={14} />

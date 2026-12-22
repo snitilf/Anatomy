@@ -1,11 +1,13 @@
 import { clsx } from 'clsx'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { forgetOpener, takeQuiet } from '../app/drawerFocus'
+import { takeQuiet } from '../app/drawerFocus'
+import { takeInHand } from '../app/inHand'
 import type { Selection } from '../app/state'
 import { useAppDispatch, useAppStore, useAppStoreApi } from '../app/store'
 import { dockedOpen, SIDEBAR, useSidebarWidth, useUi, useUiApi } from '../app/ui'
 import { useMid } from '../app/useMid'
+import { closeReview } from '../app/stepBack'
 import { findItem } from '../layer/edits'
 import type { Layer, StepTarget, Target } from '../layer/model'
 import { currentTargetOf } from '../layer/steps'
@@ -125,7 +127,8 @@ function Body() {
     lastKey.current = key
     setRecentNoteId(undefined)
     if (fromReview.current) fromReview.current = false
-    else ui.setTab('details')
+    // A cleared selection leaves Review in front: closing it is a step of its own.
+    else if (key !== 'board') ui.setTab('details')
   }, [key, ui])
 
   // A new board starts at the top of the panel. A new view does so itself.
@@ -156,11 +159,11 @@ function Body() {
   const back = useMemo(
     () =>
       reviewing
-        ? { label: 'Close review', go: () => ui.setTab('details') }
+        ? { label: 'Close review', go: () => closeReview(ui, store.getState().selection) }
         : canBack
           ? { label: 'Back to board', go: () => choose({ type: 'board' }) }
           : undefined,
-    [reviewing, canBack, ui, choose],
+    [reviewing, canBack, ui, store, choose],
   )
   const panel = useMemo(() => ({ choose, headingRef, scrollRef, recentNoteId, noteAdded, back }), [choose, recentNoteId, noteAdded, back])
   const content = <Suspense fallback={null}>{reviewing ? <Review /> : <Details />}</Suspense>
@@ -198,7 +201,8 @@ function Body() {
 function ResizeHandle() {
   const ui = useUiApi()
   const width = useSidebarWidth()
-  const drag = useRef<{ x: number; width: number; main: HTMLElement | null; last: number } | undefined>(undefined)
+  const drag = useRef<{ x: number; width: number; main: HTMLElement | null; last: number; cancelled?: boolean; release?: () => void } | undefined>(undefined)
+  useEffect(() => () => drag.current?.release?.(), [])
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return
@@ -208,8 +212,15 @@ function ResizeHandle() {
   }
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     const d = drag.current
-    if (!d) return
+    if (!d || d.cancelled) return
     const next = Math.round(Math.min(SIDEBAR.max, Math.max(SIDEBAR.min, d.width - (event.clientX - d.x))))
+    if (next === d.last) return
+    // In hand from the first change of width, so Escape can put the edge back.
+    d.release ??= takeInHand(() => {
+      d.cancelled = true
+      d.last = d.width
+      d.main?.style.setProperty('--sidebar-width', `${d.width}px`)
+    })
     d.last = next
     // Written straight to the layout while the pointer moves. The store, and storage, take it on release.
     d.main?.style.setProperty('--sidebar-width', `${next}px`)
@@ -217,6 +228,7 @@ function ResizeHandle() {
   const onPointerUp = () => {
     const d = drag.current
     drag.current = undefined
+    d?.release?.()
     // A press that did not move the edge sets nothing, so the width keeps following the window.
     if (d && d.last !== d.width) ui.setSidebarWidth(d.last)
   }
@@ -262,7 +274,6 @@ function DrawerFollowsSelection() {
     if (previous.current === key) return
     previous.current = key
     if (takeQuiet(key) || key === 'board' || playing) return
-    forgetOpener()
     ui.setSidebarOpen(true)
   }, [key, playing, ui])
   return null

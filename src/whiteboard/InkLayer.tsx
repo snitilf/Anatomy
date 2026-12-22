@@ -1,5 +1,6 @@
 import { useReactFlow, ViewportPortal } from '@xyflow/react'
-import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import { takeInHand } from '../app/inHand'
 import { inflate, type Point } from '../layout/geometry'
 import { MARK_WORDS } from '../layer/markWords'
 import type { Mark } from '../layer/model'
@@ -102,6 +103,9 @@ export function InkLayer({ marks, selected, interactive, onSelect, onMoved, chil
   useLayoutEffect(() => {
     latest.current = { onSelect, onMoved, interactive, marks }
   })
+  /** Ends the hold that Escape has on a dragged mark. */
+  const release = useRef<() => void>(undefined)
+  useEffect(() => () => release.current?.(), [])
 
   const onPress = useCallback(
     (event: PointerEvent<SVGGElement>, mark: Mark) => {
@@ -113,10 +117,16 @@ export function InkLayer({ marks, selected, interactive, onSelect, onMoved, chil
       const start = { x: event.clientX, y: event.clientY }
       const zoom = flow.getViewport().zoom
       let shift: Moving | undefined
+      let cancelled = false
+      let inHand: (() => void) | undefined
       const move = (e: globalThis.PointerEvent) => {
         const dx = (e.clientX - start.x) / zoom
         const dy = (e.clientY - start.y) / zoom
-        if (!shift && Math.hypot(e.clientX - start.x, e.clientY - start.y) < MOVE_SLOP) return
+        if (cancelled || (!shift && Math.hypot(e.clientX - start.x, e.clientY - start.y) < MOVE_SLOP)) return
+        inHand ??= release.current = takeInHand(() => {
+          cancelled = true
+          setMoving(undefined)
+        })
         shift = { id: mark.id, dx: Math.round(dx * 10) / 10, dy: Math.round(dy * 10) / 10 }
         setMoving(shift)
       }
@@ -125,8 +135,9 @@ export function InkLayer({ marks, selected, interactive, onSelect, onMoved, chil
         target.removeEventListener('pointerup', done)
         target.removeEventListener('pointercancel', done)
         target.releasePointerCapture?.(e.pointerId)
+        inHand?.()
         setMoving(undefined)
-        if (e.type === 'pointerup' && shift) {
+        if (e.type === 'pointerup' && shift && !cancelled) {
           const current = latest.current.marks.find((m) => m.id === mark.id)
           if (current) latest.current.onMoved(mark.id, translateMark(current, shift.dx, shift.dy))
         }

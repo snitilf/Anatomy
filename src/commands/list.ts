@@ -36,7 +36,6 @@ import {
   SidebarSimple,
   SquaresFour,
   Trash,
-  X,
 } from '../icons/icons'
 import { EXAMPLES, openExample } from '../app/examples'
 import { copyText } from '../app/clipboard'
@@ -48,7 +47,7 @@ import { canRetrySave, storageProblem } from '../app/workspaceContext'
 import type { Walk } from './walk'
 import type { Deleted } from '../notes/deletedName'
 import { boardCode } from '../app/boardCode'
-import { enterDrawer, leaveDrawer } from '../app/drawerFocus'
+import { ESCAPE } from './escape'
 import { dockedOpen, sidebarShown } from '../app/ui'
 import { onMid } from '../app/useMid'
 import type { Tool } from '../whiteboard/tools'
@@ -141,6 +140,7 @@ const walk = (move: Walk, id: string, label: string, icon: Command['icon'], key:
   label,
   icon,
   keys: [key],
+  repeat: true,
   keywords: ['walk', 'follow', ...keywords],
   visible: (c) => onMap(c) && !playing(c) && onTrail(c),
   // The key is always taken while a part or line is selected, so a step with nowhere to go never reaches the browser (Alt+arrow is Back and Forward on Windows and Linux). It does nothing, in silence.
@@ -240,6 +240,7 @@ export const COMMANDS: readonly Command[] = [
     label: 'Undo',
     icon: ArrowUUpLeft,
     keys: ['Mod+Z'],
+    repeat: true,
     visible: (c) => hasBoard(c) && onMap(c),
     enabled: (c) => c.state.history.past.length > 0,
     run: (c) => step(c, 'undo'),
@@ -250,6 +251,7 @@ export const COMMANDS: readonly Command[] = [
     label: 'Redo',
     icon: ArrowUUpRight,
     keys: ['Mod+Shift+Z', 'Ctrl+Y'],
+    repeat: true,
     sheetKeys: (mac) => (mac ? ['Mod+Shift+Z'] : ['Ctrl+Y']),
     visible: (c) => hasBoard(c) && onMap(c),
     enabled: (c) => c.state.history.future.length > 0,
@@ -323,44 +325,6 @@ export const COMMANDS: readonly Command[] = [
       }),
   },
   {
-    // Escape leaves a whiteboard tool before it leaves the selection.
-    id: 'tool.cancel',
-    group: 'Tools',
-    label: 'Back to Select',
-    icon: Cursor,
-    keys: ['Escape'],
-    sheet: false,
-    unlisted: true,
-    enabled: (c) => c.ui.tool !== 'select',
-    run: (c) => c.uiApi.setTool('select'),
-  },
-  {
-    // At mid width Escape closes the drawer first, and clears the selection on the next press. The drawer is the same on the Overview.
-    id: 'sidebar.close',
-    group: 'View',
-    label: 'Hide sidebar',
-    icon: SidebarSimple,
-    keys: ['Escape'],
-    sheet: false,
-    unlisted: true,
-    enabled: (c) => hasBoard(c) && onMid() && c.ui.drawer && !playing(c),
-    run: (c) => {
-      leaveDrawer()
-      c.uiApi.setSidebarOpen(false)
-    },
-  },
-  {
-    id: 'goto.board',
-    group: 'Selection',
-    label: 'Clear selection',
-    icon: X,
-    keys: ['Escape'],
-    sheet: false,
-    visible: (c) => hasBoard(c) && onMap(c),
-    enabled: (c) => !playing(c) && selected(c) !== undefined,
-    run: (c) => c.shell.toBoard(),
-  },
-  {
     id: 'view.overview',
     group: 'Go to',
     label: 'Go to Overview',
@@ -411,6 +375,7 @@ export const COMMANDS: readonly Command[] = [
     label: 'Next answer',
     icon: CaretDown,
     keys: ['J'],
+    repeat: true,
     keywords: ['review', 'step', 'answers', 'revision'],
     // Only while the Review tab is in front: the step walks the cards it holds.
     visible: (c) => onMap(c) && !playing(c) && c.ui.tab === 'review' && pendingOf(c).length > 0,
@@ -422,6 +387,7 @@ export const COMMANDS: readonly Command[] = [
     label: 'Previous answer',
     icon: CaretUp,
     keys: ['K'],
+    repeat: true,
     keywords: ['review', 'step', 'answers', 'revision'],
     visible: (c) => onMap(c) && !playing(c) && c.ui.tab === 'review' && pendingOf(c).length > 0,
     run: (c) => stepReview(c, -1),
@@ -432,6 +398,7 @@ export const COMMANDS: readonly Command[] = [
     label: 'Next step',
     icon: CaretRight,
     keys: ['ArrowRight'],
+    repeat: true,
     visible: playing,
     run: (c) => c.dispatch({ type: 'walkthroughNext' }),
   },
@@ -441,19 +408,11 @@ export const COMMANDS: readonly Command[] = [
     label: 'Previous step',
     icon: CaretLeft,
     keys: ['ArrowLeft'],
+    repeat: true,
     visible: playing,
     run: (c) => c.dispatch({ type: 'walkthroughPrevious' }),
   },
-  {
-    id: 'walkthrough.close',
-    group: 'Walkthrough',
-    label: 'Close walkthrough',
-    icon: X,
-    keys: ['Escape'],
-    sheet: false,
-    visible: playing,
-    run: (c) => c.shell.closeWalkthrough(),
-  },
+  ...ESCAPE,
   {
     id: 'note.add',
     group: 'Selection',
@@ -552,7 +511,7 @@ export const COMMANDS: readonly Command[] = [
     keywords: ['panel', 'details'],
     visible: hasBoard,
     run: (c) => {
-      if (onMid()) (c.ui.drawer ? leaveDrawer : enterDrawer)()
+      if (onMid()) boardCode().boardFocus[c.ui.drawer ? 'leaveDrawer' : 'enterDrawer']()
       c.uiApi.toggleSidebar()
     },
   },
@@ -605,6 +564,7 @@ export const COMMANDS: readonly Command[] = [
     label: 'Zoom in',
     icon: Plus,
     keys: ['+', 'Mod+='],
+    repeat: true,
     visible: (c) => hasBoard(c) && onMap(c),
     run: (c) => c.camera?.zoom('in'),
   },
@@ -614,6 +574,7 @@ export const COMMANDS: readonly Command[] = [
     label: 'Zoom out',
     icon: Minus,
     keys: ['-', 'Mod+-'],
+    repeat: true,
     visible: (c) => hasBoard(c) && onMap(c),
     run: (c) => c.camera?.zoom('out'),
   },

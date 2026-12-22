@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { capsOf, editsText, formatKeys, isSingleKey, matches, sequenceOf, stepSequence, TOOL_KEYS } from './keys'
+import { ariaShortcut, capsOf, editsText, formatKeys, isSingleKey, matches, sequenceOf, stepSequence, TOOL_KEYS, typedKey } from './keys'
 import { COMMANDS } from './list'
 
 const press = (key: string, mods: { meta?: boolean; ctrl?: boolean; shift?: boolean; alt?: boolean } = {}, code = '') => ({
@@ -57,6 +57,62 @@ describe('shortcuts', () => {
     expect(editsText(document.createElement('textarea'))).toBe(true)
     expect(editsText(Object.assign(document.createElement('input'), { type: 'checkbox' }))).toBe(false)
     expect(editsText(document.createElement('button'))).toBe(false)
+  })
+})
+
+describe('keyboard layouts', () => {
+  const none = {}
+  const shift = { shift: true }
+  const altGr = { ctrl: true, alt: true }
+
+  // Layout, the key press, and the one shortcut of the list below that it is.
+  it.each([
+    ['US C', press('c', none, 'KeyC'), 'C'],
+    ['US ]', press(']', none, 'BracketRight'), ']'],
+    ['US ?', press('?', shift, 'Slash'), '?'],
+    ['US 1', press('1', none, 'Digit1'), '1'],
+    ['US Shift 1', press('!', shift, 'Digit1'), 'Shift+Digit1'],
+    ['US keypad 1', press('1', none, 'Numpad1'), '1'],
+    ['German ] with AltGr', press(']', altGr, 'Digit9'), ']'],
+    ['German / with Shift', press('/', shift, 'Digit7'), '/'],
+    ['German Z, where US has Y', press('z', { ctrl: true }, 'KeyY'), 'Mod+Z'],
+    ['French A, where US has Q', press('a', none, 'KeyQ'), 'A'],
+    ['French unshifted 1', press('&', none, 'Digit1'), '1'],
+    ['French unshifted 0 with Ctrl', press('à', { ctrl: true }, 'Digit0'), 'Mod+0'],
+    ['French Shift 1', press('1', shift, 'Digit1'), 'Shift+Digit1'],
+    ['French ] with AltGr', press(']', altGr, 'Minus'), ']'],
+    ['Russian C', press('с', none, 'KeyC'), 'C'],
+    ['Russian Shift C', press('С', shift, 'KeyC'), 'Shift+C'],
+    ['Russian Ctrl Z', press('я', { ctrl: true }, 'KeyZ'), 'Mod+Z'],
+    ['Mac Option ]', press(']', { alt: true }, 'Digit6'), ']'],
+    ['Mac Option Cmd Z', press('Ω', { alt: true, meta: true }, 'KeyZ'), undefined],
+    ['Windows AltGr letter', press('c', altGr, 'KeyC'), undefined],
+    ['Alt with a letter', press('c', { alt: true }, 'KeyC'), undefined],
+    ['a dead key', press('Dead', none, 'Digit1'), undefined],
+    ['an input method key', press('Process', none, 'KeyC'), undefined],
+    ['a key with no name', press('Unidentified', none, 'Digit0'), undefined],
+  ])('%s', (_name, event, expected) => {
+    const list = ['A', 'C', 'Shift+C', ']', '/', '?', '1', 'Shift+Digit1', 'Mod+0', 'Mod+Z', 'Mod+/']
+    expect(list.filter((k) => matches(k, event))).toEqual(expected === undefined ? [] : [expected])
+  })
+
+  it('still needs Mod where a punctuation shortcut names it, which AltGr does not give', () => {
+    expect(matches('Mod+/', press('/', { ctrl: true, shift: true }))).toBe(true)
+    expect(matches('Mod+/', press('/', altGr))).toBe(false)
+  })
+
+  it('reads the key typed, and takes the place of a letter only from another script', () => {
+    expect(typedKey({ key: 'п', code: 'KeyG' })).toBe('g')
+    expect(typedKey({ key: 'ψ', code: 'KeyC' })).toBe('c')
+    expect(typedKey({ key: 'Ö', code: 'Semicolon' })).toBe('ö')
+    expect(typedKey({ key: 'ъ', code: 'BracketRight' })).toBe('ъ')
+  })
+
+  it('writes aria-keyshortcuts as key names, and none for a sequence', () => {
+    expect(ariaShortcut('Shift+Digit1', false)).toBe('Shift+1')
+    expect(ariaShortcut('+', false)).toBe('Plus')
+    expect(ariaShortcut('Mod+K', true)).toBe('Meta+K')
+    expect(ariaShortcut('G O', false)).toBeUndefined()
   })
 })
 

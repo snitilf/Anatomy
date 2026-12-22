@@ -15,6 +15,7 @@ function HistoryButton({ view }: { view: CommandView }) {
         type="button"
         className={styles.button}
         data-history={view.command.id}
+        data-command={view.command.id}
         onClick={view.run}
         disabled={!view.enabled}
         aria-label={view.label}
@@ -31,7 +32,16 @@ function ZoomButton({ view, zoom, disabled }: { view: CommandView; zoom: ZoomCom
   const Icon = view.command.icon
   return (
     <Tip label={view.label} keys={view.shortcut} side="top">
-      <button type="button" className={styles.button} data-zoom={zoom} onClick={() => camera.zoom(zoom, true)} disabled={disabled} aria-label={view.label}>
+      <button
+        type="button"
+        className={styles.button}
+        data-zoom={zoom}
+        data-command={view.command.id}
+        onClick={() => camera.zoom(zoom, true)}
+        disabled={disabled}
+        aria-label={view.label}
+        aria-keyshortcuts={ariaShortcut(view.command.keys?.[0])}
+      >
         <Icon size={14} />
       </button>
     </Tip>
@@ -68,7 +78,14 @@ export function ZoomBar() {
         <span className={styles.steps}>
           <ZoomButton view={zoomOut} zoom="out" disabled={atMin} />
           <Tip label={reset.label} keys={reset.shortcut} side="top">
-            <button type="button" className={styles.level} onClick={() => camera.zoom('reset', true)} aria-label={`Zoom ${percent}%, reset to 100%`}>
+            <button
+              type="button"
+              className={styles.level}
+              data-command={reset.command.id}
+              onClick={() => camera.zoom('reset', true)}
+              aria-label={`Zoom ${percent}%, reset to 100%`}
+              aria-keyshortcuts={ariaShortcut(reset.command.keys?.[0])}
+            >
               {percent}%
             </button>
           </Tip>
