@@ -41,7 +41,7 @@ describe('a script that fails to load', () => {
   it('says so when the how-to dialog cannot load, and the app stays', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
     render(<App />)
-    press(screen.getByRole('button', { name: 'Settings' }))
+    press(screen.getByRole('button', { name: 'Help' }))
     fireEvent.click(await screen.findByRole('menuitem', { name: 'How to make a board' }))
     expect(await screen.findByText('The dialog could not load.')).toBeInTheDocument()
     await waitFor(() => expect(screen.getByRole('heading', { name: 'See your project as a map.' })).toBeInTheDocument())

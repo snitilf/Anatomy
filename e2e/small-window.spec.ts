@@ -109,6 +109,61 @@ for (const touch of [false, true]) {
   })
 }
 
+/**
+ * What the view hides stays on the map, left of an open drawer, and off the tool bar, the zoom bar, and the hint. The far
+ * view has the longest words and the map opens in it; one step short of full size the labels are held back.
+ */
+for (const size of [
+  { width: 1440, height: 900 },
+  { width: 1211, height: 800 },
+  { width: 1024, height: 768 },
+  { width: 900, height: 700 },
+]) {
+  test(`at ${size.width}x${size.height} the line about what is hidden overlaps no floating control, with the sidebar shown and hidden`, async ({ page }) => {
+    await page.setViewportSize(size)
+    await open(page, 'e2e/fixtures/forty-parts.board.json')
+    await settleMap(page)
+    const line = page.getByTestId('hidden-detail')
+    const faults = () =>
+      page.evaluate(() => {
+        const map = document.querySelector('.react-flow')!.getBoundingClientRect()
+        const side = document.querySelector('aside[data-drawer][data-open="true"]')?.getBoundingClientRect()
+        const own = document.querySelector('[data-testid="hidden-detail"]')!.getBoundingClientRect()
+        const out = own.left < map.left || own.right > (side?.left ?? map.right) ? ['cut'] : []
+        for (const el of document.querySelectorAll('[role="toolbar"], [role="note"]')) {
+          const box = el.getBoundingClientRect()
+          if (box.width === 0 || el.closest('.react-flow__viewport')) continue
+          if (own.left < box.right && box.left < own.right && own.top < box.bottom && box.top < own.bottom)
+            out.push(el.getAttribute('aria-label') ?? el.textContent)
+        }
+        return out
+      })
+    const check = async (what: string) => {
+      await expect(line, what).toBeVisible()
+      await expect.poll(faults, { message: what }).toEqual([])
+    }
+
+    for (const state of ['far', 'near']) {
+      if (state === 'near') {
+        await page.keyboard.press('Shift+Digit0')
+        await settleMap(page)
+        await page.keyboard.press('ControlOrMeta+Minus')
+        await settleMap(page)
+        await expect(page.locator('[data-labels="quiet"]')).toBeAttached()
+      }
+      // The sidebar is docked and shown in a wide window, and a shut drawer in a narrower one.
+      await check(`${state}, as it opens`)
+      const wide = size.width >= 1100
+      await page.getByRole('button', { name: wide ? 'Hide sidebar' : 'Show sidebar' }).click()
+      if (!wide) await drawerRested(page)
+      await settleMap(page)
+      await check(`${state}, with the sidebar ${wide ? 'hidden' : 'open'}`)
+      await page.getByRole('button', { name: wide ? 'Show sidebar' : 'Hide sidebar' }).click()
+      await settleMap(page)
+    }
+  })
+}
+
 test('a saved sidebar state from before the phone layout went away still loads', async ({ page }) => {
   await page.addInitScript(() =>
     window.localStorage.setItem('anatomy:sidebar', JSON.stringify({ open: false, width: 400, sheet: 2, groups: { notes: false } })),

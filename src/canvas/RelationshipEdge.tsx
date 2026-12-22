@@ -1,15 +1,17 @@
 import { clsx } from 'clsx'
 import { Question } from '../icons/icons'
-import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
-import { BaseEdge, EdgeLabelRenderer, useReactFlowStoreApi, type Edge, type EdgeProps } from '@xyflow/react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { BaseEdge, EdgeLabelRenderer, useReactFlowStoreApi, useViewportStore, type Edge, type EdgeProps } from '@xyflow/react'
 import { useAppDispatch } from '../app/store'
-import { TAB, type EdgeData, type TabSide } from './buildGraph'
+import type { Point } from '../layout/geometry'
+import { BEAD, beadPlace } from './beadPlace'
+import type { EdgeData } from './buildGraph'
 import { prefersStillness } from './cameraContext'
 import { drawMs } from './drawTiming'
-import { nextFar } from './far'
+import { labelStep, nextFar } from './far'
 import { LINE_INK, LINE_WIDTH, PLANNED_DASH, SELECTED_WIDTH } from './kinds'
 import { LabelCutout } from './LabelCutout'
-import { pillHeight } from './labelPlacement'
+import { paintedRect } from './labelPlacement'
 import { RevisionMark } from '../status/RevisionMark'
 import styles from './RelationshipEdge.module.css'
 
@@ -39,16 +41,10 @@ function drawPattern(dash: string, length: number): { pattern: string; hidden: n
   return { pattern: [...Array.from({ length: reps }, () => unit).flat(), 0, length].join(' '), hidden: reps * period }
 }
 
-/** Puts a revision bead against one side of its label, 4px off its words, at the label's scale. */
-function tabTransform(side: TabSide, x: number, y: number, width: number, height: number): string {
-  const at = `translate(${x}px, ${y}px)`
-  const off = (d: number) => `calc(${d}px * var(--label-scale, 1))`
-  // Above and below, the glyph is held at the middle of the label, so it stays put when its word opens to the right.
-  const middle = off(-TAB.size / 2)
-  if (side === 'above') return `translate(${middle}, -100%) ${at} translateY(${off(-(height / 2 + TAB.y))})`
-  if (side === 'below') return `translate(${middle}, 0) ${at} translateY(${off(height / 2 + TAB.y)})`
-  if (side === 'left') return `translate(-100%, -50%) ${at} translateX(${off(-(width / 2 + TAB.x))})`
-  return `translate(0, -50%) ${at} translateX(${off(width / 2 + TAB.x)})`
+/** Puts the middle of a bead on a point of its line. Its word grows from there, to the left or to the right. */
+function beadTransform(at: Point, opensLeft: boolean): string {
+  const half = `${BEAD / 2}px * var(--label-scale, 1)`
+  return `translate(${at.x}px, ${at.y}px) translate(${opensLeft ? `calc(-100% + ${half})` : `calc(-1 * ${half})`}, -50%)`
 }
 
 export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<Edge<EdgeData>>) {
@@ -150,6 +146,19 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
       rest()
     }
   }, [highlighted, viewportStore])
+  // Only a line with a mark follows the label scale, so no other line renders again as the map zooms.
+  const step = useViewportStore((s) => (data?.revision ? labelStep(s.transform[2]) : 0))
+  // Whether the label is on the map: not held back and with room at this scale, or brought out by the pointer or the selection.
+  const labelOut =
+    data !== undefined && (selected || hover || highlighted || (!data.labelHidden && (data.active || !data.noRoom.split(' ').includes(String(step)))))
+  const bead = useMemo(() => {
+    if (!data?.revision || data.moving) return undefined
+    const spot = { x: data.labelX, y: data.labelY, width: data.labelWidth, lines: data.labelLines }
+    const label = labelOut ? paintedRect(spot, step / 10) : undefined
+    return beadPlace(data.path, { label, cards: data.cards ?? [], scale: step / 10 })
+  }, [data, labelOut, step])
+  // The word grows away from the label.
+  const opensLeft = bead !== undefined && data !== undefined && labelOut && bead.x < data.labelX
   if (!data) return null
   const unknown = data.kind === 'unknown'
   const text = unknown ? `Meaning unknown: ${data.label}` : data.label
@@ -219,8 +228,8 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
           </LabelCutout>
         </div>
         {/*
-          What the open revision did to this connection: a bead beside its label, on the first side clear of cards.
-          It sits beside the label, not in it, so a selected label that clips its text never clips the bead. The line's name says it to a screen reader.
+          What the open revision did to this connection: a bead on its line. It is not part of the label, so a selected label
+          that clips its text never clips the bead. The line's name says it to a screen reader.
         */}
         {data.revision && (
           <div
@@ -229,7 +238,6 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
             data-bead-host=""
             data-edge={id}
             data-ends={ends}
-            data-hidden={data.labelHidden || undefined}
             data-no-room={data.noRoom || undefined}
             data-selected={selected || undefined}
             data-active={data.active || undefined}
@@ -238,8 +246,8 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
             data-moving={data.moving || undefined}
             data-faded={data.faded || undefined}
             data-arriving={data.arriving || undefined}
-            data-at={data.revisionAt ?? 'left'}
-            style={{ transform: tabTransform(data.revisionAt ?? 'left', data.labelX, data.labelY, data.labelWidth, pillHeight(data.labelLines)) }}
+            data-opens={opensLeft ? 'left' : 'right'}
+            style={bead && { transform: beadTransform(bead, opensLeft) }}
             aria-hidden="true"
           >
             <RevisionMark kind={data.revision} />

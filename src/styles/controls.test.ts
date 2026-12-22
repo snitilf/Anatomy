@@ -205,12 +205,18 @@ describe('surfaces that open at once', () => {
     expect(rule.slice(0, rule.indexOf('{', rule.indexOf('{') + 1))).toContain('*::backdrop')
   })
 
-  it.each(['src/app/SettingsMenu.tsx', 'src/app/SendMenu.tsx', 'src/app/OpenMenu.tsx'])(
+  it.each(['src/app/HelpMenu.tsx', 'src/app/SendMenu.tsx', 'src/app/OpenMenu.tsx'])(
     'opens the menu of %s 4px under its button, so it does not land on the top line of the page',
     (file) => {
       expect(readFileSync(resolve(process.cwd(), file), 'utf8').match(/sideOffset=\{\d+\}/g)).toEqual(['sideOffset={4}'])
     },
   )
+
+  it.each(['src/app/menu.module.css', 'src/app/OpenMenu.module.css', 'src/app/SendMenu.module.css'])('lays the menu of %s over a notice', (file) => {
+    // A menu is portaled to the end of the body, so it wins a tie with the notices, which come before it.
+    const level = (path: string, selector: string) => Number(read(path).match(new RegExp(`^\\${selector} \\{[^}]*?z-index: (\\d+)`, 'm'))?.[1])
+    expect(level(file, '.positioner')).toBeGreaterThanOrEqual(level('src/app/Shell.module.css', '.notices'))
+  })
 
   it('makes the rows of a menu concentric with its box: 12px outside, 4px padding, 8px inside', () => {
     expect(read('src/app/OpenMenu.module.css')).toMatch(/\.panel\s*\{[^}]*--row-radius:\s*var\(--radius-sm\)/)

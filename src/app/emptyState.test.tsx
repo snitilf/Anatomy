@@ -248,7 +248,7 @@ describe('How to make a board matches the start screen', () => {
       meta.content = 'a'.repeat(64)
       document.head.append(meta)
     }
-    press(screen.getByRole('button', { name: 'Settings' }))
+    press(screen.getByRole('button', { name: 'Help' }))
     fireEvent.click(await screen.findByRole('menuitem', { name: 'How to make a board' }))
     const dialog = await screen.findByRole('dialog', { name: 'How to make a board', hidden: true })
     return {

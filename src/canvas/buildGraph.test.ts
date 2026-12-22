@@ -5,7 +5,7 @@ import { parseBoard } from '../board/validate'
 import { CARD_SIZE, placeCards } from '../layout/cards'
 import type { Point, Rect } from '../layout/geometry'
 import { anatomyBoard, refundBoard } from '../layer/testBoards'
-import { assembleGraph, buildGraph, type EdgeData, GraphCache, moveCard, tabSide } from './buildGraph'
+import { assembleGraph, buildGraph, type EdgeData, GraphCache, moveCard } from './buildGraph'
 import { computeGeometry } from './mapGeometry'
 import { FAR_ENTER, farLabelScale, labelScale } from './far'
 import { RunIndex } from './labelPlacement'
@@ -550,23 +550,7 @@ describe('moving every card of a group', () => {
   })
 })
 
-describe('the bead of a revision on a line', () => {
-  const at = { x: 200, y: 100 }
-  const cardAt = (x: number, y: number): Rect => ({ x, y, width: 40, height: 40 })
-
-  it('takes the left of its label when nothing is in the way, level with its middle', () => {
-    expect(tabSide(at.x, at.y, 80, 1, [])).toBe('left')
-  })
-
-  it('moves to the first side that keeps off every card: left, right, above, below', () => {
-    const left = cardAt(at.x - 80, at.y - 20)
-    const right = cardAt(at.x + 60, at.y - 20)
-    const above = cardAt(at.x - 20, at.y - 60)
-    expect(tabSide(at.x, at.y, 80, 1, [left])).toBe('right')
-    expect(tabSide(at.x, at.y, 80, 1, [left, right])).toBe('above')
-    expect(tabSide(at.x, at.y, 80, 1, [left, right, above])).toBe('below')
-  })
-
+describe('the ghosts of a revision', () => {
   it('keeps the removed parts of the revision in the far view as ghosts', () => {
     const board = refundBoard()
     const rects = placeCards(board, { positions: {}, sizes: {} })

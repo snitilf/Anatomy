@@ -6,7 +6,7 @@ import App from './App.tsx'
 import { preloadExamples } from './app/examples'
 import { whenIdle } from './app/idle'
 import { leaveLocalhost } from './app/localhost'
-import { commandMenuScript, loadForBoard, pickerListScript, settingsMenuScript, shortcutsScript } from './app/onDemand'
+import { commandMenuScript, loadForBoard, pickerListScript, helpMenuScript, shortcutsScript } from './app/onDemand'
 import { loadOverviewPage } from './app/overviewPage'
 import { viewFromHash } from './app/view'
 import { must } from './util/must.ts'
@@ -30,9 +30,9 @@ function start(): void {
   else render()
 
   // What opens a board, the map, the Overview page, the examples, and the command menu, the pickers, the shortcut sheet, and the
-  // Settings menu load on their own scripts. They are fetched after the first paint, so they never compete with it. Then a board
+  // Help menu load on their own scripts. They are fetched after the first paint, so they never compete with it. Then a board
   // and its Overview open at once, an example opens even if the local server has stopped, and the first Cmd+K, ?, picker, or
-  // Settings press shows its content in one frame. A script that fails here is tried again, and reported, when it is first used.
+  // Help press shows its content in one frame. A script that fails here is tried again, and reported, when it is first used.
   whenIdle(() => {
     loadForBoard()
     void loadOverviewPage()
@@ -40,7 +40,7 @@ function start(): void {
     void commandMenuScript.load()
     void pickerListScript.load()
     void shortcutsScript.load()
-    void settingsMenuScript.load()
+    void helpMenuScript.load()
   })
 }
 

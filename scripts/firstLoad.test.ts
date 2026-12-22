@@ -222,10 +222,10 @@ describe('the first script', () => {
     }
   })
 
-  it('has no menu in it: the Settings menu and the menu library load when the page is idle', () => {
-    // The Settings menu is the only menu of the first view, and the menu of Base UI is about 40 KB of the first script.
+  it('has no menu in it: the Help menu and the menu library load when the page is idle', () => {
+    // The Help menu is the only menu of the first view, and the menu of Base UI is about 40 KB of the first script.
     // A plain button stands in for it until its script has loaded, so the first view looks and answers the same.
-    const late = ['src/app/SettingsMenu.tsx', 'node_modules/@base-ui/react/menu/root/MenuRoot.mjs']
+    const late = ['src/app/HelpMenu.tsx', 'node_modules/@base-ui/react/menu/root/MenuRoot.mjs']
     const { atStart, elsewhere } = modulesByLoad()
     for (const module of late) {
       expect(atStart.has(module), `${module} loads at start`).toBe(false)

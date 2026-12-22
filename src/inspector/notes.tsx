@@ -61,14 +61,14 @@ export function AgentAnswer({
       <div className={styles.messageBody}>
         {answer.text !== '' && <Markdown source={answer.text} className={clsx(view.prose, styles.answerText)} />}
         {(!bare || (answer.status === 'adopted' && answer.changed.length > 0)) && (
-          <p className={styles.meta}>
+          <p className={clsx(styles.meta, styles.answerMeta)}>
             {!bare && (
               <span aria-hidden="true">
                 <StatusWord state={answer.status} />
               </span>
             )}
             {answer.status === 'adopted' && answer.changed.length > 0 && (
-              <span>
+              <span className={styles.changed}>
                 Changed:{' '}
                 <Joined
                   items={answer.changed}
@@ -266,7 +266,7 @@ export function NoteEditor({ note, onClose, focus }: { note: Note; onClose: () =
   }
 
   return (
-    <div className={styles.editor}>
+    <div className={styles.editor} data-draft-field="">
       <textarea
         className={styles.textarea}
         name="note-edit"
@@ -537,6 +537,7 @@ export function Composer({ target, onFocusChange }: { target: Target; onFocusCha
   return (
     <div className={styles.composerSlot}>
       <form
+        data-draft-field=""
         ref={form}
         className={styles.composer}
         data-active={active || undefined}

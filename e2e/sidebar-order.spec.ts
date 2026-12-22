@@ -427,4 +427,34 @@ test.describe('the other sidebar views read as Props rows', () => {
       expect(await heading.locator('xpath=following-sibling::ul[1]/li').count()).toBeGreaterThan(0)
     }
   })
+
+  test('a part has one gap above each section, and more above Takes in than under it', async ({ page }) => {
+    await openExample(page, EXAMPLES[1])
+    await pickPart(page, 'human-overlay')
+    const panel = sidebar(page)
+    const explanation = panel.getByRole('region', { name: 'Explanation' })
+    const connections = panel.getByRole('region', { name: 'Connections' })
+    const word = panel.getByText('In', { exact: true })
+    await expect(word).toHaveCSS('flex-shrink', '0')
+    const under = async (above: Locator, below: Locator) => {
+      const [a, b] = [await above.boundingBox(), await below.boundingBox()]
+      return b!.y - (a!.y + a!.height)
+    }
+    const check = async () => {
+      expect(Math.abs((await under(word, explanation)) - (await under(explanation, connections)))).toBeLessThanOrEqual(1)
+      for (const label of ['Takes in', 'Gives out']) {
+        const heading = panel.getByRole('heading', { level: 4, name: label })
+        const block = heading.locator('xpath=..')
+        const above = await under(block.locator('xpath=preceding-sibling::*[1]'), heading)
+        expect(Math.abs(above - 12), `${label}: the space above`).toBeLessThanOrEqual(1)
+        expect(await under(heading, block.getByRole('list')), `${label}: the space under`).toBeLessThan(above)
+      }
+    }
+    await check()
+    const more = explanation.getByRole('button', { name: /^Show \d+ more|^See \d+ more/ })
+    if (await more.count()) {
+      await more.first().click()
+      await check()
+    }
+  })
 })

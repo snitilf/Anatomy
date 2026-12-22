@@ -51,7 +51,7 @@
 
 .messageBody {
   display: grid;
-  gap: 2px;
+  gap: var(--space-2);
   min-width: 0;
 }
 
@@ -94,6 +94,17 @@
   color: var(--fg-3);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
+}
+
+/* The status and what changed start on one line, at one line height, so they share a baseline, also when the list of
+   changes wraps: it wraps beside the status and not under it. */
+.answerMeta {
+  align-items: flex-start;
+}
+
+.changed {
+  flex: 1;
+  min-width: 12ch;
 }
 
 .on {
@@ -195,14 +206,6 @@
   font-weight: var(--weight-medium);
 }
 
-/* Beside the actions of an answer that asks the user back: a plain word. */
-.yourTurn {
-  align-self: center;
-  padding-inline: var(--space-1);
-  color: var(--fg);
-  font-weight: var(--weight-medium);
-}
-
 /* On a touch screen the words keep their own width, so the first one stays on edge B and the gaps stay even. The hit
  * area grows into the wider gap instead, half of it on each side, which takes even "Keep" past the 44px a thumb needs. */
 @media (pointer: coarse) {
@@ -232,10 +235,10 @@
   }
 }
 
-/* The review feed: one card per item, 16 apart. Its actions are always in view, quiet until the pointer is on one. */
+/* The review feed: one card per item, 24 apart, more than any space inside one. Its actions are always in view. */
 .feed {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-6);
   margin: 0 calc(var(--space-2) * -1);
   padding: 0;
   list-style: none;
@@ -264,6 +267,11 @@
   display: flex;
   gap: var(--space-1);
   padding-left: calc(var(--text-edge) - var(--space-1));
+}
+
+/* The buttons that settle an answer have boxes, so the box of the first one stands on the edge of the words. */
+.feedActions.decide {
+  padding-left: var(--text-edge);
 }
 
 .textarea {

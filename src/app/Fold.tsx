@@ -171,7 +171,7 @@ export function Excerpt({
   )
 }
 
-/** The first rows of a list, the rest in a Fold behind a MoreButton "Show all N". */
+/** The first rows of a list, the rest in a Fold behind a MoreButton "Show all N". One row over the limit is shown, not hidden. */
 export function CappedList({
   rows,
   limit,
@@ -187,13 +187,16 @@ export function CappedList({
   listProps: HTMLAttributes<HTMLUListElement>
 }) {
   const [open, toggle] = useToggled(toggled)
+  // A button that hides one row takes the room the row would.
+  const cut = rows.length > limit + 1
+  const shown = cut ? limit : rows.length
   return (
     <div>
-      <ul {...listProps}>{rows.slice(0, limit)}</ul>
-      {rows.length > limit && (
+      <ul {...listProps}>{rows.slice(0, shown)}</ul>
+      {cut && (
         <>
           <Fold open={open} keep={keep} onFound={toggle}>
-            <ul {...listProps}>{rows.slice(limit)}</ul>
+            <ul {...listProps}>{rows.slice(shown)}</ul>
           </Fold>
           <MoreButton open={open} more={`Show all ${rows.length}`} onClick={toggle} />
         </>

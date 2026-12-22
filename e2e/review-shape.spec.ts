@@ -119,10 +119,11 @@ for (const size of [
       expectEdge((await box(item.locator('p svg[data-state]').first())).left, textEdge, `${where}: the status glyph`)
       const answer = item.getByText(/^(The agent \w+ it\.|Attach it to the store, .*)$/)
       expectEdge(await textLeft(answer), textEdge, `${where}: the answer`)
-      // An answer that asks the user back says "Your turn" first, on the same edge; the three actions follow on that line.
-      const turn = item.getByText('Your turn', { exact: true })
-      const first = (await turn.count()) > 0 ? turn : item.getByRole('button', { name: 'Keep' })
-      expectEdge(await textLeft(first), textEdge, `${where}: the first word of the actions`)
+      // The box of the first button stands on the edge of the messages.
+      expectEdge((await box(item.getByRole('button', { name: 'Keep' }))).left, textEdge, `${where}: the Keep button`)
+      // The status word stands 8 under the answer.
+      const status = item.locator('p', { has: page.locator('svg[data-state]') }).first()
+      expectNear((await box(status)).top - (await box(answer)).bottom, 8, `${where}: the status under the answer`)
       const line = await Promise.all(['Keep', 'Dismiss', 'Reply'].map(async (name) => (await box(item.getByRole('button', { name }))).top))
       expect(new Set(line.map(Math.round)).size, `${where}: Keep, Dismiss and Reply on one line`).toBe(1)
       // The answer is the words the decision rests on, so it reads at the body size.
@@ -138,8 +139,8 @@ for (const size of [
         })),
       )
       for (const line of lines) expect(line.right, `${where}: "${line.text}" ends inside the panel (${region.right})`).toBeLessThanOrEqual(region.right + 1)
-      // Items are 16 apart.
-      if (i > 0) expectNear((await box(item)).top - (await box(items.nth(i - 1))).bottom, 16, `${where}: the gap to the item before`)
+      // Items are 24 apart, more than any space inside one.
+      if (i > 0) expectNear((await box(item)).top - (await box(items.nth(i - 1))).bottom, 24, `${where}: the gap to the item before`)
     }
 
     // The answer to the note whose part left takes two lines, and they end inside the panel too.
@@ -175,8 +176,8 @@ test('the Review headings make an outline with no skipped level, and a count is 
   await expect(sidebar.getByRole('heading', { level: 2, name: 'Review', exact: true })).toBeVisible()
   await expect(sidebar.getByRole('heading', { level: 3, name: 'Possibly outdated', exact: true })).toBeVisible()
   await expect(sidebar.getByRole('heading', { level: 3, name: 'Answers', exact: true })).toBeVisible()
-  // The head line is the one count of the answers, so the group name has none.
-  await expect(sidebar.getByRole('region', { name: 'Answers' }).getByRole('button', { name: /^Answers/ })).not.toContainText(/\d/)
+  // The group shows how many answers wait.
+  await expect(sidebar.getByRole('region', { name: 'Answers' }).getByRole('button', { name: /^Answers/ })).toContainText('4')
 })
 
 test('J moves to the next answer, and Keep is one Tab from it', async ({ page }) => {

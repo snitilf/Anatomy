@@ -103,7 +103,7 @@ test('the first view puts the text of a waiting row and a heading on the panel c
   await expect(waiting).toBeVisible()
   const edge = (await contentBox(sidebar)).left
   expectEdge(await textLeft(waiting.getByRole('heading').locator('span').first()), edge, 'the Waiting for you heading')
-  expectEdge(await textLeft(waiting.getByText('3 answers')), edge, 'the first waiting row')
+  expectEdge(await textLeft(waiting.getByText('3 answers, 2 notes to check')), edge, 'the first waiting row')
   // A part with notes gives the panel its other links (note actions), and none of them may carry a border.
   await pickPart(page, 'web-form')
   await expect(sidebar.getByRole('heading', { level: 2, name: 'Web form' })).toBeVisible()

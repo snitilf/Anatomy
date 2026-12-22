@@ -98,17 +98,15 @@ describe('readable text at every level', () => {
 })
 
 describe('saying what a view hides', () => {
-  it('reports hidden lines and labels in the far view', () => {
-    const text = hiddenDetailText('far', false, 0)
-    expect(text).toBeTruthy()
-    expect(text).toMatch(/line|label/i)
+  it('reports hidden lines and labels in the far view, and that zooming in shows them', () => {
+    expect(hiddenDetailText('far', false, 0)).toBe('Details hidden. Zoom in to see them.')
   })
 
-  it('reports hidden labels when a crowded map hides them or placement holds some back', () => {
-    expect(hiddenDetailText('title', true, 0)).toMatch(/label/i)
-    expect(hiddenDetailText('full', true, 0)).toMatch(/label/i)
-    expect(hiddenDetailText('full', false, 2)).toMatch(/2.*label/i)
-    expect(hiddenDetailText('title', false, 1)).toMatch(/1.*label/i)
+  it('reports hidden labels when a crowded map hides them or placement holds some back, and how to read them', () => {
+    expect(hiddenDetailText('title', true, 0)).toBe('Labels hidden. Click a line to read one.')
+    expect(hiddenDetailText('full', true, 3)).toBe('Labels hidden. Click a line to read one.')
+    expect(hiddenDetailText('full', false, 2)).toBe('2 labels hidden. Point at a line to read one.')
+    expect(hiddenDetailText('title', false, 1)).toBe('1 label hidden. Point at its line to read it.')
   })
 
   it('says nothing when all lines and labels are shown', () => {

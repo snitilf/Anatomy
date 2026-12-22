@@ -23,7 +23,7 @@ const SIZES = [
  * The one label of the harness board that its first view leaves out since cards are drawn as tall as their text: "outside tool calls"
  * would sit beside its line past the lowest card, and Fit frames the cards, so a label there would be cut off.
  */
-const HARNESS_LEFT_OUT = '1 label hidden'
+const HARNESS_LEFT_OUT = '1 label hidden. Point at its line to read it.'
 /** The room a label keeps on screen, less half a pixel for the cutout, which is measured to the half pixel. */
 const CLEAR = 3.5
 
@@ -33,7 +33,7 @@ interface Seen {
   shown: number
   /** A shown label within `CLEAR` of a card or of another shown label. */
   touching: string[]
-  /** A group name cut short, or wider than its area. */
+  /** A group name under 11px, cut above that size or without its whole name on hover, or wider than its area. */
   cut: string[]
   /** A line that runs under a group name, and whether the name is drawn above it there. */
   crossings: { name: string; above: boolean }[]
@@ -62,16 +62,25 @@ function look(page: Page, clear: number): Promise<Seen> {
     const names = [...document.querySelectorAll<HTMLElement>('[data-group-name]')].filter(shown)
     const cut: string[] = []
     const areas = [...document.querySelectorAll('.react-flow__node-group-area')].map((a) => a.getBoundingClientRect())
+    const zoom = new DOMMatrix(getComputedStyle(document.querySelector('.react-flow__viewport')!).transform).a
+    const step = Number(map.getAttribute('data-label-step'))
     for (const n of names) {
-      if (n.scrollWidth > n.clientWidth + 1) cut.push(`${n.textContent} is cut`)
-      const words = n.querySelector('[data-cutout]')!.getBoundingClientRect()
+      // A name is never under 11px on screen. It is cut only once it is down to that size, and then it says itself whole on hover.
+      const size = Number.parseFloat(getComputedStyle(n).fontSize)
+      if (size * zoom < 10.99) cut.push(`${n.textContent} is ${(size * zoom).toFixed(1)}px`)
+      const isCut = n.scrollWidth > n.clientWidth + 1
+      if (isCut && (size > (11 * step) / 10 + 0.1 || n.title !== n.textContent)) cut.push(`${n.textContent} is cut`)
+      const words = (isCut ? n : n.querySelector('[data-cutout]')!).getBoundingClientRect()
       if (!areas.some((a) => words.left >= a.left && words.right <= a.right - 8 && words.top >= a.top)) cut.push(`${n.textContent} leaves its area`)
     }
     // Where a line runs under a name, the name is what the pointer would meet first, were it to take the pointer.
     const paths = [...document.querySelectorAll<SVGPathElement>('.react-flow__edge-path')].filter((p) => shown(p.closest('g')!))
     const crossings: { name: string; above: boolean }[] = []
     for (const n of names) {
-      const box = n.querySelector('[data-cutout]')!.getBoundingClientRect()
+      const own = n.getBoundingClientRect()
+      const words = n.querySelector('[data-cutout]')!.getBoundingClientRect()
+      // What shows of a cut name ends where the name does.
+      const box = new DOMRect(words.x, words.y, Math.min(words.width, own.right - words.x), words.height)
       let at: { x: number; y: number } | undefined
       for (const p of paths) {
         if (!near(p.getBoundingClientRect(), box, 0)) continue
@@ -109,7 +118,7 @@ async function zoom(page: Page, way: 'in' | 'out') {
   return true
 }
 
-/** Fails on a shown label that covers a card or touches another, a group name that is cut, or a line drawn over a name. */
+/** Fails on a shown label that covers a card or touches another, a group name that breaks its rule, or a line drawn over a name. */
 function expectClear(seen: Seen, where: string) {
   expect(seen.touching, where).toEqual([])
   expect(seen.cut, where).toEqual([])
@@ -127,10 +136,11 @@ test.describe('labels and group names at every zoom', () => {
         if (file.includes('claude-code-harness')) await expect(page.getByTestId('hidden-detail')).toHaveText(HARNESS_LEFT_OUT)
         else if (!(file.includes('how-an-llm') && size.width < 1100)) await expect(page.getByText(/\d+ labels? hidden/)).toHaveCount(0)
         else {
-          // The note has the corners and the side padding of a button, not those of the floating bars, which make one line a pill.
+          // The line is plain words on the ground of the map, with no box around it.
           const note = page.getByTestId('hidden-detail')
-          await expect(note).toHaveCSS('border-radius', '8px')
-          await expect(note).toHaveCSS('padding', '4px 12px')
+          await expect(note).toHaveCSS('border-top-width', '0px')
+          await expect(note).toHaveCSS('box-shadow', 'none')
+          await expect(note).toHaveCSS('padding', '4px')
         }
         let crossed = 0
         // The fit, then two steps in, which cover the label scales from the fit up to full size.
@@ -246,7 +256,9 @@ test.describe('labels and group names at every zoom', () => {
     const step = await page.locator('.react-flow').getAttribute('data-label-step')
     const left = await page.locator(`[data-label][data-no-room~="${step}"]:not([data-hidden])`).count()
     expect(left).toBeGreaterThan(0)
-    await expect(page.getByTestId('hidden-detail')).toHaveText(left === 1 ? '1 label hidden' : `${left} labels hidden`)
+    await expect(page.getByTestId('hidden-detail')).toHaveText(
+      left === 1 ? '1 label hidden. Point at its line to read it.' : `${left} labels hidden. Point at a line to read one.`,
+    )
     // Full size has room for every label, and nothing is hidden.
     await page.keyboard.press('Shift+Digit0')
     await settleMap(page)

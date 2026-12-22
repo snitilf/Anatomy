@@ -39,7 +39,7 @@ interface Probe {
 
 /**
  * Every button on the page, as drawn: its box, its hit area, and where it sits. Playwright finds the buttons and measures
- * them in two steps, and a button that leaves the page between them, such as the stand-in of the Settings menu, measures
+ * them in two steps, and a button that leaves the page between them, such as the stand-in of the Help menu, measures
  * 0 x 0. The page is then measured again.
  */
 async function probe(scope: Page | Locator): Promise<Probe[]> {
@@ -392,7 +392,7 @@ test.describe('with a fine pointer', () => {
 
   test('an open menu holds its trigger on the open fill while the pointer is still over it', async ({ page }) => {
     await open(page, REFUND)
-    const trigger = page.getByRole('banner').getByRole('button', { name: 'Settings' })
+    const trigger = page.getByRole('banner').getByRole('button', { name: 'Help' })
     const box = (await trigger.boundingBox())!
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
     await expect(page.getByRole('menu')).toBeVisible()
@@ -416,8 +416,8 @@ test.describe('with a fine pointer', () => {
     const active = await paint(page, '--active')
     expect(hover).not.toBe(active)
     const bar = await startWalkthrough(page)
-    // Close has a tooltip and nothing else. Settings has a tooltip and opens a menu.
-    for (const button of [bar.getByRole('button', { name: 'Close walkthrough' }), page.getByRole('banner').getByRole('button', { name: 'Settings' })]) {
+    // Close has a tooltip and nothing else. Help has a tooltip and opens a menu.
+    for (const button of [bar.getByRole('button', { name: 'Close walkthrough' }), page.getByRole('banner').getByRole('button', { name: 'Help' })]) {
       const box = (await button.boundingBox())!
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
       await expect(page.getByRole('tooltip')).toBeVisible()
@@ -426,17 +426,17 @@ test.describe('with a fine pointer', () => {
       await page.mouse.move(box.x - 300, box.y + 300)
       await expect(page.getByRole('tooltip')).toBeHidden()
     }
-    const settings = page.getByRole('banner').getByRole('button', { name: 'Settings' })
-    await settings.click()
+    const help = page.getByRole('banner').getByRole('button', { name: 'Help' })
+    await help.click()
     await expect(page.getByRole('menu')).toBeVisible()
     await page.mouse.move(10, 450)
-    await expect.poll(() => settings.evaluate((el) => el.matches(':hover'))).toBe(false)
-    await atRest(settings)
-    expect((await look(settings)).background).toBe(active)
+    await expect.poll(() => help.evaluate((el) => el.matches(':hover'))).toBe(false)
+    await atRest(help)
+    expect((await look(help)).background).toBe(active)
     await page.keyboard.press('Escape')
     await expect(page.getByRole('menu')).toBeHidden()
-    await atRest(settings)
-    expect((await look(settings)).background).not.toBe(active)
+    await atRest(help)
+    expect((await look(help)).background).not.toBe(active)
   })
 
   test('a press answers at once: the primary, default, quiet, and link variants each change on the way down', async ({ page }) => {

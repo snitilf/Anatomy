@@ -5,10 +5,9 @@ import type { Board, BoardConnection, SourceKind } from '../board/schema'
 import { KIND_WORDS } from '../app/labels'
 import type { Selection } from '../app/state'
 import { cardText, groupAreas, summaryRoom } from '../layout/cards'
-import { overlaps, type Rect } from '../layout/geometry'
+import type { Rect } from '../layout/geometry'
 import { groupBand, NAME_CUT_X, NAME_LEFT, NAME_MIDDLE, nameRoom, nameScaleCap } from './bands'
 import { clusterOf, countPairs } from './bundles'
-import { LABEL_GROWTH, LABEL_ROOM, pillHeight } from './labelPlacement'
 import { areaTint, labelTint } from './labelTint'
 import { computeGeometry, type EdgeShape, type Geometry } from './mapGeometry'
 import { LINE_INK } from './kinds'
@@ -67,7 +66,7 @@ export interface GhostData extends Record<string, unknown> {
 export interface GroupData extends Record<string, unknown> {
   label: string
   hue: number
-  /** The largest scale the name is drawn at, so it never grows past its area. See `nameScaleCap`. */
+  /** The largest scale at which the whole name fits its area. See `nameScaleCap`. */
   nameCap: number
   /** The widest the words of the name may be, in map units. */
   nameRoom: number
@@ -111,38 +110,9 @@ export interface EdgeData extends Record<string, unknown> {
   noRoom: string
   /** What the open revision did to this connection, until it is marked seen. */
   revision?: RevisionKind | undefined
-  /** Which side of the label the revision's bead sits on: the first that keeps off every card. */
-  revisionAt?: TabSide | undefined
+  /** What the revision's bead keeps off, on a marked line only: every card and every ghost. */
+  cards?: readonly Rect[] | undefined
   arriving?: boolean | undefined
-}
-
-export type TabSide = 'left' | 'right' | 'above' | 'below'
-const TAB_SIDES: readonly TabSide[] = ['left', 'right', 'above', 'below']
-/**
- * The bead of a connection, on the board at label scale 1: its size, and its distance from the edge of the label's box.
- * The box holds 10px of padding at the sides and 4px above and below around the words, so these put the bead 4px off the words.
- */
-export const TAB = { size: 16, x: -6, y: 0 } as const
-
-/**
- * The side of a label that its revision bead takes: the first of left, right, above, and below that keeps off every card,
- * at the size the label grows to just above the far view, or else at its own size. Left when none is free.
- * Left and right are level with the middle of the label.
- */
-export function tabSide(x: number, y: number, width: number, lines: number, cards: readonly Rect[]): TabSide {
-  const h = pillHeight(lines)
-  const d = TAB.size
-  const box = (side: TabSide, s: number): Rect => {
-    if (side === 'left') return { x: x - (width / 2 + TAB.x + d) * s, y: y - (d * s) / 2, width: d * s, height: d * s }
-    if (side === 'right') return { x: x + (width / 2 + TAB.x) * s, y: y - (d * s) / 2, width: d * s, height: d * s }
-    if (side === 'above') return { x: x - (d * s) / 2, y: y - (h / 2 + TAB.y + d) * s, width: d * s, height: d * s }
-    return { x: x - (d * s) / 2, y: y + (h / 2 + TAB.y) * s, width: d * s, height: d * s }
-  }
-  for (const s of [LABEL_ROOM, LABEL_GROWTH, 1]) {
-    const side = TAB_SIDES.find((t) => !cards.some((c) => overlaps(box(t, s), c)))
-    if (side) return side
-  }
-  return 'left'
 }
 
 /** The node of a removed part's ghost is named apart from the parts, so it never takes the place of one that comes back. */
@@ -216,6 +186,18 @@ function markerFor(color: string): EdgeMarker {
     markers.set(color, marker)
   }
   return marker
+}
+
+const beadCards = new WeakMap<Readonly<Record<string, Rect>>, { ghosts: RevisionMarkers['ghosts']; list: readonly Rect[] }>()
+
+/** Every card and ghost, as one list per set of places, so a marked line keeps its object while nothing moves. */
+function beadObstacles(rects: Readonly<Record<string, Rect>>, ghosts: RevisionMarkers['ghosts']): readonly Rect[] {
+  let kept = beadCards.get(rects)
+  if (kept?.ghosts !== ghosts) {
+    kept = { ghosts, list: [...Object.values(rects), ...ghosts.map((g) => g.rect)] }
+    beadCards.set(rects, kept)
+  }
+  return kept.list
 }
 
 /** Turns the geometry and the current selection into React Flow nodes and edges. Cheap, so it runs on every change. */
@@ -384,9 +366,6 @@ export function assembleGraph(
     } satisfies Node<GhostData>),
   )
 
-  // What a connection's revision bead keeps off: every card and every ghost. Worked out on the first marked connection.
-  let obstacles: Rect[] | undefined
-  const tabObstacles = () => (obstacles ??= [...Object.values(rects), ...revision.ghosts.map((g) => g.rect)])
   // The hue of each part's group, by the place of the group on the board. A part with no group has none.
   const hueOfGroup = new Map(board.groups.map((g, i) => [g.id, hueOf(i)] as const))
   const hueOfPart = new Map(board.components.map((c) => [c.id, c.group === undefined ? undefined : hueOfGroup.get(c.group)] as const))
@@ -452,7 +431,7 @@ export function assembleGraph(
           ...(marked
             ? {
                 revision: marked.kind,
-                revisionAt: tabSide(shape.labelX, shape.labelY, shape.labelWidth, shape.labelLines, tabObstacles()),
+                cards: beadObstacles(rects, revision.ghosts),
                 arriving: arriving.has(r.id),
               }
             : {}),

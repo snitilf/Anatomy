@@ -230,25 +230,33 @@
   stroke-width: calc(3px * var(--label-scale, 1)) !important;
 }
 
-/* Quiet status note in the bottom right telling the reader what the current zoom level hides. */
+/*
+ * What the view hides and how to read it, in the bottom right: plain words on the ground of the map, level with the zoom
+ * bar. The ground under them keeps the lines from running through the words.
+ */
 .hiddenDetail {
-  composes: surface from '../app/float.module.css';
   position: absolute;
   right: calc(var(--float-inset) + var(--cover-right, 0px));
-  bottom: var(--float-inset);
+  bottom: calc(var(--float-inset) + (var(--float-bar) - var(--leading-sm) - 2 * var(--space-1)) / 2);
   z-index: 5;
-  color: var(--fg-2);
+  padding: var(--space-1);
+  background: var(--bg);
+  color: var(--fg-3);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
-  font-weight: var(--weight-medium);
   white-space: nowrap;
   pointer-events: none;
 }
 
-/* The doubled class wins over the padding and the corners of the composed surface: on a note of one line, 12px corners meet and read as a pill. */
-.hiddenDetail.hiddenDetail {
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-sm);
+/* A map with no room for both sentences beside the tool bar says only what is hidden, and so does a map under an open drawer. */
+:global([data-drawer-open]) .how {
+  display: none;
+}
+
+@container map (max-width: 759px) {
+  .how {
+    display: none;
+  }
 }
 
 /* In a small window an open drawer leaves no room beside the zoom bar, so the notice waits until the drawer closes. */

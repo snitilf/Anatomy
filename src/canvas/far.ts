@@ -70,13 +70,15 @@ export function labelStep(zoom: number): number {
 }
 
 /**
- * What the current view hides, in plain words, or undefined when all lines and labels are shown. `hiddenLabels` counts
- * the labels held back for want of a place and those with no room at the current zoom.
+ * What the current view hides and how to see it, in two sentences, or undefined when all lines and labels are shown. The
+ * far view draws the lines between parts as bundles and leaves out what the cards say. `hiddenLabels` counts the labels
+ * held back for want of a place and those with no room at the current zoom.
  */
 export function hiddenDetailText(detail: DetailLevel, quiet: boolean, hiddenLabels: number): string | undefined {
-  if (detail === 'far') return 'Lines and labels hidden'
-  if (quiet) return 'Labels hidden'
-  if (hiddenLabels > 0) return hiddenLabels === 1 ? '1 label hidden' : `${hiddenLabels} labels hidden`
+  if (detail === 'far') return 'Details hidden. Zoom in to see them.'
+  if (quiet) return 'Labels hidden. Click a line to read one.'
+  if (hiddenLabels === 1) return '1 label hidden. Point at its line to read it.'
+  if (hiddenLabels > 1) return `${hiddenLabels} labels hidden. Point at a line to read one.`
   return undefined
 }
 

@@ -23,9 +23,13 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  /* The name grows with the line labels as the map zooms out, but never past its area: `--name-cap` (see `nameScaleCap`). */
-  font-size: calc(var(--text-sm) * min(var(--label-scale, 1), var(--name-cap, 1)));
-  line-height: calc(var(--leading-sm) * min(var(--label-scale, 1), var(--name-cap, 1)));
+  /*
+   * The name grows with the line labels as the map zooms out, up to what its area holds (`--name-cap`, see `nameScaleCap`),
+   * and stays at 11px on screen or more (`NAME_LEAST`): past that it is cut.
+   */
+  --name-scale: clamp(var(--label-scale, 1) * 11 / 12, var(--name-cap, 1), var(--label-scale, 1));
+  font-size: calc(var(--text-sm) * var(--name-scale));
+  line-height: calc(var(--leading-sm) * var(--name-scale));
   font-weight: var(--weight-medium);
   color: var(--fg);
   pointer-events: none;
