@@ -99,7 +99,7 @@
   display: none;
 }
 
-.what:active:is(:hover, :focus-visible) {
+.what:active:is(:hover, :where([data-input='key']) :focus-visible) {
   color: var(--fg-2);
   transition-duration: var(--dur-press);
 }

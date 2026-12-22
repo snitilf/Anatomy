@@ -41,7 +41,7 @@
 }
 
 /* A held card: a step of ground and no scale, since the press may be the start of a drag. */
-.card:active:is(:hover, :focus-visible) {
+.card:active:is(:hover, :where([data-input='key']) :focus-visible) {
   background: color-mix(in srgb, var(--raised), var(--fg) 4%);
   transition-duration: var(--dur-press);
 }
@@ -304,7 +304,7 @@
   color: var(--fg);
 }
 
-:global(.react-flow__resize-control.handle.bottom.right).resize:active:is(:hover, :focus-visible) {
+:global(.react-flow__resize-control.handle.bottom.right).resize:active:is(:hover, :where([data-input='key']) :focus-visible) {
   color: var(--focus);
   transition-duration: var(--dur-press);
 }

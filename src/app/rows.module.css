@@ -55,7 +55,7 @@
   }
 }
 
-.row:where(:not(:disabled, [aria-disabled='true'])):active:is(:hover, :focus-visible)::before {
+.row:where(:not(:disabled, [aria-disabled='true'])):active:is(:hover, :where([data-input='key']) :focus-visible)::before {
   box-shadow: inset 0 0 0 100px var(--hover);
   transition-duration: var(--dur-press);
 }

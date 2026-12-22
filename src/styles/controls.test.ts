@@ -274,9 +274,11 @@ describe('selection, tool switches and presses', () => {
 
   it('writes every press so that it lets go when the pointer slides off, and Space shows it too', () => {
     // A scroll bar's thumb is no control of the app, and is held while it is dragged, wherever the pointer goes.
-    const found = all.filter((d) =>
-      d.selector.split(/,(?![^(]*\))/).some((part) => !part.includes('::-webkit-scrollbar') && /:active(?!:is\(:hover, :focus-visible\))/.test(positive(part))),
-    )
+    const PRESS = ":active:is(:hover, :where([data-input='key']) :focus-visible)"
+    const found = all.filter((d) => {
+      const rest = positive(d.selector.replaceAll(PRESS, ''))
+      return rest.split(/,(?![^(]*\))/).some((part) => !part.includes('::-webkit-scrollbar') && part.includes(':active'))
+    })
     expect(found.map(at)).toEqual([])
   })
 

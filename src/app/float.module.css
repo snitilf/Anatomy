@@ -53,7 +53,7 @@
   }
 }
 
-.control:not(:disabled):active:is(:hover, :focus-visible) {
+.control:not(:disabled):active:is(:hover, :where([data-input='key']) :focus-visible) {
   background: var(--held-fill);
   scale: var(--held-by);
   transition-duration: var(--dur-press);

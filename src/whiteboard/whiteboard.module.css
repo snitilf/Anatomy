@@ -46,7 +46,7 @@
   transition: opacity var(--dur-quick) var(--ease-out);
 }
 
-.ink[data-interactive] .mark:active:is(:hover, :focus-visible) {
+.ink[data-interactive] .mark:active:is(:hover, :where([data-input='key']) :focus-visible) {
   opacity: 0.7;
   transition-duration: var(--dur-press);
 }

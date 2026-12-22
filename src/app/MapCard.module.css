@@ -45,7 +45,7 @@ button.card {
 }
 
 /* A press steps the ground under the words. A card is too large to shrink. */
-button.card:active:is(:hover, :focus-visible) {
+button.card:active:is(:hover, :where([data-input='key']) :focus-visible) {
   background: color-mix(in srgb, var(--raised), var(--fg) 8%);
   transition-duration: var(--dur-press);
 }

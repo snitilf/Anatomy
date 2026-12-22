@@ -251,7 +251,7 @@ test('a menu grows from its button and leaves faster, and a key or less motion t
   // By pointer: from its button to full size in 160 ms.
   await help.click()
   await expect(menu).toHaveCSS('transition-property', 'opacity, scale')
-  await expect(menu).toHaveCSS('transition-duration', '0.16s')
+  await expect(menu).toHaveCSS('transition-duration', /^0\.16s(, 0\.16s)*$/)
   await expect(menu).toHaveCSS('opacity', '1')
   await expect(menu).toHaveCSS('scale', 'none')
   const button = (await help.boundingBox())!
@@ -267,14 +267,14 @@ test('a menu grows from its button and leaves faster, and a key or less motion t
     return el && getComputedStyle(el).transitionDuration
   })
   await help.click()
-  expect(await (await leaving).jsonValue()).toBe('0.12s')
+  expect(await (await leaving).jsonValue()).toMatch(/^0\.12s(, 0\.12s)*$/)
   await expect(menu).toHaveCount(0)
 
   // By key: there one frame later, whole and at full size.
   await help.focus()
   await page.keyboard.press('Enter')
   await nextFrame(page)
-  await expect(menu).toHaveCSS('transition-duration', '0s', { timeout: 0 })
+  await expect(menu).toHaveCSS('transition-duration', /^0s(, 0s)*$/, { timeout: 0 })
   await expect(menu).toHaveCSS('opacity', '1', { timeout: 0 })
   await expect(menu).toHaveCSS('scale', 'none', { timeout: 0 })
   await page.keyboard.press('Escape')

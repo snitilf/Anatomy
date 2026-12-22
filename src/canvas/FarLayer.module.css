@@ -295,18 +295,18 @@
 }
 
 /* A press: the line one step thicker, the count and the name a step quieter. */
-.unit:active:is(:hover, :focus-visible) .bundle,
-.unit:has(.reach:active:is(:hover, :focus-visible)) .bundle {
+.unit:active:is(:hover, :where([data-input='key']) :focus-visible) .bundle,
+.unit:has(.reach:active:is(:hover, :where([data-input='key']) :focus-visible)) .bundle {
   stroke-width: calc((var(--w, 1.25) * 1px + 2.5px) * var(--label-scale, 1));
   transition-duration: var(--dur-press);
 }
 
-.count:active:is(:hover, :focus-visible) {
+.count:active:is(:hover, :where([data-input='key']) :focus-visible) {
   color: var(--fg-3);
   transition-duration: var(--dur-press);
 }
 
-.name:active:is(:hover, :focus-visible) .text {
+.name:active:is(:hover, :where([data-input='key']) :focus-visible) .text {
   opacity: 0.7;
   transition-duration: var(--dur-press);
 }

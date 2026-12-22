@@ -97,7 +97,7 @@
   rotate: 180deg;
 }
 
-.more:active:is(:hover, :focus-visible) {
+.more:active:is(:hover, :where([data-input='key']) :focus-visible) {
   color: var(--fg-2);
   transition-duration: var(--dur-press);
 }

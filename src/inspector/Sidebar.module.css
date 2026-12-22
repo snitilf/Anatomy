@@ -40,7 +40,7 @@
   }
 }
 
-.resize:active:is(:hover, :focus-visible)::after,
+.resize:active:is(:hover, :where([data-input='key']) :focus-visible)::after,
 .resize:focus-visible::after {
   background: var(--focus);
 }
@@ -116,8 +116,12 @@
 
 /* With less motion nothing travels: the closed drawer stands where the open one does, and is not seen. */
 @media (prefers-reduced-motion: reduce) {
+  .drawer,
   .drawer:not([data-open]) {
     transform: none;
+  }
+
+  .drawer:not([data-open]) {
     opacity: 0;
   }
 }

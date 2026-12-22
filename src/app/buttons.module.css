@@ -5,9 +5,10 @@
  * actions with an icon), and `link` (a word that acts). Sizes: `small`, the default, and `large`. `icon` makes the button a square.
  * Every size reads its height from a token, so a coarse pointer gets taller buttons without a rule of its own.
  *
- * A press is `:active:is(:hover, :focus-visible)`, so it lets go when the pointer slides off, and Space on a focused button
- * shows it too. It takes --dur-press on the way in, and the transition at rest takes it back. A variant, or a file that
- * places a button, says what the press looks like in `--held-fill`, `--held-edge` and `--held-by` (the scale).
+ * A press is `:active:is(:hover, :where([data-input='key']) :focus-visible)`: it lets go when the pointer slides off, also
+ * when the button has the focus, and Space on a focused button shows it too. It takes --dur-press on the way in, and the
+ * transition at rest takes it back. A variant, or a file that places a button, says what the press looks like in
+ * `--held-fill`, `--held-edge` and `--held-by` (the scale).
  */
 
 .button {
@@ -203,18 +204,18 @@
   background: transparent;
 }
 
-.button:not(:disabled, [aria-disabled='true']):active:is(:hover, :focus-visible) {
+.button:not(:disabled, [aria-disabled='true']):active:is(:hover, :where([data-input='key']) :focus-visible) {
   background: var(--held-fill);
   border-color: var(--held-edge);
   scale: var(--held-by);
   transition-duration: var(--dur-press);
 }
 
-.quiet:not(:disabled, [aria-disabled='true']):active:is(:hover, :focus-visible) {
+.quiet:not(:disabled, [aria-disabled='true']):active:is(:hover, :where([data-input='key']) :focus-visible) {
   color: var(--fg);
 }
 
-.link:not(:disabled, [aria-disabled='true']):active:is(:hover, :focus-visible) {
+.link:not(:disabled, [aria-disabled='true']):active:is(:hover, :where([data-input='key']) :focus-visible) {
   color: var(--fg-2);
 }
 

@@ -77,12 +77,12 @@
   }
 }
 
-.segment:not(:disabled):active:is(:hover, :focus-visible) {
+.segment:not(:disabled):active:is(:hover, :where([data-input='key']) :focus-visible) {
   scale: var(--press);
   transition-duration: var(--dur-press);
 }
 
-.segment:not([aria-selected='true'], [aria-checked='true'], :disabled):active:is(:hover, :focus-visible) {
+.segment:not([aria-selected='true'], [aria-checked='true'], :disabled):active:is(:hover, :where([data-input='key']) :focus-visible) {
   background: var(--active);
   color: var(--fg);
 }

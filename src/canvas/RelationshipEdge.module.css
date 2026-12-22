@@ -14,7 +14,7 @@
 }
 
 /* A press is the same light, one step stronger. */
-.line:active:is(:hover, :focus-visible) :global(.react-flow__edge-path) {
+.line:active:is(:hover, :where([data-input='key']) :focus-visible) :global(.react-flow__edge-path) {
   stroke: var(--lit, var(--fg)) !important;
   stroke-width: 2.5px !important;
   transition-duration: var(--dur-press);
@@ -209,7 +209,7 @@
   opacity: var(--spot-label);
 }
 
-.pill:active:is(:hover, :focus-visible) {
+.pill:active:is(:hover, :where([data-input='key']) :focus-visible) {
   color: var(--fg-2);
   transition-duration: var(--dur-press);
 }

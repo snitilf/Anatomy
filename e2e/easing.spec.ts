@@ -69,11 +69,12 @@ test('a menu closed and opened in a hurry ends as asked and blocks nothing', asy
   const trigger = banner(page, /^Help/)
   const popup = page.locator(POPUPS)
   const at = (await trigger.boundingBox())!
-  // A quick hand: the next press comes before the menu has finished its way out. Base UI itself drops presses with no time
-  // at all between them.
+  // A quick hand: the next press comes as soon as the one before it is taken, while the menu is still on its way.
+  let opened = false
   const press = async () => {
     await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2)
-    await page.waitForTimeout(60)
+    opened = !opened
+    await expect(trigger).toHaveAttribute('aria-expanded', String(opened))
   }
 
   for (let i = 0; i < 4; i++) await press()

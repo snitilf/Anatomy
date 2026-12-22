@@ -439,16 +439,16 @@
   }
 }
 
-.on:active:is(:hover, :focus-visible) {
+.on:active:is(:hover, :where([data-input='key']) :focus-visible) {
   color: var(--fg-2);
   transition-duration: var(--dur-press);
 }
 
-.textAction:active:is(:hover, :focus-visible) {
+.textAction:active:is(:hover, :where([data-input='key']) :focus-visible) {
   color: var(--fg-2);
   transition-duration: var(--dur-press);
 }
 
-.textAction[data-tone='danger']:active:is(:hover, :focus-visible) {
+.textAction[data-tone='danger']:active:is(:hover, :where([data-input='key']) :focus-visible) {
   color: color-mix(in srgb, var(--danger) 75%, transparent);
 }

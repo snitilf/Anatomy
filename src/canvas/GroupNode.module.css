@@ -42,7 +42,7 @@
   transition: color var(--dur-quick) var(--ease-out);
 }
 
-:global([data-group-drag]) .name:active:is(:hover, :focus-visible) {
+:global([data-group-drag]) .name:active:is(:hover, :where([data-input='key']) :focus-visible) {
   color: var(--fg-2);
   transition-duration: var(--dur-press);
 }
@@ -79,7 +79,7 @@
   background: var(--area-lift);
 }
 
-:global([data-far]) .area:active:is(:hover, :focus-visible) {
+:global([data-far]) .area:active:is(:hover, :where([data-input='key']) :focus-visible) {
   background: var(--accent-tint);
   transition-duration: var(--dur-press);
 }

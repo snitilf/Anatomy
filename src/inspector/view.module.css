@@ -627,12 +627,12 @@
   padding-block: var(--space-1);
 }
 
-.groupToggle:active:is(:hover, :focus-visible) {
+.groupToggle:active:is(:hover, :where([data-input='key']) :focus-visible) {
   color: var(--fg-2);
   transition-duration: var(--dur-press);
 }
 
-.partLink:active:is(:hover, :focus-visible) > .partName {
+.partLink:active:is(:hover, :where([data-input='key']) :focus-visible) > .partName {
   color: var(--fg-2);
   transition-duration: var(--dur-press);
 }
