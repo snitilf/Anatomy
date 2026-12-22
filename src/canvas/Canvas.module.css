@@ -225,6 +225,11 @@
   stroke-width: calc(2px * var(--label-scale, 1)) !important;
 }
 
+/* Those lines can be pressed, and a press thickens them by the same step as up close. */
+.canvas[data-far] g:is([data-active], [data-selected]):active:is(:hover, :focus-visible) :global(.react-flow__edge-path) {
+  stroke-width: calc(3px * var(--label-scale, 1)) !important;
+}
+
 /* Quiet status note in the bottom right telling the reader what the current zoom level hides. */
 .hiddenDetail {
   composes: surface from '../app/float.module.css';
