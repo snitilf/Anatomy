@@ -193,6 +193,7 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
+  transition: color var(--dur-quick) var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -221,12 +222,6 @@
 
 .groupToggle[aria-expanded='true'] .chevron {
   rotate: 90deg;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .chevron {
-    transition: none;
-  }
 }
 
 .groupAction {
@@ -443,7 +438,9 @@
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
   cursor: pointer;
-  transition: text-decoration-color var(--dur-quick) var(--ease-out);
+  transition:
+    color var(--dur-quick) var(--ease-out),
+    text-decoration-color var(--dur-quick) var(--ease-out);
 }
 
 .partLink:focus-visible > .partName {
@@ -625,4 +622,14 @@
 
 .prop:has(.factValue) dt {
   padding-block: var(--space-1);
+}
+
+.groupToggle:active:is(:hover, :focus-visible) {
+  color: var(--fg-2);
+  transition-duration: var(--dur-press);
+}
+
+.partLink:active:is(:hover, :focus-visible) > .partName {
+  color: var(--fg-2);
+  transition-duration: var(--dur-press);
 }

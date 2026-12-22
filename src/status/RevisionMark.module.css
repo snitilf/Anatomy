@@ -69,9 +69,3 @@
     opacity: 0;
   }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  :global([data-arriving]) > .mark {
-    animation: none;
-  }
-}

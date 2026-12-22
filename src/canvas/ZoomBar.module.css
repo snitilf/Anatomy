@@ -21,6 +21,7 @@
  * bar keeps its width, and the digits sit centered in it. */
 .level {
   composes: control from '../app/float.module.css';
+  --held-by: var(--press);
   width: auto;
   min-width: 44px;
   padding: 0 var(--space-1);

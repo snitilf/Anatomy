@@ -5,10 +5,15 @@
  * actions with an icon), and `link` (a word that acts). Sizes: `small`, the default, and `large`. `icon` makes the button a square.
  * Every size reads its height from a token, so a coarse pointer gets taller buttons without a rule of its own.
  *
- * A control answers a press at once: the fill and the scale change on pointer-down with no transition, and ease back on release.
+ * A press is `:active:is(:hover, :focus-visible)`, so it lets go when the pointer slides off, and Space on a focused button
+ * shows it too. It takes --dur-press on the way in, and the transition at rest takes it back. A variant, or a file that
+ * places a button, says what the press looks like in `--held-fill`, `--held-edge` and `--held-by` (the scale).
  */
 
 .button {
+  --held-fill: color-mix(in srgb, var(--raised), var(--fg) 8%);
+  --held-edge: var(--border-strong);
+  --held-by: var(--press);
   --size: var(--control-md);
   --pad: var(--space-3);
   position: relative;
@@ -35,7 +40,7 @@
     background-color var(--dur-quick) var(--ease-out),
     border-color var(--dur-quick) var(--ease-out),
     color var(--dur-quick) var(--ease-out),
-    transform var(--dur-quick) var(--ease-out);
+    scale var(--dur-quick) var(--ease-out);
 }
 
 .button:focus-visible {
@@ -76,6 +81,7 @@
 
 /* A square button that holds one icon. Its name lives in aria-label. It follows its size, so it stays after the size rules. */
 .icon {
+  --held-by: var(--press-icon);
   width: var(--size);
   min-width: 0;
   padding: 0;
@@ -86,6 +92,8 @@
 }
 
 .primary {
+  --held-fill: color-mix(in srgb, var(--accent-fill) 80%, var(--bg));
+  --held-edge: transparent;
   --pad: var(--space-4);
   background: var(--accent-fill);
   border-color: transparent;
@@ -98,6 +106,8 @@
 
 /* An outline button stands on a chosen surface: no ground of its own, a stronger edge on hover and press, and no second fill. */
 .outline {
+  --held-fill: var(--active);
+  --held-edge: var(--fg-3);
   background: transparent;
   border-color: var(--border-strong);
 }
@@ -110,6 +120,8 @@
 }
 
 .quiet {
+  --held-fill: var(--active);
+  --held-edge: transparent;
   --pad: var(--space-2);
   border-color: transparent;
   background: transparent;
@@ -121,7 +133,11 @@
   --pad: var(--space-2);
 }
 
+/* A link is a word that acts: it sits in running text, so its ink steps back under a press and nothing shrinks. */
 .link {
+  --held-fill: transparent;
+  --held-edge: transparent;
+  --held-by: 1;
   padding-inline: var(--space-1);
   /* A link never shows a border, so it takes none: with no border, the negative margins at its call sites land
    * its text exactly on the edge they pick (the 1px border used to sit in between). */
@@ -187,36 +203,19 @@
   background: transparent;
 }
 
-/* Pressed: on pointer-down, with no transition on the way in. The ease back out is the one on .button. */
-.button:not(:disabled, [aria-disabled='true']):active {
-  background: color-mix(in srgb, var(--raised), var(--fg) 8%);
-  border-color: var(--border-strong);
-  transform: scale(0.97);
-  transition: none;
+.button:not(:disabled, [aria-disabled='true']):active:is(:hover, :focus-visible) {
+  background: var(--held-fill);
+  border-color: var(--held-edge);
+  scale: var(--held-by);
+  transition-duration: var(--dur-press);
 }
 
-.primary:not(:disabled, [aria-disabled='true']):active {
-  background: color-mix(in srgb, var(--accent-fill) 80%, var(--bg));
-  border-color: transparent;
-}
-
-.outline:not(:disabled, [aria-disabled='true']):active {
-  background: transparent;
-  border-color: var(--fg-3);
-}
-
-.quiet:not(:disabled, [aria-disabled='true']):active {
-  border-color: transparent;
-  background: var(--active);
+.quiet:not(:disabled, [aria-disabled='true']):active:is(:hover, :focus-visible) {
   color: var(--fg);
-  transform: none;
 }
 
-.link:not(:disabled, [aria-disabled='true']):active {
-  border-color: transparent;
-  background: transparent;
+.link:not(:disabled, [aria-disabled='true']):active:is(:hover, :focus-visible) {
   color: var(--fg-2);
-  transform: none;
 }
 
 /* Off: dimmed, no hover, no press. aria-disabled keeps focus on a button that has just run out of things to do. */
@@ -231,11 +230,4 @@
   color: var(--fg-3);
   text-decoration-color: transparent;
   opacity: 1;
-}
-
-/* Less motion: a press changes the fill and nothing scales. */
-@media (prefers-reduced-motion: reduce) {
-  .button:not(:disabled, [aria-disabled='true']):active {
-    transform: none;
-  }
 }

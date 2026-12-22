@@ -17,11 +17,6 @@
   transition: padding-block var(--dur-long) var(--ease-out);
 }
 
-/* A key started it: the room is there at once, as in the fold. */
-.list:has([data-still]) .walk {
-  transition: none;
-}
-
 .walk:has(+ .on) {
   padding-bottom: 2px;
 }
@@ -30,15 +25,9 @@
   padding-top: 2px;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .walk {
-    transition: none;
-  }
-}
-
 /* An open row has its own surface, so the row has no fill of its own. */
-.on > .name::before {
-  display: none;
+.on > .name:not(:active)::before {
+  background: none;
 }
 
 .name {

@@ -13,21 +13,11 @@
   composes: control from '../app/float.module.css';
 }
 
-.button:active {
-  scale: 0.97;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .button:active {
-    scale: none;
-  }
-}
-
-/* The tool in use: the selection fill and full ink, a step past the hover fill of the other tools. It changes at once, with no transition. */
+/* The tool in use: the selection fill and full ink, a step past the hover fill of the other tools. It keeps that fill while pressed. */
 .button[aria-pressed='true'] {
+  --held-fill: var(--accent-tint);
   background: var(--accent-tint);
   color: var(--fg);
-  transition: none;
 }
 
 .divider {

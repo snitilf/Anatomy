@@ -177,6 +177,9 @@
   text-underline-offset: 3px;
   overflow-wrap: anywhere;
   cursor: pointer;
+  transition:
+    color var(--dur-quick) var(--ease-out),
+    text-decoration-color var(--dur-quick) var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -185,8 +188,9 @@
   }
 }
 
-.link:active {
+.link:active:is(:hover, :focus-visible) {
   color: var(--fg-2);
+  transition-duration: var(--dur-press);
 }
 
 .link:focus-visible {

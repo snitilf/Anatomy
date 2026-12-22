@@ -34,7 +34,9 @@
   stroke-width: calc(var(--w, 1.25) * 1px * var(--label-scale, 1));
   stroke-linecap: butt;
   vector-effect: non-scaling-stroke;
-  transition: opacity var(--dur-quick) var(--ease-out);
+  transition:
+    opacity var(--dur-quick) var(--ease-out),
+    stroke-width var(--dur-quick) var(--ease-out);
 }
 
 /* Dashes mean planned: a bundle of planned connections only, in dashes that keep their size on screen. */
@@ -133,7 +135,9 @@
   cursor: pointer;
   pointer-events: auto;
   transform: translate(-50%, -50%) scale(var(--label-scale, 1));
-  transition: opacity var(--dur-quick) var(--ease-out);
+  transition:
+    opacity var(--dur-quick) var(--ease-out),
+    color var(--dur-quick) var(--ease-out);
 }
 
 .unit:hover .count,
@@ -268,6 +272,7 @@
 }
 
 .text {
+  transition: opacity var(--dur-quick) var(--ease-out);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -287,4 +292,21 @@
 /* The selected bundle is a pixel wider than its own width. */
 .unit[data-on] .bundle {
   stroke-width: calc((var(--w, 1.25) * 1px + 1px) * var(--label-scale, 1));
+}
+
+/* A press: the line one step thicker, the count and the name a step quieter. */
+.unit:active:is(:hover, :focus-visible) .bundle,
+.unit:has(.reach:active:is(:hover, :focus-visible)) .bundle {
+  stroke-width: calc((var(--w, 1.25) * 1px + 2.5px) * var(--label-scale, 1));
+  transition-duration: var(--dur-press);
+}
+
+.count:active:is(:hover, :focus-visible) {
+  color: var(--fg-3);
+  transition-duration: var(--dur-press);
+}
+
+.name:active:is(:hover, :focus-visible) .text {
+  opacity: 0.7;
+  transition-duration: var(--dur-press);
 }

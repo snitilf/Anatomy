@@ -35,9 +35,15 @@
   font-weight: var(--weight-medium);
   white-space: nowrap;
   cursor: pointer;
+  transition: scale var(--dur-quick) var(--ease-out);
+}
+
+/* Only a segment that is not chosen eases its fill, so a choice shows on the first frame. */
+.segment:not([aria-selected='true'], [aria-checked='true']) {
   transition:
     background-color var(--dur-quick) var(--ease-out),
-    color var(--dur-quick) var(--ease-out);
+    color var(--dur-quick) var(--ease-out),
+    scale var(--dur-quick) var(--ease-out);
 }
 
 .small .segment {
@@ -71,11 +77,14 @@
   }
 }
 
-/* Pressed: on pointer-down, with no transition on the way in. */
-.segment:not([aria-selected='true'], [aria-checked='true'], :disabled):active {
+.segment:not(:disabled):active:is(:hover, :focus-visible) {
+  scale: var(--press);
+  transition-duration: var(--dur-press);
+}
+
+.segment:not([aria-selected='true'], [aria-checked='true'], :disabled):active:is(:hover, :focus-visible) {
   background: var(--active);
   color: var(--fg);
-  transition: none;
 }
 
 .segment:focus-visible {

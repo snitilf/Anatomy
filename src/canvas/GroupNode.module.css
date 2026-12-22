@@ -35,6 +35,12 @@
 :global([data-group-drag]) .name {
   pointer-events: auto;
   touch-action: none;
+  transition: color var(--dur-quick) var(--ease-out);
+}
+
+:global([data-group-drag]) .name:active:is(:hover, :focus-visible) {
+  color: var(--fg-2);
+  transition-duration: var(--dur-press);
 }
 
 .name[data-gliding] {
@@ -67,4 +73,9 @@
 
 :global([data-far]) .area:hover {
   background: var(--area-lift);
+}
+
+:global([data-far]) .area:active:is(:hover, :focus-visible) {
+  background: var(--accent-tint);
+  transition-duration: var(--dur-press);
 }

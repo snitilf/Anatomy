@@ -1,5 +1,6 @@
 .line :global(.react-flow__edge-path) {
   vector-effect: non-scaling-stroke;
+  transition: stroke-width var(--dur-quick) var(--ease-out);
 }
 
 .line {
@@ -10,6 +11,13 @@
 .line:hover :global(.react-flow__edge-path) {
   stroke: var(--lit, var(--fg)) !important;
   stroke-width: 1.75px !important;
+}
+
+/* A press is the same light, one step stronger. */
+.line:active:is(:hover, :focus-visible) :global(.react-flow__edge-path) {
+  stroke: var(--lit, var(--fg)) !important;
+  stroke-width: 2.5px !important;
+  transition-duration: var(--dur-press);
 }
 
 /* A part or a line is selected: everything not touching it steps far back. */
@@ -51,6 +59,10 @@
   isolation: isolate;
   pointer-events: all;
   cursor: pointer;
+  transition: opacity var(--dur-quick) var(--ease-out);
+}
+
+.pill:not([data-selected]) {
   transition:
     opacity var(--dur-quick) var(--ease-out),
     color var(--dur-quick) var(--ease-out);
@@ -197,4 +209,9 @@
 
 .revision[data-faded] {
   opacity: var(--spot-label);
+}
+
+.pill:active:is(:hover, :focus-visible) {
+  color: var(--fg-2);
+  transition-duration: var(--dur-press);
 }

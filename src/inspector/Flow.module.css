@@ -63,6 +63,7 @@
   font: inherit;
   text-align: right;
   cursor: pointer;
+  transition: color var(--dur-quick) var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -96,4 +97,9 @@
 
 .gone::before {
   display: none;
+}
+
+.what:active:is(:hover, :focus-visible) {
+  color: var(--fg-2);
+  transition-duration: var(--dur-press);
 }

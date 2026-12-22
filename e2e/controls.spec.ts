@@ -110,7 +110,7 @@ async function expectHitAreas(page: Page, scope: Page | Locator = page) {
 const look = (button: Locator) =>
   button.evaluate((el) => {
     const style = getComputedStyle(el)
-    return { background: style.backgroundColor, transform: style.transform, color: style.color }
+    return { background: style.backgroundColor, scale: style.scale, color: style.color }
   })
 
 /** A color token as the page paints it, so it compares with a computed background. */
@@ -135,6 +135,9 @@ async function press(page: Page, button: Locator) {
   await atRest(button)
   const rest = await look(button)
   await page.mouse.down()
+  // The way down takes --dur-press, so the press is read once it has arrived.
+  await expect.poll(() => button.evaluate((el) => el.matches(':active'))).toBe(true)
+  await atRest(button)
   const held = await look(button)
   // Releasing away from the button cancels the click, so the press changes nothing else on the page.
   await page.mouse.move(box.x + box.width + 40, box.y + box.height + 40)
@@ -441,19 +444,18 @@ test.describe('with a fine pointer', () => {
     // Primary and default: the start screen.
     const primary = await press(page, page.getByRole('main').getByRole('button', { name: 'Copy prompt' }))
     expect(primary.held.background).not.toBe(primary.rest.background)
-    expect(primary.held.transform).not.toBe('none')
-    expect(primary.held.transform).not.toBe(primary.rest.transform)
+    expect(primary.held.scale).toBe('0.97')
     const secondary = await press(page, page.getByRole('main').getByRole('button', { name: 'How to make a board' }))
     expect(secondary.held.background).not.toBe(secondary.rest.background)
-    expect(secondary.held.transform).not.toBe(secondary.rest.transform)
+    expect(secondary.held.scale).toBe('0.97')
   })
 
-  test('a press on the quiet variant changes its fill and does not scale it', async ({ page }) => {
+  test('a press on the quiet variant changes its fill and scales it', async ({ page }) => {
     await open(page, REFUND)
     const bar = await startWalkthrough(page)
     const { rest, held } = await press(page, bar.getByRole('button', { name: 'Close walkthrough' }))
     expect(held.background).not.toBe(rest.background)
-    expect(held.transform).toBe('none')
+    expect(held.scale).toBe('0.97')
   })
 
   test('a press on the link variant changes its color', async ({ page }) => {
@@ -523,7 +525,7 @@ test.describe('with a fine pointer', () => {
     await expect(previous).toHaveAttribute('aria-disabled', 'true')
     expect(await previous.evaluate((el) => getComputedStyle(el).opacity)).toBe('0.5')
     const { rest, held } = await press(page, previous)
-    expect(held.transform).toBe(rest.transform)
+    expect(held.scale).toBe(rest.scale)
     expect(held.background).toBe(rest.background)
   })
 
@@ -573,7 +575,7 @@ test.describe('with reduced motion', () => {
     await openEmptyFolder(page)
     for (const name of ['Copy prompt', 'How to make a board']) {
       const { rest, held } = await press(page, page.getByRole('main').getByRole('button', { name }))
-      expect(held.transform, `${name} scaled`).toBe('none')
+      expect(held.scale, `${name} scaled`).toBe('1')
       expect(held.background).not.toBe(rest.background)
     }
   })
