@@ -316,7 +316,7 @@ describe('saving', () => {
     await saved()
     press(boardMenu())
     const open = within(await screen.findByRole('dialog', { name: 'Open' }))
-    expect(await open.findByRole('heading', { name: 'Recent' })).toBeInTheDocument()
+    expect(open.getByRole('heading', { name: 'Recent' })).toBeInTheDocument()
     fireEvent.click(open.getByRole('button', { name: `Delete ${refund.title}` }))
     const dialog = await screen.findByRole('dialog', { name: `Delete ${refund.title}?` })
     expect(within(dialog).getByText(/notes from this browser/)).toBeInTheDocument()

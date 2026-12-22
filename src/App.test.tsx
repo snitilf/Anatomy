@@ -183,7 +183,7 @@ describe('App', () => {
     press(trigger)
     expect(trigger).toHaveAttribute('aria-expanded', 'true')
     const panel = within(await screen.findByRole('dialog', { name: 'Open' }))
-    expect(await panel.findByRole('button', { name: /^Anatomy itself$/ })).toBeInTheDocument()
+    expect(panel.getByRole('button', { name: /^Anatomy itself$/ })).toBeInTheDocument()
     expect(panel.queryByRole('button', { name: /^Open (file|folder)$/ })).not.toBeInTheDocument()
     fireEvent.keyDown(panel.getByRole('button', { name: /^Anatomy itself$/ }), { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Open' })).not.toBeInTheDocument())
@@ -195,7 +195,7 @@ describe('App', () => {
   it('opens another example from the Open popover', async () => {
     await renderRefund()
     press(boardMenu())
-    fireEvent.click(await within(await screen.findByRole('dialog', { name: 'Open' })).findByRole('button', { name: /^Anatomy itself$/ }))
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Open' })).getByRole('button', { name: /^Anatomy itself$/ }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Open' })).not.toBeInTheDocument())
     // The example loads on demand, so the board changes a moment after the popover closes.
     expect(await within(screen.getByTestId('inspector')).findByRole('heading', { name: 'Anatomy: how a board becomes a map' })).toBeInTheDocument()
