@@ -116,6 +116,8 @@ const map = (page: Page) => page.getByRole('application', { name: 'Map of the bo
 const card = (page: Page, id = 'web-form') => page.locator(`.react-flow__node-card[data-id="${id}"]`)
 const composer = (page: Page) => page.locator('[data-composer]')
 const mod = 'ControlOrMeta'
+/** The keycaps a tooltip prints on this machine. */
+const cap = process.platform === 'darwin' ? { mod: '⌘', shift: '⇧' } : { mod: 'Ctrl', shift: 'Shift' }
 
 /** The state once it holds still: a menu takes the focus a moment after it shows, and a change that comes late still counts. */
 export async function rested(page: Page) {
@@ -397,7 +399,7 @@ export const STATES: readonly State[] = [
       Enter: ['layers: -'],
       Space: ['layers: -'],
       ArrowRight: [],
-      Tab: ['layers: tooltip Fit board⇧1; focus: button Fit board'],
+      Tab: [`layers: tooltip Fit board${cap.shift}1; focus: button Fit board`],
     },
     enter: async (page) => {
       await pickCard(page)
@@ -797,7 +799,7 @@ export const STATES: readonly State[] = [
       Enter: ['panel: details'],
       Space: ['panel: details'],
       ArrowRight: [],
-      Tab: ['layers: tooltip Send to agent⌘↵; focus: button Send to agent, 3 new'],
+      Tab: [`layers: tooltip Send to agent${cap.mod}↵; focus: button Send to agent, 3 new`],
     },
     enter: showReview,
   },
@@ -825,7 +827,7 @@ export const STATES: readonly State[] = [
       Enter: ['panel: details'],
       Space: ['panel: details'],
       ArrowRight: [],
-      Tab: ['layers: tooltip Send to agent⌘↵; focus: button Send to agent, 3 new'],
+      Tab: [`layers: tooltip Send to agent${cap.mod}↵; focus: button Send to agent, 3 new`],
     },
     enter: async (page) => {
       await pickCard(page)
