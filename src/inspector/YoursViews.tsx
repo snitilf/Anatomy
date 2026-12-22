@@ -1,6 +1,7 @@
 import { Trash } from '../icons/icons'
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
+import { leaveField } from '../app/drawerFocus'
 import { Tip } from '../app/Tip'
 import { useKeepTheirs, useWhenLost } from '../app/otherWindow'
 import { useAppDispatch, useAppStore, useAppStoreApi } from '../app/store'
@@ -24,7 +25,7 @@ import { ItemAnswer } from './notes'
 import { usePanel } from './panelContext'
 import styles from './view.module.css'
 
-/** The note of a drawing. It saves when it loses focus or on Command or Control and Enter. */
+/** The note of a drawing. It saves when it loses focus, which Escape does, or on Command or Control and Enter. */
 function NoteField({
   id,
   value,
@@ -102,6 +103,7 @@ function NoteField({
         onChange={(e) => change(e.target.value)}
         onKeyDown={(e) => {
           if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') save()
+          else if (e.key === 'Escape') leaveField(e.currentTarget)
         }}
       />
     </label>
