@@ -2,24 +2,20 @@
  * A fold opens and closes in place. The grid moves its first row from `--rest` (0 closed) and the second from 0fr to 1fr; the
  * child spans both, so it is as tall as the two together. Only `grid-template-rows` moves, so a second click turns it round
  * from where it is. Once open and settled, nothing is clipped.
- * Opening: the room in 200ms, and the words 150ms after 50ms. Closing: the words in 70ms, and the room 200ms after 40ms.
- * With a rest the words do not fade, only the height moves. A key's motion and reduced motion do not travel.
+ * Opening, the room takes --dur-long and the words --dur-base. Closing, each takes a step less. Nothing waits.
+ * With a rest the words do not fade, only the height moves.
  */
 
 .fold {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: var(--rest, 0px) 0fr;
-  transition: grid-template-rows var(--dur-open) var(--ease-out) var(--delay-room);
+  transition: grid-template-rows var(--dur-base) var(--ease-out);
 }
 
 .fold:is([data-state='open'], [data-state='opening']) {
   grid-template-rows: var(--rest, 0px) 1fr;
-  transition-delay: 0s;
-}
-
-.fold[data-together] {
-  transition-delay: 0s;
+  transition-duration: var(--dur-long);
 }
 
 .inner {
@@ -28,7 +24,7 @@
   overflow-y: clip;
   overflow-x: visible;
   opacity: 0;
-  transition: opacity var(--dur-words-out) var(--ease-out);
+  transition: opacity var(--dur-quick) var(--ease-out);
 }
 
 .fold:is([data-state='open'], [data-state='opening']) > .inner,
@@ -37,7 +33,7 @@
 }
 
 .fold[data-state='opening'] > .inner {
-  transition: opacity var(--dur-words) var(--ease-out) var(--delay-words);
+  transition: opacity var(--dur-base) var(--ease-out);
 }
 
 .fold[data-state='open'] > .inner {
@@ -48,18 +44,10 @@
   transition: none;
 }
 
-/* A key started it, or the user wants no motion: it is there at once. */
+/* The text was measured, and nobody opened or closed it: it is there at once. */
 .fold[data-still],
 .fold[data-still] > .inner {
   transition: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .fold,
-  .fold > .inner,
-  .chevron {
-    transition: none;
-  }
 }
 
 /* Text that is cut at whole lines: settled closed, it ends in an ellipsis. */
@@ -86,6 +74,7 @@
   font: inherit;
   font-weight: var(--weight-medium);
   cursor: pointer;
+  transition: color var(--dur-quick) var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -101,9 +90,14 @@
 
 .chevron {
   flex: none;
-  transition: rotate var(--dur-open) var(--ease-out);
+  transition: rotate var(--dur-long) var(--ease-out);
 }
 
 .more[aria-expanded='true'] .chevron {
   rotate: 180deg;
+}
+
+.more:active:is(:hover, :where([data-input='key']) :focus-visible) {
+  color: var(--fg-2);
+  transition-duration: var(--dur-press);
 }

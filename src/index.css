@@ -132,15 +132,51 @@ kbd {
   white-space: nowrap;
 }
 
-/* Less motion: nothing moves or scales. Fades stay, at most 120 ms. */
+/*
+ * Menus and popovers grow out of their button and leave faster than they come. Base UI marks the first frame and the way out.
+ * --press is a little less than full size, and it is 1 with less motion, so nothing scales then.
+ */
+:is([role='menu'], [role='dialog'])[data-side] {
+  transform-origin: var(--transform-origin, center);
+  transition:
+    opacity var(--dur-base) var(--ease-out),
+    scale var(--dur-base) var(--ease-out);
+
+  &[data-starting-style],
+  &[data-ending-style] {
+    opacity: 0;
+    scale: var(--press);
+  }
+
+  &[data-ending-style] {
+    transition-duration: var(--dur-quick);
+    pointer-events: none;
+  }
+}
+
+/* Less motion: nothing moves or scales. Fades stay, and take --dur-quick, but a menu or popover is there at once. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after,
   *::backdrop {
     transition-property: opacity !important;
-    transition-duration: var(--dur-still) !important;
+    transition-duration: var(--dur-quick) !important;
     animation: none !important;
     scroll-behavior: auto !important;
   }
+
+  :is([role='menu'], [role='dialog'])[data-side] {
+    transition-duration: 0s !important;
+  }
+}
+
+/* The way back that a toast offers, such as Undo, is a word that acts: a press steps its ink back. */
+body [data-sonner-toast] [data-button] {
+  transition: opacity var(--dur-quick) var(--ease-out);
+}
+
+body [data-sonner-toast] [data-button]:active:is(:hover, :where([data-input='key']) :focus-visible) {
+  opacity: 0.7;
+  transition-duration: var(--dur-press);
 }

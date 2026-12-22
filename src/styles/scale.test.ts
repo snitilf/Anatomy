@@ -57,18 +57,48 @@ function ownMotion(value: string) {
   return [...times, ...(bare.match(/(?<![-\w])(?:linear|ease(?:-in)?(?:-out)?|step-start|step-end)(?![-\w(])|(?:cubic-bezier|steps|linear)\(/g) ?? [])]
 }
 
+/** A time or a curve that a script writes as itself where something moves. */
+const MOVED_BY_HAND = /\b(?:duration|delay):\s*(?:0?\.)?[1-9]|\beasing:\s*['"`]|\.animate\([^;]*?\]\s*,\s*\d/g
+/** A motion token that is read, not defined. */
+const READ = /--(?:dur|ease|press)(?:-[a-z0-9]+)*(?![a-z0-9-]|\s*:)/g
+const sources = files.filter((path) => /\.(?:css|tsx?)$/.test(path) && !/\.test\.tsx?$/.test(path))
+
 describe('motion', () => {
   const MOVES = /^(?:transition|animation)(?:-.+)?$/
 
   it('takes every duration and every curve in a style sheet from a token', () => {
-    const found = declarations.filter((d) => d.path !== 'src/styles/tokens.css' && MOVES.test(d.property) && ownMotion(d.value).length > 0)
+    const found = declarations.filter(
+      (d) => d.path !== 'src/styles/tokens.css' && (MOVES.test(d.property) || d.property.startsWith('--')) && ownMotion(d.value).length > 0,
+    )
     expect(found.map(at)).toEqual([])
+  })
+
+  it('reads no motion token that tokens.css does not define', () => {
+    const defined = new Set([...tokens.matchAll(/(--(?:dur|ease|press)(?:-[a-z0-9]+)*)\s*:/g)].map(([, name]) => name))
+    const found = sources.flatMap((path) =>
+      (readFileSync(path, 'utf8').match(READ) ?? []).filter((name) => !defined.has(name)).map((name) => `${path}: ${name}`),
+    )
+    expect(found).toEqual([])
+  })
+
+  it('takes the times and curves of a script that moves something from motion.ts or drawTiming.ts', () => {
+    const found = sources
+      .filter((path) => /^src\/(?:app|canvas|inspector)\/.*\.tsx?$/.test(path) && !/\/(?:motion|drawTiming)\.ts$/.test(path))
+      .flatMap((path) => (readFileSync(path, 'utf8').match(MOVED_BY_HAND) ?? []).map((call) => `${path}: ${call}`))
+    expect(found).toEqual([])
+  })
+
+  it('reads a time and a curve that a script writes as themselves, and passes a named one and no time', () => {
+    const read = (code: string) => (code.match(MOVED_BY_HAND) ?? []).length
+    expect([read('{ duration: 180 }'), read("{ easing: 'ease-out' }"), read('el.animate([{ opacity: 0 }], 90)')]).toEqual([1, 1, 1])
+    expect([read('{ duration: 0 }'), read('{ duration: DUR.base, easing: EASE_OUT }'), read('el.animate([frame], timing)')]).toEqual([0, 0, 0])
+    expect('var(--dur-quick) --press-icon --dur-gone: 1ms'.match(READ)).toEqual(['--dur-quick', '--press-icon'])
   })
 
   it('reads a duration and a curve written as themselves, and passes a token and no time', () => {
     expect(ownMotion('opacity 120ms var(--ease-out), transform .2s linear')).toEqual(['120ms', '.2s', 'linear'])
-    expect(ownMotion('color var(--dur-hover) cubic-bezier(0.2, 0, 0, 1)')).toEqual(['cubic-bezier('])
-    expect(ownMotion('transform var(--dur-open) var(--ease-out), visibility 0s var(--dur-open)')).toEqual([])
+    expect(ownMotion('color var(--dur-quick) cubic-bezier(0.2, 0, 0, 1)')).toEqual(['cubic-bezier('])
+    expect(ownMotion('transform var(--dur-long) var(--ease-out), visibility 0s var(--dur-long)')).toEqual([])
     expect(ownMotion('none')).toEqual([])
   })
 })

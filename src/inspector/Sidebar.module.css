@@ -31,7 +31,7 @@
   left: 3px;
   width: 2px;
   background: transparent;
-  transition: background-color var(--dur-hover) var(--ease-out);
+  transition: background-color var(--dur-quick) var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -40,7 +40,7 @@
   }
 }
 
-.resize:active::after,
+.resize:active:is(:hover, :where([data-input='key']) :focus-visible)::after,
 .resize:focus-visible::after {
   background: var(--focus);
 }
@@ -96,7 +96,7 @@
   box-shadow: var(--shadow-float);
   transform: translate3d(0, 0, 0);
   transition:
-    transform var(--dur-open) var(--ease-out),
+    transform var(--dur-long) var(--ease-out),
     visibility 0s;
 }
 
@@ -105,37 +105,23 @@
   transform: translate3d(calc(100% + 24px), 0, 0);
   visibility: hidden;
   transition:
-    transform var(--dur-open) var(--ease-out),
-    visibility 0s var(--dur-open);
+    transform var(--dur-base) var(--ease-out),
+    visibility 0s var(--dur-base);
 }
 
-/* Moved with a key: no motion, since keys repeat. */
+/* The window or the view took it away, and nobody asked: it is gone at once. */
 .drawer[data-instant] {
   transition: none;
 }
 
+/* With less motion nothing travels: the closed drawer stands where the open one does, and is not seen. */
 @media (prefers-reduced-motion: reduce) {
   .drawer,
   .drawer:not([data-open]) {
     transform: none;
   }
 
-  .drawer {
-    opacity: 1;
-    transition:
-      opacity var(--dur-still) var(--ease-out),
-      visibility 0s;
-  }
-
   .drawer:not([data-open]) {
     opacity: 0;
-    transition:
-      opacity var(--dur-still) var(--ease-out),
-      visibility 0s var(--dur-still);
-  }
-
-  .drawer[data-instant],
-  .drawer[data-instant]:not([data-open]) {
-    transition: none;
   }
 }

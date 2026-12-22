@@ -88,7 +88,7 @@ export function WalkList({ board, onPlay, limit, large = false }: WalkListProps)
           <span className={styles.title}>{entry.title}</span>
           <span className={rowStyles.meta}>{playing?.id === entry.id ? `Step ${playing.step + 1} of ${entry.steps}` : entry.meta}</span>
         </button>
-        <Fold open={open} together={openId !== null} keep={playing !== undefined}>
+        <Fold open={open} keep={playing !== undefined}>
           <div className={styles.body}>
             {entry.says && <p className={styles.says}>{entry.says}</p>}
             {/* Hidden and not removed while it plays: closing the walkthrough gives the focus back to this very button. */}

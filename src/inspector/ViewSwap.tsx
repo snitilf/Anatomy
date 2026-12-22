@@ -1,11 +1,12 @@
 import { Component, type ReactNode, type RefObject } from 'react'
 import { lastInputWasKeyboard } from '../app/inputMode'
+import { EASE_OUT } from '../app/curves'
+import { DUR } from '../app/motion'
 import { prefersStillness } from '../canvas/cameraContext'
+import { picture } from './picture'
 import styles from './Sidebar.module.css'
 
-/** How a view of the panel is replaced (the motion table of the look): the old one leaves in 70ms, the new one arrives after 40. */
-const OUT_MS = 70
-const IN_DELAY_MS = 40
+/** How far a new view of the panel travels as it arrives. The old one leaves a step faster than the new one comes. */
 const TRAVEL_PX = 8
 
 interface Props {
@@ -21,8 +22,6 @@ interface Left {
   ghost: HTMLElement
   from: { opacity: string; transform: string }
 }
-
-const token = (name: string, fallback: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback
 
 /**
  * The scrolling content of the panel, with the change of view. The new view is in place at once, so the panel and its title
@@ -41,12 +40,7 @@ export class ViewSwap extends Component<Props> {
     if (lastInputWasKeyboard() || prefersStillness()) return null
     // The old view may be half-way through its own arrival: the picture starts from what shows now.
     const now = getComputedStyle(old)
-    const ghost = old.cloneNode(true) as HTMLElement
-    for (const el of [ghost, ...Array.from(ghost.querySelectorAll<HTMLElement>('*'))]) {
-      el.removeAttribute('id')
-      el.removeAttribute('tabindex')
-      for (const name of el.getAttributeNames()) if (name.startsWith('data-')) el.removeAttribute(name)
-    }
+    const ghost = picture(old)
     Object.assign(ghost.style, {
       position: 'absolute',
       left: '0',
@@ -75,9 +69,8 @@ export class ViewSwap extends Component<Props> {
       this.clearGhost()
       return
     }
-    const easing = token('--ease-out', 'ease-out')
     if (prefersStillness()) {
-      next.animate([{ opacity: 0 }, { opacity: 1 }], { duration: parseFloat(token('--dur-still', '100ms')), easing, fill: 'backwards' })
+      next.animate([{ opacity: 0 }, { opacity: 1 }], { duration: DUR.quick, easing: EASE_OUT, fill: 'backwards' })
       return
     }
     const dx = this.props.depth < prev.depth ? -TRAVEL_PX : TRAVEL_PX
@@ -87,14 +80,13 @@ export class ViewSwap extends Component<Props> {
         { opacity: 1, transform: 'none' },
       ],
       {
-        duration: parseFloat(token('--dur-fade', '180ms')),
-        delay: IN_DELAY_MS,
-        easing,
+        duration: DUR.base,
+        easing: EASE_OUT,
         fill: 'backwards',
       },
     )
     if (left) {
-      const fade = left.ghost.animate([{ opacity: left.from.opacity }, { opacity: 0 }], { duration: OUT_MS, easing: 'ease-out', fill: 'forwards' })
+      const fade = left.ghost.animate([{ opacity: left.from.opacity }, { opacity: 0 }], { duration: DUR.quick, easing: EASE_OUT, fill: 'forwards' })
       fade.onfinish = () => left.ghost.remove()
       fade.oncancel = () => left.ghost.remove()
     }

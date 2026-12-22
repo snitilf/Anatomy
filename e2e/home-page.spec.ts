@@ -3,9 +3,10 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { cp, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { stripVTControlCharacters } from 'node:util'
+import { isDeepStrictEqual, stripVTControlCharacters } from 'node:util'
 import type { Locator, Page } from '@playwright/test'
 import { ticketStore } from '../scripts/release/tickets.mjs'
+import { holdEach } from './holdEach.ts'
 import { expect, test } from './test.ts'
 
 // The home page is the page with no board on it: a wall of the user's maps, or a welcome when there is none.
@@ -210,6 +211,13 @@ test('a card says which map it is, and Tab goes from the first to the last, wher
   await card(page, 'one').focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { level: 2, name: 'The map of one' })).toBeVisible()
+})
+
+test('a map, an example and the command answer a press, and let go when the pointer slides off', async ({ page }) => {
+  await launch(page, await project('shop'))
+  await homePage(page)
+  await expect(drawn(card(page, 'shop'))).toBeVisible()
+  await holdEach(page)
 })
 
 test('thirty maps stand on one wall, newest first, and the Open menu keeps its five', async ({ page }) => {
@@ -453,13 +461,35 @@ async function contents(folder: string): Promise<Record<string, string>> {
   return found
 }
 
+/**
+ * Every file of the folders, once they are at rest. Opening a folder that holds a board writes the agent files, each under a
+ * name that ends in .tmp until it is whole. `launch` leaves the page before the last one, so that one is still being written,
+ * and the ones after it never come: which files a folder has is not the same in each run, but they stop changing.
+ */
+async function atRest(paths: string[]) {
+  let last: Record<string, string>[] | undefined
+  await expect
+    .poll(
+      async () => {
+        const before = last
+        // A file that takes its real name while it is read is not found, so nothing is at rest yet.
+        last = await Promise.all(paths.map(contents)).catch(() => undefined)
+        const unfinished = last?.flatMap((folder) => Object.keys(folder)).filter((file) => file.endsWith('.tmp'))
+        return { unfinished, same: isDeepStrictEqual(last, before) }
+      },
+      { intervals: [250] },
+    )
+    .toEqual({ unfinished: [], same: true })
+  return last!
+}
+
 test('the page reads each folder of the wall and writes nothing into any', async ({ page }) => {
   const paths = [await project('one'), await project('two')]
   for (const path of paths) await launch(page, path)
   paths.push(await project('fresh', 'none'), await project('torn', 'broken'))
   await launch(page, paths[2]!, 'none')
   await launch(page, paths[3]!, 'broken')
-  const before = await Promise.all(paths.map(contents))
+  const before = await atRest(paths)
   await homePage(page)
   await expect(cards(page)).toHaveCount(4)
   await expect(main(page).locator('[data-card] svg path[data-outline-cards]')).toHaveCount(2)

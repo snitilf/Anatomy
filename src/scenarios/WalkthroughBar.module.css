@@ -17,12 +17,12 @@
   box-shadow: var(--shadow-float);
   transform: translateX(-50%);
   transition:
-    opacity var(--dur-fade) var(--ease-out),
-    transform var(--dur-fade) var(--ease-out);
+    opacity var(--dur-base) var(--ease-out),
+    transform var(--dur-base) var(--ease-out);
 }
 
 @starting-style {
-  .bar:not([data-instant]) {
+  .bar {
     opacity: 0;
     transform: translateX(-50%) translateY(8px);
   }
@@ -106,14 +106,6 @@
 .esc {
   padding-inline: var(--space-1);
   margin-inline-end: var(--space-2);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  @starting-style {
-    .bar:not([data-instant]) {
-      transform: translateX(-50%);
-    }
-  }
 }
 
 /* Centered at 560px wide, the bar clears the zoom bar only on a map this wide. Narrower, it sits above it. */

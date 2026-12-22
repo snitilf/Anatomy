@@ -174,7 +174,8 @@ test('a hovered or focused line takes the hue of its target, with no part select
   })
   await page.mouse.move(near.x, near.y)
   await expect(path).toHaveCSS('stroke', await paint('--group-line-3'))
-  expect(await path.evaluate((el) => parseFloat(getComputedStyle(el).strokeWidth))).toBeGreaterThan(rest)
+  // The color is there at once, and the width eases.
+  await expect.poll(() => path.evaluate((el) => parseFloat(getComputedStyle(el).strokeWidth))).toBeGreaterThan(rest)
   await page.mouse.move(2, 2)
   await expect(path).not.toHaveCSS('stroke', await paint('--group-line-3'))
   // The keyboard lights it the same way.

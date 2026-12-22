@@ -4,7 +4,6 @@ import { createStore } from 'zustand/vanilla'
 import type { Note } from '../layer/model'
 import type { Tool } from '../whiteboard/tools'
 import { loadedBoardCode } from './boardCode'
-import { lastInputWasKeyboard } from './inputMode'
 import { onMid, useMid } from './useMid'
 import { entryBoard, viewFromHash, type View } from './view'
 import { showView } from './viewActions'
@@ -25,7 +24,7 @@ export interface UiState {
   drawer: boolean
   /** The user opened the drawer with its toggle, so it stays until they close it. One that opened by itself goes with what it opened for. */
   drawerByUser: boolean
-  /** The drawer was last moved with a key, so it moves without animation. */
+  /** The window or the view took the drawer away, so it went without animation. A key's motion is stopped by tokens.css. */
   drawerInstant: boolean
   /** Which sidebar groups the user opened or closed, by group name. A group that is not here follows its default. */
   groups: Record<string, boolean>
@@ -183,7 +182,7 @@ export function createUi(): UiApi {
   const setDrawer = (drawer: boolean, byUser = false) => {
     const opens = drawer && !store.getState().drawer
     if (opens && !byUser) loadedBoardCode()?.boardFocus.forgetOpener()
-    store.setState({ drawer, drawerInstant: lastInputWasKeyboard(), ...(opens ? { drawerByUser: byUser } : {}) })
+    store.setState({ drawer, drawerInstant: false, ...(opens ? { drawerByUser: byUser } : {}) })
   }
   const api: UiApi = {
     store,

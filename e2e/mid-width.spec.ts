@@ -390,13 +390,14 @@ for (const win of WINDOWS) {
       await page.locator('.react-flow__pane').click({ position: { x: 5, y: 5 } })
       await page.keyboard.press(']')
       await expect(drawer(page)).toBeVisible()
-      await expect(drawer(page)).toHaveAttribute('data-instant')
-      await expect(drawer(page)).toHaveCSS('transition-duration', '0s')
+      await expect(page.locator('html')).toHaveAttribute('data-input', 'key')
+      await expect(drawer(page)).toHaveCSS('transition-duration', /^0s(, 0s)*$/)
       await page.keyboard.press(']')
       await expect(drawer(page)).toBeHidden()
       await toggle(page).click()
       await expect(drawer(page)).toBeVisible()
-      await expect(drawer(page)).not.toHaveAttribute('data-instant')
+      await expect(page.locator('html')).not.toHaveAttribute('data-input')
+      await expect(drawer(page)).toHaveCSS('transition-duration', /^0\.2/)
     })
 
     test('with reduced motion the open drawer does not move into place', async ({ page }) => {

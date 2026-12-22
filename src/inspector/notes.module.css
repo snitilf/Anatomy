@@ -55,10 +55,8 @@
   min-width: 0;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .item[data-flash] .note {
-    animation: note-flash var(--dur-flash) var(--ease-out);
-  }
+.item[data-flash] .note {
+  animation: note-flash var(--dur-flash) var(--ease-out);
 }
 
 @keyframes note-flash {
@@ -117,6 +115,7 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
+  transition: color var(--dur-quick) var(--ease-out);
 }
 
 /* A step's name is long, so the date and the state go under it. */
@@ -200,6 +199,7 @@
 
 .textAction {
   color: var(--fg-3);
+  transition: color var(--dur-quick) var(--ease-out);
 }
 
 .aboutName {
@@ -437,4 +437,18 @@
   .answer {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.on:active:is(:hover, :where([data-input='key']) :focus-visible) {
+  color: var(--fg-2);
+  transition-duration: var(--dur-press);
+}
+
+.textAction:active:is(:hover, :where([data-input='key']) :focus-visible) {
+  color: var(--fg-2);
+  transition-duration: var(--dur-press);
+}
+
+.textAction[data-tone='danger']:active:is(:hover, :where([data-input='key']) :focus-visible) {
+  color: color-mix(in srgb, var(--danger) 75%, transparent);
 }

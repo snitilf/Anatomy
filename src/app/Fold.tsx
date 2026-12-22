@@ -2,7 +2,6 @@ import { CaretDown } from '../icons/icons'
 import { useLayoutEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type ReactNode } from 'react'
 import { isGoalClamped } from './clamp'
 import styles from './Fold.module.css'
-import { lastInputWasKeyboard } from './inputMode'
 
 type State = 'open' | 'opening' | 'closing' | 'closed'
 
@@ -14,8 +13,6 @@ export interface FoldProps {
   onFound?: (() => void) | undefined
   /** The height in px that stays in view when closed. The words do not fade then, only the height moves. */
   rest?: number | undefined
-  /** Another fold closes while this one opens: the room does not wait. */
-  together?: boolean | undefined
   children?: ReactNode
 }
 
@@ -23,9 +20,8 @@ export interface FoldProps {
  * Opens and closes a block in place. The outer grid moves its row from `rest` (0 closed) to the height of the child, so a
  * second click turns it round from where it is. Closed is out of reach at once (`inert`), and once it has settled the
  * children are not in the page, or with `keep` they wait behind `hidden="until-found"`.
- * Motion that a key starts does not play, and with reduced motion nothing travels (see Fold.module.css).
  */
-export function Fold({ open, keep, onFound, rest, together, children }: FoldProps) {
+export function Fold({ open, keep, onFound, rest, children }: FoldProps) {
   const outer = useRef<HTMLDivElement>(null)
   const inner = useRef<HTMLDivElement>(null)
   const [last, setLast] = useState<ReactNode>(children)
@@ -42,7 +38,7 @@ export function Fold({ open, keep, onFound, rest, together, children }: FoldProp
       setStill(true)
     } else {
       setState(open ? 'opening' : 'closing')
-      setStill(lastInputWasKeyboard())
+      setStill(false)
     }
   }
 
@@ -87,7 +83,6 @@ export function Fold({ open, keep, onFound, rest, together, children }: FoldProp
       className={styles.fold}
       data-state={state}
       data-still={still || undefined}
-      data-together={together || undefined}
       data-rest={rest === undefined ? undefined : ''}
       style={rest === undefined ? undefined : ({ '--rest': `${rest}px` } as CSSProperties)}
     >

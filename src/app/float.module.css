@@ -14,6 +14,8 @@
 }
 
 .control {
+  --held-fill: var(--active);
+  --held-by: var(--press-icon);
   position: relative;
   appearance: none;
   display: grid;
@@ -26,9 +28,15 @@
   background: transparent;
   color: var(--fg-2);
   cursor: pointer;
+  transition: scale var(--dur-quick) var(--ease-out);
+}
+
+/* A tool in use shows on the first frame, so only the others ease their fill. */
+.control:not([aria-pressed='true']) {
   transition:
-    background-color var(--dur-hover) var(--ease-out),
-    color var(--dur-hover) var(--ease-out);
+    background-color var(--dur-quick) var(--ease-out),
+    color var(--dur-quick) var(--ease-out),
+    scale var(--dur-quick) var(--ease-out);
 }
 
 /* The pointer answers a little outside the look of the control. */
@@ -45,8 +53,10 @@
   }
 }
 
-.control:active:not(:disabled) {
-  background: var(--active);
+.control:not(:disabled):is(:active:is(:hover, :where([data-input='key']) :focus-visible), [data-command][data-pressed]) {
+  background: var(--held-fill);
+  scale: var(--held-by);
+  transition-duration: var(--dur-press);
 }
 
 .control:disabled {

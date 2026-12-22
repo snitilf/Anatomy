@@ -156,8 +156,9 @@ test('a bundle highlight renders', async ({ page }) => {
   const before = await unit.locator('path[data-bundle]').evaluate((p) => Number.parseFloat(getComputedStyle(p).strokeWidth))
   await page.mouse.move(at!.x, at!.y)
   await expect(page.locator('[data-bundle-tip][data-show]')).toBeVisible()
-  const after = await unit.locator('path[data-bundle]').evaluate((p) => Number.parseFloat(getComputedStyle(p).strokeWidth))
-  expect(after).toBeGreaterThan(before)
+  // The width eases, so it is read until it is there.
+  const after = () => unit.locator('path[data-bundle]').evaluate((p) => Number.parseFloat(getComputedStyle(p).strokeWidth))
+  await expect.poll(after).toBeGreaterThan(before)
   await page.mouse.click(at!.x, at!.y)
   // The selected bundle is lifted by the style rule of the canvas.
   await expect(page.locator('[data-hover-scope] > style').nth(1)).toBeAttached()

@@ -187,11 +187,6 @@
   position: absolute;
   right: var(--space-4);
   bottom: calc(1px + var(--space-4) + (var(--leading-sm) - var(--control-sm)) / 2);
-  transition:
-    background-color var(--dur-hover) var(--ease-out),
-    border-color var(--dur-hover) var(--ease-out),
-    color var(--dur-hover) var(--ease-out),
-    transform var(--dur-hover) var(--ease-out);
 }
 
 .item[data-offer] .cardBody > small {
@@ -213,6 +208,10 @@
   overflow: hidden;
   outline: none;
   cursor: pointer;
+  transition:
+    background-color var(--dur-quick) var(--ease-out),
+    border-color var(--dur-quick) var(--ease-out),
+    box-shadow var(--dur-quick) var(--ease-out);
 }
 
 /* Play is part of the card: the card stays lit with the pointer on it. */
@@ -227,6 +226,12 @@
 .card:focus-visible {
   border-color: var(--focus);
   box-shadow: var(--ring);
+}
+
+/* A press steps the ground under the words. A card is too large to shrink. */
+.card:active:is(:hover, :where([data-input='key']) :focus-visible) {
+  background: color-mix(in srgb, var(--raised), var(--fg) 8%);
+  transition-duration: var(--dur-press);
 }
 
 /* A card under the pointer, or with the keyboard on it, inks the picture of its map: an example's and a map's of the user. */

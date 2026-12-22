@@ -11,7 +11,7 @@
 
 .dialog::backdrop {
   background: var(--scrim);
-  transition: opacity var(--dur-dialog) var(--ease-out);
+  transition: opacity var(--dur-base) var(--ease-out);
 }
 
 @starting-style {
@@ -21,7 +21,7 @@
 }
 
 .dialog[open] {
-  transition: opacity var(--dur-dialog) var(--ease-out);
+  transition: opacity var(--dur-base) var(--ease-out);
 }
 
 @starting-style {
@@ -62,7 +62,14 @@
   color: var(--on-danger);
 }
 
-.danger:hover {
-  background: color-mix(in srgb, var(--danger-fill), black 8%);
-  border-color: transparent;
+.danger.danger {
+  --held-fill: color-mix(in srgb, var(--danger-fill), black 16%);
+  --held-edge: transparent;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .danger.danger:not(:disabled):hover {
+    background: color-mix(in srgb, var(--danger-fill), black 8%);
+    border-color: transparent;
+  }
 }

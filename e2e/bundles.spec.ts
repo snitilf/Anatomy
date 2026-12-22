@@ -79,8 +79,9 @@ test.describe('bundles in the far view', () => {
     await page.mouse.move(at.x, at.y)
     await expect(tag(page)).toBeVisible()
     await expect(tag(page)).toHaveText(/^.+ (→|←|↔) .+, \d+ connections$/)
-    const after = await unit.locator('path[data-bundle]').evaluate((p) => Number.parseFloat(getComputedStyle(p).strokeWidth))
-    expect(after).toBeGreaterThan(before)
+    // The width eases, so it is read until it is there.
+    const after = () => unit.locator('path[data-bundle]').evaluate((p) => Number.parseFloat(getComputedStyle(p).strokeWidth))
+    await expect.poll(after).toBeGreaterThan(before)
     // The tag stays inside the map.
     const map = (await page.locator('.react-flow').boundingBox())!
     const box = (await tag(page).boundingBox())!
@@ -115,16 +116,19 @@ test.describe('bundles in the far view', () => {
     await open(page, SIXTY)
     const zoom = await zoomOrZero(page)
     const { unit, at } = await pickMany(page)
-    const hit = await unit.locator('path[data-hit]').evaluate((p) => Number.parseFloat(getComputedStyle(p).strokeWidth))
-    expect(hit * zoom).toBeGreaterThan(11)
+    // A width may ease, so each one is read until it is there.
+    const hit = () => unit.locator('path[data-hit]').evaluate((p) => Number.parseFloat(getComputedStyle(p).strokeWidth))
+    await expect.poll(async () => (await hit()) * zoom).toBeGreaterThan(11)
     await page.mouse.click(at.x, at.y)
-    const widths = await page
-      .locator('g[data-active] .react-flow__edge-path')
-      .evaluateAll((all) => all.map((p) => Number.parseFloat(getComputedStyle(p).strokeWidth)))
-    expect(widths.length).toBeGreaterThan(0)
-    for (const w of widths) expect(w * zoom).toBeGreaterThan(1.8)
-    const bundle = await unit.locator('path[data-bundle]').evaluate((p) => Number.parseFloat(getComputedStyle(p).strokeWidth))
-    expect(bundle * zoom).toBeGreaterThan(2)
+    // The thinnest of the lines; with no line there is no width, and the test fails.
+    const thinnest = () =>
+      page.locator('g[data-active] .react-flow__edge-path').evaluateAll((all) => {
+        const widths = all.map((p) => Number.parseFloat(getComputedStyle(p).strokeWidth))
+        return widths.length > 0 ? Math.min(...widths) : 0
+      })
+    await expect.poll(async () => (await thinnest()) * zoom).toBeGreaterThan(1.8)
+    const bundle = () => unit.locator('path[data-bundle]').evaluate((p) => Number.parseFloat(getComputedStyle(p).strokeWidth))
+    await expect.poll(async () => (await bundle()) * zoom).toBeGreaterThan(2)
   })
 
   test('a row opens its connection and leaves the far view', async ({ page }) => {

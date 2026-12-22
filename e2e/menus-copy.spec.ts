@@ -45,7 +45,7 @@ function expectSame(actual: number, expected: number, what: string) {
   expect(Math.abs(actual - expected), `${what}: expected ${expected}, measured ${actual}`).toBeLessThanOrEqual(0.5)
 }
 
-/** A popover opens in one frame and follows its anchor, so geometry is read once its box has come to rest. */
+/** A popover eases open and follows its anchor, so geometry is read once its box has come to rest. */
 const settled = (panel: Locator) => rested(panel)
 
 /**

@@ -1,3 +1,4 @@
+import { DUR } from '../app/motion'
 import type { Viewport } from '@xyflow/react'
 import type { Selection } from '../app/state'
 import { createContext, useContext } from 'react'
@@ -79,7 +80,7 @@ export function useCamera(): Camera {
 }
 
 /** Glides that the user starts with a pointer. Keys and reduced motion move at once. */
-export const GLIDE_MS = 160
+export const GLIDE_MS = DUR.base
 
 export function prefersStillness(): boolean {
   return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches

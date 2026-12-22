@@ -167,8 +167,17 @@ describe('surfaces that open at once', () => {
     'src/app/SendMenu.module.css',
     'src/inspector/Picker.module.css',
     'src/status/StatusKey.module.css',
-  ])('gives %s no open or close animation', (file) => {
+  ])('leaves the motion of %s to the one rule in index.css that they all share', (file) => {
     expect(read(file)).not.toMatch(/transition|starting-style|ending-style/)
+  })
+
+  it('has that rule, and a menu or popover leaves faster than it arrives', () => {
+    const css = read('src/index.css')
+    const from = css.indexOf(":is([role='menu'], [role='dialog'])[data-side]")
+    expect(from).toBeGreaterThan(-1)
+    const rule = css.slice(from, css.indexOf('@media', from))
+    expect(rule).toMatch(/opacity var\(--dur-base\) var\(--ease-out\),\s*scale var\(--dur-base\) var\(--ease-out\)/)
+    expect(rule).toMatch(/&\[data-ending-style\] \{\s*transition-duration: var\(--dur-quick\);\s*pointer-events: none;/)
   })
 
   it.each(['src/app/Modal.module.css', 'src/app/HowToDialog.module.css', 'src/app/ShortcutsDialog.module.css'])(
@@ -176,9 +185,9 @@ describe('surfaces that open at once', () => {
     (file) => {
       const css = read(file)
       expect(css).not.toMatch(/scale\(/)
-      expect(css).toMatch(/transition:\s*opacity var\(--dur-dialog\) var\(--ease-out\)/)
+      expect(css).toMatch(/transition:\s*opacity var\(--dur-base\) var\(--ease-out\)/)
       // The ground behind the dialog fades in with it.
-      expect(css).toMatch(/\.dialog::backdrop\s*\{[^}]*transition:\s*opacity var\(--dur-dialog\) var\(--ease-out\)/)
+      expect(css).toMatch(/\.dialog::backdrop\s*\{[^}]*transition:\s*opacity var\(--dur-base\) var\(--ease-out\)/)
       expect(css).toMatch(/@starting-style\s*\{\s*\.dialog\[open\]::backdrop\s*\{\s*opacity:\s*0/)
     },
   )
@@ -229,36 +238,49 @@ describe('surfaces that open at once', () => {
     expect(css.indexOf('.card[data-highlighted] {')).toBeGreaterThan(css.indexOf('.card[data-selected] {'))
   })
 
-  it('takes the duration of every hover color change from one token', () => {
+  it('has four times and two curves, and the flash of a new note', () => {
     const tokens = readFileSync(resolve(ROOT, 'styles/tokens.css'), 'utf8')
-    expect(tokens).toMatch(/--dur-hover:\s*120ms/)
-    expect(tokens).toMatch(/--dur-dialog:\s*140ms/)
+    const first = (name: string) => new RegExp(`\\n\\s*${name}:\\s*([^;]+);`).exec(tokens)?.[1]
+    expect(['press', 'quick', 'base', 'long', 'flash'].map((name) => first(`--dur-${name}`))).toEqual(['80ms', '120ms', '160ms', '220ms', '600ms'])
+    expect(new Set([...tokens.matchAll(/(--(?:dur|ease|delay)-[a-z-]+):/g)].map(([, name]) => name)).size).toBe(7)
   })
 })
 
 describe('selection, tool switches and presses', () => {
-  // They change in one frame: no fade, no slide, no scale. A hover may still ease.
-  const STATE = /\[(?:data-selected|aria-pressed|aria-current|aria-selected)(?:=[^\]]*)?\]|:active/g
+  // What is chosen changes in one frame: no fade, no slide, no scale. A hover may still ease, and so may a press.
+  const STATE = /\[(?:data-selected|aria-pressed|aria-current|aria-selected)(?:=[^\]]*)?\]/g
   const MOTION = /^(?:transition|animation)(?:-[a-z]+)?$/
+  /** A selector without what it rules out: a rule for what is not chosen is not a rule for what is. */
+  const positive = (selector: string) => selector.replace(/:not\([^()]*\)/g, '')
   const styleSheets = cssFiles(ROOT)
     .map((path) => relative(process.cwd(), path))
     .map((file) => ({ file, declarations: parse(file, readFileSync(file, 'utf8')) }))
+  const all = styleSheets.flatMap(({ declarations }) => declarations)
+  const at = (d: (typeof all)[number]) => `${d.path}:${d.line} ${d.selector} { ${d.property}: ${d.value} }`
 
-  it('sets no transition and no animation on a rule for a selected, pressed, current or active state', () => {
-    const found = styleSheets.flatMap(({ declarations }) =>
-      declarations
-        .filter((d) => d.selector.match(STATE) && MOTION.test(d.property) && !/^(?:none|0m?s)$/.test(d.value))
-        .map((d) => `${d.path}:${d.line} ${d.selector} { ${d.property}: ${d.value} }`),
+  it('sets no transition and no animation on a rule for a selected, pressed or current state', () => {
+    const found = all.filter(
+      (d) => positive(d.selector).match(STATE) && !d.selector.includes(':active') && MOTION.test(d.property) && !/^(?:none|0m?s)$/.test(d.value),
     )
-    expect(found).toEqual([])
+    expect(found.map(at)).toEqual([])
   })
 
-  // A transition on the rule at rest also runs when the state rule changes the same property. These do today; each is named, and
-  // the list can only shrink.
-  const EASED_STATES: Record<string, string> = {
-    'src/canvas/CardNode.module.css .card[data-selected]': 'the edge of a card eases to the selected ink, with the hover of its edge',
-    'src/canvas/RelationshipEdge.module.css .pill[data-selected]': 'the words of a line ease to the selected ink, with their hover',
-  }
+  it('gives a rule for a press no transition of its own, only the time it takes to go down', () => {
+    const found = all.filter(
+      (d) => d.selector.includes(':active') && MOTION.test(d.property) && !(d.property === 'transition-duration' && d.value === 'var(--dur-press)'),
+    )
+    expect(found.map(at)).toEqual([])
+  })
+
+  it('writes every press so that it lets go when the pointer slides off, and Space shows it too', () => {
+    // A scroll bar's thumb is no control of the app, and is held while it is dragged, wherever the pointer goes.
+    const PRESS = ":active:is(:hover, :where([data-input='key']) :focus-visible)"
+    const found = all.filter((d) => {
+      const rest = positive(d.selector.replaceAll(PRESS, ''))
+      return rest.split(/,(?![^(]*\))/).some((part) => !part.includes('::-webkit-scrollbar') && part.includes(':active'))
+    })
+    expect(found.map(at)).toEqual([])
+  })
 
   /** The properties a transition names, `all` included. */
   const eased = (value: string) => value.split(/,(?![^(]*\))/).map((part) => part.trim().split(/\s+/)[0]!)
@@ -270,8 +292,8 @@ describe('selection, tool switches and presses', () => {
       const rules = new Map<string, typeof declarations>()
       for (const d of declarations) rules.set(d.selector.replace(/\s+/g, ' '), [...(rules.get(d.selector.replace(/\s+/g, ' ')) ?? []), d])
       return [...rules].flatMap(([selector, own]) => {
-        if (!selector.match(STATE) || own.some((d) => d.property === 'transition' && d.value === 'none')) return []
-        const atRest = rules.get(selector.replace(STATE, '').replace(/:not\(\s*\)/g, '')) ?? []
+        if (selector.includes(':active') || !positive(selector).match(STATE) || own.some((d) => d.property === 'transition' && d.value === 'none')) return []
+        const atRest = rules.get(selector.replace(STATE, '')) ?? []
         const changed = own.map((d) => d.property)
         const moving = atRest
           .filter((d) => d.property === 'transition' || d.property === 'transition-property')
@@ -281,18 +303,12 @@ describe('selection, tool switches and presses', () => {
       })
     })
 
-  it('runs no transition of the rule at rest when a state changes the same property, but the named ones', () => {
-    const found = easedStates()
-    expect(found.filter((key) => !(key in EASED_STATES)).map((key) => `${key} eases into its state`)).toEqual([])
-    expect(
-      Object.keys(EASED_STATES)
-        .filter((key) => !found.includes(key))
-        .map((key) => `${key} no longer eases: remove it from the list`),
-    ).toEqual([])
+  it('runs no transition of the rule at rest when a state changes the same property', () => {
+    expect(easedStates()).toEqual([])
   })
 
   it('reads a transition list with a timing function in it, and a shorthand that holds the property', () => {
-    expect(eased('opacity 120ms var(--ease-out), border-color var(--dur-hover) cubic-bezier(0.2, 0, 0, 1)')).toEqual(['opacity', 'border-color'])
+    expect(eased('opacity 120ms var(--ease-out), border-color var(--dur-quick) cubic-bezier(0.2, 0, 0, 1)')).toEqual(['opacity', 'border-color'])
     expect(covers('background-color', 'background')).toBe(true)
     expect(covers('all', 'color')).toBe(true)
     expect(covers('color', 'background-color')).toBe(false)

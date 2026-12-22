@@ -14,8 +14,16 @@
   /* A card never changes the layout or paint outside itself, so moving one repaints only that card. */
   contain: layout paint style;
   transition:
-    opacity var(--dur-hover) var(--ease-out),
-    border-color var(--dur-hover) var(--ease-out);
+    opacity var(--dur-quick) var(--ease-out),
+    background-color var(--dur-quick) var(--ease-out);
+}
+
+/* The selected edge shows on the first frame, so only the edge of a card that is not selected eases. */
+.card:not([data-selected]) {
+  transition:
+    opacity var(--dur-quick) var(--ease-out),
+    background-color var(--dur-quick) var(--ease-out),
+    border-color var(--dur-quick) var(--ease-out);
 }
 
 /* A card with no sentence is its name, centred in the card. */
@@ -30,6 +38,12 @@
 
 .card:hover {
   border-color: var(--fg-3);
+}
+
+/* A held card: a step of ground and no scale, since the press may be the start of a drag. */
+.card:active:is(:hover, :where([data-input='key']) :focus-visible) {
+  background: color-mix(in srgb, var(--raised), var(--fg) 4%);
+  transition-duration: var(--dur-press);
 }
 
 /* A part that a revision added or changed keeps an amber edge, and hover keeps it. A proposal keeps its dashes. Selected, highlighted and focused come later and win. */
@@ -275,7 +289,9 @@
   background: transparent;
   color: var(--fg-3);
   opacity: 0;
-  transition: opacity var(--dur-hover) var(--ease-out);
+  transition:
+    opacity var(--dur-quick) var(--ease-out),
+    color var(--dur-quick) var(--ease-out);
 }
 
 :global(.react-flow__node:hover) .resize,
@@ -286,6 +302,11 @@
 
 :global(.react-flow__resize-control.handle.bottom.right).resize:hover {
   color: var(--fg);
+}
+
+:global(.react-flow__resize-control.handle.bottom.right).resize:active:is(:hover, :where([data-input='key']) :focus-visible) {
+  color: var(--focus);
+  transition-duration: var(--dur-press);
 }
 
 @media (hover: none) {
@@ -309,7 +330,7 @@
   z-index: 1;
   display: flex;
   pointer-events: none;
-  transition: opacity var(--dur-hover) var(--ease-out);
+  transition: opacity var(--dur-quick) var(--ease-out);
 }
 
 .card[data-dimmed] ~ .revision {
@@ -383,11 +404,11 @@
  * removed fades from a card into its ghost. All at once and short: the map holds still, so nothing travels.
  */
 .card[data-arriving] {
-  animation: arrive var(--dur-open) var(--ease-out) both;
+  animation: arrive var(--dur-long) var(--ease-out) both;
 }
 
 .ghost[data-arriving] {
-  animation: fade-to-ghost var(--dur-open) var(--ease-out) both;
+  animation: fade-to-ghost var(--dur-long) var(--ease-out) both;
 }
 
 @keyframes arrive {
@@ -400,12 +421,5 @@
 @keyframes fade-to-ghost {
   from {
     opacity: 1;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .card[data-arriving],
-  .ghost[data-arriving] {
-    animation: none;
   }
 }

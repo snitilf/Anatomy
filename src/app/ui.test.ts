@@ -139,13 +139,13 @@ describe('the sidebar drawer at mid width', () => {
     expect(sidebarShown(state(true, false), false)).toBe(false)
   })
 
-  it('opens without motion after a key, and with motion after a pointer', () => {
+  it('is gone without motion when the view takes it away, and moves again at the next toggle', () => {
     mid(true)
     const ui = createUi()
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: ']' }))
     ui.toggleSidebar()
+    ui.setViewState('overview')
     expect(ui.store.getState().drawerInstant).toBe(true)
-    window.dispatchEvent(new Event('pointerdown'))
+    ui.setViewState('map')
     ui.toggleSidebar()
     expect(ui.store.getState().drawerInstant).toBe(false)
   })

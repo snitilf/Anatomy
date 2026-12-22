@@ -5,7 +5,8 @@
  * a menu, a picker or a list of views: 32 high, its fill 28. `open` is the one surface around a row that is open.
  * The target is the whole row, and rows touch. The fill is `::before`, 2px in from the top and the bottom, so the row has
  * no background itself. The text stands 12px in from the sides of the fill, and a list bleeds by the same 12px so its text
- * stays on the content edge. Hover and press fill at once, with no transition. Chosen is stronger than both.
+ * stays on the content edge. Hover fills at once, with no transition. Chosen is stronger.
+ * A press lays a second layer over the fill that is there, and only that layer eases.
  * Hover only follows a pointer that moved: while a list scrolls under a still one, no row lights up.
  * The leading glyph slot is 12px and the row's gap is 8px, so a row's text starts `--row-lead` in from its padding edge.
  * The user's own rows keep a blue bar (`yours`). A second target in a row is a text link, never a second fill.
@@ -45,6 +46,7 @@
   z-index: -1;
   border-radius: inherit;
   pointer-events: none;
+  transition: box-shadow var(--dur-quick) var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -53,8 +55,9 @@
   }
 }
 
-.row:where(:not(:disabled, [aria-disabled='true'])):active::before {
-  background: var(--active);
+.row:where(:not(:disabled, [aria-disabled='true'])):active:is(:hover, :where([data-input='key']) :focus-visible)::before {
+  box-shadow: inset 0 0 0 100px var(--hover);
+  transition-duration: var(--dur-press);
 }
 
 /* A menu item that the pointer and the keys share. */

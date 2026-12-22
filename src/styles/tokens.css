@@ -209,29 +209,41 @@
   --ring-gap: 2px;
 
   /*
-   * Motion. Every duration and curve of a style sheet is one of these, and tokens.test.ts holds it.
-   * Hover in a list or a menu has none: it is on and off at once. What the keyboard starts does not move.
+   * Motion. Every duration and curve of a style sheet is one of these, and scale.test.ts holds it. `src/app/motion.ts` and
+   * `curves.ts` give the same ones to JavaScript. What leaves takes one step less than what arrives.
    */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   /* Something that crosses the map from one place to another: the tip of a line that draws. */
   --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
-  /* The color of a button under the pointer, its press, and a fade on the map. */
-  --dur-hover: 120ms;
-  /* A dialog appears. */
-  --dur-dialog: 140ms;
-  /* Words and marks fade in, and the walkthrough bar appears. */
-  --dur-fade: 180ms;
-  /* The drawer opens in place, and a card arrives or settles. */
-  --dur-open: 200ms;
-  /* A fold: the words fade in 150ms after 50ms, and out in 70ms. The room closes after 40ms, unless another opens at once. */
-  --dur-words: 150ms;
-  --dur-words-out: 70ms;
-  --delay-words: 50ms;
-  --delay-room: 40ms;
+  /* The pointer goes down. */
+  --dur-press: 80ms;
+  /* A press lets go, the color of a button under the pointer, a fade on the map, a small thing that leaves. */
+  --dur-quick: 120ms;
+  /* A small thing that arrives, and a large one that leaves. */
+  --dur-base: 160ms;
+  /* A large thing that arrives or travels. */
+  --dur-long: 220ms;
+  /* How far a button with words shrinks under a press, and a square button with one icon (2px of 28). */
+  --press: 0.97;
+  --press-icon: 0.92;
   /* A note that was just added stays lit this long. */
   --dur-flash: 600ms;
-  /* With reduced motion nothing travels, and a view only fades. */
-  --dur-still: 100ms;
+}
+
+/* What a key starts is there on the next frame, since keys repeat. app/inputMode.ts marks the root until the pointer is used again. */
+:root[data-input='key'] {
+  --dur-press: 0s;
+  --dur-quick: 0s;
+  --dur-base: 0s;
+  --dur-long: 0s;
+}
+
+/* With less motion a press changes the fill or the ink, and nothing shrinks. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --press: 1;
+    --press-icon: 1;
+  }
 }
 
 @media (pointer: coarse) {

@@ -2,14 +2,26 @@
   vector-effect: non-scaling-stroke;
 }
 
+/* A chosen line has its width on the first frame. */
+.line:not([data-active]) :global(.react-flow__edge-path) {
+  transition: stroke-width var(--dur-quick) var(--ease-out);
+}
+
 .line {
-  transition: opacity var(--dur-hover) var(--ease-out);
+  transition: opacity var(--dur-quick) var(--ease-out);
 }
 
 /* The pointer on a line lights it, like a selected one: in the hue of the group it leads to. */
 .line:hover :global(.react-flow__edge-path) {
   stroke: var(--lit, var(--fg)) !important;
   stroke-width: 1.75px !important;
+}
+
+/* A press is the same light, one step stronger. */
+.line:active:is(:hover, :where([data-input='key']) :focus-visible) :global(.react-flow__edge-path) {
+  stroke: var(--lit, var(--fg)) !important;
+  stroke-width: 2.5px !important;
+  transition-duration: var(--dur-press);
 }
 
 /* A part or a line is selected: everything not touching it steps far back. */
@@ -51,9 +63,13 @@
   isolation: isolate;
   pointer-events: all;
   cursor: pointer;
+  transition: opacity var(--dur-quick) var(--ease-out);
+}
+
+.pill:not([data-selected]) {
   transition:
-    opacity var(--dur-hover) var(--ease-out),
-    color var(--dur-hover) var(--ease-out);
+    opacity var(--dur-quick) var(--ease-out),
+    color var(--dur-quick) var(--ease-out);
 }
 
 /* The words sit above the cutout, which is one box for each line of them (see LabelCutout). */
@@ -181,7 +197,7 @@
   position: absolute;
   display: flex;
   pointer-events: none;
-  transition: opacity var(--dur-hover) var(--ease-out);
+  transition: opacity var(--dur-quick) var(--ease-out);
 }
 
 .revision[data-opens='right'] {
@@ -195,4 +211,9 @@
 
 .revision[data-faded] {
   opacity: var(--spot-label);
+}
+
+.pill:active:is(:hover, :where([data-input='key']) :focus-visible) {
+  color: var(--fg-2);
+  transition-duration: var(--dur-press);
 }

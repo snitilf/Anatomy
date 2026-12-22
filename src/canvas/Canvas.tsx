@@ -12,6 +12,7 @@ import {
   useViewportStore,
 } from '@xyflow/react'
 import '@xyflow/react/dist/base.css'
+import { DUR } from '../app/motion'
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import { buildSteps } from './slices'
 import { sameRects, solve } from './solve'
@@ -238,9 +239,9 @@ const FIT_WAIT_MS = 1000
 const ARRIVE_MS = 300
 const NO_ARRIVALS: ReadonlySet<string> = new Set()
 
-const DROP_PAN_MS = 160
+const DROP_PAN_MS = DUR.base
 /** How long cards glide when a drop pushes them aside. */
-const PUSH_MS = 200
+const PUSH_MS = DUR.long
 /** How long past its duration a glide still counts as in flight when nothing has said it landed: a backstop only. */
 const HEADING_SLACK_MS = 250
 

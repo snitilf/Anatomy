@@ -39,10 +39,16 @@
 :global([data-group-drag]) .name {
   pointer-events: auto;
   touch-action: none;
+  transition: color var(--dur-quick) var(--ease-out);
+}
+
+:global([data-group-drag]) .name:active:is(:hover, :where([data-input='key']) :focus-visible) {
+  color: var(--fg-2);
+  transition-duration: var(--dur-press);
 }
 
 .name[data-gliding] {
-  transition: transform var(--dur-open) var(--ease-out);
+  transition: transform var(--dur-long) var(--ease-out);
 }
 
 /*
@@ -66,9 +72,14 @@
   border-radius: calc(var(--radius-md) * var(--label-scale, 1));
   pointer-events: auto;
   cursor: zoom-in;
-  transition: background-color var(--dur-hover) var(--ease-out);
+  transition: background-color var(--dur-quick) var(--ease-out);
 }
 
 :global([data-far]) .area:hover {
   background: var(--area-lift);
+}
+
+:global([data-far]) .area:active:is(:hover, :where([data-input='key']) :focus-visible) {
+  background: var(--accent-tint);
+  transition-duration: var(--dur-press);
 }
