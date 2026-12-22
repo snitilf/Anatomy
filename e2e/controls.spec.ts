@@ -157,7 +157,7 @@ async function tabTo(page: Page, button: Locator, limit = 60) {
 /** The focus ring is a box shadow in the focus color. */
 const ring = (button: Locator) => button.evaluate((el) => getComputedStyle(el).boxShadow)
 
-/** A popover opens in one frame and follows its anchor, so geometry is read once its box has come to rest. */
+/** A popover eases open and follows its anchor, so geometry is read once its box has come to rest. */
 const settled = (panel: Locator) => rested(panel)
 
 const popover = (page: Page) => page.getByRole('dialog', { name: 'Send to agent' })

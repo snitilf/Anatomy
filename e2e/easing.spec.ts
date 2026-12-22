@@ -50,7 +50,7 @@ test('the five menus and popovers ease, and nothing else is taken for one', asyn
     await expect(popup).toHaveCount(0)
   }
   await expect(page.locator(POPUPS)).toHaveCount(0)
-  for (const name of [/^url shortener/i, /^Send to agent/, /^Settings/]) {
+  for (const name of [/^url shortener/i, /^Send to agent/, /^Help/]) {
     await banner(page, name).click()
     await eases()
   }
@@ -66,7 +66,7 @@ test('the five menus and popovers ease, and nothing else is taken for one', asyn
 
 test('a menu closed and opened in a hurry ends as asked and blocks nothing', async ({ page }) => {
   await open(page, SHORTENER)
-  const trigger = banner(page, /^Settings/)
+  const trigger = banner(page, /^Help/)
   const popup = page.locator(POPUPS)
   const at = (await trigger.boundingBox())!
   // A quick hand: the next press comes before the menu has finished its way out. Base UI itself drops presses with no time

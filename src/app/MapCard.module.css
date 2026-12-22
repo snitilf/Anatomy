@@ -25,6 +25,10 @@
 
 button.card {
   cursor: pointer;
+  transition:
+    background-color var(--dur-quick) var(--ease-out),
+    border-color var(--dur-quick) var(--ease-out),
+    box-shadow var(--dur-quick) var(--ease-out);
 }
 
 /* A folder that is not there, or may not be read, has no map to light up. */
@@ -38,6 +42,12 @@ button.card {
 .card:focus-visible {
   border-color: var(--focus);
   box-shadow: var(--ring);
+}
+
+/* A press steps the ground under the words. A card is too large to shrink. */
+button.card:active:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--raised), var(--fg) 8%);
+  transition-duration: var(--dur-press);
 }
 
 /* The picture has its shape before it is there. It lies over the area, so its own size never moves the card. */

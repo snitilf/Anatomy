@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 import type { Locator, Page } from '@playwright/test'
 import { ticketStore } from '../scripts/release/tickets.mjs'
+import { holdEach } from './holdEach.ts'
 import { expect, test } from './test.ts'
 
 // The home page is the page with no board on it: a wall of the user's maps, or a welcome when there is none.
@@ -206,6 +207,13 @@ test('a card says which map it is, and Tab goes from the first to the last, wher
   await card(page, 'one').focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { level: 2, name: 'The map of one' })).toBeVisible()
+})
+
+test('a map, an example and the command answer a press, and let go when the pointer slides off', async ({ page }) => {
+  await launch(page, await project('shop'))
+  await homePage(page)
+  await expect(drawn(card(page, 'shop'))).toBeVisible()
+  await holdEach(page)
 })
 
 test('thirty maps stand on one wall, newest first, and the Open menu keeps its five', async ({ page }) => {

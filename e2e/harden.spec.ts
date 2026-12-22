@@ -2,7 +2,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
 import type { Page } from '@playwright/test'
-import { open, pickConnection, standInFolder } from './helpers.ts'
+import { nextFrame, open, pickConnection, standInFolder } from './helpers.ts'
 
 const WORST = 'e2e/fixtures/worst-text.board.json'
 
@@ -242,17 +242,50 @@ test('a tooltip shows with no fade, 8px from its control, and the next one opens
   await expect(tip.filter({ hasText: 'Hand' })).toBeVisible({ timeout: 250 })
 })
 
-test('a menu opens in one frame, with no fade and no scale', async ({ page }) => {
+test('a menu grows from its button and leaves faster, and a key or less motion takes the movement away', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, 'e2e/fixtures/refund-approval.board.json')
-  await page.getByRole('banner').getByRole('button', { name: 'Help' }).click()
+  const help = page.getByRole('banner').getByRole('button', { name: 'Help' })
   const menu = page.getByRole('menu')
-  await expect(menu).toBeVisible()
-  const style = await menu.evaluate((el) => {
-    const css = getComputedStyle(el)
-    return { transition: css.transitionDuration, opacity: css.opacity, transform: css.transform }
+
+  // By pointer: from its button to full size in 160 ms.
+  await help.click()
+  await expect(menu).toHaveCSS('transition-property', 'opacity, scale')
+  await expect(menu).toHaveCSS('transition-duration', '0.16s')
+  await expect(menu).toHaveCSS('opacity', '1')
+  await expect(menu).toHaveCSS('scale', 'none')
+  const button = (await help.boundingBox())!
+  const box = (await menu.boundingBox())!
+  const origin = await menu.evaluate((el) => getComputedStyle(el).transformOrigin.split(' ').map(Number.parseFloat))
+  expect(box.x + origin[0]!).toBeGreaterThanOrEqual(button.x)
+  expect(box.x + origin[0]!).toBeLessThanOrEqual(button.x + button.width)
+  expect(origin[1]!).toBeLessThanOrEqual(0)
+
+  // Away in 120 ms. The way out has few frames, so it is read in the page.
+  const leaving = page.waitForFunction(() => {
+    const el = document.querySelector('[role="menu"][data-ending-style]')
+    return el && getComputedStyle(el).transitionDuration
   })
-  expect(style).toEqual({ transition: '0s', opacity: '1', transform: 'none' })
+  await help.click()
+  expect(await (await leaving).jsonValue()).toBe('0.12s')
+  await expect(menu).toHaveCount(0)
+
+  // By key: there one frame later, whole and at full size.
+  await help.focus()
+  await page.keyboard.press('Enter')
+  await nextFrame(page)
+  await expect(menu).toHaveCSS('transition-duration', '0s', { timeout: 0 })
+  await expect(menu).toHaveCSS('opacity', '1', { timeout: 0 })
+  await expect(menu).toHaveCSS('scale', 'none', { timeout: 0 })
+  await page.keyboard.press('Escape')
+  await expect(menu).toHaveCount(0)
+
+  // With less motion it fades in 120 ms and never scales.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await help.click()
+  await expect(menu).toHaveCSS('transition-property', 'opacity')
+  await expect(menu).toHaveCSS('transition-duration', '0.12s')
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--press').trim())).toBe('1')
 })
 
 test('a collapsed note remeasures when its available width shrinks', async ({ page }) => {
