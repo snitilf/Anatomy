@@ -198,6 +198,14 @@ test('send to the agent, get answers in the next revision, dismiss, restore, and
   await expect(answers.getByText('The call goes there now.')).toHaveCount(0)
   const adopted = review.getByRole('region', { name: 'Adopted' }).getByRole('listitem').filter({ hasText: 'The call goes there now.' })
   await expect(adopted.getByText('Adopted', { exact: true })).toBeVisible()
+  // The head of an adopted item is no button, and it is as high as the head of an open answer and starts where its item starts.
+  const [item, head, open] = await Promise.all([
+    adopted.boundingBox(),
+    adopted.locator('p').first().boundingBox(),
+    answers.locator('[data-review-item]').first().boundingBox(),
+  ])
+  expect(head!.height).toBe(open!.height)
+  expect(head!.y).toBe(item!.y)
 
   // Dismiss the declined circle: it leaves the map and waits in the archive.
   const declined = answers.getByRole('listitem').filter({ hasText: 'They are separate on purpose.' })

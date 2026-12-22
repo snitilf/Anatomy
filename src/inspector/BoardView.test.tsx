@@ -8,7 +8,7 @@ import { Shellless } from '../test/Shellless'
 import { BoardView } from './BoardView'
 import { PanelContext } from './panelContext'
 import type { Board } from '../board/schema'
-import { buildFeedback, unsentCount, previewFeedback } from '../feedback/build'
+import { buildFeedback, solveMap, unsentCount, previewFeedback } from '../feedback/build'
 import type { Mark } from '../layer/model'
 
 let ui: UiApi
@@ -153,6 +153,25 @@ describe('the first view of the panel', () => {
     const rows = within(section('Waiting for you')!).getAllByRole('listitem')
     expect(rows).toHaveLength(unsentCount(draft))
     expect(rows[0]).toHaveTextContent('One')
+  })
+
+  it('says the kind of a drawing with no words once', () => {
+    const board = refundBoard()
+    const store = mount(board)
+    const r = solveMap(board, store.store.getState().layer!).scene.rects[board.components[0]!.id]!
+    const circle: Mark = {
+      id: 'mark-circle01',
+      createdAt: now.toISOString(),
+      kind: 'ellipse',
+      x: r.x - 8,
+      y: r.y - 8,
+      width: r.width + 16,
+      height: r.height + 16,
+    }
+    act(() => store.dispatch({ type: 'markAdded', mark: circle }))
+    const row = within(section('Waiting for you')!).getByRole('listitem')
+    expect(row.textContent?.match(/Circle/g)).toHaveLength(1)
+    expect(row).toHaveTextContent(/You\s*· Not sent$/)
   })
 
   it('shows three of the unsent items and keeps the rest behind Show all', () => {

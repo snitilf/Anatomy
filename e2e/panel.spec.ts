@@ -56,12 +56,15 @@ for (const size of SIZES) {
       const edges = async () => {
         const area = await box(scroll)
         const title = await box(side.locator('[data-scroll] h3').first().locator('xpath=ancestor::section[1]'))
-        return { left: title.left - area.left, right: area.right - title.right, top: title.top - area.top }
+        // The goal of the board stands over the first section.
+        const goal = await box(side.locator('[data-scroll] p').first())
+        return { left: title.left - area.left, right: area.right - title.right, top: goal.top - area.top, goalLeft: goal.left - area.left }
       }
-      // The first view: its first section starts at the top inset.
+      // The first view: the goal starts at the top inset, on the edge of the sections.
       const first = await edges()
       expectNear(first.left, 24, 'left inset, first view')
       expectNear(first.right, 24, 'right inset, first view')
+      expectNear(first.goalLeft, 24, 'left inset of the goal')
       expectNear(first.top, 24, 'top inset, first view')
       // A part with a long explanation scrolls, and its edges stay where they were.
       await card(page, 'create-endpoint').click()

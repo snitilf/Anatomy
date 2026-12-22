@@ -65,7 +65,8 @@ function useYoursRow() {
       key={row.key}
       who="You"
       mine
-      line={` · ${state} · ${row.where}`}
+      // A drawing with no words is named by its kind, which its line would only say again.
+      line={row.where === row.text ? ` · ${state}` : ` · ${state} · ${row.where}`}
       spot={spotProps(spotOf(row.select))}
       onClick={() => (row.step ? goToStep(row.step, choose) : choose(row.select))}
     >

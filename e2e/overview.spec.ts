@@ -495,10 +495,10 @@ for (const c of WIDE_CASES) {
         expect(n.right).toBeLessThanOrEqual(box.x + box.width + 1)
         expect(n.bottom).toBeLessThanOrEqual(box.y + box.height + 1)
       }
-      // No group name is cut by an ellipsis.
+      // A group name with no room at its smallest size ends in an ellipsis, and then it can be read whole on hover.
       const cut = await page.evaluate(() =>
         [...document.querySelectorAll<HTMLElement>('[data-group-name]')]
-          .filter((el) => el.scrollWidth > el.clientWidth + 1 && el.getBoundingClientRect().width > 0)
+          .filter((el) => el.scrollWidth > el.clientWidth + 1 && el.getBoundingClientRect().width > 0 && el.title !== el.textContent)
           .map((el) => el.textContent),
       )
       expect(cut).toEqual([])
@@ -544,7 +544,7 @@ test('the open walkthrough lies inside the scroller, its words stay in the colum
     const inner = (await row.boundingBox())!
     expect(inner.x).toBeGreaterThanOrEqual(outer.x - 0.5)
     expect(inner.x + inner.width).toBeLessThanOrEqual(outer.x + outer.width + 0.5)
-    const heading = (await column.getByRole('heading', { level: 1 }).boundingBox())!
+    const heading = (await column.getByRole('heading', { level: 2 }).boundingBox())!
     expect(Math.abs(heading.x - outer.x - 12)).toBeLessThanOrEqual(0.5)
     expect(Math.abs(outer.y + outer.height - height)).toBeLessThanOrEqual(1)
   }

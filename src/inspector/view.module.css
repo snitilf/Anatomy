@@ -286,6 +286,7 @@
 }
 
 .staticRow {
+  margin-block: 0;
   cursor: default;
 }
 
