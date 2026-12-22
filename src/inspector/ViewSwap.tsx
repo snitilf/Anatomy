@@ -2,6 +2,7 @@ import { Component, type ReactNode, type RefObject } from 'react'
 import { lastInputWasKeyboard } from '../app/inputMode'
 import { DUR, EASE_OUT } from '../app/motion'
 import { prefersStillness } from '../canvas/cameraContext'
+import { picture } from './picture'
 import styles from './Sidebar.module.css'
 
 /** How far a new view of the panel travels as it arrives. The old one leaves a step faster than the new one comes. */
@@ -38,12 +39,7 @@ export class ViewSwap extends Component<Props> {
     if (lastInputWasKeyboard() || prefersStillness()) return null
     // The old view may be half-way through its own arrival: the picture starts from what shows now.
     const now = getComputedStyle(old)
-    const ghost = old.cloneNode(true) as HTMLElement
-    for (const el of [ghost, ...Array.from(ghost.querySelectorAll<HTMLElement>('*'))]) {
-      el.removeAttribute('id')
-      el.removeAttribute('tabindex')
-      for (const name of el.getAttributeNames()) if (name.startsWith('data-')) el.removeAttribute(name)
-    }
+    const ghost = picture(old)
     Object.assign(ghost.style, {
       position: 'absolute',
       left: '0',
