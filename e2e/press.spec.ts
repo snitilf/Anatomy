@@ -67,12 +67,13 @@ function next(page: Page, scope: string, done: string[]) {
         if (getComputedStyle(el).visibility !== 'visible') continue
         const points: [number, number][] = []
         if (el instanceof SVGGElement || el instanceof SVGPathElement) {
-          // A line is where its stroke is, not the middle of its box.
+          // A line is where its stroke is, not the middle of its box. Its ends come first: the label that the pointer brings
+          // out stands at the middle, and would take the press.
           for (const path of el instanceof SVGPathElement ? [el] : el.querySelectorAll('path')) {
             const at = path.getScreenCTM()
             const length = path.getTotalLength()
             if (at)
-              for (const share of [0.5, 0.3, 0.7, 0.15, 0.85]) {
+              for (const share of [0.15, 0.85, 0.3, 0.7, 0.5]) {
                 const p = path.getPointAtLength(length * share).matrixTransform(at)
                 points.push([p.x, p.y])
               }
@@ -127,8 +128,9 @@ function look(page: Page) {
       'outline-color',
       'text-decoration-color',
     ]
-    // A line of the far view is drawn beside the path that takes the pointer.
-    const root = el instanceof SVGElement && el.parentElement ? el.parentElement : el
+    // A line of the far view is drawn beside the path that takes the pointer, and the name that is the target of a row
+    // draws its hover and press on the row.
+    const root = el instanceof SVGElement && el.parentElement ? el.parentElement : (el.closest('[class*="_row_"]') ?? el)
     return [root, ...root.querySelectorAll('*')]
       .flatMap((part) => ['', '::before', '::after'].map((pseudo) => PAINT.map((name) => getComputedStyle(part, pseudo).getPropertyValue(name)).join(';')))
       .join('|')
@@ -166,24 +168,31 @@ async function holdEach(page: Page, scope = 'body') {
     done.push(found.kind)
     const held = page.locator('[data-press]')
     const open = () => held.evaluateAll(([el]) => `${el?.getAttribute('aria-expanded')} ${el?.hasAttribute('data-popup-open')}`)
-    const scale = () => held.evaluateAll(([el]) => (el ? getComputedStyle(el).scale : 'none'))
+    const scale = () => held.evaluateAll(([el]) => (el ? getComputedStyle(el).scale.replace('none', '1') : '1'))
+    await page.mouse.move(found.offX, found.offY)
+    await rested(page)
+    const rest = await look(page)
     await page.mouse.move(found.x, found.y)
     await rested(page)
     const hover = await look(page)
+    // Not always none: the map library sizes its own resize handles with `scale`.
+    const size = await scale()
     const before = await open()
     await page.mouse.down()
     if (!(await becomes(async () => (await look(page)) !== hover))) wrong.push(`${found.kind}: nothing shows while it is held`)
     else {
       await rested(page)
       const pressed = await look(page)
-      if (found.keepsStill && !['none', '1'].includes(await scale())) wrong.push(`${found.kind}: it is wide or a card, and it scales`)
+      if (found.keepsStill && (await scale()) !== size) wrong.push(`${found.kind}: it is wide or a card, and it scales`)
       // A menu opens as the pointer goes down, and its button keeps the fill of an open one: then only the size is given back.
       const opened = (await open()) !== before
       await page.mouse.move(found.offX, found.offY)
       const letsGo = async () => {
-        if (opened) return ['none', '1'].includes(await scale())
+        if (opened) return (await scale()) === '1'
         // What is dragged goes with the pointer, and stays held.
-        return (await look(page)) !== pressed || (await held.evaluateAll(([el]) => !!el?.matches('[data-press]:hover')))
+        // A press that steps the ink back to what it is at rest looks the same once it has let go.
+        const now = await look(page)
+        return now !== pressed || now === rest || (await held.evaluateAll(([el]) => !!el?.matches('[data-press]:hover')))
       }
       if (!(await becomes(letsGo))) wrong.push(`${found.kind}: it stays pressed when the pointer slides off`)
     }
@@ -230,10 +239,12 @@ test('Review with a note in every state, and the way back of a toast', async ({ 
   await openStates(page)
   await showReview(page)
   await holdEach(page, 'aside[data-testid="inspector"]')
-  const note = page.getByTestId('inspector').getByText('Note that has not been sent')
-  await note.hover()
+  // Review holds what needs a decision, so the note to delete is the one whose part was removed.
+  await page.getByTestId('inspector').getByText('Note whose part was removed').hover()
   await page.getByTestId('inspector').getByRole('button', { name: 'Delete' }).first().click()
   await expect(page.locator('[data-sonner-toast] [data-button]')).toBeVisible()
+  // The toast is still on its way in, and a press would miss it.
+  await page.waitForFunction(() => document.querySelector('[data-sonner-toast]')!.getAnimations().length === 0)
   await holdEach(page, '[data-sonner-toaster]')
 })
 
@@ -264,13 +275,13 @@ for (const [name, trigger] of [
   })
 }
 
-test('the status key', async ({ page }) => {
-  // The key stands at the foot of the sidebar beside the Overview, which shows the signs of the user's items.
+test('the sidebar of the Overview, with the status key', async ({ page }) => {
+  // The popover of the key holds signs and words only, so what is pressed is its button and what stands around it.
   await openStates(page)
   await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
-  await page.getByTestId('inspector').getByRole('button', { name: 'Status key' }).click()
-  await expect(page.getByRole('dialog', { name: 'Status key' })).toBeVisible()
-  await holdEach(page, '[role="dialog"]')
+  await showSidebar(page)
+  await expect(page.getByTestId('inspector').getByRole('button', { name: 'Status key' })).toBeVisible()
+  await holdEach(page, 'aside[data-testid="inspector"]')
 })
 
 test('the command menu', async ({ page }) => {
