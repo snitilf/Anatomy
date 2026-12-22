@@ -9,14 +9,17 @@ export const ONE_USE_TOOLS: ReadonlySet<Tool> = new Set(['circle'])
 
 export const isDrawing = (tool: Tool) => DRAWING_TOOLS.has(tool)
 
-/** What the map allows under a tool. Hand pans from anywhere, drawing tools leave the pointer to the draw surface. */
-export function mapProps(tool: Tool) {
+/**
+ * What the map allows under a tool. Hand pans from anywhere, drawing tools leave the pointer to the draw surface.
+ * `chosen` is the tool under a held Space, whose focus stops stay.
+ */
+export function mapProps(tool: Tool, chosen: Tool = tool) {
   const select = tool === 'select'
   return {
     nodesDraggable: select,
     elementsSelectable: select,
-    nodesFocusable: select,
-    edgesFocusable: select,
+    nodesFocusable: chosen === 'select',
+    edgesFocusable: chosen === 'select',
     panOnDrag: tool === 'select' || tool === 'hand',
   }
 }

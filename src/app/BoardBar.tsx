@@ -98,7 +98,7 @@ function Places() {
 
   return (
     <nav aria-label="Places" className={styles.tabs} data-places="">
-      {PLACES.map(({ view: place, label, Icon }, index) => (
+      {PLACES.map(({ view: place, label, Icon, command }, index) => (
         <Tip key={place} label={label} keys={keys[place]} side="bottom">
           <button
             ref={(el) => {
@@ -108,6 +108,7 @@ function Places() {
             aria-current={place === view ? 'page' : undefined}
             className={clsx(buttons.button, buttons.quiet, styles.tab)}
             data-place={place}
+            data-command={command}
             onClick={() => place !== view && showView(ui, boardId, place)}
             onKeyDown={(event) => onKeyDown(event, index)}
           >

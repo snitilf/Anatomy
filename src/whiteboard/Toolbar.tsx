@@ -2,6 +2,7 @@ import { Fragment, useRef, type KeyboardEvent } from 'react'
 import { Tip } from '../app/Tip'
 import { useUi } from '../app/ui'
 import { useCommand } from '../commands/context'
+import { ariaShortcut } from '../commands/keys'
 import type { Tool } from './tools'
 import styles from './Toolbar.module.css'
 
@@ -20,6 +21,8 @@ function ToolButton({ tool, active }: { tool: Tool; active: boolean }) {
         type="button"
         className={styles.button}
         data-tool={tool}
+        data-command={view.command.id}
+        aria-keyshortcuts={ariaShortcut(view.command.keys?.[0])}
         aria-pressed={active}
         aria-label={view.label}
         tabIndex={active ? 0 : -1}

@@ -1,7 +1,7 @@
 /**
  * Keyboard shortcuts, written as strings such as `Mod+Shift+Z`, `Shift+Digit1`, `]`, or `ArrowRight`.
  * `Mod` is Cmd on a Mac and Ctrl elsewhere. `Ctrl` is the Control key on every platform.
- * A single punctuation key matches whatever Shift does, so `+` works with or without it on any layout.
+ * A single punctuation key matches whatever Shift, Alt and AltGr do, so `]` or `+` works however a layout types it.
  */
 export type Keys = string
 
@@ -25,7 +25,7 @@ interface Combo {
   /** A `KeyboardEvent.code` such as `Digit1`, or a lowercase `KeyboardEvent.key`. */
   code?: string
   key?: string
-  /** A punctuation key: Shift does not matter. */
+  /** A punctuation key: only the character counts, not what was held to type it. */
   loose: boolean
 }
 
@@ -50,19 +50,36 @@ export type KeyEvent = Pick<KeyboardEvent, 'key' | 'code' | 'metaKey' | 'ctrlKey
 /** `=` is the unshifted `+` on most layouts, and `_` the shifted `-`. */
 const twin = (key: string) => (key === '=' ? '+' : key === '_' ? '-' : key)
 
+/**
+ * The key a person typed, lowercase. A Latin letter is what is printed on the key, so AZERTY and Dvorak go by their own
+ * caps. A letter of another script stands for the Latin letter at the same place, or no letter shortcut could be typed.
+ */
+export function typedKey({ key, code }: Pick<KeyEvent, 'key' | 'code'>): string {
+  const place = /^Key([A-Z])$/.exec(code)?.[1]
+  const otherScript = key.length === 1 && /\p{L}/u.test(key) && !/\p{Script=Latin}/u.test(key)
+  return (otherScript && place ? place : key).toLowerCase()
+}
+
+/** A key the browser cannot name yet, or at all. */
+const UNNAMED = new Set(['Dead', 'Process', 'Unidentified'])
+
 /** True when the event is this shortcut. */
 export function matches(keys: Keys, event: KeyEvent): boolean {
-  if (sequenceOf(keys)) return false
+  if (sequenceOf(keys) || UNNAMED.has(event.key)) return false
   const combo = parse(keys)
-  // Alt is never ignored: a shortcut without it does not fire with it held, and one with it needs it.
-  if (combo.alt !== event.altKey) return false
+  // Alt is never ignored for a letter or an arrow: a shortcut without it does not fire with it held, and one with it needs it.
+  if (!combo.loose && (combo.alt !== event.altKey || combo.shift !== event.shiftKey)) return false
+  // Windows reports AltGr as Ctrl with Alt. It types a character, so for punctuation it is not Ctrl.
+  const altGr = combo.loose && event.altKey && !event.metaKey
+  const ctrlKey = event.ctrlKey && !altGr
   if (combo.ctrl) {
-    if (!event.ctrlKey || event.metaKey) return false
-  } else if (combo.mod !== (event.metaKey || event.ctrlKey)) return false
-  if (!combo.loose && combo.shift !== event.shiftKey) return false
+    if (!ctrlKey || event.metaKey) return false
+  } else if (combo.mod !== (event.metaKey || ctrlKey)) return false
   if (combo.code) return event.code === combo.code
-  const key = event.key.toLowerCase()
-  return twin(key) === twin(combo.key ?? '')
+  const wanted = combo.key ?? ''
+  // The digit row of some layouts, such as AZERTY, types its digits only with Shift.
+  if (/^\d$/.test(wanted) && event.code === `Digit${wanted}`) return true
+  return twin(typedKey(event)) === twin(wanted)
 }
 
 /**
@@ -110,9 +127,14 @@ const NAMES: Record<string, string> = {
   Delete: '⌦',
 }
 
-/** The shortcut for `aria-keyshortcuts`: `Mod` becomes Meta on a Mac and Control elsewhere. */
+/**
+ * The shortcut for `aria-keyshortcuts`: `Mod` becomes Meta on a Mac and Control elsewhere. The attribute reads a space as
+ * "or", so it has no way to say a sequence.
+ */
 export function ariaShortcut(keys: Keys | undefined, mac = isMac): string | undefined {
-  return keys?.replace(/\bMod\b/, mac ? 'Meta' : 'Control')
+  if (keys === undefined || sequenceOf(keys)) return undefined
+  if (keys === '+') return 'Plus'
+  return keys.replace(/\bMod\b/, mac ? 'Meta' : 'Control').replace(/Digit(?=\d$)/, '')
 }
 
 /** The shortcut as it is printed: `⌘⇧Z` on a Mac, `Ctrl Shift Z` elsewhere. */

@@ -89,6 +89,7 @@ export function TopBar() {
             type="button"
             className={clsx(buttons.button, buttons.quiet, styles.search)}
             onClick={menu.run}
+            data-command={menu.command.id}
             aria-description="Opens the command menu"
             aria-keyshortcuts={ariaShortcut(menu.command.keys?.[0])}
             aria-haspopup="dialog"
@@ -111,6 +112,8 @@ export function TopBar() {
                 type="button"
                 className={clsx(buttons.button, buttons.quiet, buttons.icon, styles.iconButton)}
                 onClick={sidebar.run}
+                data-command={sidebar.command.id}
+                aria-keyshortcuts={ariaShortcut(sidebar.command.keys?.[0])}
                 aria-label={open ? 'Hide sidebar' : 'Show sidebar'}
                 aria-pressed={open}
                 aria-controls={open ? 'sidebar' : undefined}
@@ -124,6 +127,7 @@ export function TopBar() {
               type="button"
               className={clsx(buttons.button, buttons.quiet, buttons.icon, styles.iconButton)}
               onClick={shortcuts.run}
+              data-command={shortcuts.command.id}
               aria-label="Keyboard shortcuts"
               aria-haspopup="dialog"
               aria-keyshortcuts={ariaShortcut(shortcuts.command.keys?.[0])}
