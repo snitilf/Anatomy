@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import { parseBoard } from '../board/validate'
-import { computeGeometry } from '../canvas/mapGeometry'
+import { computeBundles } from '../canvas/bundleRoutes'
+import { bundleGroups } from '../canvas/bundles'
 import { emptyLayer, type Layer } from '../layer/model'
-import { placeCards } from '../layout/cards'
+import { groupAreas, placeCards } from '../layout/cards'
 import { readLayer } from '../layer/upgrade'
 import { createMemoryFolder } from '../test/memoryFolder'
 import { FILES, type Folder } from '../workspace/folder'
@@ -31,7 +32,7 @@ describe('previewOf', () => {
     const read = readLayer(layer, board)
     if (!read.ok) throw new Error('the layer must read')
     const rects = placeCards(board, read.layer)
-    expect(outlineOf(moved)).toEqual(buildOutline(board, rects, computeGeometry(board, rects)))
+    expect(outlineOf(moved)).toEqual(buildOutline(board, rects, groupAreas(board, rects), computeBundles(board, rects, bundleGroups(board))))
   })
 
   it('says what waits for a layer that last saw an older revision', async () => {

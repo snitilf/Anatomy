@@ -6,6 +6,8 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import App from '../App'
 import { press } from '../test/press'
 import { AGENT_PROMPT } from './agentPrompts'
+import { parseBoard } from '../board/validate'
+import { bundleGroups } from '../canvas/bundles'
 import { EXAMPLE_OUTLINES } from './exampleOutlines.generated'
 import { EXAMPLES } from './examples'
 import { unpackOutline } from './outline'
@@ -32,12 +34,12 @@ interface ExpectedOutline {
 const root = process.cwd()
 const outlineOf = (example: { fileName: string }) => unpackOutline(EXAMPLE_OUTLINES[example.fileName]) as ExpectedOutline | undefined
 const boards = import.meta.glob('../examples/*.board.json', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
-const byFile = new Map(
-  Object.entries(boards).map(([path, text]) => [
-    path.split('/').pop()!,
-    JSON.parse(text) as { components: unknown[]; relationships: unknown[]; groups?: unknown[]; scenarios?: unknown[] },
-  ]),
-)
+const parsed = (text: string) => {
+  const result = parseBoard(text)
+  if (!result.ok) throw new Error(result.errors.map((e) => e.message).join('; '))
+  return result.board
+}
+const byFile = new Map(Object.entries(boards).map(([path, text]) => [path.split('/').pop()!, parsed(text)]))
 
 describe('example outlines', () => {
   it('ships a generator script and a generated outline module that stays in sync with the example boards', () => {
@@ -60,10 +62,11 @@ describe('example outlines', () => {
     expect(outline!.height).toBeGreaterThan(0)
     expect(outline!.parts).toBe(board!.components.length)
     expect(outline!.connections).toBe(board!.relationships.length)
-    expect(outline!.walkthroughs).toBe((board!.scenarios ?? []).length)
+    expect(outline!.walkthroughs).toBe(board!.scenarios.length)
     expect(outline!.cards).toHaveLength(board!.components.length)
-    expect(outline!.lines).toHaveLength(board!.relationships.length)
-    expect(outline!.groups).toHaveLength((board!.groups ?? []).length)
+    // One line for each two groups that are joined, as in the far view of the map.
+    expect(outline!.lines).toHaveLength(bundleGroups(board!).length)
+    expect(outline!.groups).toHaveLength(board!.groups.length)
     for (const card of outline!.cards) {
       expect(card.x).toBeGreaterThanOrEqual(0)
       expect(card.y).toBeGreaterThanOrEqual(0)
@@ -95,7 +98,7 @@ describe('the empty screen', () => {
       // The outlines load on a script of their own, right after the screen first paints.
       await waitFor(() => expect(preview.querySelector('svg'), `${example.id} renders an SVG preview`).not.toBeNull())
       const svg = preview.querySelector('svg')
-      // A map is a few nodes: a rect for each group, one path for all lines, one for all cards, and one for the bars of the names.
+      // A map is a few nodes: a rect for each group, one path for the lines between the groups, one for all cards, and one for the bars of the names.
       const subpaths = (selector: string) => (svg!.querySelector(selector)?.getAttribute('d') ?? '').split('M').length - 1
       expect(subpaths('[data-outline-cards]')).toBe(outline!.cards.length)
       expect(subpaths('[data-outline-lines]')).toBe(outline!.lines.length)
@@ -144,7 +147,7 @@ describe('the start steps', () => {
   })
 })
 
-const walksOf = (example: { fileName: string }) => byFile.get(example.fileName)!.scenarios as { title: string; steps: unknown[] }[]
+const walksOf = (example: { fileName: string }) => byFile.get(example.fileName)!.scenarios
 const playName = (example: { title: string }) => `Play the first walkthrough of ${example.title}`
 
 describe('the start screen words', () => {
