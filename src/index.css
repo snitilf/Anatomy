@@ -137,7 +137,7 @@ kbd {
  * --press is a little less than full size, and it is 1 with less motion, so nothing scales then.
  */
 :is([role='menu'], [role='dialog'])[data-side] {
-  transform-origin: var(--transform-origin);
+  transform-origin: var(--transform-origin, center);
   transition:
     opacity var(--dur-base) var(--ease-out),
     scale var(--dur-base) var(--ease-out);

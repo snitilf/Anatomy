@@ -3,8 +3,10 @@
 // Pass --stdout to print the generated module without writing it to disk.
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import type * as MapOutline from '../src/app/mapOutline.ts'
 import type { PackedOutline } from '../src/app/outline.ts'
-import type { Board } from '../src/board/schema.ts'
+import type * as MapGeometry from '../src/canvas/mapGeometry.ts'
+import type * as Cards from '../src/layout/cards.ts'
 import { parseBoard } from '../src/board/validate.ts'
 import { withAppModules } from './lib/vite.ts'
 
@@ -16,8 +18,10 @@ async function generateOutlinesText(): Promise<string> {
     .filter((f) => f.endsWith('.board.json'))
     .sort()
 
-  const entries = await withAppModules(['/scripts/lib/outline.ts'], ([mod]) => {
-    const { buildOutline } = mod as { buildOutline: (board: Board) => PackedOutline }
+  const entries = await withAppModules(['/src/app/mapOutline.ts', '/src/canvas/mapGeometry.ts', '/src/layout/cards.ts'], ([outline, geometry, cards]) => {
+    const { buildOutline } = outline as typeof MapOutline
+    const { computeGeometry } = geometry as typeof MapGeometry
+    const { placeCards } = cards as typeof Cards
     const out: Record<string, PackedOutline> = {}
     for (const file of files) {
       const text = readFileSync(new URL(file, examplesDir), 'utf8')
@@ -25,7 +29,8 @@ async function generateOutlinesText(): Promise<string> {
       if (!parsed.ok) {
         throw new Error(`Example board ${file} failed to parse: ${parsed.errors.map((e) => e.message).join('; ')}`)
       }
-      out[file] = buildOutline(parsed.board)
+      const rects = placeCards(parsed.board, { positions: {}, sizes: {} })
+      out[file] = buildOutline(parsed.board, rects, computeGeometry(parsed.board, rects))
     }
     return out
   })

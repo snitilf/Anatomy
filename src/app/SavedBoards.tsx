@@ -6,16 +6,15 @@ import { recentMeta } from './recent'
 import { useWorkspace } from './workspaceContext'
 import styles from './SavedBoards.module.css'
 
-/** Boards saved in this browser, each with Open, Download, and Delete.
- * `lead` gives the rows the 20 px lead of an icon row, for the menu that sits among icon rows. */
-export function SavedBoardList({ onChosen, lead }: { onChosen?: () => void; lead?: boolean }) {
+/** Boards saved in this browser, each with Open, Download, and Delete, for the Open menu. */
+export function SavedBoardList({ onChosen }: { onChosen?: () => void }) {
   const { saved, openSaved, downloadSaved, askDelete } = useWorkspace()
   return (
-    <ul className={clsx(styles.list, lead && styles.lead)}>
+    <ul className={styles.list}>
       {saved.map((board) => (
         <li key={board.id} className={clsx(rows.row, rows.nav, styles.item)}>
           <span className={styles.info}>
-            <BoardTitle title={board.title} cut={lead === true} />
+            <BoardTitle title={board.title} />
             <span className={styles.meta}>{recentMeta(board)}</span>
           </span>
           <span className={styles.actions}>
@@ -59,11 +58,11 @@ export function SavedBoardList({ onChosen, lead }: { onChosen?: () => void; lead
   )
 }
 
-/** A board's name. Where the row is one line (`lead`) a long name is cut short, and only then it has its full text as the title (D233). */
-function BoardTitle({ title, cut }: { title: string; cut: boolean }) {
+/** A board's name. The row is one line: a long name is cut short, and only then it has its full text as the title (D233). */
+function BoardTitle({ title }: { title: string }) {
   const ref = useCutTitle<HTMLSpanElement>(title)
   return (
-    <span ref={ref} className={styles.title} data-cut={cut || undefined}>
+    <span ref={ref} className={styles.title} data-cut>
       {title}
     </span>
   )

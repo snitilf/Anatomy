@@ -200,7 +200,7 @@ test('a ticket that is no ticket leaves the address and is ignored', async ({ pa
   const asked: string[] = []
   page.on('request', (request) => asked.push(new URL(request.url()).pathname))
   await page.goto(`${origin}/#open=/etc/passwd`)
-  await expect(page.getByText('Anatomy is running.')).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'See your project as a map.' })).toBeVisible()
   expect(page.url()).toBe(`${origin}/`)
   expect(asked).not.toContain('/__anatomy/bridge/ticket')
   await expect(notice(page)).toHaveCount(0)
@@ -405,10 +405,11 @@ test('work that the browser keeps at localhost holds the page there, which says 
 test('the plain address in a browser that does not know the project says how to get back to it', async ({ context, page }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.goto(`${origin}/`)
-  await expect(page.getByRole('heading', { level: 1, name: 'Anatomy is running.' })).toBeVisible()
-  await expect(page.getByRole('main')).toContainText('To open your project here, run this again in its folder.')
+  await expect(page.getByRole('heading', { level: 1, name: 'See your project as a map.' })).toBeVisible()
+  await expect(page.getByTestId('start-steps').getByRole('listitem').first()).toContainText('In the project folder.')
   await page.getByRole('button', { name: 'Copy command' }).click()
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('anatomy')
   // Nothing of a project is told without a ticket.
-  await expect(page.getByRole('heading', { name: 'Recent folders' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Your maps' })).toHaveCount(0)
+  await expect(page.getByRole('main').locator('[data-card]')).toHaveCount(0)
 })

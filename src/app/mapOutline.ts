@@ -1,12 +1,12 @@
-import type { PackedOutline } from '../../src/app/outline.ts'
-import type { Board } from '../../src/board/schema.ts'
-import { computeGeometry } from '../../src/canvas/mapGeometry.ts'
-import { placeCards } from '../../src/layout/cards.ts'
-import type { Point, Rect } from '../../src/layout/geometry.ts'
-import { must } from '../../src/util/must.ts'
+import type { Board } from '../board/schema.ts'
+import type { Geometry } from '../canvas/mapGeometry.ts'
+import type { Point, Rect } from '../layout/geometry.ts'
+import { must } from '../util/must.ts'
+import type { PackedOutline } from './outline.ts'
 
 const PAD = 32
-const SCALE = 8
+/** One unit of the outline is 4 px of the map, so the gaps stay even when a big map is drawn small. */
+const SCALE = 4
 
 function snap(n: number): number {
   return Math.round(n / SCALE)
@@ -43,14 +43,11 @@ function shiftedPath(points: readonly Point[], dx: number, dy: number): string {
 }
 
 /**
- * Computes a compact, deterministic packed map outline from a parsed board, using the same
- * card layout, group areas, and line routing that the map itself draws.
+ * Computes a compact, deterministic packed map outline from a parsed board, the places of its cards, and the geometry that
+ * the map solves from them: the same card places, group areas, and line routes that the map draws.
  */
-export function buildOutline(board: Board): PackedOutline {
-  const rects = placeCards(board, { positions: {}, sizes: {} })
+export function buildOutline(board: Board, rects: Readonly<Record<string, Rect>>, geometry: Geometry): PackedOutline {
   const boxes = Object.values(rects)
-  // The same solve the map runs, so the previews cannot drift from it.
-  const geometry = computeGeometry(board, rects)
   const rawGroups: (Rect & { hue: number })[] = geometry.groups.map(({ x, y, width, height, hue }) => ({ x, y, width, height, hue }))
   const routes = geometry.edges
 

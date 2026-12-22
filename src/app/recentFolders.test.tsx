@@ -43,6 +43,8 @@ interface RowOptions {
   unreadable?: boolean
   /** What the folder says when asked whether it is gone. */
   gone?: boolean
+  /** Whether the folder is older than the list of recent folders. */
+  older?: true
   /** What opening it gives. */
   opens?: Awaited<ReturnType<RecentFolder['open']>>
 }
@@ -56,6 +58,7 @@ function recents(...rows: [name: string, options?: RowOptions][]) {
     name,
     path: options.path ?? `/${name}`,
     ...(options.openedAt === undefined ? {} : { openedAt: options.openedAt }),
+    ...(options.older ? { older: options.older } : {}),
     gone: vi.fn(async () => options.gone === true),
     unreadable: vi.fn(async () => options.unreadable === true),
     open: vi.fn(async () => options.opens ?? { folder: project(name) }),
@@ -84,31 +87,35 @@ function page(options: { access?: FolderAccess } & Partial<ReturnType<typeof rec
 }
 
 const main = () => within(screen.getByRole('main'))
-const list = () => main().findByRole('heading', { name: 'Recent folders' })
+const list = () => main().findByRole('heading', { name: 'Your maps' })
+/** The heading of the home page when there is no map to list. */
+const welcome = () => main().findByRole('heading', { level: 1, name: 'See your project as a map.' })
 
 describe('the start screen without a recent folder', () => {
   it('shows no list and no heading for it', async () => {
     page()
-    await main().findByRole('heading', { name: 'Open a project folder to see its anatomy.' })
-    expect(main().queryByRole('heading', { name: 'Recent folders' })).toBeNull()
+    await welcome()
+    expect(main().queryByRole('heading', { name: 'Your maps' })).toBeNull()
+    expect(main().queryAllByRole('button', { name: /^Open / })).toHaveLength(0)
   })
 
   it('shows none when the access cannot list folders', async () => {
     page({ access: memoryFolderAccess(undefined) })
-    await main().findByRole('heading', { name: 'Open a project folder to see its anatomy.' })
-    expect(main().queryByRole('heading', { name: 'Recent folders' })).toBeNull()
+    await welcome()
+    expect(main().queryByRole('heading', { name: 'Your maps' })).toBeNull()
+    expect(main().queryAllByRole('button', { name: /^Open / })).toHaveLength(0)
   })
 })
 
 describe('the recent folders on the start screen', () => {
-  it('are listed under the main action, each as a button named for its folder, with its path beside it', async () => {
+  it('are listed as the maps of the page, each as a button named for its folder and described by its path', async () => {
     page(recents(['shop', { path: '/code/shop' }], ['blog']))
     await list()
     const rows = main()
       .getAllByRole('listitem')
-      .filter((item) => item.closest('[aria-labelledby="recent-folders-title"]'))
+      .filter((item) => item.closest('[aria-labelledby="home-title"]'))
     expect(rows).toHaveLength(2)
-    expect(within(rows[0]!).getByRole('button', { name: 'Open shop' })).toBeInTheDocument()
+    expect(within(rows[0]!).getByRole('button', { name: 'Open shop' })).toHaveAccessibleDescription('/code/shop')
     expect(rows[0]).toHaveTextContent('shop')
     expect(rows[0]).toHaveTextContent('/code/shop')
     expect(within(rows[1]!).getByRole('button', { name: 'Open blog' })).toBeInTheDocument()
@@ -147,12 +154,12 @@ describe('the recent folders on the start screen', () => {
     expect(main().getByRole('button', { name: 'Open blog' })).toBeInTheDocument()
   })
 
-  it('show five folders, one with a long name and a long path', async () => {
+  it('show every folder, one with a long name and a long path', async () => {
     const long = 'a-very-long-folder-name-that-goes-on-and-on-and-on-and-on-and-on-and-on-and-on'
-    page(recents([long, { path: `/Users/someone/Documents/GitHub/${long}/${long}` }], ['two'], ['three'], ['four'], ['five']))
+    page(recents([long, { path: `/Users/someone/Documents/GitHub/${long}/${long}` }], ['two'], ['three'], ['four'], ['five'], ['six', { older: true }]))
     await list()
     expect(main().getByRole('button', { name: `Open ${long}` })).toBeInTheDocument()
-    expect(main().getAllByRole('button', { name: /^Open / })).toHaveLength(5)
+    expect(main().getAllByRole('button', { name: /^Open / })).toHaveLength(6)
   })
 })
 
@@ -329,5 +336,16 @@ describe('a recent folder that is gone, chosen in the Open menu over a board', (
     fireEvent.click(await screen.findByRole('button', { name: 'Open blog' }))
     expect(await screen.findByText('Anatomy could not find the folder at /blog.')).toBeInTheDocument()
     expect(screen.getAllByRole('heading', { name: refund.title })).not.toHaveLength(0)
+  })
+})
+
+describe('a folder older than the list of recent folders', () => {
+  it('is a map of the home page and is not in the Open menu', async () => {
+    const found = recents(['blog'], ['docs', { older: true }])
+    page({ picked: project('shop'), list: found.list })
+    await screen.findAllByRole('heading', { name: refund.title })
+    press(boardMenu())
+    expect(await screen.findByRole('button', { name: 'Open blog' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Open docs' })).toBeNull()
   })
 })

@@ -1,0 +1,75 @@
+import { clsx } from 'clsx'
+import type { ReactNode } from 'react'
+import { useCommand } from '../commands/context'
+import { GONE_HINT, lostMessage, UNREADABLE_HINT } from '../workspace/recent'
+import buttons from './buttons.module.css'
+import styles from './EmptyState.module.css'
+import { wayFromLocalhost } from './localhost'
+import { WatchBadge } from './WatchBadge'
+import { useWorkspace } from './workspaceContext'
+
+/** A title that says what is the matter, and what stands under it. */
+interface Lead {
+  title: string
+  body: ReactNode
+}
+
+/**
+ * What the start screen says first when there is something to say about its folder or its address, and undefined when there is
+ * not. A project is opened by the `anatomy` command and never from here.
+ */
+export function useLead(): Lead | undefined {
+  const { folder } = useWorkspace()
+  const onward = wayFromLocalhost()
+  const copyPrompt = useCommand('copy.prompt')
+  const howTo = useCommand('howto')
+  const primary = clsx(buttons.button, buttons.primary, buttons.large)
+  const secondary = clsx(buttons.button, buttons.large)
+
+  if (folder?.state === 'missing') {
+    return {
+      title: `${folder.name} has no board yet.`,
+      body: (
+        <>
+          <p className={styles.hint}>Copy the prompt for your agent. The map opens here when it writes the board.</p>
+          <WatchBadge className={styles.watching} />
+          <div className={styles.actions}>
+            <button type="button" className={primary} onClick={copyPrompt.run}>
+              Copy prompt
+            </button>
+            <button type="button" className={secondary} onClick={howTo.run}>
+              How to make a board
+            </button>
+          </div>
+        </>
+      ),
+    }
+  }
+  if (folder?.state === 'gone') {
+    return {
+      title: lostMessage(folder.path, folder.unreadable),
+      body: <p className={styles.hint}>{folder.unreadable ? UNREADABLE_HINT : GONE_HINT}</p>,
+    }
+  }
+  if (!folder && onward !== undefined) {
+    return {
+      title: 'The address localhost keeps its own work.',
+      body: (
+        <>
+          <p className={styles.hint}>Open or download it under Kept in this browser. Your projects open at 127.0.0.1.</p>
+          <div className={styles.actions}>
+            <a className={primary} href={onward}>
+              Go to 127.0.0.1
+            </a>
+          </div>
+        </>
+      ),
+    }
+  }
+  // The notices above say why the board cannot be read. The folder is still watched, so a fixed board opens on its own.
+  // A folder that is open can also have no map on the page because the user went to the start screen: that needs no words.
+  if (folder?.state === 'open' && folder.badBoard) {
+    return { title: `The board of ${folder.name} cannot be read.`, body: <WatchBadge className={styles.watching} /> }
+  }
+  return undefined
+}

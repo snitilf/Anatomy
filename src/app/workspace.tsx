@@ -67,11 +67,11 @@ interface Adrift {
 }
 
 /** The project folder of the page. A folder that is gone is not open: only its name and path are left to say so. */
-type OpenedFolder = { folder: Folder; state: 'open' | 'missing' } | { state: 'gone'; name: string; path: string; unreadable?: true }
+type OpenedFolder = { folder: Folder; state: 'open' | 'missing'; badBoard?: true } | { state: 'gone'; name: string; path: string; unreadable?: true }
 
 const statusOf = (opened: OpenedFolder | undefined): FolderStatus | undefined => {
   if (!opened) return undefined
-  if ('folder' in opened) return { name: plain(opened.folder.name), state: opened.state }
+  if ('folder' in opened) return { name: plain(opened.folder.name), state: opened.state, ...(opened.badBoard ? { badBoard: true } : {}) }
   return { name: plain(opened.name), state: 'gone', path: opened.path, ...(opened.unreadable ? { unreadable: true } : {}) }
 }
 
@@ -163,6 +163,7 @@ export function WorkspaceProvider({
   const [phase, setPhase] = useState<'starting' | 'ready' | 'unavailable'>('starting')
   const [unavailable, setUnavailable] = useState<StorageError | undefined>()
   const [saved, setSaved] = useState<readonly BoardSummary[]>([])
+  const [savedListed, setSavedListed] = useState(false)
   const [queueStatus, setQueueStatus] = useState<SaveStatus>('idle')
   const [persisted, setPersisted] = useState<Persisted | undefined>()
   const [deleting, setDeleting] = useState<BoardSummary | undefined>()
@@ -222,6 +223,7 @@ export function WorkspaceProvider({
     } catch {
       // The list is a convenience. A failed read keeps the old one.
     }
+    setSavedListed(true)
   }, [])
 
   const queueRef = useRef<SaveQueue<Job> | undefined>(undefined)
@@ -785,7 +787,7 @@ export function WorkspaceProvider({
       if (tooLarge) {
         // The folder opened, but the board in it is too large to read. It is reported the way a bad board is.
         settle()
-        setFolder({ folder: target, state: 'open' })
+        setFolder({ folder: target, state: 'open', badBoard: true })
         dispatch({ type: 'closed' })
         dispatch({ type: 'openFailed', fileName: `${plain(target.name)}/.anatomy/${FILES.board}`, errors: [{ path: '', message: tooLarge.message }] })
         watch(undefined)
@@ -801,7 +803,7 @@ export function WorkspaceProvider({
       }
       if (!parsed?.ok) {
         settle()
-        setFolder({ folder: target, state: 'open' })
+        setFolder({ folder: target, state: 'open', badBoard: true })
         dispatch({ type: 'closed' })
         dispatch({
           type: 'openFailed',
@@ -1272,6 +1274,7 @@ export function WorkspaceProvider({
   const api = useMemo<WorkspaceApi>(
     () => ({
       folder: statusOf(folder),
+      folderPath: folder && ('folder' in folder ? folder.folder.path : folder.path),
       origin: board ? origin : undefined,
       starting: phase === 'starting',
       unavailable,
@@ -1282,7 +1285,10 @@ export function WorkspaceProvider({
       leaving: leaving?.title,
       resolveLeaving,
       leave,
+      // With no storage there is nothing to list.
+      listed: phase === 'unavailable' || (savedListed && recent.listed),
       recentFolders: recent.rows,
+      recentFolder: recent.folderOf,
       openRecent,
       forgetRecent,
       writeFolderFile,
@@ -1303,11 +1309,14 @@ export function WorkspaceProvider({
       save,
       stopped,
       saved,
+      savedListed,
+      recent.listed,
       deleting,
       leaving,
       resolveLeaving,
       leave,
       recent.rows,
+      recent.folderOf,
       openRecent,
       forgetRecent,
       writeFolderFile,

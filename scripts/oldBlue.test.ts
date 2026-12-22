@@ -141,7 +141,7 @@ const CORAL_FILES: Record<string, string> = {
   'src/canvas/SnapGuides.module.css': 'the guides that show while a card is dragged',
   'src/canvas/buildGraph.ts': 'the ink of a line on the path',
   'src/status/RevisionMark.module.css': 'the bead of a revision on a part, a line, and a list of changes',
-  'src/status/state.ts': 'an answer, which waits for the user',
+  'src/status/tones.ts': 'an answer, which waits for the user',
 }
 
 // Sky is the user's own work only: their notes and drawings. Each file that reads it is listed with its use.
@@ -150,7 +150,7 @@ const SKY_FILES: Record<string, string> = {
   'src/app/rows.module.css': "the mark of a row that is the user's",
   'src/inspector/notes.module.css': "the user's notes",
   'src/inspector/view.module.css': "the user's group and items in the sidebar",
-  'src/status/state.ts': 'an item the user has not sent',
+  'src/status/tones.ts': 'an item the user has not sent',
   'src/whiteboard/whiteboard.module.css': "the user's drawings",
 }
 
