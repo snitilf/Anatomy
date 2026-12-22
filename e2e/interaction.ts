@@ -632,7 +632,7 @@ export const STATES: readonly State[] = [
   {
     name: 'move mode',
     does: {
-      Escape: ['selected: -; held: -; focus: the map'],
+      Escape: ['held: -', 'selected: -; focus: the map'],
       Beside: ['selected: -; held: -; focus: the map'],
       Enter: ['held: -'],
       Space: [],

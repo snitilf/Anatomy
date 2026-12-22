@@ -143,6 +143,24 @@ test.describe('move mode', () => {
     expect((await placeOf(page, id)).x).not.toBe(home.x)
   })
 
+  test('Escape puts a selected part back and keeps it selected, and the next Escape clears the selection', async ({ page }) => {
+    await openStandInFolder(page, REFUND)
+    const id = (await partIds(page))[0]!
+    const home = await placeOf(page, id)
+    await card(page, id).focus()
+    await page.keyboard.press('Enter')
+    await expect(card(page, id)).toHaveClass(/selected/)
+    await page.keyboard.press('m')
+    await page.keyboard.press('Shift+ArrowRight')
+    await expect.poll(() => placeOf(page, id)).toEqual({ x: home.x + 4 * LANE, y: home.y })
+    await page.keyboard.press('Escape')
+    await expect(said(page)).toHaveText('Put back.')
+    await expect.poll(() => placeOf(page, id)).toEqual(home)
+    await expect(card(page, id)).toHaveClass(/selected/)
+    await page.keyboard.press('Escape')
+    await expect(card(page, id)).not.toHaveClass(/selected/)
+  })
+
   test('Escape puts the part back, saves nothing, and leaves focus on it', async ({ page }) => {
     await openStandInFolder(page, REFUND)
     const id = (await partIds(page))[0]!

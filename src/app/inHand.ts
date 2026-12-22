@@ -11,6 +11,8 @@ export function takeInHand(cancel: () => void): () => void {
 
 /** Puts back the thing in hand, before Escape does anything else. False when nothing is in hand. */
 export function putBackInHand(): boolean {
-  putBack?.()
-  return putBack !== undefined
+  // Putting a thing back may also let it go, so what was in hand is read first.
+  const cancel = putBack
+  cancel?.()
+  return cancel !== undefined
 }

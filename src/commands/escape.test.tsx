@@ -139,6 +139,12 @@ describe('the thing in hand', () => {
     expect(putBackInHand()).toBe(false)
     expect(cancel).toHaveBeenCalledTimes(2)
   })
+
+  it('that is let go as it is put back still takes the key', () => {
+    const release = takeInHand(() => release())
+    expect(putBackInHand()).toBe(true)
+    expect(putBackInHand()).toBe(false)
+  })
 })
 
 describe('Escape in a note field', () => {
