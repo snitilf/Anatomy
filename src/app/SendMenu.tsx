@@ -17,6 +17,7 @@ import { downloadedPrompt, SEND_PROMPT } from './agentPrompts'
 import buttons from './buttons.module.css'
 import { copyText } from './clipboard'
 import { downloadText } from './download'
+import { focusIfNone } from './drawerFocus'
 import styles from './SendMenu.module.css'
 import { useAppDispatch, useAppStore, useAppStoreApi } from './store'
 import { Tip } from './Tip'
@@ -77,7 +78,6 @@ export function SendMenu({ className }: { className?: string | undefined }) {
   const { origin, folder, writeFolderFile, stopped } = useWorkspace()
   const [outcome, setOutcome] = useState<Outcome | undefined>()
   const [busy, setBusy] = useState(false)
-  const suppressReturnFocus = useRef(false)
   const sendRef = useRef<HTMLButtonElement>(null)
   const sentRef = useRef<HTMLParagraphElement>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
@@ -107,15 +107,8 @@ export function SendMenu({ className }: { className?: string | undefined }) {
 
   if (!board || !layer || !view.visible) return null
 
-  function consumeReturnFocus() {
-    const suppressed = suppressReturnFocus.current
-    suppressReturnFocus.current = false
-    return suppressed
-  }
-
   function setOpen(next: boolean) {
     if (next) setOutcome(undefined)
-    else suppressReturnFocus.current = true
     uiApi.setSendOpen(next)
   }
 
@@ -272,8 +265,9 @@ export function SendMenu({ className }: { className?: string | undefined }) {
   const waiting = waitingForAgent({ sent: layer.sent, revision: board.revision, unanswered: again, unsent: count })
   const label = count > 0 ? `${view.label}, ${count} new` : waiting ? `${view.label}, waiting for the agent` : view.label
   return (
-    <Popover.Root open={open} onOpenChange={setOpen}>
-      <Tip label={view.label} keys={view.shortcut} holdWhile={open} consumeReturnFocus={consumeReturnFocus}>
+    // The library gives focus back to a button or a field, but not to a line of the map.
+    <Popover.Root open={open} onOpenChange={setOpen} onOpenChangeComplete={(next) => !next && requestAnimationFrame(focusIfNone)}>
+      <Tip label={view.label} keys={view.shortcut} holdWhile={open}>
         <Popover.Trigger
           render={
             <button

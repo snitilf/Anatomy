@@ -1,12 +1,14 @@
 import { Menu } from '@base-ui/react/menu'
 import { clsx } from 'clsx'
 import { SlidersHorizontal } from '../icons/icons'
+import { useState } from 'react'
 import { useCommand } from '../commands/context'
 import buttons from './buttons.module.css'
 import { Kbd } from './Kbd'
 import menu from './menu.module.css'
 import rows from './rows.module.css'
 import { Tip } from './Tip'
+import { useUi } from './ui'
 
 export interface SettingsMenuProps {
   className?: string | undefined
@@ -20,8 +22,12 @@ export function SettingsMenu({ className, openAtMount = false }: SettingsMenuPro
   const ShortcutsIcon = shortcuts.command.icon
   const howTo = useCommand('howto')
   const HowToIcon = howTo.command.icon
+  const [open, setOpen] = useState(openAtMount)
+  // The command menu opens by its key from here too, and never on top of another menu.
+  const commandMenu = useUi((u) => u.menuOpen)
+  if (commandMenu && open) setOpen(false)
   return (
-    <Menu.Root defaultOpen={openAtMount}>
+    <Menu.Root open={open} onOpenChange={setOpen}>
       <Tip label="Settings">
         <Menu.Trigger className={clsx(buttons.button, buttons.quiet, buttons.icon, className)} aria-label="Settings">
           <SlidersHorizontal size={14} />

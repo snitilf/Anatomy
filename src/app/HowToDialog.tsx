@@ -9,6 +9,7 @@ import { bridgeToken } from '../workspace/bridge'
 import guideText from '../../docs/authoring-guide.md?raw'
 import schemaText from '../../schema/board.v1.schema.json?raw'
 import buttons from './buttons.module.css'
+import { handBack, keepTab } from './dialogFocus'
 import styles from './HowToDialog.module.css'
 import { Tip } from './Tip'
 import { useWorkspace } from './workspaceContext'
@@ -40,6 +41,7 @@ export function HowToDialog({ open, onClose }: { open: boolean; onClose: () => v
     } else if (!open && el.open) {
       if (typeof el.close === 'function') el.close()
       else el.removeAttribute('open')
+      handBack(el)
     }
   }, [open])
 
@@ -86,7 +88,9 @@ export function HowToDialog({ open, onClose }: { open: boolean; onClose: () => v
       ref={dialog}
       className={styles.dialog}
       aria-labelledby="howto-title"
-      onClose={() => {
+      onKeyDown={keepTab}
+      onClose={(event) => {
+        handBack(event.currentTarget)
         setFailed(false)
         onClose()
       }}
