@@ -2,7 +2,8 @@ import { EXAMPLE_OUTLINES } from './exampleOutlines.generated'
 import type { Example } from './examples'
 import { MapDrawing } from './MapDrawing'
 
-const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`
+// A space that does not break: in a narrow row the line breaks between the two counts, never between a number and its word.
+const plural = (n: number, one: string) => `${n}\u00a0${n === 1 ? one : `${one}s`}`
 
 /** The map of an example, from the outline that `npm run outlines` writes from the board file. */
 export function ExampleDrawing({ example }: { example: Example }) {
