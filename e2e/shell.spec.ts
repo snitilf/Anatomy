@@ -65,6 +65,15 @@ test('the Help menu and Cmd+/ open the shortcut sheet, and the search narrows it
   await expect(button).toBeFocused()
   await page.keyboard.press('ControlOrMeta+/')
   await expect(sheet).toBeVisible()
+  await sheet.getByRole('button', { name: 'Close' }).click()
+  // The guide gives the focus back in the same way.
+  await button.click()
+  await page.getByRole('menuitem', { name: 'How to make a board' }).click()
+  const guide = page.getByRole('dialog', { name: 'How to make a board' })
+  await expect(guide).toBeVisible()
+  await guide.getByRole('button', { name: 'Close' }).click()
+  await expect(guide).toBeHidden()
+  await expect(button).toBeFocused()
 })
 
 test('Cmd+/ opens the shortcut sheet again right after Close, without waiting for it to hide', async ({ page }) => {
