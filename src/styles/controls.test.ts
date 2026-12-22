@@ -167,8 +167,17 @@ describe('surfaces that open at once', () => {
     'src/app/SendMenu.module.css',
     'src/inspector/Picker.module.css',
     'src/status/StatusKey.module.css',
-  ])('gives %s no open or close animation', (file) => {
+  ])('leaves the motion of %s to the one rule in index.css that they all share', (file) => {
     expect(read(file)).not.toMatch(/transition|starting-style|ending-style/)
+  })
+
+  it('has that rule, and a menu or popover leaves faster than it arrives', () => {
+    const css = read('src/index.css')
+    const from = css.indexOf(":is([role='menu'], [role='dialog'])[data-side]")
+    expect(from).toBeGreaterThan(-1)
+    const rule = css.slice(from, css.indexOf('@media', from))
+    expect(rule).toMatch(/opacity var\(--dur-base\) var\(--ease-out\),\s*scale var\(--dur-base\) var\(--ease-out\)/)
+    expect(rule).toMatch(/&\[data-ending-style\] \{\s*transition-duration: var\(--dur-quick\);\s*pointer-events: none;/)
   })
 
   it.each(['src/app/Modal.module.css', 'src/app/HowToDialog.module.css', 'src/app/ShortcutsDialog.module.css'])(
