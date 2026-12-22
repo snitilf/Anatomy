@@ -7,6 +7,8 @@ import { unpackOutline, type OutlineRect, type PackedOutline } from './outline'
 const PICTURE = { width: 280, height: 170 }
 /** The smallest card, in px on the picture, that still holds its two name bars. */
 const BAR_ROOM = { width: 30, height: 10 }
+/** The least a picture shows, in outline units of 4 px. A map of one or two parts stands in the middle of it, and is not blown up to fill it. */
+const LEAST = { width: 200, height: 125 }
 /** With more parts than this the lines grow fainter in step, so a big map stays calm. */
 const CALM_PARTS = 16
 const FAINTEST = 0.35
@@ -35,14 +37,15 @@ const lineShare = (parts: number): number => Math.max(FAINTEST, Math.min(1, CALM
 export function MapDrawing({ outline, className }: { outline: PackedOutline; className?: string | undefined }) {
   const o = unpackOutline(outline)
   if (!o) return null
-  const width = o.width > 0 ? o.width : 40
-  const height = o.height > 0 ? o.height : 25
+  const width = Math.max(o.width, LEAST.width)
+  const height = Math.max(o.height, LEAST.height)
+  const view = `${round((o.width - width) / 2)} ${round((o.height - height) / 2)} ${width} ${height}`
   const scale = Math.min(PICTURE.width / width, PICTURE.height / height)
   const smallest = o.cards.reduce((least, c) => ({ w: Math.min(least.w, c.w), h: Math.min(least.h, c.h) }), { w: Infinity, h: Infinity })
   const room = o.cards.length > 0 && smallest.w * scale >= BAR_ROOM.width && smallest.h * scale >= BAR_ROOM.height
   const style = { '--outline-line-share': lineShare(o.parts) } as CSSProperties
   return (
-    <svg className={clsx(styles.map, className)} style={style} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+    <svg className={clsx(styles.map, className)} style={style} viewBox={view} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
       {o.groups.map((g, i) => (
         <rect key={i} data-outline-group="" data-hue={g.hue} x={g.x} y={g.y} width={g.w} height={g.h} rx={2.5} />
       ))}
