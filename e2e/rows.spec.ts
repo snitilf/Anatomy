@@ -8,7 +8,7 @@
 import { readFile } from 'node:fs/promises'
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { nextFrame, open, openKept, pointAt, showReview, showSidebar, tagRows } from './helpers.ts'
+import { nextFrame, open, openKept, pointAt, settle, showReview, showSidebar, tagRows } from './helpers.ts'
 import { everyState, seedFolder } from './states.ts'
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
@@ -227,6 +227,8 @@ for (const kind of KINDS) {
   test(`rows of ${kind.name}: one fill, only a press eases, whole target, one height`, async ({ page }) => {
     const scope = await kind.setup(page)
     await expect(scope).toBeVisible()
+    // A menu grows as it opens and the panel slides: a row is measured and pointed at once its list is at rest.
+    await settle(page)
     // The pointer starts away from every row, so nothing is lit before it moves.
     await page.mouse.move(2, 2)
     await expect.poll(() => tagRows(scope)).toBeGreaterThan(0)
