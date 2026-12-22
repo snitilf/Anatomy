@@ -211,10 +211,12 @@ test.describe('the sidebar edges', () => {
  */
 test.describe('the panel scroll across revisions', () => {
   const SHORT = { width: 1440, height: 560 }
+  /** Short enough that a part with one note still scrolls once the line under the note is gone. */
+  const SHORTER = { width: 1440, height: 480 }
 
   /** The every-state board, opened from the stand-in folder, so a test can write its next revision. */
-  async function openStates(page: Page) {
-    await page.setViewportSize(SHORT)
+  async function openStates(page: Page, size = SHORT) {
+    await page.setViewportSize(size)
     const { board, text, layer } = await everyState()
     await seedFolder(page, text, layer)
     await page.goto('/')
@@ -273,7 +275,7 @@ test.describe('the panel scroll across revisions', () => {
   })
 
   test('Still true and a saved edit leave the panel where it is', async ({ page }) => {
-    await openStates(page)
+    await openStates(page, SHORTER)
     await pickPart(page, 'code-generator')
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
     const scroller = sidebar.locator('[data-scroll]')
