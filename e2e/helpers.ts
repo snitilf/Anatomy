@@ -203,13 +203,10 @@ export function settleMap(page: Page, quietMs = 150, capMs = 2000) {
   )
 }
 
-/** At mid width the sidebar is a drawer that slides in. Wait until it is at rest, so a measurement does not catch it moving. */
+/** The sidebar slides in, as a drawer or docked. Wait until it is at rest, so a measurement does not catch it moving. */
 export async function drawerRested(page: Page) {
   await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
-  await page.waitForFunction(() => {
-    const drawer = document.querySelector('aside[data-drawer]')
-    return !drawer || drawer.getAnimations().length === 0
-  })
+  await page.waitForFunction(() => [...document.querySelectorAll('main aside')].every((panel) => panel.getAnimations().length === 0))
 }
 
 /** Shows the sidebar when a window is narrow enough that it starts closed as a drawer. A docked sidebar is already shown. */

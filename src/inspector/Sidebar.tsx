@@ -1,11 +1,14 @@
 import { clsx } from 'clsx'
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { forgetOpener, takeQuiet } from '../app/drawerFocus'
+import { lastInputWasKeyboard } from '../app/inputMode'
+import { DUR, EASE_OUT } from '../app/motion'
 import type { Selection } from '../app/state'
 import { useAppDispatch, useAppStore, useAppStoreApi } from '../app/store'
 import { dockedOpen, SIDEBAR, useSidebarWidth, useUi, useUiApi } from '../app/ui'
-import { useMid } from '../app/useMid'
+import { onMid, useMid } from '../app/useMid'
+import { prefersStillness } from '../canvas/cameraContext'
 import { findItem } from '../layer/edits'
 import type { Layer, StepTarget, Target } from '../layer/model'
 import { currentTargetOf } from '../layer/steps'
@@ -15,6 +18,7 @@ import { ConnectionView } from './ConnectionView'
 import { BoardView } from './BoardView'
 import { PanelContext } from './panelContext'
 import { PartView } from './PartView'
+import { picture } from './picture'
 import { Composer } from './notes'
 import { ViewSwap } from './ViewSwap'
 import { useSpotlightReset } from './spotlight'
@@ -268,12 +272,88 @@ function DrawerFollowsSelection() {
   return null
 }
 
+/** The picture of a panel that is sliding out. There is never more than one. */
+let leaving: HTMLElement | undefined
+
+function dropLeaving() {
+  leaving?.remove()
+  leaving = undefined
+}
+
+/** Whether the docked panel may move: not after a key, not with less motion, and only where the browser can animate. */
+const mayMove = (panel: HTMLElement) => typeof panel.animate === 'function' && !lastInputWasKeyboard() && !prefersStillness()
+
+/** Leaves a picture of the panel where it stood, and slides it out past the right edge. */
+function slideOut(panel: HTMLElement) {
+  dropLeaving()
+  const host = panel.parentElement
+  if (!host || !mayMove(panel)) return
+  const ghost = picture(panel)
+  // Nothing that looks for the sidebar by its name may find the picture.
+  ghost.removeAttribute('aria-label')
+  ghost.setAttribute('aria-hidden', 'true')
+  ghost.inert = true
+  // An inert panel is out of sight by its own rule, so the picture says that it shows.
+  Object.assign(ghost.style, {
+    position: 'absolute',
+    top: '0',
+    right: '0',
+    bottom: '0',
+    width: `${panel.offsetWidth}px`,
+    visibility: 'visible',
+    pointerEvents: 'none',
+  })
+  // It may be half-way in: the picture starts from where the panel stands now.
+  const from = getComputedStyle(panel).translate
+  const scrolled = panel.querySelector('[data-scroll]')?.scrollTop ?? 0
+  host.append(ghost)
+  const scroller = ghost.querySelector('[data-scroll]')
+  if (scroller) scroller.scrollTop = scrolled
+  leaving = ghost
+  const slide = ghost.animate([{ translate: from }, { translate: '100% 0' }], { duration: DUR.base, easing: EASE_OUT, fill: 'forwards' })
+  slide.onfinish = () => ghost.remove()
+  slide.oncancel = () => ghost.remove()
+}
+
+/** Inside the docked panel. It goes while the panel is still in the page, which is when a picture of it can be taken. */
+function SlidesOut() {
+  const ui = useUiApi()
+  const store = useAppStoreApi()
+  const marker = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    const panel = marker.current?.parentElement
+    const boardId = store.getState().board?.id
+    return () => {
+      // Only a close: the panel also goes when the window turns narrow, or with its board.
+      if (!panel || onMid() || dockedOpen(ui.store.getState()) || store.getState().board?.id !== boardId) return
+      slideOut(panel)
+    }
+  }, [ui, store])
+  return <span ref={marker} hidden />
+}
+
+/** Slides the docked panel in when it is opened, and not when a page, a board or a window width brings it. */
+function useSlideIn(open: boolean, mid: boolean) {
+  const panel = useRef<HTMLElement>(null)
+  const boardId = useAppStore((s) => s.board?.id)
+  const last = useRef({ open, boardId })
+  useLayoutEffect(() => {
+    const opened = open && !last.current.open && last.current.boardId === boardId
+    last.current = { open, boardId }
+    if (open) dropLeaving()
+    const el = panel.current
+    if (opened && !mid && el && mayMove(el)) el.animate([{ translate: '100% 0' }, { translate: 'none' }], { duration: DUR.long, easing: EASE_OUT })
+  }, [open, mid, boardId])
+  return panel
+}
+
 /** The right sidebar on a wide screen, and a drawer over the map below it. It is the same on the Map and on the Overview. */
 export function Sidebar() {
   const open = useUi(dockedOpen)
   const drawer = useUi((u) => u.drawer)
   const instant = useUi((u) => u.drawerInstant)
   const mid = useMid()
+  const panel = useSlideIn(open, mid)
   if (mid)
     return (
       <aside
@@ -293,9 +373,10 @@ export function Sidebar() {
     )
   if (!open) return null
   return (
-    <aside id="sidebar" className={styles.panel} aria-label="Sidebar" data-testid="inspector">
+    <aside ref={panel} id="sidebar" className={styles.panel} aria-label="Sidebar" data-testid="inspector">
       <ResizeHandle />
       <Body />
+      <SlidesOut />
     </aside>
   )
 }
