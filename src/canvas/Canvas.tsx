@@ -1735,9 +1735,11 @@ function HiddenDetail({ detail, quiet, heldBack, noRoomAt }: { detail: DetailLev
   const step = useViewportStore((s) => labelStep(s.transform[2]))
   const text = hiddenDetailText(detail, quiet, heldBack + (noRoomAt.get(step) ?? 0))
   if (!text) return null
+  // What is hidden, then how to read it, which a narrow map leaves off.
+  const end = text.indexOf('. ') + 1
   return (
     <div className={styles.hiddenDetail} data-testid="hidden-detail" role="status" aria-live="polite">
-      {text}
+      {text.slice(0, end)} <span className={styles.how}>{text.slice(end + 1)}</span>
     </div>
   )
 }
