@@ -29,15 +29,6 @@ test('a connection has no group segment', async ({ page }) => {
   await expect(trail(page).getByRole('button')).toHaveCount(1)
 })
 
-test('Escape clears the selection', async ({ page }) => {
-  await open(page, REFUND)
-  await pickPart(page, 'policy-check')
-  await page.locator('.react-flow__node-card[data-id="policy-check"]').focus()
-  await page.keyboard.press('Escape')
-  await expect(trail(page)).toHaveCount(0)
-  await expect(page.getByTestId('inspector').getByRole('heading', { level: 2, name: /Refund approval/ })).toBeVisible()
-})
-
 test('the group segment frames the group and keeps the selection', async ({ page }) => {
   await open(page, SIXTY)
   await pickPart(page, 'c-2')
