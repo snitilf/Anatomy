@@ -108,15 +108,16 @@
 
 /* The change between the Map and the Overview is a fade. The map is one element that changes its place by an attribute, so it
  * has the same fade under two names: a change of name starts it again. */
+/* The view that arrives is seen on its first frame, so no change of view shows an empty page. */
 @keyframes map-in {
   from {
-    opacity: 0;
+    opacity: 0.4;
   }
 }
 
 @keyframes map-on-page {
   from {
-    opacity: 0;
+    opacity: 0.4;
   }
 }
 
