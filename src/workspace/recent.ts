@@ -65,8 +65,9 @@ function pathRow(entry: unknown, path: string, { open, forget, openedAt, older }
     async unreadable() {
       return (await check()) === 'denied'
     },
+    // Asked anew: the server keeps a few folders open, and a long list has pushed the one of the check out by now.
     async folder() {
-      const found = await check()
+      const found = await open(path)
       return typeof found === 'string' ? undefined : found
     },
     async open() {

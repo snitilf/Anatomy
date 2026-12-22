@@ -11,14 +11,16 @@ describe('the folder of a recent row', () => {
     openedAt: new Map<unknown, number>(),
   })
 
-  it('is the folder that the check of the row opened, with one question to the server', async () => {
-    const shop = createMemoryFolder('shop')
-    const open = vi.fn(async () => shop)
+  it('is opened when it is asked for, since the server lets go of the one that the check of a long list opened', async () => {
+    const checked = createMemoryFolder('shop')
+    const now = createMemoryFolder('shop')
+    const open = vi.fn(async () => now).mockResolvedValueOnce(checked)
     const [row] = recentRows([{ bridgePath: '/code/shop' }], sources(open))
     expect(await row!.gone()).toBe(false)
     expect(await row!.unreadable()).toBe(false)
-    expect(await row!.folder?.()).toBe(shop)
     expect(open).toHaveBeenCalledTimes(1)
+    expect(await row!.folder?.()).toBe(now)
+    expect(open).toHaveBeenCalledTimes(2)
   })
 
   it.each(['missing', 'denied', 'stopped'] as const)('is none when the answer is %s', async (answer) => {

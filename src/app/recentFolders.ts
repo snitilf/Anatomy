@@ -54,7 +54,7 @@ export function useRecentFolders(access: FolderAccess | undefined) {
   /** Starts opening a folder. */
   const open = useCallback((key: string): Promise<RecentOpened> | undefined => entries.current.get(key)?.open(), [])
 
-  /** The folder of a row, from the check that asked whether it is there. Undefined when it is gone, or may not be read. */
+  /** The folder of a row, opened now. Undefined when it is gone, or may not be read. */
   const folderOf = useCallback((key: string): Promise<Folder | undefined> => entries.current.get(key)?.folder?.() ?? Promise.resolve(undefined), [])
 
   const markGone = useCallback(

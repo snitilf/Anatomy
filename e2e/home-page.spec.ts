@@ -212,11 +212,17 @@ test('thirty maps stand on one wall, newest first, and the Open menu keeps its f
   test.slow()
   const names = Array.from({ length: 31 }, (_, i) => `project-${String(i).padStart(2, '0')}`)
   for (const folder of names) await launch(page, await project(folder))
+  // The server holds fewer folders open than the wall has, and no picture may ask with one that it let go.
+  const lost: string[] = []
+  page.on('response', async (response) => {
+    if (response.status() === 404 && (await response.text().catch(() => '')).includes('no-root')) lost.push(response.url())
+  })
   await homePage(page)
   await expect(cards(page)).toHaveCount(30)
   await expect(cards(page).first()).toContainText('project-30')
   await expect(cards(page).last()).toContainText('project-01')
   await expect(drawn(cards(page).last())).toBeAttached()
+  expect(lost).toEqual([])
   await page.setViewportSize({ width: 2200, height: 1200 })
   await expect.poll(() => widthOf(main(page).locator('[data-card]').locator('..').first())).toBe(1600)
   await fitsEverySize(page)
