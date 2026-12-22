@@ -17,8 +17,8 @@ export function Steps() {
   const board = 'If it already has a board, the map opens right away.'
   let run: ReactNode = (
     <>
-      <CommandField />
       <span>In the project folder. {board}</span>
+      <CommandField />
     </>
   )
   // A page with no bridge, or whose server stopped, offers no command to copy as if it worked from here.

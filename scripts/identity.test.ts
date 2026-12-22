@@ -15,9 +15,6 @@ function token(name: string): string {
   return hex(parseColor(value))
 }
 
-/** The coral of the icon of the page. It is not a token: it has to read on the tab bar of the system, which may be light or dark. */
-const ICON = '#cf3f27'
-
 const tags = (name: string) => [...html.matchAll(new RegExp(`<${name}\\s[^>]*>`, 'g'))].map((m) => m[0])
 const attr = (tag: string, name: string) => new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1]
 
@@ -36,16 +33,16 @@ describe('the icon of the page', () => {
     expect(html).not.toContain('href="data:,"')
   })
 
-  it('draws one path in one coral that reads on a light and on a dark tab bar, and an ink mark in the app', () => {
+  it('draws the mark of the app in its ink on its dark ground, so it reads on a light and on a dark tab bar', () => {
     const svg = read(`public/${attr(icon!, 'href')!.slice(1)}`)
     expect(svg).toMatch(/^<svg[^>]*xmlns="http:\/\/www\.w3\.org\/2000\/svg"/)
     expect(svg).toMatch(/^<svg[^>]*viewBox="0 0 24 24"/)
-    // One flat ink and nothing else: no tile, no background, no border, no second part.
-    expect([...svg.matchAll(/<(path|rect|circle|ellipse|line|polyline|polygon|g|use)\b/g)].map((m) => m[1])).toEqual(['path'])
+    // One tile and one mark, and nothing else: no border, no second part.
+    expect([...svg.matchAll(/<(path|rect|circle|ellipse|line|polyline|polygon|g|use)\b/g)].map((m) => m[1])).toEqual(['rect', 'path'])
     expect(svg).not.toMatch(/stroke/)
     // A tab bar does not always match the color scheme, so the icon has no rule for the scheme.
     expect(svg).not.toMatch(/<style|@media/)
-    expect([...new Set([...svg.matchAll(/#[0-9a-fA-F]{6}\b/g)].map((m) => m[0].toLowerCase()))]).toEqual([ICON])
+    expect([...svg.matchAll(/fill="([^"]*)"/g)].map((m) => m[1])).toEqual([token('--bg'), token('--fg')])
     expect(read('src/app/BrandMark.tsx')).toContain('fill="var(--fg)"')
     // Nothing in it reaches out: no script, no link, no external image.
     expect(svg).not.toMatch(/<script|href=|url\(|<image|<foreignObject/i)

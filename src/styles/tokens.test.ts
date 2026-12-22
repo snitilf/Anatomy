@@ -1181,14 +1181,13 @@ describe('the type and the shapes', () => {
     }
   })
 
-  it('gives no button the round radius: only the scrollbar thumb and the step number of the empty screen name it', () => {
+  it('gives no button the round radius: only the scrollbar thumb names it', () => {
     const found: string[] = []
     for (const [path, source] of sources) {
       if (!path.endsWith('.css') || path === 'src/styles/tokens.css') continue
       if (source.includes('--radius-pill')) found.push(path)
     }
-    expect(found.sort()).toEqual(['src/app/EmptyState.module.css', 'src/index.css'])
-    expect(paintedWith('src/app/EmptyState.module.css', '.step > span:first-child {', 'border-radius')).toBe('--radius-pill')
+    expect(found.sort()).toEqual(['src/index.css'])
     expect(readSource('src/index.css')).toMatch(/::-webkit-scrollbar-thumb\s*\{[^}]*--radius-pill/)
   })
 

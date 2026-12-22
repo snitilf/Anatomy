@@ -196,7 +196,7 @@
   --tracking: -0.15px;
   --tracking-title: -0.01em;
 
-  /* Radii: 4 small marks, 8 rows, fields and every button, 12 map cards and menus, 16 cards, areas and dialogs, and a round one for the thumb of a scrollbar and the number of a step. */
+  /* Radii: 4 small marks, 8 rows, fields and every button, 12 map cards and menus, 16 cards, areas and dialogs, and a round one for the thumb of a scrollbar. */
   --radius-xs: 4px;
   --radius-sm: 8px;
   --radius-md: 12px;

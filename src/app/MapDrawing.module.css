@@ -1,4 +1,4 @@
-/* The picture of a map, drawn as the map draws it. A card that is under the pointer sets the ink of its lines and its cards. */
+/* The picture of a map, drawn as the map draws itself from far away. A card that is under the pointer sets the ink of its lines and its groups. */
 .map {
   display: block;
   width: 100%;
@@ -6,8 +6,7 @@
 }
 
 .map [data-outline-group],
-.map [data-outline-lines],
-.map [data-outline-cards] {
+.map [data-outline-lines] {
   vector-effect: non-scaling-stroke;
 }
 
@@ -15,23 +14,19 @@
   fill: var(--area);
   stroke: var(--group-line);
   stroke-width: 1px;
+  stroke-opacity: var(--picture-group-share, 0.65);
 }
 
-/* The lines are orthogonal, so crisp edges keep them sharp. A big map sets a smaller share of the ink in the style of the picture. */
+/* A big map sets a smaller share of the ink in the style of the picture. */
 .map [data-outline-lines] {
   fill: none;
   stroke: var(--picture-line, var(--line));
   stroke-width: 1px;
   stroke-opacity: var(--outline-line-share, 1);
-  stroke-linejoin: round;
-  shape-rendering: crispEdges;
 }
 
 .map [data-outline-cards] {
-  fill: var(--raised);
-  stroke: var(--picture-edge, var(--card-edge));
-  stroke-width: 1px;
-  stroke-opacity: var(--picture-edge-share, 0.6);
+  fill: var(--tile);
 }
 
 .map [data-outline-bars] {
