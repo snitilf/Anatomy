@@ -1,19 +1,15 @@
 /*
  * The segmented control: a row of quiet words. The selected one has a filled ground, and the others and the track have nothing around them.
- * Two sizes: 28 and 24. Both follow the control tokens. Nothing slides.
+ * It is 24 high, to sit beside a field. Nothing slides.
  */
 
 .track {
-  --size: var(--control-md);
+  --size: var(--control-sm);
   display: inline-flex;
   gap: 2px;
   box-sizing: border-box;
   height: var(--size);
   background: transparent;
-}
-
-.small {
-  --size: var(--control-sm);
 }
 
 .segment {
@@ -22,16 +18,15 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-1);
   box-sizing: border-box;
   height: var(--size);
-  padding: 0 var(--space-3);
+  padding: 0 var(--space-2);
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--fg-2);
-  font-size: var(--text-md);
-  line-height: var(--leading-md);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
   font-weight: var(--weight-medium);
   white-space: nowrap;
   cursor: pointer;
@@ -39,17 +34,11 @@
 }
 
 /* Only a segment that is not chosen eases its fill, so a choice shows on the first frame. */
-.segment:not([aria-selected='true'], [aria-checked='true']) {
+.segment:not([aria-checked='true']) {
   transition:
     background-color var(--dur-quick) var(--ease-out),
     color var(--dur-quick) var(--ease-out),
     scale var(--dur-quick) var(--ease-out);
-}
-
-.small .segment {
-  padding: 0 var(--space-2);
-  font-size: var(--text-sm);
-  line-height: var(--leading-sm);
 }
 
 /* The hit area grows to --hit, as it does for a button. The 1px is the border. */
@@ -60,29 +49,24 @@
   inset-inline: 0;
 }
 
-.segment[aria-selected='true'],
 .segment[aria-checked='true'] {
   background: var(--accent-tint);
   color: var(--fg);
 }
 
-.count {
-  color: var(--fg-3);
-}
-
 @media (hover: hover) and (pointer: fine) {
-  .segment:not([aria-selected='true'], [aria-checked='true'], :disabled):hover {
+  .segment:not([aria-checked='true']):hover {
     background: var(--hover);
     color: var(--fg);
   }
 }
 
-.segment:not(:disabled):active:is(:hover, :where([data-input='key']) :focus-visible) {
+.segment:active:is(:hover, :where([data-input='key']) :focus-visible) {
   scale: var(--press);
   transition-duration: var(--dur-press);
 }
 
-.segment:not([aria-selected='true'], [aria-checked='true'], :disabled):active:is(:hover, :where([data-input='key']) :focus-visible) {
+.segment:not([aria-checked='true']):active:is(:hover, :where([data-input='key']) :focus-visible) {
   background: var(--active);
   color: var(--fg);
 }
@@ -90,11 +74,6 @@
 .segment:focus-visible {
   outline: none;
   box-shadow: var(--ring);
-}
-
-.segment:disabled {
-  opacity: 0.5;
-  cursor: default;
 }
 
 /* A short segment on a touch screen is at least as wide as the hit area, as a button is. */
@@ -106,7 +85,6 @@
 
 /* Forced colors draw no ground, so a line marks the selected segment. */
 @media (forced-colors: active) {
-  .segment[aria-selected='true'],
   .segment[aria-checked='true'] {
     border-color: Highlight;
   }

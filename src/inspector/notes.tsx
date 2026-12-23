@@ -590,7 +590,7 @@ export function Composer({ target, onFocusChange }: { target: Target; onFocusCha
           <div className={styles.composerFoot}>
             {/* A click on a choice, even the one that is on, hands the focus back to the field, so Cmd or Ctrl with Enter adds. A key press keeps it. */}
             <div className={styles.kind} onClick={(event) => event.detail > 0 && field.current?.focus()}>
-              <Segmented kind="choice" size="sm" label="Kind" value={kind} options={KINDS} onChange={(value) => change({ kind: value, text })} />
+              <Segmented label="Kind" value={kind} options={KINDS} onChange={(value) => change({ kind: value, text })} />
             </div>
             {text.length >= LAYER_LIMITS.noteText - 200 && (
               <span className={styles.counter} role="status">

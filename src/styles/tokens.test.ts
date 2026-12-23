@@ -570,7 +570,7 @@ describe('grounds, wells, fields, and tracks', () => {
 
   it('marks the selected segment with a fill, and gives the others and the track nothing', () => {
     const path = 'src/app/Segmented.module.css'
-    const fill = paintedWith(path, ".segment[aria-selected='true'],", 'background')
+    const fill = paintedWith(path, ".segment[aria-checked='true'] {", 'background')
     const css = readSource(path)
     for (const selector of ['.track {', '.segment {']) {
       const rule = css.slice(css.indexOf(`\n${selector}`), css.indexOf('}', css.indexOf(`\n${selector}`)))
@@ -578,7 +578,7 @@ describe('grounds, wells, fields, and tracks', () => {
       expect(rule, selector).not.toContain('box-shadow')
     }
     // The fill is one step, so the word steps too: ink when selected, the second tier when not.
-    expect(paintedWith(path, ".segment[aria-selected='true'],", 'color')).toBe('--fg')
+    expect(paintedWith(path, ".segment[aria-checked='true'] {", 'color')).toBe('--fg')
     expect(paintedWith(path, '.segment {', 'color')).toBe('--fg-2')
     const failures: string[] = []
     expect(contrastRatio(parseColor(token('--fg')), parseColor(token('--fg-2')))).toBeGreaterThanOrEqual(1.4)
@@ -616,7 +616,7 @@ describe('grounds, wells, fields, and tracks', () => {
   it('uses --accent-tint for selected and current controls, keeping --active for press states', () => {
     const selected = [
       ['src/app/TopBar.module.css', '.bar .tab[aria-current]:not(:disabled) {'],
-      ['src/app/Segmented.module.css', ".segment[aria-selected='true'],"],
+      ['src/app/Segmented.module.css', ".segment[aria-checked='true'] {"],
       ['src/app/rows.module.css', ".row:is([aria-current]:not([aria-current='false']), [data-picked='true'], [data-selected='true'])::before {"],
       ['src/whiteboard/Toolbar.module.css', ".button[aria-pressed='true'] {"],
     ] as const
