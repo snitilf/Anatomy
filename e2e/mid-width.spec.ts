@@ -351,7 +351,8 @@ for (const win of WINDOWS) {
       await viewStill(page)
       const panned = viewOf(await viewport(page))
       expect(panned.zoom).toBe(zoomed.zoom)
-      expect(panned.y).toBe(zoomed.y)
+      // Within half a pixel: the drag's limits are those of the zoom to a hundredth of an octave.
+      expect(Math.abs(panned.y - zoomed.y)).toBeLessThan(0.5)
       expect(await page.locator('[data-detail]').first().getAttribute('data-detail')).toBe(level)
     })
 

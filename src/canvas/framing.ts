@@ -27,6 +27,8 @@ export interface Size {
 export interface MapArea extends Size {
   top?: number
   bottom?: number
+  /** The room at the bottom that is covered now, which `bottom` may exceed by the floor that the limits keep. */
+  covered?: number
   /** The room at the right that the sidebar drawer covers while it is open. */
   right?: number
   /** A walkthrough plays on the map, so any part of the board may be brought to the middle of the free area. */

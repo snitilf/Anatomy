@@ -162,6 +162,18 @@ export function zoomLimits(bounds: Rect | undefined, map: MapArea, below = FAR_E
 }
 
 /**
+ * The pan extent for React Flow's own drag, which holds it in the whole map, under the notices and the bottom controls
+ * too: it adds their room to the extent of the limits, so a drag rests where `clampViewport` does.
+ */
+export function dragExtent({ extent: [[x0, y0], [x1, y1]], minZoom }: Limits, { top = 0, covered = 0, zoom = minZoom }: MapArea): Limits['extent'] {
+  const at = Math.max(minZoom, zoom)
+  return [
+    [x0, y0 - top / at],
+    [x1, y1 + covered / at],
+  ]
+}
+
+/**
  * Where a view goes when the limits change under it, or `undefined` when it stays. A view that still shows the whole
  * content stays: a card dropped near the edge of a fitted map lands under the pointer, and when the hint goes from under a
  * fitted view, the view is not zoomed in. Only an empty margin is past the new limits, or the zoom is a little under the

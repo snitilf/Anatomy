@@ -44,6 +44,7 @@ import {
   boxInView,
   clampViewport,
   contentBounds,
+  dragExtent,
   controlsBottom,
   coveredBottom,
   coveredRight,
@@ -521,6 +522,7 @@ export function Canvas() {
     bottomFloor.current = floor
     const overlay = overlayBottom(el)
     const bottom = Math.max(floor, overlay)
+    const covered = coveredBottom(el)
     const playing = overlay > 0
     // A notice covers the top of the map. A frame keeps clear of it, but a notice moves the view only to uncover a card, a
     // group name or a line label of the map (`refit`).
@@ -528,18 +530,26 @@ export function Canvas() {
     // The open drawer covers the right edge. It feeds the same room, so the view is framed again beside it.
     // The pan extent follows the zoom the view settled at, because the room around the content is a number of screen pixels
     // (and the drawer's is too). It is rounded to a hundredth of an octave, so that a glide does not rebuild it at every frame.
-    const covered = coveredRight()
-    if (covered > 0) rightFloor.current = 0
+    const drawn = coveredRight()
+    if (drawn > 0) rightFloor.current = 0
     // A drawer that stops covering the map because the window grew wide enough for the sidebar to sit beside it leaves no floor.
     else if (drawerRoom.current > 0 && !resized) rightFloor.current = drawerRoom.current
-    drawerRoom.current = covered
-    const right = Math.max(covered, rightFloor.current)
+    drawerRoom.current = drawn
+    const right = Math.max(drawn, rightFloor.current)
     const zoom = 2 ** (Math.round(Math.log2(flowRef.current?.getViewport().zoom ?? 1) * 100) / 100)
     const bottomOpen = bottomOpenNow(el, bottom)
     const same = (s: MapArea) =>
-      s.width === r.width && s.height === r.height && s.top === top && s.bottom === bottom && (s.right ?? 0) === right && s.playing === playing
+      s.width === r.width &&
+      s.height === r.height &&
+      s.top === top &&
+      s.bottom === bottom &&
+      s.covered === covered &&
+      (s.right ?? 0) === right &&
+      s.playing === playing
     setMapSize((s) =>
-      same(s) && s.bottomOpen === bottomOpen && s.zoom === zoom ? s : { width: r.width, height: r.height, top, bottom, right, bottomOpen, zoom, playing },
+      same(s) && s.bottomOpen === bottomOpen && s.zoom === zoom
+        ? s
+        : { width: r.width, height: r.height, top, bottom, covered, right, bottomOpen, zoom, playing },
     )
   }, [publishToast, bottomOpenNow])
   useLayoutEffect(() => {
@@ -621,6 +631,7 @@ export function Canvas() {
   const { box: routes, resolveNow } = useRouteBox(routesBox, far, mayReachFar(baseBounds, mapSize, below), board)
   const bounds = useMemo(() => fitBounds(baseBounds, () => routes, mapSize, below), [baseBounds, routes, mapSize, below])
   const limits = useMemo(() => zoomLimits(bounds, mapSize, below), [bounds, mapSize, below])
+  const panExtent = useMemo(() => dragExtent(limits, mapSize), [limits, mapSize])
   const boundsRef = useRef(bounds)
   const baseBoundsRef = useRef(baseBounds)
   const basePartsBoundsRef = useRef(basePartsBounds)
@@ -1579,7 +1590,7 @@ export function Canvas() {
           elementsSelectable={props.elementsSelectable}
           minZoom={limits.minZoom}
           maxZoom={MAX_ZOOM}
-          translateExtent={limits.extent}
+          translateExtent={panExtent}
           nodesConnectable={false}
           edgesFocusable={props.edgesFocusable && !far}
           nodesFocusable={props.nodesFocusable && !far}
