@@ -192,6 +192,8 @@ describe('framing', () => {
     const fit = frameViewport(zoomLimits(roomy, map), { ...map, top: 0 }, { readable: true })
     expect(fit.zoom).toBe(1)
     const big = frameViewport(zoomLimits(board, map), { ...map, top: 0 }, { readable: true })
+    // Fitted whole, however small that makes the text.
+    expect(big.zoom).toBeLessThan(0.5)
     expect(big.zoom).toBeCloseTo(zoomLimits(board, map).fitZoom, 6)
     // The whole board fits inside the map area: left edge >= 0 and right edge <= map.width.
     expect(board.x * big.zoom + big.x).toBeGreaterThanOrEqual(0)
@@ -214,12 +216,6 @@ describe('framing', () => {
 })
 
 describe('opening a board with many parts', () => {
-  it('fits the whole of it, however small that makes the text', () => {
-    const view = frameViewport(zoomLimits(board, map), { ...map, top: 0 }, { readable: true })
-    expect(view.zoom).toBeLessThan(0.5)
-    expect(view.zoom).toBeCloseTo(zoomLimits(board, map).fitZoom, 6)
-  })
-
   it('frames the box it is given, not a far mark in the limits', () => {
     const parts = { x: 0, y: 0, width: 2000, height: 1000 }
     const far = contentBounds([parts], [], [{ kind: 'ellipse', x: -9000, y: 0, width: 100, height: 100 } as never])
@@ -238,20 +234,6 @@ describe('boxInView', () => {
 
   it('says a box inside the free area is in view', () => {
     expect(boxInView(view, area, { x: 20, y: 100, width: 200, height: 100 })).toBe(true)
-  })
-
-  it('says a box that touches an edge of the map is out of view', () => {
-    expect(boxInView(view, area, { x: -1, y: 100, width: 200, height: 100 })).toBe(false)
-    expect(boxInView(view, area, { x: 900, y: 100, width: 101, height: 100 })).toBe(false)
-  })
-
-  it('says a box under the notices or the bottom controls is out of view, even inside the map', () => {
-    expect(boxInView(view, area, { x: 20, y: 30, width: 200, height: 100 })).toBe(false)
-    expect(boxInView(view, area, { x: 20, y: 650, width: 200, height: 100 })).toBe(false)
-  })
-
-  it('says a box only partly inside is out of view', () => {
-    expect(boxInView(view, area, { x: 950, y: 100, width: 200, height: 100 })).toBe(false)
   })
 
   it('reads the box at the zoom and pan of the view it is given', () => {
@@ -274,21 +256,6 @@ describe('boxInView', () => {
   ] as const)('allows 0.4 px over the %s edge, and not 0.6 px', (_side, at) => {
     expect(boxInView(view, area, at(0.4))).toBe(true)
     expect(boxInView(view, area, at(0.6))).toBe(false)
-  })
-
-  // A smaller map, with the same notices and bottom controls.
-  const map800 = { width: 800, height: 600, top: 40, bottom: 60 }
-  it('holds a box that shows whole in the free part of the map', () => {
-    expect(boxInView({ x: 0, y: 0, zoom: 1 }, map800, { x: 100, y: 100, width: 200, height: 100 })).toBe(true)
-    // Zoomed and panned: the same box at twice the size, moved.
-    expect(boxInView({ x: -100, y: -100, zoom: 2 }, map800, { x: 100, y: 100, width: 200, height: 100 })).toBe(true)
-  })
-
-  it('does not hold a box with any of it past an edge, under the notices, or under the bottom controls', () => {
-    expect(boxInView({ x: 0, y: 0, zoom: 1 }, map800, { x: 700, y: 100, width: 200, height: 100 })).toBe(false)
-    expect(boxInView({ x: 0, y: 0, zoom: 1 }, map800, { x: 100, y: 10, width: 200, height: 100 })).toBe(false)
-    expect(boxInView({ x: 0, y: 0, zoom: 1 }, map800, { x: 100, y: 480, width: 200, height: 100 })).toBe(false)
-    expect(boxInView({ x: -2000, y: 0, zoom: 1 }, map800, { x: 100, y: 100, width: 200, height: 100 })).toBe(false)
   })
 })
 

@@ -4,7 +4,8 @@ import type { Board } from '../board/schema'
 import { parseBoard } from '../board/validate'
 import { boardSources, fileName, generatedBoard, parsedBoard } from '../test/boards'
 import { bundleWords } from './bundleWords'
-import { buildGraph, type EdgeData } from './buildGraph'
+import { assembleGraph, type EdgeData, GraphCache } from './buildGraph'
+import { computeGeometry } from './mapGeometry'
 
 import { bundleGroups } from './bundles'
 import { lineWords } from './lineWords'
@@ -60,7 +61,7 @@ describe.each(boards)('the labels of %s', (_name, board) => {
 })
 
 describe.each(boards.filter(([name]) => name.endsWith('.board.json')))('the lines of %s', (_name, board) => {
-  const { edges } = buildGraph(board, {}, undefined, undefined)
+  const { edges } = assembleGraph(board, {}, computeGeometry(board, {}), undefined, undefined, new Map(), new GraphCache())
   it('are dashed exactly when they are planned, and say what the labels say', () => {
     const planned = plannedConnections(board)
     const words = lineWords(board)
