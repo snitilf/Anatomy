@@ -6,7 +6,6 @@ import { computeGeometry } from './mapGeometry'
 import { pillHeight, placeLabel, Pills, RunIndex, textArea, wrap, type LabelContext } from './labelPlacement'
 import {
   Drawn,
-  hitsAnyCard,
   lineHitsCards,
   Obstacles,
   pickSides,
@@ -229,7 +228,7 @@ describe('routeConnection', () => {
     const [plan] = [...planEdges({ a, middle, b }, [{ id: 'e', from: 'a', to: 'b' }]).values()]
     const route = routeConnection(plan!, [a, middle, b])
     expect(route.runs).toBeDefined()
-    expect(hitsAnyCard(route, [middle])).toBe(false)
+    expect(lineHitsCards(route.points, [middle])).toBe(false)
   })
 
   it('takes another track when the middle of the gap is taken', () => {
@@ -285,7 +284,9 @@ describe('routeConnection', () => {
 
 describe('labels', () => {
   it('wraps a long label onto two lines, and a short one stays on one', () => {
-    expect(wrap('exact amount and bank account')?.lines).toBe(2)
+    const long = wrap('exact amount and bank account')!
+    expect(long.lines).toBe(2)
+    expect(long.width).toBeLessThanOrEqual(220)
     expect(wrap('writes')?.lines).toBe(1)
   })
 
@@ -303,12 +304,6 @@ describe('labels', () => {
   it('never needs a third line: text that does not fit in two lines has no wrap', () => {
     const long = Array.from({ length: 30 }, (_, k) => `word${k}`).join(' ')
     expect(wrap(long)).toBeUndefined()
-  })
-
-  it('keeps every line of a wrapped label whole, split at a space', () => {
-    const size = wrap('exact amount and bank account')!
-    expect(size.width).toBeLessThanOrEqual(220)
-    expect(size.lines).toBe(2)
   })
 
   it('keeps a label off the text of the cards when the line has room elsewhere', () => {

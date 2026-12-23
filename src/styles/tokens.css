@@ -31,10 +31,6 @@
    */
   --row-lead: 20px;
   --row-trail: 20px;
-  /* The room of a group circle (GroupDot), beside a name in a list and at the head of a section, and the space after it. */
-  --marker-list: 22px;
-  --marker-head: 28px;
-  --marker-gap: var(--space-2);
 }
 
 /*
@@ -92,8 +88,6 @@
   --fg: oklch(0.94 0.002 270);
   --fg-2: oklch(0.82 0.004 270);
   --fg-3: oklch(0.76 0.004 270);
-  /* The fourth tier: a placeholder, a disabled word, and glyphs with no words. 3 to 1 is enough, so it is never the only carrier of a fact. */
-  --fg-4: oklch(0.62 0.004 270);
   --icon: oklch(0.76 0.004 270);
 
   /* The accent is ink: selection and the primary action are the text color, never a hue. */

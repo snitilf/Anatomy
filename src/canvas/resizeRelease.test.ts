@@ -8,7 +8,7 @@ import { settleMoves } from '../layout/groups'
 import { allBoards } from '../layer/testBoards'
 import { moveCard } from './buildGraph'
 import { computeGeometry, geometrySteps } from './mapGeometry'
-import { hitsAnyCard } from './routing'
+import { lineHitsCards } from './routing'
 
 /**
  * Releasing a resize solves the lines in steps, one slice per frame, and keeps every line that nothing touched, as a drop
@@ -64,8 +64,7 @@ describe.each([...allBoards(), sixty()].map((b) => [b.title, b] as const))('rele
       expect(shape.points.at(-1)).toEqual(full.points.at(-1))
       const own = [after[shape.from]!, after[shape.to]!]
       const others = cards.filter((c) => !own.includes(c))
-      if (!hitsAnyCard({ d: full.path, points: [...full.points] }, others))
-        expect(hitsAnyCard({ d: shape.path, points: [...shape.points] }, others)).toBe(false)
+      if (!lineHitsCards(full.points, others)) expect(lineHitsCards(shape.points, others)).toBe(false)
       // A line whose cards did not change and that no changed card reaches is the very same line.
       const old = solved.edges.get(edgeId)!
       const reached = [...changed].some((k) =>

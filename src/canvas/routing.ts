@@ -141,7 +141,7 @@ export function planEdges(
     const to = rects[e.to]
     if (!from || !to) continue
     const sides = pickSides(from, to, obstacles, held?.get(e.id))
-    plans.set(e.id, { out: sides.out, in: sides.in, a: sideMiddle(from, sides.out), b: sideMiddle(to, sides.in) })
+    plans.set(e.id, planThrough(from, to, sides.out, sides.in))
     const fromC = center(from)
     const toC = center(to)
     // Two lines between the same pair that bend once toward a card above nest when their two ends are in opposite orders.
@@ -319,11 +319,6 @@ export function lineHitsCards(points: readonly Point[], cards: readonly Rect[]):
     for (const zone of zones) if (crosses(p, q, zone)) return true
   }
   return false
-}
-
-export function hitsAnyCard(route: Route, cards: readonly Rect[]): boolean {
-  const boxes = cards.map((c) => inflate(c, 4))
-  return route.points.some((p) => boxes.some((b) => inside(b, p)))
 }
 
 /** How many times lines that found no room are routed again first. */

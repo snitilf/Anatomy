@@ -1,7 +1,7 @@
 import { hueOf } from '../board/hue'
 import type { Board } from '../board/schema'
 import { groupAreas } from '../layout/cards'
-import { overlaps, type Point, type Rect } from '../layout/geometry'
+import { type Point, type Rect, overlaps, union } from '../layout/geometry'
 import { groupBand, groupNameRect } from './bands'
 import { lineWords } from './lineWords'
 import {
@@ -105,13 +105,6 @@ export function pillBox(shape: Pick<EdgeShape, 'labelX' | 'labelY' | 'labelWidth
   return pillRect({ x: shape.labelX, y: shape.labelY, width: shape.labelWidth, lines: shape.labelLines }, room)
 }
 
-/** The box around the cards and the group areas, which is what Fit frames. */
-function frameOf(rects: readonly Rect[]): Rect {
-  const x = Math.min(...rects.map((r) => r.x))
-  const y = Math.min(...rects.map((r) => r.y))
-  return { x, y, width: Math.max(...rects.map((r) => r.x + r.width)) - x, height: Math.max(...rects.map((r) => r.y + r.height)) - y }
-}
-
 /** The side of a card that a point on its edge lies on. */
 function sideAt(card: Rect | undefined, p: Point | undefined): Side | undefined {
   if (!card || !p) return undefined
@@ -179,20 +172,24 @@ export function* geometrySteps(board: Board, rects: Readonly<Record<string, Rect
     }
   }
   // A line whose cards did not move, and that is still clear of the moved cards, leaves and arrives on the sides it had.
+  // The line of the build before, when it joins the same two cards, was solved in full, and neither card has moved.
+  const before = (end: EdgeEnds): EdgeShape | undefined => {
+    const shape = previous?.edges.get(end.id)
+    if (!shape || shape.cheap || shape.from !== end.from || shape.to !== end.to) return undefined
+    return movedIds.has(end.from) || movedIds.has(end.to) ? undefined : shape
+  }
   const held = new Map<string, Sides>()
   for (const end of ends) {
-    const shape = previous?.edges.get(end.id)
-    if (!shape || shape.cheap || shape.from !== end.from || shape.to !== end.to) continue
-    if (movedIds.has(end.from) || movedIds.has(end.to) || lineHitsCards(shape.points, movedBoxes)) continue
+    const shape = before(end)
+    if (!shape || lineHitsCards(shape.points, movedBoxes)) continue
     const out = sideAt(boxOf.get(end.from), shape.points[0])
     const into = sideAt(boxOf.get(end.to), shape.points[shape.points.length - 1])
     if (out && into) held.set(end.id, { out, in: into })
   }
   const plans = planEdges(rects, ends, obstacles, held)
   const kept = (end: EdgeEnds): EdgeShape | undefined => {
-    const shape = previous?.edges.get(end.id)
-    if (!shape || shape.cheap || shape.from !== end.from || shape.to !== end.to) return undefined
-    if (movedIds.has(end.from) || movedIds.has(end.to)) return undefined
+    const shape = before(end)
+    if (!shape) return undefined
     // Another card's move can change where this line meets its cards, when they share a side with it.
     const plan = plans.get(end.id)
     const first = shape.points[0]
@@ -295,7 +292,8 @@ export function* geometrySteps(board: Board, rects: Readonly<Record<string, Rect
     names: groups.map((g) => groupNameRect(g, LABEL_ROOM)),
     lines,
     own: -1,
-    ...(boxes.length > 0 ? { frame: frameOf([...boxes, ...groups]) } : {}),
+    // The box around the cards and the group areas, which is what Fit frames.
+    ...(boxes.length > 0 ? { frame: union([...boxes, ...groups]) as Rect } : {}),
   }
   const shapeOf = (r: (typeof routes)[number], label: { x: number; y: number; width: number; lines: number; hidden?: true }): EdgeShape => ({
     id: r.id,

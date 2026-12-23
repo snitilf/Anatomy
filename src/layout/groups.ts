@@ -21,12 +21,12 @@ interface Unit {
 }
 
 /**
- * After a drop or a resize: moves the other groups so that no two group areas overlap or come closer than `gap`, and so
+ * After a drop or a resize: moves the other groups so that no two group areas overlap or come closer than `GROUP_GAP`, and so
  * that no card outside a group sits inside one. The groups of the pinned cards stay. Every other group moves as one unit,
  * all its cards by the same amount, along the shortest way out. A unit that moved may bump the next, a few times over.
  * Returns the new top-left corner of every card that moved. `rects` holds every card, proposed parts included.
  */
-export function separateGroups(board: Board, rects: Readonly<Record<string, Rect>>, pinned: ReadonlySet<string>, gap = GROUP_GAP): Record<string, Point> {
+export function separateGroups(board: Board, rects: Readonly<Record<string, Rect>>, pinned: ReadonlySet<string>): Record<string, Point> {
   const areas = groupAreas(board, rects)
   const groupOf = new Map(board.components.map((c) => [c.id, c.group]))
   const units = new Map<string, Unit>()
@@ -45,7 +45,7 @@ export function separateGroups(board: Board, rects: Readonly<Record<string, Rect
   // Two cards outside any group only have to stay apart, which the push of a drop already does.
   const clashes = (a: Unit, b: Unit, at: Rect = b.area): boolean => {
     if (!a.grouped && !b.grouped) return overlaps(a.area, at)
-    return overlaps(inflate(a.area, gap / 2), inflate(at, gap / 2))
+    return overlaps(inflate(a.area, GROUP_GAP / 2), inflate(at, GROUP_GAP / 2))
   }
 
   for (let pass = 0; pass < PASSES; pass++) {
@@ -54,7 +54,7 @@ export function separateGroups(board: Board, rects: Readonly<Record<string, Rect
       const anchor = units.get(anchorKey) as Unit
       for (const [key, unit] of units) {
         if (settled.has(key) || !clashes(anchor, unit)) continue
-        const room = anchor.grouped || unit.grouped ? gap : 0
+        const room = anchor.grouped || unit.grouped ? GROUP_GAP : 0
         const a = anchor.area
         const u = unit.area
         // A group moves by whole lanes, so its area moves with it unchanged and still keeps off the lanes (D252).

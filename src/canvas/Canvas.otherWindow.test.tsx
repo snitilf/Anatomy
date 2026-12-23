@@ -12,6 +12,7 @@ import { freeStep } from '../test/boards'
 import { Shellless } from '../test/Shellless'
 import { putBackInHand } from '../app/inHand'
 import { Canvas } from './Canvas'
+import { mouse } from '../test/press'
 
 const board = refundBoard()
 const [mine, theirs] = board.components.map((c) => c.id) as [string, string]
@@ -52,11 +53,6 @@ function open() {
   const place = (id: string) => {
     const [x, y] = [...node(id).style.transform.matchAll(/-?[\d.]+/g)].map(Number)
     return { x: x!, y: y! }
-  }
-  const mouse = (type: string, x: number, y: number) => {
-    const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0 })
-    Object.defineProperty(event, 'view', { value: window })
-    return event
   }
   return {
     ...store,

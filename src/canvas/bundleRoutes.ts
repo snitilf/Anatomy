@@ -48,7 +48,7 @@ const NAME_SHARE = 0.9
 const CORNER = 28
 
 /** A path through these points with rounded corners. */
-export function roundedPath(points: readonly Point[], radius = CORNER): string {
+export function roundedPath(points: readonly Point[]): string {
   const first = points[0]
   if (!first) return ''
   let d = `M${first.x} ${first.y}`
@@ -58,7 +58,7 @@ export function roundedPath(points: readonly Point[], radius = CORNER): string {
     const n = points[i + 1] as Point
     const before = Math.hypot(c.x - p.x, c.y - p.y)
     const after = Math.hypot(n.x - c.x, n.y - c.y)
-    const r = Math.min(radius, before / 2, after / 2)
+    const r = Math.min(CORNER, before / 2, after / 2)
     if (r <= 0) continue
     const a = { x: c.x + ((p.x - c.x) / before) * r, y: c.y + ((p.y - c.y) / before) * r }
     const b = { x: c.x + ((n.x - c.x) / after) * r, y: c.y + ((n.y - c.y) / after) * r }
@@ -90,7 +90,7 @@ export function middleOf(points: readonly Point[]): Point {
 }
 
 /** The line as it is drawn: the corners of `roundedPath` sampled along their curves, so a distance is measured to the ink and not to a corner that was cut. */
-export function drawnPoints(points: readonly Point[], radius = CORNER): Point[] {
+export function drawnPoints(points: readonly Point[]): Point[] {
   const out: Point[] = []
   const first = points[0]
   if (!first) return out
@@ -101,7 +101,7 @@ export function drawnPoints(points: readonly Point[], radius = CORNER): Point[] 
     const n = points[i + 1] as Point
     const before = Math.hypot(c.x - p.x, c.y - p.y)
     const after = Math.hypot(n.x - c.x, n.y - c.y)
-    const r = Math.min(radius, before / 2, after / 2)
+    const r = Math.min(CORNER, before / 2, after / 2)
     if (r <= 0) continue
     const a = { x: c.x + ((p.x - c.x) / before) * r, y: c.y + ((p.y - c.y) / before) * r }
     const b = { x: c.x + ((n.x - c.x) / after) * r, y: c.y + ((n.y - c.y) / after) * r }

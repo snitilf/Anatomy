@@ -9,7 +9,7 @@ import type { Rect } from '../layout/geometry'
 import { groupBand, NAME_CUT_X, NAME_LEFT, NAME_MIDDLE, nameRoom, nameScaleCap } from './bands'
 import { clusterOf, countPairs } from './bundles'
 import { areaTint, labelTint } from './labelTint'
-import { computeGeometry, type EdgeShape, type Geometry } from './mapGeometry'
+import { type EdgeShape, type Geometry } from './mapGeometry'
 import { LINE_INK } from './kinds'
 import { lineWords } from './lineWords'
 import { noteBadgeLabel, type ItemState } from '../status/state'
@@ -449,17 +449,4 @@ function forget<T extends { id: string }>(cache: Map<string, T>, live: readonly 
   if (cache.size === live.length) return
   const ids = new Set(live.map((x) => x.id))
   for (const id of cache.keys()) if (!ids.has(id)) cache.delete(id)
-}
-
-export function buildGraph(
-  board: Board,
-  rects: Readonly<Record<string, Rect>>,
-  selection: Selection | undefined,
-  /** IDs of the parts and connections a walkthrough step is about. Undefined or empty shows everything. */
-  highlight?: ReadonlySet<string>,
-  /** Notes and questions per part ID. */
-  noteCounts: ReadonlyMap<string, number> = new Map(),
-): { nodes: Node[]; edges: Edge[] } {
-  const geometry = computeGeometry(board, rects)
-  return assembleGraph(board, rects, geometry, selection, highlight, noteCounts, new GraphCache())
 }

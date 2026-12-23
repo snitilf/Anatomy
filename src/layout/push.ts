@@ -16,18 +16,16 @@ export interface PushOptions {
   groupOf?: (id: string) => string | undefined
   /** The area of each group before the push. */
   areas?: Readonly<Record<string, Rect>>
-  gap?: number
 }
 
 const within = (outer: Rect, r: Rect) => r.x >= outer.x && r.y >= outer.y && r.x + r.width <= outer.x + outer.width && r.y + r.height <= outer.y + outer.height
 
 /**
- * Moves cards out from under the pinned cards, each along the shorter way out, to `gap` away. A card that was pushed may
+ * Moves cards out from under the pinned cards, each along the shorter way out, to `PUSH_GAP` away. A card that was pushed may
  * push others in the next pass, though a free spot a little further away is preferred. Pinned cards never move, and a pushed card avoids spots on top of cards that have already settled.
  * Returns the new top-left corner of every card that moved. Keys of `rects` set the order, so the result is stable.
  */
 export function pushApart(rects: Readonly<Record<string, Rect>>, pinned: ReadonlySet<string>, options: PushOptions = {}): Record<string, Point> {
-  const gap = options.gap ?? PUSH_GAP
   const current = new Map(Object.entries(rects).map(([id, r]) => [id, { ...r }]))
   const settled = new Set(pinned)
   const moves: Record<string, Point> = {}
@@ -35,9 +33,9 @@ export function pushApart(rects: Readonly<Record<string, Rect>>, pinned: Readonl
 
   const cost = (id: string, spot: Rect, distance: number): number => {
     let total = distance
-    const room = inflate(spot, gap / 2 - 1)
+    const room = inflate(spot, PUSH_GAP / 2 - 1)
     for (const [other, r] of current) {
-      if (other === id || !overlaps(room, inflate(r, gap / 2 - 1))) continue
+      if (other === id || !overlaps(room, inflate(r, PUSH_GAP / 2 - 1))) continue
       total += settled.has(other) ? SETTLED_COST : CASCADE_COST
     }
     const group = options.groupOf?.(id)
@@ -58,10 +56,10 @@ export function pushApart(rects: Readonly<Record<string, Rect>>, pinned: Readonl
       for (const [id, r] of current) {
         if (settled.has(id) || !overlaps(p, r)) continue
         const ways: { dx: number; dy: number }[] = [
-          { dx: p.x + p.width + gap - r.x, dy: 0 },
-          { dx: p.x - gap - (r.x + r.width), dy: 0 },
-          { dx: 0, dy: p.y + p.height + gap - r.y },
-          { dx: 0, dy: p.y - gap - (r.y + r.height) },
+          { dx: p.x + p.width + PUSH_GAP - r.x, dy: 0 },
+          { dx: p.x - PUSH_GAP - (r.x + r.width), dy: 0 },
+          { dx: 0, dy: p.y + p.height + PUSH_GAP - r.y },
+          { dx: 0, dy: p.y - PUSH_GAP - (r.y + r.height) },
         ]
         let best: { dx: number; dy: number; cost: number } | undefined
         for (const o of ways) {
