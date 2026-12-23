@@ -172,20 +172,24 @@ export function* geometrySteps(board: Board, rects: Readonly<Record<string, Rect
     }
   }
   // A line whose cards did not move, and that is still clear of the moved cards, leaves and arrives on the sides it had.
+  // The line of the build before, when it joins the same two cards, was solved in full, and neither card has moved.
+  const before = (end: EdgeEnds): EdgeShape | undefined => {
+    const shape = previous?.edges.get(end.id)
+    if (!shape || shape.cheap || shape.from !== end.from || shape.to !== end.to) return undefined
+    return movedIds.has(end.from) || movedIds.has(end.to) ? undefined : shape
+  }
   const held = new Map<string, Sides>()
   for (const end of ends) {
-    const shape = previous?.edges.get(end.id)
-    if (!shape || shape.cheap || shape.from !== end.from || shape.to !== end.to) continue
-    if (movedIds.has(end.from) || movedIds.has(end.to) || lineHitsCards(shape.points, movedBoxes)) continue
+    const shape = before(end)
+    if (!shape || lineHitsCards(shape.points, movedBoxes)) continue
     const out = sideAt(boxOf.get(end.from), shape.points[0])
     const into = sideAt(boxOf.get(end.to), shape.points[shape.points.length - 1])
     if (out && into) held.set(end.id, { out, in: into })
   }
   const plans = planEdges(rects, ends, obstacles, held)
   const kept = (end: EdgeEnds): EdgeShape | undefined => {
-    const shape = previous?.edges.get(end.id)
-    if (!shape || shape.cheap || shape.from !== end.from || shape.to !== end.to) return undefined
-    if (movedIds.has(end.from) || movedIds.has(end.to)) return undefined
+    const shape = before(end)
+    if (!shape) return undefined
     // Another card's move can change where this line meets its cards, when they share a side with it.
     const plan = plans.get(end.id)
     const first = shape.points[0]

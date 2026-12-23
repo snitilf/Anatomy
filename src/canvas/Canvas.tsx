@@ -1684,7 +1684,7 @@ export function Canvas() {
         >
           <FlowHandle onFlow={setFlow} />
           <MapKeys board={board} rects={placesNow} far={far} />
-          <Background variant={BackgroundVariant.Dots} gap={24} size={1} className={styles.dots ?? ''} />
+          <Background variant={BackgroundVariant.Dots} gap={24} size={1} />
           <KeepSelectionInView takePicked={takePicked} rectOf={rectOf} held={held !== undefined} />
           <StepFocus scenario={step?.scenario.id} index={step?.index} card={step?.focusParts[0]} />
           <Camera playing={step && walkthrough} room={mapSize} focus={step?.focusParts ?? []} dragging={held !== undefined} rectOf={rectOf} />
