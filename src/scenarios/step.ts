@@ -26,14 +26,12 @@ export function currentStep(state: { board: Board | undefined; walkthrough: AppS
   if (!scenario || !step) return undefined
   const highlight = new Set(step.highlight)
   const framed = focusParts(board, step.highlight)
-  const lit = new Set<string>(highlight)
-  for (const id of framed) lit.add(id)
   return {
     scenario,
     index: playing.step,
     caption: step.caption,
     highlight,
     focusParts: framed,
-    lit,
+    lit: new Set([...highlight, ...framed]),
   }
 }

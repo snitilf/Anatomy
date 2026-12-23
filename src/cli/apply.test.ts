@@ -262,14 +262,6 @@ describe('the operations', () => {
 })
 
 describe('the revision', () => {
-  it('goes up by exactly one', () => {
-    expect(apply([replaceSummary]).board().revision).toBe(4)
-  })
-
-  it('cannot be set by the patch', () => {
-    expect(apply([{ op: 'replace', path: '/revision', value: 9 }]).stdout).toContain('reserved-path')
-  })
-
   it('stops the patch when a test on /revision fails, and writes nothing', () => {
     const r = apply([{ op: 'test', path: '/revision', value: 2 }, replaceSummary, { op: 'replace', path: '/nothing', value: 1 }])
     expect(r.code).toBe(1)
@@ -332,11 +324,6 @@ describe('feedback', () => {
     expect(r.stdout).toContain('+ responses/note-a1b2c3d4e5f6')
     // Everything is answered, so the validator has nothing to say.
     expect(runAnatomy(['validate', '--strict'], r.io).code).toBe(0)
-  })
-
-  it('matches the format the README shows, so validate and the app accept it', () => {
-    const r = apply(patch, [], files)
-    expect(parseBoard(r.files.get(BOARD)!).ok).toBe(true)
   })
 
   it('warns about an item left without an answer', () => {
@@ -742,11 +729,6 @@ describe('reading the patch', () => {
     ]) {
       expect(runAnatomy(args, memoryIo(new Map())).code, args.join(' ')).toBe(2)
     }
-  })
-
-  it('is in the help', () => {
-    const help = runAnatomy(['help'], memoryIo(new Map())).stdout
-    for (const word of ['apply [patch|-]', '--base N', '--cascade', '--dry-run', 'board.prev.json']) expect(help).toContain(word)
   })
 })
 

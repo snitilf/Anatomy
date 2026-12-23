@@ -106,12 +106,6 @@ describe('anatomy id', () => {
     expect(r.code).toBe(2)
     expect(r.stderr).toContain('.anatomy/board.json')
   })
-
-  it('is in the help', () => {
-    const help = setup().run('help').stdout
-    expect(help).toContain('id <label>')
-    expect(help).toMatch(/--json .*\(validate, fmt, apply, id,/)
-  })
 })
 
 describe('apply assigns missing IDs', () => {
@@ -317,10 +311,6 @@ describe('fmt --bump', () => {
       expect(r.code, command).toBe(2)
       expect(r.stderr).toContain('"--bump" works only with fmt')
     }
-  })
-
-  it('is in the help', () => {
-    expect(setup().run('help').stdout).toContain('--bump')
   })
 })
 

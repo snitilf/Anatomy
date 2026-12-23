@@ -3,7 +3,7 @@ import type { Board } from '../board/schema'
 import { MAX_WIDTH, narrowest } from '../canvas/labelPlacement'
 import { checkLines, type LineCheck } from '../canvas/crossings'
 import { measuringForLayout } from '../canvas/textMeasure'
-import type { Point, Rect, Size } from './geometry'
+import { union, type Point, type Rect, type Size } from './geometry'
 import { areaAround, FAR_PARTS, groupPadding, LANE, offLanes, wholeLanes } from './groupArea'
 import { must } from '../util/must.ts'
 
@@ -402,7 +402,6 @@ function flowAndPack(
   spacing: { nodesep: number; ranksep: number; row: number; sharedFrom: number },
   aspect: number,
   gap: number,
-  largestFirst: boolean,
   wrap: { aspect: number; slack: number },
   lift: boolean,
   inGroup: boolean,
@@ -413,7 +412,7 @@ function flowAndPack(
     boxes.map((b) => b.id),
     edges,
   )
-  if (largestFirst) groups.sort((a, b) => b.length - a.length || (order.get(a[0] as string) ?? 0) - (order.get(b[0] as string) ?? 0))
+  if (!inGroup) groups.sort((a, b) => b.length - a.length || (order.get(a[0] as string) ?? 0) - (order.get(b[0] as string) ?? 0))
   const laid = groups.map((ids) => {
     const set = new Set(ids)
     return flow(
@@ -521,6 +520,23 @@ export function settle(
   return { at, width: placed.width, height }
 }
 
+/** Whether the connections in `next` lead from one node to another. */
+function reaches(next: ReadonlyMap<string, readonly string[]>, from: string, to: string): boolean {
+  const seen = new Set([from])
+  const stack = [from]
+  while (stack.length > 0) {
+    const at = stack.pop() as string
+    if (at === to) return true
+    for (const n of next.get(at) ?? []) {
+      if (!seen.has(n)) {
+        seen.add(n)
+        stack.push(n)
+      }
+    }
+  }
+  return false
+}
+
 /**
  * The connections that close a loop: each runs against the order of the file, from a card that the cards before it
  * already reach by connections that follow the file.
@@ -528,22 +544,7 @@ export function settle(
 function loopClosers(relations: readonly { id: string; from: string; to: string }[], order: ReadonlyMap<string, number>): Set<string> {
   const next = new Map<string, string[]>()
   for (const r of relations) if ((order.get(r.from) ?? 0) < (order.get(r.to) ?? 0)) next.set(r.from, [...(next.get(r.from) ?? []), r.to])
-  const reaches = (from: string, to: string) => {
-    const seen = new Set([from])
-    const stack = [from]
-    while (stack.length > 0) {
-      const at = stack.pop() as string
-      if (at === to) return true
-      for (const n of next.get(at) ?? []) {
-        if (!seen.has(n)) {
-          seen.add(n)
-          stack.push(n)
-        }
-      }
-    }
-    return false
-  }
-  return new Set(relations.filter((r) => (order.get(r.from) ?? 0) > (order.get(r.to) ?? 0) && reaches(r.to, r.from)).map((r) => r.id))
+  return new Set(relations.filter((r) => (order.get(r.from) ?? 0) > (order.get(r.to) ?? 0) && reaches(next, r.to, r.from)).map((r) => r.id))
 }
 
 /** Lighter than any one connection, so ranking gives up this edge first. */
@@ -574,21 +575,6 @@ function oriented(pairs: readonly { from: string; to: string; label: number }[],
   const next = new Map<string, string[]>()
   const link = (from: string, to: string) => next.set(from, [...(next.get(from) ?? []), to])
   for (const e of all) if (e.weight > 0) link(e.from, e.to)
-  const reaches = (from: string, to: string) => {
-    const seen = new Set([from])
-    const stack = [from]
-    while (stack.length > 0) {
-      const at = stack.pop() as string
-      if (at === to) return true
-      for (const n of next.get(at) ?? []) {
-        if (!seen.has(n)) {
-          seen.add(n)
-          stack.push(n)
-        }
-      }
-    }
-    return false
-  }
   const result: Edge[] = []
   const lone = all.filter((e) => e.weight === 0)
   for (const e of all) if (e.weight > 0) result.push({ from: e.from, to: e.to, weight: e.weight + e.back, label: e.label })
@@ -596,7 +582,7 @@ function oriented(pairs: readonly { from: string; to: string; label: number }[],
     // e runs from the earlier card; its real direction is e.to -> e.from.
     // The turned edge points forward like the rest, so no loop is left for the acyclic step to break by reversing some
     // edge of the chain. Its low weight keeps this shortcut from pulling its two ends close together.
-    if (reaches(e.from, e.to)) {
+    if (reaches(next, e.from, e.to)) {
       result.push({ from: e.from, to: e.to, weight: LOOP_WEIGHT, label: e.label })
       link(e.from, e.to)
     } else {
@@ -746,7 +732,7 @@ function layOut(board: Board, sizeOf: (id: string) => Size, ids?: ReadonlySet<st
         }
       })
     }
-    return makeRoom(board, chosen.out, sizeOf, loops, ROOM_STEP, prep.lift && prep.groups.size > 0, drawn)
+    return makeRoom(board, chosen.out, sizeOf, loops, prep.lift && prep.groups.size > 0, drawn)
   } finally {
     dagreMemo = undefined
   }
@@ -762,12 +748,7 @@ function layOut(board: Board, sizeOf: (id: string) => Size, ids?: ReadonlySet<st
 function onLanes(prep: Prepared, out: Record<string, Point>): Record<string, Point> {
   if (!prep.lift || prep.groups.size === 0) return out
   const at = { ...out }
-  const boxOf = (ids: readonly string[]): Rect => {
-    const rects = ids.map((id) => ({ ...(at[id] as Point), ...prep.sizeOf(id) }))
-    const x = Math.min(...rects.map((r) => r.x))
-    const y = Math.min(...rects.map((r) => r.y))
-    return { x, y, width: Math.max(...rects.map((r) => r.x + r.width)) - x, height: Math.max(...rects.map((r) => r.y + r.height)) - y }
-  }
+  const boxOf = (ids: readonly string[]) => union(ids.map((id) => ({ ...(at[id] as Point), ...prep.sizeOf(id) }))) as Rect
   const groups = [...prep.groups.values()].map((g) => g.boxes.map((b) => b.id))
   const loose = prep.cards.filter((c) => prep.blockOf.get(c.id) === c.id).map((c) => [c.id])
   const order = groups.map((ids) => ({ ids, top: boxOf(ids).y })).sort((a, b) => a.top - b.top)
@@ -806,7 +787,6 @@ function makeRoom(
   start: Record<string, Point>,
   sizeOf: (id: string) => Size,
   skip: ReadonlySet<string>,
-  step: number,
   lanes: boolean,
   known?: LineCheck,
 ): Record<string, Point> {
@@ -817,7 +797,7 @@ function makeRoom(
     const check = pass === 0 && known !== undefined ? known : checkLines(board, rects, skip)
     const unplaced = check.unplaced
     if (unplaced.length === 0 && check.cramped.length === 0) break
-    // Where each gap opens, and by how much: a label with no place asks for `step`, a cramped one for what it lacks.
+    // Where each gap opens, and by how much: a label with no place asks for `ROOM_STEP`, a cramped one for what it lacks.
     const across = new Map<number, number>()
     const down = new Map<number, number>()
     const open = (gaps: Map<number, number>, at: number, by: number) => gaps.set(at, Math.max(gaps.get(at) ?? 0, by))
@@ -832,8 +812,8 @@ function makeRoom(
       if (!a || !b) continue
       const [left, right] = a.x <= b.x ? [a, b] : [b, a]
       const [top, bottom] = a.y <= b.y ? [a, b] : [b, a]
-      if (right.x >= left.x + left.width) open(across, left.x + left.width, step)
-      else if (bottom.y >= top.y + top.height) open(down, top.y + top.height, step)
+      if (right.x >= left.x + left.width) open(across, left.x + left.width, ROOM_STEP)
+      else if (bottom.y >= top.y + top.height) open(down, top.y + top.height, ROOM_STEP)
     }
     if (across.size === 0 && down.size === 0) break
     const shift = (gaps: Map<number, number>, v: number) => [...gaps].reduce((sum, [at, by]) => (v >= at ? sum + by : sum), 0)
@@ -917,14 +897,13 @@ function prepare(board: Board, sizeOf: (id: string) => Size, cards: readonly Boa
   }
 }
 
-function layoutOnce(prep: Prepared, groupAspect: number, mapAspect: number): { out: Record<string, Point>; width: number; height: number } {
+function layoutOnce(prep: Prepared, aspect: number, mapAspect: number): { out: Record<string, Point>; width: number; height: number } {
   const { cards, sizeOf, blockOf } = prep
   const wrapped = Number.isFinite(mapAspect)
 
   // Inner pass: the members of each group.
   const inner = new Map<string, Placed>()
   for (const [block, { boxes, edges }] of prep.groups) {
-    const aspect = groupAspect
     const key = `${block}|${aspect}|${wrapped}`
     let placed = prep.inner.get(key)
     if (!placed) {
@@ -934,7 +913,6 @@ function layoutOnce(prep: Prepared, groupAspect: number, mapAspect: number): { o
         { ...prep.gaps.inner, row: prep.gaps.row, sharedFrom: prep.gaps.sharedFrom },
         aspect,
         prep.gaps.member,
-        false,
         { aspect, slack: wrapped ? 2.2 : Infinity },
         prep.lift,
         true,
@@ -964,7 +942,6 @@ function layoutOnce(prep: Prepared, groupAspect: number, mapAspect: number): { o
     { ...prep.gaps.outer, row: prep.gaps.row, sharedFrom: prep.gaps.sharedFrom },
     wrapped ? mapAspect : PACK_ASPECT,
     prep.gaps.piece,
-    true,
     { aspect: mapAspect, slack: wrapped ? FLOW_SLACK : Infinity },
     prep.lift,
     false,

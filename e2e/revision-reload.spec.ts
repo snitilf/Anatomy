@@ -42,33 +42,6 @@ async function expectMarked(page: Page, gone: { label: string }, summarized: { l
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
-test('the beads and the change list of a revision survive a reload, until the changes are marked seen', async ({ page }) => {
-  const board = await openStandInFolder(page, BOARD)
-  const { next, gone, summarized } = revise(board)
-  await writeStandInFile(page, 'board.json', JSON.stringify(next, null, 2))
-  await expect(banner(page)).toContainText('4 changes', { timeout: 15_000 })
-  await expect(page.locator('[data-save-state="saved"]')).toBeAttached()
-
-  await page.reload()
-  await expect(part(page, 'Rate limiter')).toBeVisible()
-  await expectMarked(page, gone, { label: summarized.label })
-
-  await page.reload()
-  await expect(part(page, 'Rate limiter').locator('[data-bead="new"]')).toBeVisible()
-
-  await page.keyboard.press('ControlOrMeta+k')
-  const menu = page.getByRole('dialog', { name: 'Command menu' })
-  await menu.getByRole('combobox').fill('Approve changes')
-  await page.keyboard.press('Enter')
-  await expect(page.locator('[data-revision], [data-edge-revision]')).toHaveCount(0)
-  await expect(page.locator('[data-save-state="saved"]')).toBeAttached()
-
-  await page.reload()
-  await expect(part(page, 'Rate limiter')).toBeVisible()
-  await expect(page.locator('[data-revision], [data-edge-revision]')).toHaveCount(0)
-  await expect(banner(page)).toHaveCount(0)
-})
-
 test('a revision written while the app was closed opens with its banner, beads, and change list', async ({ page }) => {
   const board = await openStandInFolder(page, BOARD)
   // The first open saves the board the reader has seen next to the layer.

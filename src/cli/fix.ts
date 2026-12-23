@@ -1,6 +1,6 @@
 import { LIMITS } from '../board/schema.ts'
 import { nameFor } from './apply.ts'
-import { canNumber, makeId, slugFor } from './ids.ts'
+import { canNumber, isObj, makeId, slugFor } from './ids.ts'
 import { shown } from './output.ts'
 import { must } from '../util/must.ts'
 
@@ -12,8 +12,6 @@ import { must } from '../util/must.ts'
 // its values and runs nothing from them.
 
 type Obj = Record<string, unknown>
-
-const isObj = (value: unknown): value is Obj => value !== null && typeof value === 'object' && !Array.isArray(value)
 
 /** The lists whose IDs this repairs, in the order of the file. */
 const LISTS = ['components', 'relationships'] as const

@@ -90,8 +90,7 @@ export function WalkthroughBar() {
   if (!step || !board) return null
   const total = step.scenario.steps.length
   const last = step.index === total - 1
-  const scenarios = board.scenarios
-  const following = last ? scenarios[scenarios.findIndex((s) => s.id === step.scenario.id) + 1] : undefined
+  const following = last ? board.scenarios[board.scenarios.findIndex((s) => s.id === step.scenario.id) + 1] : undefined
   return (
     <section ref={bar} className={styles.bar} aria-label={`Walkthrough: ${step.scenario.title}`} data-covers-map="">
       <p className={styles.caption} aria-live="polite" aria-atomic="true">

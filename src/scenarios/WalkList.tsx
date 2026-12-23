@@ -16,8 +16,6 @@ interface StartEntry {
   /** The scenario id. */
   id: string
   title: string
-  /** "5 steps". */
-  meta: string
   steps: number
   /** What it is about, in one sentence. */
   says: string
@@ -35,7 +33,6 @@ function startEntries(board: Board): StartEntry[] {
     key: `walk:${s.id}`,
     id: s.id,
     title: s.title,
-    meta: plural(s.steps.length, 'step', 'steps'),
     steps: s.steps.length,
     says: firstSentence(s.summary ?? s.steps[0]?.caption ?? ''),
   }))
@@ -86,7 +83,9 @@ export function WalkList({ board, onPlay, limit, large = false }: WalkListProps)
       <li key={entry.id} className={clsx(styles.walk, open && rowStyles.open, open && styles.on, large && styles.large)}>
         <button type="button" className={clsx(rowStyles.row, styles.name)} data-row={entry.key} aria-expanded={open} onClick={() => pick(entry)}>
           <span className={styles.title}>{entry.title}</span>
-          <span className={rowStyles.meta}>{playing?.id === entry.id ? `Step ${playing.step + 1} of ${entry.steps}` : entry.meta}</span>
+          <span className={rowStyles.meta}>
+            {playing?.id === entry.id ? `Step ${playing.step + 1} of ${entry.steps}` : plural(entry.steps, 'step', 'steps')}
+          </span>
         </button>
         <Fold open={open} keep={playing !== undefined}>
           <div className={styles.body}>

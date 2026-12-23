@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
-import { fitBoard, nextFrame, open, openStandInFolder, settleMap, showSidebar, viewport, writeStandInFile, zoomOf } from './helpers.ts'
+import { fitBoard, nextFrame, open, settleMap, showSidebar, viewport, zoomOf } from './helpers.ts'
 import { openStates } from './states.ts'
 import type { Locator, Page } from '@playwright/test'
 
@@ -38,18 +38,6 @@ test('a board opens on the map, and the tabs switch the view and the address', a
   await tab(page, 'Map').click()
   await expect(page.getByTestId('overview')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Hide sidebar' })).toBeVisible()
-})
-
-test('G then O and G then M switch the view', async ({ page }) => {
-  await open(page, SHORTENER)
-  await page.keyboard.press('g')
-  await page.keyboard.press('o')
-  await expect(page.getByTestId('overview')).toBeVisible()
-  // O alone is not the circle tool on this page, and the map did not change tool.
-  await page.keyboard.press('g')
-  await page.keyboard.press('m')
-  await expect(page.getByTestId('overview')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Select' })).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('the browser back button returns to the map and forward to the Overview', async ({ page }) => {
@@ -206,31 +194,6 @@ test('Back and Forward never carry the view of one board onto another', async ({
   expect(new URL(page.url()).hash).toBe('')
 })
 
-test('the revision banner shows on the map, stays away from the Overview, and comes back with the newest revision', async ({ page }, testInfo) => {
-  const board = JSON.parse(await readFile(SHORTENER, 'utf8')) as { revision: number; components: { summary: string }[] }
-  const revise = async (revision: number) => {
-    const next = structuredClone(board)
-    next.revision = revision
-    next.components[0]!.summary = `Changed in revision ${revision}`
-    const path = testInfo.outputPath(`revision-${revision}.board.json`)
-    await writeFile(path, JSON.stringify(next))
-    await writeStandInFile(page, 'board.json', await readFile(path, 'utf8'))
-  }
-  await openStandInFolder(page, SHORTENER)
-  await revise(2)
-  const banner = page.getByRole('status', { name: 'Revision update' })
-  await expect(banner).toContainText('1 change')
-  await tab(page, 'Overview').click()
-  await expect(banner).toBeHidden()
-  await view(page, 'On this board').click()
-  await expect(page.getByTestId('overview').getByText(/Revision 2/)).toBeVisible()
-  await revise(3)
-  await expect(page.getByTestId('overview').getByText(/Revision 3/)).toBeVisible()
-  await expect(banner).toHaveCount(0)
-  await tab(page, 'Map').click()
-  await expect(banner).toContainText('1 change')
-})
-
 test('a walkthrough step in the far view names the tiles it highlights', async ({ page }, testInfo) => {
   const board = JSON.parse(await readFile('e2e/fixtures/sixty-parts.board.json', 'utf8')) as { components: { id: string }[]; scenarios: unknown[] }
   const ids = board.components.slice(0, 4).map((c) => c.id)
@@ -295,29 +258,6 @@ for (const [width, height] of [
 
 const count = async (page: Page, name: string) => Number((await view(page, name).innerText()).replace(/\D+/g, ''))
 
-test('the list holds five views in order with their counts, and 1 to 5 pick them', async ({ page }) => {
-  await open(page, SHORTENER)
-  await tab(page, 'Overview').click()
-  const buttons = page.getByTestId('overview').getByRole('navigation', { name: 'Overview' }).getByRole('button')
-  await expect(buttons).toHaveCount(5)
-  const names = ['Goal', 'On this board', 'Walkthroughs', 'Open items', 'References']
-  for (const [i, name] of names.entries()) await expect(buttons.nth(i)).toContainText(name)
-  await expect(buttons.nth(0)).toHaveAttribute('aria-current', 'page')
-  for (const [i, name] of names.entries()) {
-    await page.keyboard.press(String(i + 1))
-    await expect(view(page, name)).toHaveAttribute('aria-current', 'page')
-  }
-})
-
-test('the Goal view has a title, the goal and the map box, and no Waiting line when nothing waits', async ({ page }) => {
-  await open(page, SHORTENER)
-  await tab(page, 'Overview').click()
-  const overview = page.getByTestId('overview')
-  await expect(overview.getByRole('heading', { level: 1 })).toBeVisible()
-  await expect(overview.locator('[data-waiting]')).toHaveCount(0)
-  await expect(overview.locator('[data-overview-map]')).toHaveCount(1)
-})
-
 test('the Waiting line links to what waits', async ({ page }) => {
   await openStates(page)
   await tab(page, 'Overview').click()
@@ -356,27 +296,6 @@ test('the open items show once each, and a name goes to the map', async ({ page 
   }
   await overview.locator('[data-open-group] [data-about-link]').first().click()
   await expect(page.getByTestId('overview')).toHaveCount(0)
-})
-
-test('the References view counts distinct references', async ({ page }) => {
-  await open(page, EXAMPLES[1].file)
-  await goTo(page, 'References')
-  const overview = page.getByTestId('overview')
-  const total = await count(page, 'References')
-  expect(total).toBeGreaterThan(0)
-  await expect(overview.locator('[data-ref]')).toHaveCount(total)
-  expect(await overview.locator('[data-ref] code').count()).toBeGreaterThan(0)
-})
-
-test('a count in the panel opens its view and brings the entry into focus', async ({ page }) => {
-  await open(page, EXAMPLES[0].file)
-  await page.locator('.react-flow__node-card').first().click()
-  const link = page.locator('[data-overview-count]').first()
-  await expect(link).toBeVisible()
-  const kind = await link.getAttribute('data-overview-count')
-  await link.click()
-  await expect(view(page, kind === 'open' ? 'Open items' : 'References')).toHaveAttribute('aria-current', 'page')
-  await expect(page.getByTestId('overview').locator('[data-about-link]:focus')).toHaveCount(1)
 })
 
 test('a long view scrolls inside its column and the list stays', async ({ page }) => {

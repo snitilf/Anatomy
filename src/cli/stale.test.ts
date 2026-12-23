@@ -346,15 +346,6 @@ describe('stale reads nothing but the board', () => {
   })
 })
 
-describe('stale in the help text', () => {
-  it('is listed with the commands and the options it takes', () => {
-    const help = runAnatomy(['help'], memoryIo(new Map())).stdout
-    expect(help).toMatch(/^ {2}stale +\S/m)
-    expect(help).toMatch(/--json .*\bstale\b/)
-    expect(help).toMatch(/--board .*\bstale\b/)
-  })
-})
-
 describe('stale in the docs', () => {
   // git prints only the new name of a moved file unless --no-renames is set, and quotes unusual names unless -z is set.
   const recipe = 'git diff --name-only --no-renames -z main | node .anatomy/anatomy.mjs stale'

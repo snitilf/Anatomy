@@ -17,6 +17,14 @@ export interface ApplyOptions {
 /** Diff lines past this many are counted, not listed. */
 const MAX_DIFF = 50
 
+/** The feedback file next to a board: what it holds, `'unreadable'` when it cannot be read, or undefined when there is none. */
+export function feedbackBeside(io: CliIo, file: string) {
+  const path = io.sibling(file, 'feedback.json')
+  const found = path === file ? undefined : io.read(path)
+  if (found === undefined || (!found.ok && found.missing)) return undefined
+  return found.ok ? (readFeedback(found.text) ?? 'unreadable') : 'unreadable'
+}
+
 function opLine(problem: OpProblem): string {
   const where = problem.op === undefined ? '(patch)' : `ops[${problem.op}]`
   const path = problem.path === '' ? '' : ` ${problem.path}`
@@ -41,14 +49,7 @@ export function runApply(options: ApplyOptions, io: CliIo): CliResult {
   const patch = patchFile === undefined ? io.stdin() : io.read(patchFile)
   if (!patch.ok) return exit(2, `Cannot read ${patchFile === undefined ? 'the patch from stdin' : io.display(patchFile)}: ${patch.reason}.\n`)
 
-  const feedbackPath = io.sibling(file, 'feedback.json')
-  const feedbackFile = feedbackPath === file ? undefined : io.read(feedbackPath)
-  const feedback =
-    feedbackFile === undefined || (!feedbackFile.ok && feedbackFile.missing)
-      ? undefined
-      : feedbackFile.ok
-        ? (readFeedback(feedbackFile.text) ?? 'unreadable')
-        : 'unreadable'
+  const feedback = feedbackBeside(io, file)
 
   const result = applyPatch({ boardText: board.text, patchText: patch.text, feedback, base: options.base, cascade: options.cascade })
 

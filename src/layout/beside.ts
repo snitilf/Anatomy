@@ -1,7 +1,7 @@
 import type { Board } from '../board/schema'
 import { narrowest } from '../canvas/labelPlacement'
 import { measuringForLayout } from '../canvas/textMeasure'
-import { inflate, overlaps, type Point, type Rect, type Size } from './geometry'
+import { center, inflate, overlaps, type Point, type Rect, type Size, union } from './geometry'
 import { areaAround, groupAreas, groupPadding } from './groupArea'
 
 /** The clear room a card that a revision adds keeps from every other card: one track of lines and its margins. */
@@ -29,13 +29,6 @@ const UP_THE_FLOW = 400
 const ACROSS_FLOW = 200
 
 const snap = (v: number) => Math.round(v / 8) * 8
-const centerOf = (r: Rect): Point => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 })
-
-function union(a: Rect, b: Rect): Rect {
-  const x = Math.min(a.x, b.x)
-  const y = Math.min(a.y, b.y)
-  return { x, y, width: Math.max(a.x + a.width, b.x + b.width) - x, height: Math.max(a.y + a.height, b.y + b.height) - y }
-}
 
 interface Anchor {
   id: string
@@ -117,7 +110,7 @@ function place(
     if (group === undefined) return true
     const was = areas[group]
     const own = areaAround(r, pad)
-    const grown = inflate(was ? union(was, own) : own, GROUP_GAP / 2)
+    const grown = inflate(was ? (union([was, own]) as Rect) : own, GROUP_GAP / 2)
     for (const [other, o] of Object.entries(rects)) {
       if (other === id || groupOf.get(other) === group) continue
       if (overlaps(grown, o) && !(was && overlaps(was, o))) return false
@@ -139,13 +132,13 @@ function place(
       xs.push(a.x + a.width + column + i * (size.width + COLUMN_GAP), a.x - column - size.width - i * (size.width + COLUMN_GAP))
       ys.push(a.y + a.height + ROW_GAP + i * (size.height + ROW_GAP), a.y - ROW_GAP - size.height - i * (size.height + ROW_GAP))
     }
-    const from = centerOf(a)
+    const from = center(a)
     const spots: { r: Rect; cost: number }[] = []
     for (const x of xs) {
       for (const y of ys) {
         if (x === a.x && y === a.y) continue
         const r = { x, y, ...size }
-        const c = centerOf(r)
+        const c = center(r)
         let cost = Math.hypot(c.x - from.x, c.y - from.y)
         if (anchor.flow === 'after' && r.x + r.width <= a.x) cost += AGAINST_FLOW
         if (anchor.flow === 'before' && r.x >= a.x + a.width) cost += AGAINST_FLOW
