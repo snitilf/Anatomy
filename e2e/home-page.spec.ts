@@ -220,6 +220,31 @@ test('a map, an example and the command answer a press, and let go when the poin
   await holdEach(page)
 })
 
+test('every row of the Open menu has a glyph in one column, and its words start on one edge', async ({ page }) => {
+  for (const folder of ['alpha', 'beta']) await launch(page, await project(folder))
+  await homePage(page)
+  await card(page, 'beta').click()
+  await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
+  const menu = page.getByRole('dialog', { name: 'Open' })
+  // An example that was opened is a board this browser keeps, which the menu lists under Recent.
+  await page.locator('[data-board-menu]').click()
+  await menu.getByRole('button', { name: 'Anatomy itself' }).click()
+  await expect(page.getByRole('complementary').getByRole('heading', { level: 2 })).toContainText('Anatomy')
+  await page.locator('[data-board-menu]').click()
+  for (const heading of ['Recent folders', 'Recent', 'Examples']) await expect(menu.getByRole('heading', { name: heading, exact: true })).toBeVisible()
+
+  const rows = await menu.evaluate((panel) =>
+    [...panel.querySelectorAll('li')].map((row) => {
+      const glyph = row.querySelector('svg')?.getBoundingClientRect()
+      const words = row.querySelector('[data-cut]')!.getBoundingClientRect()
+      return `${Math.round(glyph?.left ?? -1)} ${Math.round(words.left)} ${glyph ? Math.round((glyph.top + glyph.bottom - words.top - words.bottom) / 2) : 'none'}`
+    }),
+  )
+  expect(rows.length).toBeGreaterThan(4)
+  expect([...new Set(rows)], 'the glyph, the words and the middle of the two are the same in every row').toHaveLength(1)
+  expect(rows[0]).toMatch(/^\d+ \d+ 0$/)
+})
+
 test('thirty maps stand on one wall, newest first, and the Open menu keeps its five', async ({ page }) => {
   test.slow()
   const names = Array.from({ length: 31 }, (_, i) => `project-${String(i).padStart(2, '0')}`)
