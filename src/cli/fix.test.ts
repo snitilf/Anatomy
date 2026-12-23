@@ -483,17 +483,6 @@ describe('fmt --fix on a board that has other errors', () => {
     expect(result.stdout).toContain('fmt --fix can fix 1 ID once these errors are gone.')
     expect(s.io.written).toEqual([])
   })
-
-  it('leaves a board alone when the repairs would not leave it better', () => {
-    // 200,000 levels deep is data that cannot be written again.
-    const text = JSON.stringify({ ...baseBoard(), components: [part('A')] }).replace(
-      '"revision":3',
-      `"revision":3,"deep":${'['.repeat(200_000)}${']'.repeat(200_000)}`,
-    )
-    const s = setup(() => {}, text)
-    expect(s.run('fmt', '--fix').stdout).toMatch(/^\.anatomy\/board\.json: not changed, invalid, /)
-    expect(s.io.written).toEqual([])
-  })
 })
 
 describe('fmt and fmt --fix on a board that formatting makes too large', () => {
@@ -675,12 +664,14 @@ describe('fmt --fix with other options', () => {
     expect(s.io.written).toEqual([BOARD])
   })
 
-  it('counts the fixes it could make when it writes nothing', () => {
+  it('leaves a board alone when the repairs would not leave it better, and counts the fixes it could make', () => {
+    // 200,000 levels deep is data that cannot be written again.
     const text = JSON.stringify({ ...baseBoard(), components: [part('A')] }).replace(
       '"revision":3',
       `"revision":3,"deep":${'['.repeat(200_000)}${']'.repeat(200_000)}`,
     )
     const s = setup(() => {}, text)
+    expect(s.run('fmt', '--fix').stdout).toMatch(/^\.anatomy\/board\.json: not changed, invalid, /)
     expect(JSON.parse(s.run('fmt', '--fix', '--json').stdout)).toMatchObject({ valid: false, fixable: 1 })
     expect(s.io.written).toEqual([])
   })
