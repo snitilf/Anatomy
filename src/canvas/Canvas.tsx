@@ -317,7 +317,7 @@ function hoverRule(id: string, far: boolean): string {
 [data-hover-scope] [data-bundle] { opacity: var(--spot-line); }`
   return `${stepBackRules(`[data-ends~="${id}"]`)}
 [data-hover-scope] [data-ends~="${id}"] { opacity: 1; --line-ink: var(--fg-2); }
-[data-hover-scope][data-labels="quiet"] [data-label][data-ends~="${id}"] { visibility: visible !important; }`
+[data-hover-scope][data-labels="quiet"] [data-label][data-ends~="${id}"]:not([data-lit="none"]) { visibility: visible !important; }`
 }
 
 /** More connections than this, or more than this many per card, and labels give way below the full-label zoom. */
