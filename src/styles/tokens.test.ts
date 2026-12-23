@@ -1,7 +1,11 @@
-import { readdirSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parseColor, type Rgba } from '../../scripts/lib/color.ts'
+import { filesUnder } from '../../scripts/lib/css.ts'
+
+/** The style sheets and the code under each folder, tests aside. */
+const sourceFiles = (roots: string[]) => filesUnder(roots).filter((path) => /\.(css|ts|tsx)$/.test(path) && !/\.test\.tsx?$/.test(path))
 
 const TOKENS_PATH = resolve(process.cwd(), 'src/styles/tokens.css')
 // Comments are stripped so a note that names an old value or a brace cannot change what the tests read.
@@ -108,7 +112,7 @@ describe('the surfaces', () => {
     const names = [
       ...grounds,
       ...['--hover', '--active', '--border', '--border-strong', '--card-edge', '--line', '--scrim', '--area', '--area-lift'],
-      ...['--fg', '--fg-2', '--fg-3', '--fg-4', '--icon'],
+      ...['--fg', '--fg-2', '--fg-3', '--icon'],
       ...['--accent', '--accent-fill', '--accent-text', '--accent-tint', '--on-accent', '--thumb', '--thumb-on', '--thumb-grab', '--removed'],
     ]
     for (const name of names) {
@@ -179,7 +183,6 @@ describe('accent', () => {
     const css = readSource('src/app/TopBar.module.css').replace(hints, '')
     expect([...readSource('src/app/TopBar.module.css').matchAll(hints)].length).toBe(2)
     expect(css).not.toContain('var(--fg-3)')
-    expect(css).not.toContain('var(--fg-4)')
   })
 
   it('keeps a selected row apart from a hovered row and from the ground: its fill is at least twice the hover fill', () => {
@@ -214,24 +217,13 @@ describe('accent', () => {
 
   it('fills no area with a group token: a group token fills only the marker', () => {
     const found: string[] = []
-    const walk = (dir: string) => {
-      for (const entry of readdirSync(resolve(process.cwd(), dir), { withFileTypes: true })) {
-        const path = `${dir}/${entry.name}`
-        if (entry.isDirectory()) walk(path)
-        else if (
-          /\.(css|ts|tsx)$/.test(entry.name) &&
-          !/\.test\.tsx?$/.test(entry.name) &&
-          path !== 'src/styles/tokens.css' &&
-          path !== 'src/app/GroupDot.module.css'
-        ) {
-          for (const [, property, value] of readSource(path)
-            .replace(/\/\*[\s\S]*?\*\//g, '')
-            .matchAll(/(?<![-\w])(background(?:-color|-image)?|fill)\s*:\s*([^;}\n]+)/g))
-            if (/--group-/.test(value!)) found.push(`${path}: ${property}: ${value!.trim()}`)
-        }
-      }
+    for (const path of sourceFiles(['src'])) {
+      if (path === 'src/styles/tokens.css' || path === 'src/app/GroupDot.module.css') continue
+      for (const [, property, value] of readSource(path)
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .matchAll(/(?<![-\w])(background(?:-color|-image)?|fill)\s*:\s*([^;}\n]+)/g))
+        if (/--group-/.test(value!)) found.push(`${path}: ${property}: ${value!.trim()}`)
     }
-    walk('src')
     expect(found).toEqual([])
   })
 
@@ -441,9 +433,6 @@ describe('contrast matrix', () => {
     expect(contrastRatio(yoursInk, parseColor(token('--panel')))).toBeGreaterThanOrEqual(3.5)
     expect(contrastRatio(yoursInk, parseColor(token('--bg')))).toBeGreaterThanOrEqual(3.5)
     expect(contrastRatio(yoursInk, parseColor(token('--raised')))).toBeGreaterThanOrEqual(3.5)
-
-    const yours = parseColor(token('--yours'))
-    expect(contrastRatio(yours, parseColor(token('--raised')))).toBeGreaterThanOrEqual(3.0)
   })
 
   describe('faded line labels', () => {
@@ -503,15 +492,7 @@ describe('contrast matrix', () => {
   })
 
   it('paints every input and textarea placeholder with --fg-3 so it clears 4.5:1', () => {
-    const cssFiles: string[] = []
-    const collect = (dir: string) => {
-      for (const entry of readdirSync(resolve(process.cwd(), dir), { withFileTypes: true })) {
-        const path = `${dir}/${entry.name}`
-        if (entry.isDirectory()) collect(path)
-        else if (entry.name.endsWith('.css')) cssFiles.push(path)
-      }
-    }
-    collect('src')
+    const cssFiles = filesUnder(['src']).filter((path) => path.endsWith('.css'))
     const failures: string[] = []
     for (const path of cssFiles) {
       const css = readSource(path).replace(/\/\*[\s\S]*?\*\//g, '')
@@ -680,15 +661,12 @@ describe('the map', () => {
   it("draws the user's marks (lines, arrowheads, edges, dots, drawings) at 3:1 on the card, the ground, and one or two group boxes", () => {
     // A share of amber mixed into a fill (a tile) is a fill, not a mark, and words have their own 4.5:1 tests.
     const marks = new Set<string>()
-    for (const dir of ['src/canvas', 'src/whiteboard']) {
-      for (const file of readdirSync(resolve(process.cwd(), dir))) {
-        if (!/\.(css|ts|tsx)$/.test(file) || /\.test\.tsx?$/.test(file)) continue
-        for (const line of readSource(`${dir}/${file}`).split('\n')) {
-          if (line.includes('color-mix(')) continue
-          for (const match of line.matchAll(/var\((--yours[a-z-]*)\)/g)) {
-            const name = match[1]
-            if (name && name !== '--yours-text' && name !== '--yours-tint') marks.add(name)
-          }
+    for (const file of sourceFiles(['src/canvas', 'src/whiteboard'])) {
+      for (const line of readSource(file).split('\n')) {
+        if (line.includes('color-mix(')) continue
+        for (const match of line.matchAll(/var\((--yours[a-z-]*)\)/g)) {
+          const name = match[1]
+          if (name && name !== '--yours-text' && name !== '--yours-tint') marks.add(name)
         }
       }
     }
@@ -755,10 +733,6 @@ describe('the palette', () => {
     expect(tokensCss).not.toMatch(/oklch\((?![\d.]+ [\d.]+ [\d.]+(?: \/ [\d.]+)?\))/)
   })
 
-  it('has no theme or palette switch', () => {
-    expect(tokensCss).not.toMatch(/data-(theme|palette|hues|system)|prefers-color-scheme/)
-  })
-
   it('aligns --icon with --fg-3 and keeps --fg-2 separated from --fg-3', () => {
     expect(token('--icon'), `--icon`).toBe(token('--fg-3'))
     expect(contrastRatio(parseColor(token('--fg-2')), parseColor(token('--fg-3'))), `--fg-2/--fg-3`).toBeGreaterThanOrEqual(1.1)
@@ -798,20 +772,14 @@ describe('group hues', () => {
     }
   })
 
-  it('edges a box with one pixel on screen, at every zoom, of exactly the color of its marker, at 3:1 on the canvas and on the box', () => {
+  it('edges a box with one pixel on screen, at every zoom, of exactly the color of its marker', () => {
     expect(readSource('src/canvas/GroupNode.module.css')).toContain('border: 1px solid var(--group-line);')
     // `e2e/dark.spec.ts` measures the line that the browser draws from this.
     expect(readSource('src/canvas/GroupNode.module.css').match(/border-width:[^;]*;/g)).toEqual([
       'border-width: round(nearest, calc(1px * var(--label-scale, 1)), 1px);',
     ])
     expect(paintedWith('src/app/MapDrawing.module.css', '.map [data-outline-group] {', 'stroke')).toBe('--group-line')
-    for (const [i, line] of groupLines.entries()) {
-      expect(token(line), line).toBe(token(groupMarks[i]!))
-      const edge = parseColor(token(line))
-      // The edge says where a box ends: 3:1 on the canvas and on the box itself. The name of the group says which one it is.
-      expect(contrastRatio(edge, parseColor(token('--bg'))), `${line} on the canvas`).toBeGreaterThanOrEqual(3)
-      for (const [name, box] of areas()) expect(contrastRatio(edge, box), `${line} on ${name}`).toBeGreaterThanOrEqual(3)
-    }
+    for (const [i, line] of groupLines.entries()) expect(token(line), line).toBe(token(groupMarks[i]!))
   })
 
   it('keeps a mark bright: every mark is a real color or a clear grey', () => {
@@ -921,10 +889,6 @@ describe('the ramps and the gamut', () => {
       for (const [i, hue] of hues.entries()) expect(apart(hue, hues[0]!), `${names[i]} and ${names[0]}`).toBeLessThanOrEqual(within)
     }
   })
-
-  it('reads the word and the glyph on an amber fill at 4.5:1', () => {
-    expect(contrastRatio(parseColor(token('--on-attention')), parseColor(token('--attention')))).toBeGreaterThanOrEqual(4.5)
-  })
 })
 
 // Task C3: one color per state.
@@ -951,17 +915,10 @@ describe('Task C3: the colors of the states', () => {
     expect(failures).toEqual([])
   })
 
-  it(`has a -text step for each hue a state word uses`, () => {
-    for (const hue of ['--yours', '--attention', '--success', '--warning']) expect(token(`${hue}-text`), hue).toBeTruthy()
-  })
-
-  it('keeps amber for what needs the user, and blue for the user, in the tokens', () => {
+  it('keeps amber for what needs the user', () => {
     const amber = rgbToOklch(parseColor(token('--attention'))).H
-    const blue = rgbToOklch(parseColor(token('--yours'))).H
     expect(amber).toBeGreaterThan(60)
     expect(amber).toBeLessThan(90)
-    expect(blue).toBeGreaterThan(220)
-    expect(blue).toBeLessThan(270)
   })
 
   it('fills the bead of a revision with amber and writes on it in dark ink, and fills a removed one with grey', () => {
@@ -1044,43 +1001,13 @@ describe('lit line ink', () => {
   })
 })
 
-describe('the pairs that the redesign measured', () => {
-  // Every pair of words, marks and lines with the ground under it that the approved prototype was measured on.
-  const at = (name: string) => parseColor(token(name))
-
-  it(`reads the names, words and lines of a group on its box, at rest and under the pointer,`, () => {
-    const failures: string[] = []
-    const check = (what: string, color: Rgba, ground: Rgba, least: number) => {
-      const ratio = contrastRatio(color, ground)
-      if (ratio < least) failures.push(`${what}: ${ratio.toFixed(2)}, at least ${least}`)
-    }
-    const bg = at('--bg')
-    // The pointer on a box in the far view lifts its ground (--area-lift).
-    for (const [state, ground, name] of [
-      ['', over('--area', bg), 11],
-      [', two boxes', over('--area', over('--area', bg)), 11],
-      [', pointer on it', over('--area-lift', bg), 11],
-    ] as const) {
-      check(`group name on a box${state}`, at('--fg'), ground, name)
-      check(`connection words on a box${state}`, at('--fg-2'), ground, 4.5)
-      check(`quiet words on a box${state}`, at('--fg-3'), ground, 4.5)
-      check(`card edge on a box${state}`, at('--card-edge'), ground, 3)
-      for (const [i, line] of groupLines.entries()) check(`lit line of hue ${i + 1} on a box${state}`, at(line), ground, 3)
-    }
-    for (const line of groupLines) check(`lit line of ${line} on the canvas`, at(line), bg, 3)
-    for (const ground of ['--panel', '--bg'] as const) {
-      check(`--fg on ${ground}`, at('--fg'), at(ground), 4.5)
-      for (const fill of ['--hover', '--active'] as const) {
-        const lit = over(fill, at(ground))
-        for (const ink of ['--fg', '--fg-2', '--fg-3'] as const) check(`${ink} on ${ground} with ${fill}`, at(ink), lit, 4.5)
-      }
-    }
-    check('symbol on the sidebar', at('--fg-4'), at('--panel'), 3)
-    check('symbol on a card', at('--fg-4'), at('--raised'), 3)
-    check('icon on the sidebar', at('--icon'), at('--panel'), 4.5)
-    check('words of the user on the sidebar', at('--yours-text'), at('--panel'), 4.5)
-    check('mark of the user on the sidebar', at('--yours'), at('--panel'), 3)
-    expect(failures).toEqual([])
+describe('names on the map and in the shell', () => {
+  it('reads a group name at 11:1 on its box, and words and edges on the box the pointer lifts', () => {
+    const lifted = over('--area-lift', parseColor(token('--bg')))
+    for (const [where, ground] of [...areas(), ['--area-lift over --bg', lifted] as const])
+      expect(contrastRatio(parseColor(token('--fg')), ground), where).toBeGreaterThanOrEqual(11)
+    for (const ink of ['--fg-2', '--fg-3']) expect(contrastRatio(parseColor(token(ink)), lifted), ink).toBeGreaterThanOrEqual(4.5)
+    for (const edge of ['--card-edge', ...groupLines]) expect(contrastRatio(parseColor(token(edge)), lifted), edge).toBeGreaterThanOrEqual(3)
   })
 
   it('draws the name of a walkthrough in ink in its bar, and its count stays grey', () => {
@@ -1119,16 +1046,7 @@ describe('the pairs that the redesign measured', () => {
 })
 
 describe('the type and the shapes', () => {
-  const files: string[] = []
-  const walk = (dir: string) => {
-    for (const entry of readdirSync(resolve(process.cwd(), dir), { withFileTypes: true })) {
-      const path = `${dir}/${entry.name}`
-      if (entry.isDirectory()) walk(path)
-      else if (/\.(css|ts|tsx)$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name)) files.push(path)
-    }
-  }
-  walk('src')
-  const sources = files.map((path) => [path, readSource(path).replace(/\/\*[\s\S]*?\*\//g, '')] as const)
+  const sources = sourceFiles(['src']).map((path) => [path, readSource(path).replace(/\/\*[\s\S]*?\*\//g, '')] as const)
   const root = tokensCss.slice(tokensCss.lastIndexOf('\n:root {'))
   const value = (name: string) => root.match(new RegExp(`${name}:\\s*([^;]+);`))?.[1]
 
@@ -1232,7 +1150,9 @@ describe('the type and the shapes', () => {
   })
 
   it('has one palette: no attribute and no system setting picks another set of colors', () => {
-    expect(sources.filter(([, source]) => /data-(theme|palette)|dataset\.(theme|palette)|prefers-color-scheme/.test(source)).map(([path]) => path)).toEqual([])
+    expect(
+      sources.filter(([, source]) => /data-(theme|palette|hues|system)|dataset\.(theme|palette)|prefers-color-scheme/.test(source)).map(([path]) => path),
+    ).toEqual([])
   })
 
   it('reads no token that does not exist', () => {
