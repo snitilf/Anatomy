@@ -50,14 +50,14 @@
 }
 
 /*
- * The way back, on a row that every page has, so the title under it stays where it is whether Back shows or not. The arrow
- * starts on the left edge of the title.
+ * The way back, in the panel's top inset, which every page has, so the title under it stays where it is whether Back shows
+ * or not. The arrow starts on the left edge of the title.
  */
 .backRow {
   display: flex;
   flex: none;
-  align-items: flex-end;
-  height: var(--space-8);
+  align-items: center;
+  height: var(--space-6);
   padding: 0 var(--space-6) 0 calc(var(--space-6) - var(--space-2));
 }
 

@@ -58,7 +58,9 @@ for (const size of SIZES) {
         const title = await box(side.locator('[data-scroll] h3').first().locator('xpath=ancestor::section[1]'))
         // The goal of the board stands over the first section.
         const goal = await box(side.locator('[data-scroll] p').first())
-        return { left: title.left - area.left, right: area.right - title.right, top: goal.top - area.top, goalLeft: goal.left - area.left }
+        // The top is the panel's: the way back stands in that inset, above the part that scrolls.
+        const top = goal.top - (await box(side)).top
+        return { left: title.left - area.left, right: area.right - title.right, top, goalLeft: goal.left - area.left }
       }
       // The first view: the goal starts at the top inset, on the edge of the sections.
       const first = await edges()
@@ -75,7 +77,7 @@ for (const size of SIZES) {
       const area = await box(scroll)
       expectNear(bar.left - area.left, 24, 'left inset, part')
       expectNear(area.right - bar.right, 24, 'right inset, part')
-      expectNear(bar.top - area.top, 24, 'top inset, part')
+      expectNear(bar.top - (await box(side)).top, 24, 'top inset, part')
       const [scrolls, atTop] = await scroll.evaluate((el) => [el.scrollHeight > el.clientHeight, el.scrollTop === 0] as const)
       expect(atTop).toBe(true)
       // Make the content longer than the panel, whatever the board gives, so the scrollbar is there.
