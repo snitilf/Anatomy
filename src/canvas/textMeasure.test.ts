@@ -1,6 +1,19 @@
 import { describe, expect, it, vi } from 'vitest'
 import { charWidth, labelSize, measuringForLayout, textWidth } from './textMeasure'
 
+/** A browser with a canvas that draws ten pixels a letter and notes what it measured, and with these font faces. */
+async function withCanvas(fonts: { check: () => boolean; load?: () => Promise<void> }, calls: string[] = []) {
+  class Fake {
+    getContext() {
+      return { font: '', measureText: (t: string) => (calls.push(t), { width: t.length * 10 }) }
+    }
+  }
+  vi.stubGlobal('OffscreenCanvas', Fake)
+  Object.defineProperty(document, 'fonts', { value: fonts, configurable: true })
+  vi.resetModules()
+  return import('./textMeasure')
+}
+
 describe('textWidth', () => {
   it('has a width for every printable ASCII character', () => {
     for (let code = 32; code < 127; code++) {
@@ -31,37 +44,20 @@ describe('textWidth', () => {
     expect(charWidth('😀', 'title')).toBe(12)
   })
 
-  it('measures the whole string with the canvas when the browser has one and the font is loaded', () => {
+  it('measures the whole string with the canvas when the browser has one and the font is loaded', async () => {
     const calls: string[] = []
-    class Fake {
-      getContext() {
-        return { font: '', measureText: (t: string) => (calls.push(t), { width: t.length * 10 }) }
-      }
-    }
-    vi.stubGlobal('OffscreenCanvas', Fake)
-    Object.defineProperty(document, 'fonts', { value: { check: () => true }, configurable: true })
-    vi.resetModules()
-    return import('./textMeasure').then((m) => {
-      expect(m.textWidth('WWéé', 'label')).toBeCloseTo(40 * 1.03)
-      expect(m.textWidth('WWéé', 'label')).toBeCloseTo(40 * 1.03)
-      expect(calls).toEqual(['WWéé'])
-      vi.unstubAllGlobals()
-    })
+    const m = await withCanvas({ check: () => true }, calls)
+    expect(m.textWidth('WWéé', 'label')).toBeCloseTo(40 * 1.03)
+    expect(m.textWidth('WWéé', 'label')).toBeCloseTo(40 * 1.03)
+    expect(calls).toEqual(['WWéé'])
+    vi.unstubAllGlobals()
   })
 
   it('does not keep a width taken before the font faces for the text are loaded, and tells listeners once they are', async () => {
     let ready = false
     let resolve = () => {}
     const load = vi.fn(() => new Promise<void>((r) => (resolve = () => ((ready = true), r()))))
-    class Fake {
-      getContext() {
-        return { font: '', measureText: (t: string) => ({ width: t.length * 10 }) }
-      }
-    }
-    vi.stubGlobal('OffscreenCanvas', Fake)
-    Object.defineProperty(document, 'fonts', { value: { check: () => ready, load }, configurable: true })
-    vi.resetModules()
-    const m = await import('./textMeasure')
+    const m = await withCanvas({ check: () => ready, load })
     const told = vi.fn()
     m.onTextMeasured(told)
     const text = '\u03bb'.repeat(20)

@@ -71,10 +71,6 @@
   cursor: grabbing;
 }
 
-.dots {
-  opacity: 1;
-}
-
 /* Connection labels sit above the cards. A long label is cut short until the connection is in focus. */
 .canvas :global(.react-flow__edgelabel-renderer) {
   z-index: 1100;
@@ -192,10 +188,6 @@
 
 .canvas[data-far] :global(.react-flow__edge:focus-visible) g[data-ends] {
   opacity: 1;
-}
-
-.canvas[data-far] path[class*='ghost'] {
-  display: none;
 }
 
 /*

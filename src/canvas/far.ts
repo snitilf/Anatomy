@@ -36,9 +36,7 @@ export function nextDetail(was: DetailLevel, zoom: number): DetailLevel {
     if (zoom >= TITLE_EXIT) return 'full'
     return 'title'
   }
-  if (zoom < FAR_ENTER) return 'far'
-  if (zoom < TITLE_ENTER) return 'title'
-  return 'full'
+  return detailFor(zoom)
 }
 
 /** Whether the map is in the far view at this zoom, given whether it was before. */

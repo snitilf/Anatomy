@@ -1,12 +1,6 @@
+import type { Rect } from '../layout/geometry'
 import { FAR_ENTER, farLabelScale, labelScale } from './far'
 import { pillHeight } from './labelPlacement'
-
-interface Box {
-  x: number
-  y: number
-  width: number
-  height: number
-}
 
 /** A held-back label takes its own width on hover, up to this much. The same as `max-width` of `.pill[data-hidden]` in RelationshipEdge.module.css. */
 const HELD_BACK_WIDTH = 260
@@ -24,7 +18,7 @@ const MARGIN = 8
  * A text keeps the edge data equal from one build to the next when nothing moved.
  * The label paints these areas again under its words, so the cutout matches the map under it on every side of a group edge.
  */
-export function labelTint(groups: readonly Box[], x: number, y: number, width: number, lines: number, heldBack: boolean, anyZoom = false): string {
+export function labelTint(groups: readonly Rect[], x: number, y: number, width: number, lines: number, heldBack: boolean, anyZoom = false): string {
   // The label is drawn larger as the map zooms out, so its reach on the map grows with it. In the far view only the selected label shows, at any size.
   const halfW = ((heldBack ? HELD_BACK_WIDTH : width) / 2) * SCALE_MAX + MARGIN
   const halfH = (pillHeight(heldBack ? 2 : lines) / 2) * SCALE_MAX + MARGIN
@@ -35,7 +29,7 @@ export function labelTint(groups: readonly Box[], x: number, y: number, width: n
  * The group areas that meet `reach`, as text, each one placed from the point `x`, `y`: the same form as `labelTint`.
  * Every area when `reach` is undefined. A group name takes its cutout this way, from the start of its words.
  */
-export function areaTint(groups: readonly Box[], x: number, y: number, reach: Box | undefined): string {
+export function areaTint(groups: readonly Rect[], x: number, y: number, reach: Rect | undefined): string {
   const under: string[] = []
   for (const g of groups) {
     if (reach && (g.x >= reach.x + reach.width || g.x + g.width <= reach.x || g.y >= reach.y + reach.height || g.y + g.height <= reach.y)) continue

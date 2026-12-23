@@ -24,7 +24,7 @@ import { useUi, useUiApi } from '../app/ui'
 import { clearSelection } from '../app/stepBack'
 import { editsText, matches } from '../commands/keys'
 import { CARD_MAX, CARD_MIN, groupAreas, placeCards, snap, type CardPlacement } from '../layout/cards'
-import type { Point, Rect, Size } from '../layout/geometry'
+import { union, type Point, type Rect, type Size } from '../layout/geometry'
 import { freePlace } from '../layout/freePlace'
 import { settleMoves } from '../layout/groups'
 import { LANE } from '../layout/groupArea'
@@ -61,7 +61,6 @@ import {
   stepZoom,
   uncoveredMiddle,
   toastPlace,
-  union,
   viewportShowing,
   visibleBox,
   zoomAround,
@@ -273,14 +272,6 @@ interface Hold {
   targets: SnapTargets
   /** Snapping reach in board pixels at the zoom of the moment. */
   reach: number
-}
-
-/**
- * Moves the cards that a dropped or resized card covers out of its way, then moves the groups apart so that no two group
- * areas overlap.
- */
-function pushAside(view: View, ids: readonly string[]): Record<string, Point> {
-  return settleMoves(view.board, view.rects, ids)
 }
 
 /**
@@ -618,21 +609,7 @@ export function Canvas() {
   // They are solved once for each layout and shared with the far layer below.
   const bundlesFor = useCallback((rects: Readonly<Record<string, Rect>>): Bundle[] => (board ? sharedBundles(board, rects, bundleGroups(board)) : []), [board])
   const routesBox = useCallback(
-    () =>
-      solved
-        ? contentBounds(
-            [],
-            [],
-            [],
-            bundlesFor(solved).flatMap((b) => {
-              const xs = b.points.map((p) => p.x)
-              const ys = b.points.map((p) => p.y)
-              return xs.length === 0
-                ? []
-                : [{ x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) }]
-            }),
-          )
-        : undefined,
+    () => (solved ? union(bundlesFor(solved).flatMap((b) => b.points.map((p) => ({ x: p.x, y: p.y, width: 0, height: 0 })))) : undefined),
     [solved, bundlesFor],
   )
   // What the open revision added, changed, and removed, until it is marked seen.
@@ -1326,7 +1303,8 @@ export function Canvas() {
             const current = viewRef.current
             const rect = current?.rects[id]
             if (!held || !current || !rect) continue
-            const aside = pushAside(current, [id])
+            // The cards that the resized card now covers move out of its way, and then the groups move apart.
+            const aside = settleMoves(current.board, current.rects, [id])
             dispatch({ type: 'cardResized', id, size: { width: rect.width, height: rect.height }, positions: aside })
             showPushed(Object.keys(aside))
           }
@@ -1706,7 +1684,7 @@ export function Canvas() {
         >
           <FlowHandle onFlow={setFlow} />
           <MapKeys board={board} rects={placesNow} far={far} />
-          <Background variant={BackgroundVariant.Dots} gap={24} size={1} className={styles.dots ?? ''} />
+          <Background variant={BackgroundVariant.Dots} gap={24} size={1} />
           <KeepSelectionInView takePicked={takePicked} rectOf={rectOf} held={held !== undefined} />
           <StepFocus scenario={step?.scenario.id} index={step?.index} card={step?.focusParts[0]} />
           <Camera playing={step && walkthrough} room={mapSize} focus={step?.focusParts ?? []} dragging={held !== undefined} rectOf={rectOf} />

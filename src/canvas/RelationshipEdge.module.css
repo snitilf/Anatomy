@@ -114,14 +114,11 @@
   color: var(--fg);
 }
 
+/* A long label never grows past two lines on the map. The sidebar shows it whole. */
 .pill[data-selected] {
   z-index: 1;
   color: var(--fg);
   font-weight: var(--weight-medium);
-}
-
-/* A long label never grows past two lines on the map. The sidebar shows it whole. */
-.pill[data-selected] {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;

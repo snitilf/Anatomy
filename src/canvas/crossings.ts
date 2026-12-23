@@ -1,5 +1,5 @@
 import type { Board } from '../board/schema'
-import type { Point, Rect } from '../layout/geometry'
+import { union, type Point, type Rect } from '../layout/geometry'
 import { groupAreas } from '../layout/groupArea'
 import { groupBand, groupNameRect } from './bands'
 import { labelScale } from './far'
@@ -120,7 +120,7 @@ export function checkLines(board: Board, rects: Readonly<Record<string, Rect>>, 
   const taken = new Pills()
   const roomy = new Pills()
   const placed: ShownLabel[] = []
-  const frame = boundsOf([...boxes, ...groups])
+  const frame = union([...boxes, ...groups]) as Rect
   const context: LabelContext = {
     cards: boxes,
     areas: boxes.map(textArea),
@@ -182,10 +182,4 @@ function gapToOpen(spot: ShownLabel, boxes: readonly Rect[], room: number, neede
   const step = (v: number) => Math.max(8, Math.ceil(v / 8) * 8)
   if (gapX / spot.width >= gapY / pillRect(spot).height) return { across: first.x >= spot.x ? spot.x : first.x + first.width, by: step(grows('width')) }
   return { down: first.y >= spot.y ? spot.y : first.y + first.height, by: step(grows('height')) }
-}
-
-function boundsOf(rects: readonly Rect[]): Rect {
-  const x = Math.min(...rects.map((r) => r.x))
-  const y = Math.min(...rects.map((r) => r.y))
-  return { x, y, width: Math.max(...rects.map((r) => r.x + r.width)) - x, height: Math.max(...rects.map((r) => r.y + r.height)) - y }
 }
