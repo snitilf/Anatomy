@@ -230,10 +230,6 @@
   rotate: 90deg;
 }
 
-.groupAction {
-  flex: none;
-}
-
 .count {
   color: var(--fg-3);
   font-weight: var(--weight-regular);
