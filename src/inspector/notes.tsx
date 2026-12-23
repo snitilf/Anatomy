@@ -26,7 +26,7 @@ import { selectionOfTarget } from '../notes/review'
 import { StatusGlyph, StatusWord } from '../status/StatusGlyph'
 import { Markdown, plainText } from '../text/markdown'
 import { noteState, STATE_WORD } from '../status/state'
-import { answerFor, pickedTarget, targetItems } from './answers'
+import { answerFor } from './answers'
 import { formatKeys } from '../commands/keys'
 import { Group, Joined, PartLink } from './bits'
 import { useHandFocusOn } from './hooks'
@@ -188,12 +188,9 @@ export function StatusLine({
       </p>
       <div className={styles.stateActions}>
         <Picker
-          label="Attach to"
-          trigger="Attach to"
-          placeholder="Search parts and connections"
-          items={targetItems(board, { steps: note.target.type === 'step' })}
-          onPick={(value) => {
-            const target = pickedTarget(board, value)
+          board={board}
+          from={note.target}
+          onPick={(target) => {
             if (target) dispatch({ type: 'noteRelinked', id: note.id, target, now: new Date() })
             onSettled?.()
           }}

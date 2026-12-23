@@ -15,7 +15,6 @@ import { dropDraft, writeDraft, type Draft, isNewDraft, useDrafts } from '../app
 import { selectionOfTarget } from '../notes/review'
 import { noteWhere, targetName } from '../notes/targets'
 import { StatusGlyph } from '../status/StatusGlyph'
-import { pickedTarget, targetItems } from './answers'
 import { Group } from './bits'
 import { MARK_ICONS, NOTE_ICON } from './markIcons'
 import notes from './notes.module.css'
@@ -99,12 +98,9 @@ function DraftItem({ board, layer, draft }: { board: Board; layer: Layer; draft:
           </p>
           <div className={notes.stateActions}>
             <Picker
-              label="Attach to"
-              trigger="Attach to"
-              placeholder="Search parts and connections"
-              items={targetItems(board, { steps: target.type === 'step' })}
-              onPick={(value) => {
-                const next = pickedTarget(board, value)
+              board={board}
+              from={target}
+              onPick={(next) => {
                 if (!next) return
                 // A new key, so the field of a note that comes back cannot replace these words.
                 dropDraft(scope, draft.key)
