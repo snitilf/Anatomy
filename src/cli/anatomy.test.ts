@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { parseBoard } from '../board/validate'
 import { clip, runAnatomy } from './anatomy'
 import { baseBoard, CORPUS, INVALID_CASES, memoryIo, runCase, VALID_CASES } from './corpus'
+import { seeded } from './patchKit'
 
 const examples = import.meta.glob(['../examples/*.board.json', '../../eval/tasks/*/board.json'], { query: '?raw', import: 'default', eager: true }) as Record<
   string,
@@ -181,15 +182,9 @@ describe('long output', () => {
 })
 
 describe('speed', () => {
-  /** Distinct 64-character IDs that look random but are the same on every run (a seeded mulberry32 generator). */
+  /** Distinct 64-character IDs that look random but are the same on every run (the same generator as the round trips). */
   function ids(count: number, seed: number): string[] {
-    let state = seed
-    const next = () => {
-      state = (state + 0x6d2b79f5) | 0
-      let t = Math.imul(state ^ (state >>> 15), 1 | state)
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-    }
+    const next = seeded(seed)
     const letters = 'abcdefghijklmnopqrstuvwxyz0123456789'
     return Array.from({ length: count }, () => Array.from({ length: 64 }, () => letters[Math.floor(next() * 36)]).join(''))
   }

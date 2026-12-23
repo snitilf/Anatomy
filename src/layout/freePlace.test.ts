@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { seeded } from '../cli/patchKit'
 import type { Board } from '../board/schema'
 import { boardSources, generatedBoard, parsedBoard } from '../test/boards'
 import { allBoards } from '../layer/testBoards'
@@ -56,17 +57,6 @@ function coversNothing(board: Board, rects: Record<string, Rect>, ids: readonly 
     for (const id of ids)
       for (const m of members) if (!hand.has(m.id) && overlaps(rects[id]!, inflate(rects[m.id]!, PUSH_GAP))) out.push(`${id} covers ${m.id}`)
   return out
-}
-
-/** A small seeded generator, so a failing drop is the same on every run. */
-function seeded(seed: number): () => number {
-  let a = seed
-  return () => {
-    a = (a + 0x6d2b79f5) | 0
-    let t = Math.imul(a ^ (a >>> 15), 1 | a)
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
 }
 
 describe('freePlace', () => {
