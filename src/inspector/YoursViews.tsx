@@ -1,7 +1,10 @@
+import { clsx } from 'clsx'
 import { Trash } from '../icons/icons'
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
+import buttons from '../app/buttons.module.css'
 import { leaveField } from '../app/drawerFocus'
+import { Kbd } from '../app/Kbd'
 import { Tip } from '../app/Tip'
 import { useKeepTheirs, useWhenLost } from '../app/otherWindow'
 import { useAppDispatch, useAppStore, useAppStoreApi } from '../app/store'
@@ -15,22 +18,30 @@ import { LAYER_LIMITS, type UserItem, type Mark } from '../layer/model'
 import { StatusWord } from '../status/StatusGlyph'
 import { itemState } from '../status/state'
 import { useFieldDraft } from '../app/drafts'
+import { formatKeys } from '../commands/keys'
 import { MARK_WORDS } from '../layer/markWords'
 import { MARK_ICONS } from './markIcons'
 import { deletedMessage } from '../notes/deletedName'
 import { deletedToast } from '../notes/undoToast'
-import { DangerButton, Group, Heading, Joined, PartLink, Prop, Props } from './bits'
+import { Group, Heading, Joined, PartLink, Prop, Props } from './bits'
 import { answerFor } from './answers'
 import { ItemAnswer } from './notes'
+import notesStyles from './notes.module.css'
 import { usePanel } from './panelContext'
 import styles from './view.module.css'
 
-/** The note of a drawing. It saves when it loses focus, which Escape does, or on Command or Control and Enter. */
+/**
+ * The note of a drawing, with what can be done with the drawing under it. The note saves when the field loses focus, which
+ * Escape does, so nothing waits for Save: Save, or Command or Control and Enter, saves it and is done with the drawing.
+ */
 function NoteField({
   id,
   value,
   onSave,
   onLost,
+  onDone,
+  onDelete,
+  children,
 }: {
   /** The drawing that the note is on. */
   id: string
@@ -38,6 +49,11 @@ function NoteField({
   onSave: (value: string) => void
   /** Puts the drawing back with the note, when another window deleted it while the user was typing. */
   onLost: (value: string) => void
+  /** Closes the drawing's view, as the Close cross does. */
+  onDone: () => void
+  onDelete: () => void
+  /** What is said about the drawing, under the field. */
+  children?: ReactNode
 }) {
   const field = useRef<HTMLTextAreaElement>(null)
   // The note command (C) moves focus here, as it does to the composer of a part.
@@ -87,26 +103,50 @@ function NoteField({
     else keepTheirs(shown, value)
     onSave(text)
   }
+  const done = () => {
+    save()
+    onDone()
+  }
   return (
-    <label className={styles.field}>
-      <span className="sr-only">Note</span>
-      <textarea
-        ref={field}
-        className={styles.textarea}
-        rows={3}
-        aria-label="Note"
-        name="note"
-        placeholder="What should the agent do with this?"
-        value={draft}
-        maxLength={LAYER_LIMITS.noteText}
-        onBlur={save}
-        onChange={(e) => change(e.target.value)}
-        onKeyDown={(e) => {
-          if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') save()
-          else if (e.key === 'Escape') leaveField(e.currentTarget)
-        }}
-      />
-    </label>
+    <div>
+      <Group name="note" title="Note">
+        <label className={styles.field}>
+          <span className="sr-only">Note</span>
+          <textarea
+            ref={field}
+            className={styles.textarea}
+            rows={3}
+            aria-label="Note"
+            name="note"
+            placeholder="What should the agent do with this?"
+            value={draft}
+            maxLength={LAYER_LIMITS.noteText}
+            onBlur={save}
+            onChange={(e) => change(e.target.value)}
+            onKeyDown={(e) => {
+              if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                e.preventDefault()
+                done()
+              } else if (e.key === 'Escape') leaveField(e.currentTarget)
+            }}
+          />
+        </label>
+        {children}
+      </Group>
+      {/* Outside the group, so a closed Note section keeps both. */}
+      <div className={styles.markActions}>
+        <button type="button" className={clsx(buttons.button, buttons.primary, buttons.small)} aria-keyshortcuts="Control+Enter Meta+Enter" onClick={done}>
+          Save
+          <Kbd className={notesStyles.addHint} hidden>
+            {formatKeys('Mod+Enter')}
+          </Kbd>
+        </button>
+        <button type="button" className={clsx(buttons.button, buttons.quiet, buttons.small, styles.danger)} onClick={onDelete}>
+          <Trash size={14} />
+          Delete
+        </button>
+      </div>
+    </div>
   )
 }
 
@@ -164,6 +204,7 @@ function RefNames({ refs }: { refs: readonly Ref[] }) {
 /** Something drawn on the whiteboard, and what the agent will be told about it. */
 export function MarkView({ board, mark }: { board: Board; mark: Mark }) {
   const dispatch = useAppDispatch()
+  const { close } = usePanel()
   const { layer } = useAppStore(useShallow((s) => ({ layer: s.layer })))
   const camera = useContext(CameraSlotContext)
   if (!layer) return null
@@ -196,22 +237,20 @@ export function MarkView({ board, mark }: { board: Board; mark: Mark }) {
         ))}
         <Status board={board} entry={{ type: 'mark', item: mark }} leftOut={skip ? SKIP_REASON_TEXT[skip] : undefined} />
       </Props>
-      <Group name="note" title="Note">
-        <NoteField
-          id={mark.id}
-          value={mark.note ?? ''}
-          onSave={(note) => {
-            const { note: _old, ...rest } = mark
-            dispatch({ type: 'markChanged', id: mark.id, mark: note ? { ...rest, note } : rest })
-          }}
-          onLost={(note) => note && dispatch({ type: 'markAdded', mark: { ...mark, note } })}
-        />
+      <NoteField
+        id={mark.id}
+        value={mark.note ?? ''}
+        onSave={(note) => {
+          const { note: _old, ...rest } = mark
+          dispatch({ type: 'markChanged', id: mark.id, mark: note ? { ...rest, note } : rest })
+        }}
+        onLost={(note) => note && dispatch({ type: 'markAdded', mark: { ...mark, note } })}
+        onDone={() => close?.go()}
+        onDelete={remove}
+      >
         {skip && <p className={styles.notice}>Add a note, or draw it around a part.</p>}
-      </Group>
+      </NoteField>
       <Answer board={board} id={mark.id} />
-      <DangerButton icon={Trash} onClick={remove}>
-        Delete
-      </DangerButton>
     </div>
   )
 }

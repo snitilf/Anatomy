@@ -246,15 +246,3 @@ export function OverviewCounts({ id }: { id: string }) {
     </p>
   )
 }
-
-/** A destructive action at the end of a view: plain words in the danger color. */
-export function DangerButton({ icon: Icon, onClick, children }: { icon: IconComponent; onClick: () => void; children: ReactNode }) {
-  return (
-    <div className={styles.dangerRow}>
-      <button type="button" className={clsx(buttons.button, buttons.quiet, buttons.small, styles.danger)} onClick={onClick}>
-        <Icon size={14} />
-        {children}
-      </button>
-    </div>
-  )
-}
