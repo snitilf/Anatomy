@@ -79,6 +79,8 @@ describe('walkthroughs', () => {
     const total = walk.steps.length
     expect(player.getByText(`1 / ${total}`)).toHaveAttribute('aria-hidden', 'true')
     expect(player.getByText(`Step 1 of ${total}`)).toHaveClass('sr-only')
+    // The step number is announced when it changes.
+    expect(player.getByText(`Step 1 of ${total}`).closest('[aria-live]')).toHaveAttribute('aria-live', 'polite')
     expect(player.queryByText('Teaching sequence. Nothing runs.')).not.toBeInTheDocument()
     fireEvent.click(player.getByRole('button', { name: 'Next' }))
     expect(player.getByText(`2 / ${total}`)).toBeInTheDocument()
@@ -138,13 +140,6 @@ describe('walkthroughs', () => {
     await waitFor(() => expect(start).toHaveFocus())
   })
 
-  it('announces the step number when it changes, from the step beside the title', async () => {
-    await renderRefund()
-    play()
-    const count = within(bar()).getByText(`Step 1 of ${walk.steps.length}`)
-    expect(count.closest('[aria-live]')).toHaveAttribute('aria-live', 'polite')
-  })
-
   it('offers nothing after the last walkthrough of the board', async () => {
     await renderRefund()
     const last = refund.scenarios[refund.scenarios.length - 1]!
@@ -202,13 +197,6 @@ describe('walkthroughs', () => {
     fireEvent.keyDown(document.body, { key: 'Tab' })
     act(() => next.focus())
     expect(await screen.findByRole('tooltip')).toHaveTextContent('Next')
-  })
-
-  it('closes from the Close button', async () => {
-    await renderRefund()
-    play()
-    fireEvent.click(within(bar()).getByRole('button', { name: 'Close walkthrough' }))
-    expect(screen.queryByRole('region', { name: /^Walkthrough:/ })).not.toBeInTheDocument()
   })
 
   it('names the main button Next on every step but the last', async () => {

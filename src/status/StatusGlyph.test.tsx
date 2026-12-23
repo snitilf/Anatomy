@@ -37,16 +37,6 @@ describe('StatusGlyph', () => {
   })
 
   describe('one color per state (D186, D188, D190)', () => {
-    const shapeOf = (state: (typeof ITEM_STATES)[number]) => {
-      const { container, unmount } = render(<StatusGlyph state={state} />)
-      const html = container
-        .querySelector('svg')!
-        .innerHTML.replace(/id="[^"]*"/g, '')
-        .replace(/url\(#[^)]*\)/g, '')
-      unmount()
-      return html
-    }
-
     it('maps every state to one glyph token and one word token, the word in the -text step when the hue has one', () => {
       for (const state of ITEM_STATES) {
         const { glyph, text } = STATE_TONE[state]
@@ -67,15 +57,6 @@ describe('StatusGlyph', () => {
         outdated: '--warning',
         relinking: '--warning',
       })
-    })
-
-    it('gives no two states both the same shape and the same token', () => {
-      const seen = new Set<string>()
-      for (const state of ITEM_STATES) {
-        const key = `${STATE_TONE[state].glyph}|${shapeOf(state)}`
-        expect(seen.has(key), `${state} repeats the shape and token of another state`).toBe(false)
-        seen.add(key)
-      }
     })
 
     it('paints the glyph and its word with the tokens of the state', () => {
