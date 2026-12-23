@@ -1,7 +1,7 @@
 import { hueOf } from '../board/hue'
 import type { Board } from '../board/schema'
 import { groupAreas } from '../layout/cards'
-import { overlaps, type Point, type Rect } from '../layout/geometry'
+import { type Point, type Rect, overlaps, union } from '../layout/geometry'
 import { groupBand, groupNameRect } from './bands'
 import { lineWords } from './lineWords'
 import {
@@ -103,13 +103,6 @@ export interface Geometry {
 /** The box of a connection's label, grown by `room`. */
 export function pillBox(shape: Pick<EdgeShape, 'labelX' | 'labelY' | 'labelWidth' | 'labelLines'>, room = 1): Rect {
   return pillRect({ x: shape.labelX, y: shape.labelY, width: shape.labelWidth, lines: shape.labelLines }, room)
-}
-
-/** The box around the cards and the group areas, which is what Fit frames. */
-function frameOf(rects: readonly Rect[]): Rect {
-  const x = Math.min(...rects.map((r) => r.x))
-  const y = Math.min(...rects.map((r) => r.y))
-  return { x, y, width: Math.max(...rects.map((r) => r.x + r.width)) - x, height: Math.max(...rects.map((r) => r.y + r.height)) - y }
 }
 
 /** The side of a card that a point on its edge lies on. */
@@ -295,7 +288,8 @@ export function* geometrySteps(board: Board, rects: Readonly<Record<string, Rect
     names: groups.map((g) => groupNameRect(g, LABEL_ROOM)),
     lines,
     own: -1,
-    ...(boxes.length > 0 ? { frame: frameOf([...boxes, ...groups]) } : {}),
+    // The box around the cards and the group areas, which is what Fit frames.
+    ...(boxes.length > 0 ? { frame: union([...boxes, ...groups]) as Rect } : {}),
   }
   const shapeOf = (r: (typeof routes)[number], label: { x: number; y: number; width: number; lines: number; hidden?: true }): EdgeShape => ({
     id: r.id,

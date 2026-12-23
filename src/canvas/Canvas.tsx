@@ -24,7 +24,7 @@ import { useUi, useUiApi } from '../app/ui'
 import { clearSelection } from '../app/stepBack'
 import { editsText, matches } from '../commands/keys'
 import { CARD_MAX, CARD_MIN, groupAreas, placeCards, snap, type CardPlacement } from '../layout/cards'
-import type { Point, Rect, Size } from '../layout/geometry'
+import { union, type Point, type Rect, type Size } from '../layout/geometry'
 import { freePlace } from '../layout/freePlace'
 import { settleMoves } from '../layout/groups'
 import { LANE } from '../layout/groupArea'
@@ -61,7 +61,6 @@ import {
   stepZoom,
   uncoveredMiddle,
   toastPlace,
-  union,
   viewportShowing,
   visibleBox,
   zoomAround,

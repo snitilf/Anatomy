@@ -1,5 +1,5 @@
 import type { ReactFlowInstance, Viewport } from '@xyflow/react'
-import type { Rect } from '../layout/geometry'
+import { union, type Rect } from '../layout/geometry'
 import type { Mark } from '../layer/model'
 import { markBounds } from '../whiteboard/geometry'
 import { FAR_ENTER, FAR_EXIT } from './far'
@@ -25,21 +25,6 @@ export { clampViewport, frameViewport, type Frame, type Limits, type MapArea }
 export const MAX_ZOOM = 2
 /** The zoom steps of the zoom buttons and keys. */
 export const ZOOM_STEPS = [0.1, 0.15, 0.25, 0.33, 0.5, 0.67, 0.8, 1, 1.25, 1.5, 2] as const
-
-export function union(rects: readonly Rect[]): Rect | undefined {
-  if (rects.length === 0) return undefined
-  let minX = Infinity
-  let minY = Infinity
-  let maxX = -Infinity
-  let maxY = -Infinity
-  for (const r of rects) {
-    minX = Math.min(minX, r.x)
-    minY = Math.min(minY, r.y)
-    maxX = Math.max(maxX, r.x + r.width)
-    maxY = Math.max(maxY, r.y + r.height)
-  }
-  return { x: minX, y: minY, width: maxX - minX, height: maxY - minY }
-}
 
 /** Everything on the map, as one box: cards, group areas, drawings, and the routes of the far-view lines when given. */
 export function contentBounds(

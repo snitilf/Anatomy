@@ -1,19 +1,13 @@
 import type { Board } from '../board/schema'
 import { groupAreas } from '../layout/cards'
-import type { Rect } from '../layout/geometry'
+import { union, type Rect } from '../layout/geometry'
 import { frameViewport, type Frame } from './framing'
 import { DUR } from '../app/motion'
 import { prefersStillness, type Camera } from './cameraContext'
 import { FAR_EXIT, GROUP_FRAME_ZOOM } from './far'
 
 /** The box around some rectangles. */
-export function boundsOf(rects: readonly (Rect | undefined)[]): Rect | undefined {
-  const all = rects.filter((r): r is Rect => r !== undefined)
-  if (all.length === 0) return undefined
-  const x = Math.min(...all.map((r) => r.x))
-  const y = Math.min(...all.map((r) => r.y))
-  return { x, y, width: Math.max(...all.map((r) => r.x + r.width)) - x, height: Math.max(...all.map((r) => r.y + r.height)) - y }
-}
+export const boundsOf = (rects: readonly (Rect | undefined)[]) => union(rects.filter((r): r is Rect => r !== undefined))
 
 /** Where one end of a bundle is on the map: the area of its group, or the card of a part with no group. */
 export function blockRect(board: Board, rectOf: (id: string) => Rect | undefined, end: string): Rect | undefined {

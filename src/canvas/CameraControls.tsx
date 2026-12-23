@@ -9,6 +9,7 @@ import type { Rect } from '../layout/geometry'
 import { backInLimits, freeWidth, partsOffScreen, revealFrame, shiftBesideDrawer, stepFrame, viewportFor, zoomAround } from './camera'
 import { GLIDE_MS, prefersStillness, useCamera } from './cameraContext'
 import { lastInputWasKeyboard } from '../app/inputMode'
+import { boundsOf } from './bundleFrame'
 import { DUR } from '../app/motion'
 import { blockRect } from './bundleFrame'
 import { uncoveredArea, type Limits, type MapArea } from './framing'
@@ -25,13 +26,6 @@ const RESIZE_MS = 150
 
 const sameSize = (a: { width: number; height: number } | undefined, b: { width: number; height: number }) =>
   a !== undefined && Math.round(a.width) === Math.round(b.width) && Math.round(a.height) === Math.round(b.height)
-
-function box(rects: readonly Rect[]): Rect | undefined {
-  if (rects.length === 0) return undefined
-  const minX = Math.min(...rects.map((r) => r.x))
-  const minY = Math.min(...rects.map((r) => r.y))
-  return { x: minX, y: minY, width: Math.max(...rects.map((r) => r.x + r.width)) - minX, height: Math.max(...rects.map((r) => r.y + r.height)) - minY }
-}
 
 /** Whether two viewports are the same view, under a pixel apart. */
 const same = (a: Viewport, b: Viewport) => Math.abs(a.x - b.x) <= 1 && Math.abs(a.y - b.y) <= 1 && Math.abs(a.zoom - b.zoom) <= 1e-3
@@ -95,7 +89,7 @@ export function KeepSelectionInView({
       const narrow = width > 0 && width < 600
       if (selection.type === 'relationship') {
         const r = board.relationships.find((x) => x.id === selection.id)
-        const ends = r ? box([rectOf(r.from), rectOf(r.to)].filter((x): x is Rect => x !== undefined)) : undefined
+        const ends = r ? boundsOf([rectOf(r.from), rectOf(r.to)]) : undefined
         if (!ends) return
         if (!narrow) {
           // At mid width the open drawer may lie over the line or its label: pan, never zoom, just clear of it.
@@ -107,7 +101,7 @@ export function KeepSelectionInView({
         return
       }
       if (selection.type === 'bundle') {
-        const ends = box([blockRect(board, rectOf, selection.a), blockRect(board, rectOf, selection.b)].filter((x): x is Rect => x !== undefined))
+        const ends = boundsOf([blockRect(board, rectOf, selection.a), blockRect(board, rectOf, selection.b)])
         if (!ends || !narrow) return
         camera.frame({ box: ends, padding: 0.12, maxZoom: 1 })
         return
