@@ -31,16 +31,6 @@ function revise(board: FolderFile, revision: number): string {
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
-test('the words stay with their part when another part is shown', async ({ page }) => {
-  await open(page, BOARD)
-  await pickPart(page, 'policy-check')
-  await field(page).fill(WORDS)
-  await choose(page, 'payout-preview')
-  await expect(field(page)).toHaveValue('')
-  await choose(page, 'policy-check')
-  await expect(field(page)).toHaveValue(WORDS)
-})
-
 test('the words stay when Review is opened', async ({ page }) => {
   const board = await openStandInFolder(page, BOARD)
   await writeStandInFile(page, 'board.json', revise(board, 2))

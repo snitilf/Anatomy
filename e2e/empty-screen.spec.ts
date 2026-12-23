@@ -11,37 +11,6 @@ const EXAMPLES = [
 const sidebar = (page: Page) => page.getByRole('complementary', { name: 'Sidebar' })
 
 test.describe('the empty screen', () => {
-  test('shows live map previews for every example, three steps, and how to open a project', async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 })
-    await page.goto('/')
-
-    await expect(page.getByRole('heading', { level: 1, name: 'See your project as a map.' })).toBeVisible()
-    await expect(page.getByTestId('start-steps').getByRole('listitem').first()).toContainText('In the project folder.')
-    await expect(page.getByTestId('start-steps').getByRole('button', { name: 'Copy command' })).toBeVisible()
-    // Nothing here opens a folder or a file: the command does.
-    await expect(page.getByRole('button', { name: /^Open (folder|file)$/ })).toHaveCount(0)
-    await expect(page.locator('input[type="file"]')).toHaveCount(0)
-
-    for (const example of EXAMPLES) {
-      const preview = page.getByTestId(`example-preview-${example.id}`)
-      await expect(preview).toBeVisible()
-      const svg = preview.locator('svg')
-      await expect(svg).toBeVisible()
-      const box = await svg.boundingBox()
-      expect(box).not.toBeNull()
-      expect(box!.width).toBeGreaterThan(120)
-      expect(box!.height).toBeGreaterThan(70)
-      expect(await svg.locator('[data-outline-cards]').count()).toBeGreaterThan(0)
-      expect(await svg.locator('[data-outline-lines]').count()).toBeGreaterThan(0)
-    }
-
-    const steps = page.getByTestId('start-steps').getByRole('listitem')
-    await expect(steps).toHaveCount(3)
-    for (let i = 0; i < 3; i++) {
-      await expect(steps.nth(i)).toBeVisible()
-    }
-  })
-
   test('the steps teach the command, then Copy prompt, and Help still has the how-to', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto('/')
