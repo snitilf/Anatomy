@@ -11,25 +11,13 @@ const ICON: Record<SourceKind, IconComponent> = {
   'user-stated': Quotes,
 }
 
-/** A small icon and quiet words for where something comes from. `iconOnly` keeps the words for screen readers. */
-export function SourceNote({ kind, className, iconOnly = false }: { kind: SourceKind; className?: string | undefined; iconOnly?: boolean }) {
+/** A small icon and quiet words for where something comes from. */
+export function SourceNote({ kind, className }: { kind: SourceKind; className?: string | undefined }) {
   const Icon = ICON[kind]
-  const meaning = SOURCE_MEANING[kind]
   return (
     <span className={className} data-source={kind}>
-      {iconOnly ? (
-        <>
-          <Term meaning={meaning}>
-            <Icon size={14} />
-          </Term>
-          <span className="sr-only">{SOURCE_LABEL[kind]}</span>
-        </>
-      ) : (
-        <>
-          <Icon size={16} />
-          <Term meaning={meaning}>{SOURCE_LABEL[kind]}</Term>
-        </>
-      )}
+      <Icon size={16} />
+      <Term meaning={SOURCE_MEANING[kind]}>{SOURCE_LABEL[kind]}</Term>
     </span>
   )
 }
