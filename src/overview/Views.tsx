@@ -149,13 +149,8 @@ export function ScopeView({ board }: { board: Board }) {
       {pair('Covered', includes)}
       {pair('Left out', excludes)}
       <p className={styles.facts}>
-        {[`Revision ${board.revision}`, sent ? `last sent ${sent}` : 'not sent yet'].join(', ')}
-        {watched !== undefined && (
-          <>
-            {', watching '}
-            <WatchedPath folder={watched} />
-          </>
-        )}
+        <span>{[`Revision ${board.revision}`, sent ? `last sent ${sent}` : 'not sent yet', ...(watched === undefined ? [] : ['watching'])].join(', ')}</span>
+        {watched !== undefined && <WatchedPath folder={watched} />}
       </p>
     </>
   )

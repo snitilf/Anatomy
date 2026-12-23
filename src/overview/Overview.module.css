@@ -300,11 +300,15 @@
   color: var(--fg-2);
 }
 
+/* One line: the watched path gives way in its middle (WatchedPath). */
 .facts {
+  display: flex;
+  gap: var(--space-1);
   margin: var(--space-8) 0 0;
   color: var(--fg-3);
   font-size: var(--text-md);
   line-height: var(--leading-md);
+  white-space: nowrap;
 }
 
 /* ----- References ----- */
