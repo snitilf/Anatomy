@@ -9,8 +9,8 @@ import styles from './Overview.module.css'
 import { OVERVIEW_VIEWS, viewCounts } from './lists'
 
 /**
- * The Overview of a board: a list of views at the left and the chosen view beside it. Only one view shows at a time, and a view
- * that is longer than the window scrolls inside its own column. Under 900px the list is a row above the view.
+ * The Overview of a board: a list of views at the left and the chosen view beside it. Only one view shows at a time, and the
+ * page scrolls while the list stays. Under 900px the list is a row above the view.
  */
 export function OverviewPage() {
   const board = useAppStore((s) => s.board)
@@ -18,22 +18,21 @@ export function OverviewPage() {
   const view = useUi((u) => u.overviewView)
   const about = useUi((u) => u.overviewAbout)
   const asked = useUi((u) => u.overviewAsked)
-  const column = useRef<HTMLDivElement>(null)
+  const page = useRef<HTMLDivElement>(null)
   // A view that was chosen starts at its top, and the view the reader comes back to is where they left it.
   useLayoutEffect(() => {
-    if (column.current) column.current.scrollTop = ui.store.getState().overviewScroll
+    if (page.current) page.current.scrollTop = ui.store.getState().overviewScroll
   }, [asked, ui])
   // A link elsewhere asked for one entry of this view: it scrolls there and focuses its name, once.
   useEffect(() => {
     if (about === undefined) return
-    const name = column.current?.querySelector<HTMLElement>(`[data-about-link="${CSS.escape(about)}"]`)
+    const name = page.current?.querySelector<HTMLElement>(`[data-about-link="${CSS.escape(about)}"]`)
     if (name) {
       name.scrollIntoView({ block: 'start' })
       name.focus({ preventScroll: true })
     }
     ui.takeAbout()
   }, [about, view, ui])
-  const page = useRef<HTMLDivElement>(null)
   const hasBoard = board !== undefined
   // The notices float over the top of the window. The frame starts below them while any shows, so none covers a heading.
   useLayoutEffect(() => {
@@ -52,7 +51,15 @@ export function OverviewPage() {
   if (!board) return null
   const counts = viewCounts(board)
   return (
-    <div ref={page} className={styles.page} data-testid="overview" role="region" aria-label="Overview" tabIndex={-1}>
+    <div
+      ref={page}
+      className={styles.page}
+      data-testid="overview"
+      role="region"
+      aria-label="Overview"
+      tabIndex={-1}
+      onScroll={(e) => ui.store.setState({ overviewScroll: e.currentTarget.scrollTop })}
+    >
       <div className={styles.frame}>
         <nav className={styles.list} aria-label="Overview">
           {OVERVIEW_VIEWS.map(({ id, label }) => (
@@ -69,7 +76,7 @@ export function OverviewPage() {
             </button>
           ))}
         </nav>
-        <div ref={column} className={styles.view} data-overview-column="" onScroll={(e) => ui.store.setState({ overviewScroll: e.currentTarget.scrollTop })}>
+        <div className={styles.view} data-overview-column="">
           <BoardProblem className={styles.problem} />
           {view === 'goal' && <GoalView board={board} />}
           {view === 'scope' && <ScopeView board={board} />}

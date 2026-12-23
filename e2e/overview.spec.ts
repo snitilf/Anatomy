@@ -397,19 +397,6 @@ test('the open items show once each, and a name goes to the map', async ({ page 
   await expect(page.getByTestId('overview')).toHaveCount(0)
 })
 
-test('a long view scrolls inside its column and the list stays', async ({ page }) => {
-  await page.setViewportSize({ width: 1211, height: 800 })
-  await open(page, 'e2e/fixtures/sixty-parts.board.json')
-  await goTo(page, 'Open items')
-  const nav = page.getByTestId('overview').getByRole('navigation', { name: 'Overview' })
-  const before = (await nav.boundingBox())!
-  await page
-    .getByTestId('overview')
-    .locator('[data-overview-column]')
-    .evaluate((el) => el.scrollTo(0, 9999))
-  expect((await nav.boundingBox())!.y).toBe(before.y)
-})
-
 /** The Anatomy example with open items enough that they and its references are both longer than a window. */
 async function longBoard(testInfo: TestInfo) {
   const board = JSON.parse(await readFile(EXAMPLES[1].file, 'utf8')) as { items: object[] }
@@ -418,6 +405,37 @@ async function longBoard(testInfo: TestInfo) {
   await writeFile(path, JSON.stringify(board))
   return path
 }
+
+test('the page scrolls, with its scrollbar at the side of the window, and the list stays in sight', async ({ page }, testInfo) => {
+  await open(page, await longBoard(testInfo))
+  await goTo(page, 'Open items')
+  const overview = page.getByTestId('overview')
+  const nav = overview.getByRole('navigation', { name: 'Overview' })
+  for (const [width, height] of [
+    [1211, 800],
+    [880, 700],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    await view(page, 'Open items').click()
+    // One scroller, as wide as the window: nothing inside it scrolls by itself.
+    const scrollers = await overview.evaluate((root) =>
+      [root, ...root.querySelectorAll<HTMLElement>('*')]
+        .filter((el) => /auto|scroll/.test(getComputedStyle(el).overflowY))
+        .map((el) => ({ page: el === root, left: el.getBoundingClientRect().left, right: el.getBoundingClientRect().right })),
+    )
+    expect(scrollers).toEqual([{ page: true, left: 0, right: width }])
+    const top = (await nav.boundingBox())!.y
+    // The wheel far from the words, at the edge of the window, scrolls the page.
+    await page.mouse.move(width - 40, height / 2)
+    await page.mouse.wheel(0, 900)
+    await expect(overview.getByRole('heading', { level: 2 })).not.toBeInViewport()
+    await expect(nav).toBeInViewport({ ratio: 1 })
+    expect((await nav.boundingBox())!.y).toBeLessThanOrEqual(top)
+    // The list lies over what scrolls under it, and stays the thing a pointer meets.
+    const box = (await nav.boundingBox())!
+    expect(await nav.evaluate((el, [x, y]) => el.contains(document.elementFromPoint(x, y)), [box.x + 8, box.y + box.height / 2] as const)).toBe(true)
+  }
+})
 
 test('a section opens at its top, and the Overview comes back from the map at the same place', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1211, height: 800 })
@@ -453,7 +471,7 @@ test('a section opens at its top, and the Overview comes back from the map at th
   }
 })
 
-test('the open walkthrough lies inside the scroller, its words stay in the column, and the scroller reaches the bottom', async ({ page }) => {
+test('the words of the open walkthrough start where the heading does, and its ground stays beside the list', async ({ page }) => {
   for (const [width, height] of [
     [1211, 800],
     [1440, 900],
@@ -462,17 +480,16 @@ test('the open walkthrough lies inside the scroller, its words stay in the colum
     await open(page, REFUND)
     await goTo(page, 'Walkthroughs')
     const overview = page.getByTestId('overview')
-    const column = overview.locator('[data-overview-column]')
-    const row = column.locator('li').first()
+    const row = overview.locator('[data-overview-column] li').first()
     const toggle = row.locator('button[aria-expanded]')
     if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click()
-    const outer = (await column.boundingBox())!
-    const inner = (await row.boundingBox())!
-    expect(inner.x).toBeGreaterThanOrEqual(outer.x - 0.5)
-    expect(inner.x + inner.width).toBeLessThanOrEqual(outer.x + outer.width + 0.5)
-    const heading = (await column.getByRole('heading', { level: 2 }).boundingBox())!
-    expect(Math.abs(heading.x - outer.x - 12)).toBeLessThanOrEqual(0.5)
-    expect(Math.abs(outer.y + outer.height - height)).toBeLessThanOrEqual(1)
+    const heading = (await overview.getByRole('heading', { level: 2 }).boundingBox())!
+    const words = await toggle.evaluate((el) => el.getBoundingClientRect().left + Number.parseFloat(getComputedStyle(el).paddingLeft))
+    expect(Math.abs(words - heading.x)).toBeLessThanOrEqual(0.5)
+    const list = (await overview.getByRole('navigation', { name: 'Overview' }).boundingBox())!
+    const ground = (await row.boundingBox())!
+    expect(ground.x).toBeGreaterThanOrEqual(list.x + list.width)
+    expect(ground.x + ground.width).toBeLessThanOrEqual(width)
   }
 })
 

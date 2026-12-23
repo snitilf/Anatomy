@@ -28,13 +28,14 @@ for (const file of BOARDS) {
         const pad = getComputedStyle(column)
         const left = c.x + Number.parseFloat(pad.paddingLeft)
         const width = c.width - Number.parseFloat(pad.paddingLeft) - Number.parseFloat(pad.paddingRight)
-        return { list: n.width, gap: left - (n.x + n.width), column: width, frame: frame.width }
+        // What is left of the window beside the scrollbar, less a margin on each side.
+        return { list: n.width, gap: left - (n.x + n.width), column: width, frame: frame.width, room: root.clientWidth - 48 }
       })
       expect(m.list).toBeCloseTo(160, 0)
       expect(m.gap).toBeCloseTo(48, 0)
       expect(m.column).toBeLessThanOrEqual(721)
       expect(m.frame).toBeLessThanOrEqual(1281)
-      expect(m.frame).toBeCloseTo(Math.min(width - 48, 1280), 0)
+      expect(m.frame).toBeCloseTo(Math.min(m.room, 1280), 0)
     })
   }
 }
