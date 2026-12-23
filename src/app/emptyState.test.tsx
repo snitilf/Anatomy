@@ -12,6 +12,7 @@ import { EXAMPLE_OUTLINES } from './exampleOutlines.generated'
 import { EXAMPLES } from './examples'
 import { unpackOutline } from './outline'
 import { mapLoaded } from '../test/mapLoaded'
+import { installDialogStubs } from '../test/workspaceKit'
 
 interface OutlineRect {
   x: number
@@ -230,14 +231,7 @@ describe('the examples', () => {
 })
 
 describe('How to make a board matches the start screen', () => {
-  beforeAll(() => {
-    HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) {
-      this.setAttribute('open', '')
-    })
-    HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
-      this.removeAttribute('open')
-    })
-  })
+  beforeAll(installDialogStubs)
   afterEach(() => {
     document.querySelector('meta[name="anatomy-bridge"]')?.remove()
   })

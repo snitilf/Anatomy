@@ -12,18 +12,12 @@ import { press } from '../test/press'
 import { Shell } from './Shell'
 import { WorkspaceProvider } from './workspace'
 import { boardMenu } from '../test/boardMenu'
+import { installDialogStubs } from '../test/workspaceKit'
 
 const refund = JSON.parse(refundRaw) as Board
 const shop = JSON.parse(shopRaw) as Board
 
-beforeAll(() => {
-  HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) {
-    this.setAttribute('open', '')
-  })
-  HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
-    this.removeAttribute('open')
-  })
-})
+beforeAll(installDialogStubs)
 
 beforeEach(() => {
   globalThis.indexedDB = new IDBFactory()
