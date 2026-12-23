@@ -1,5 +1,5 @@
 import { expect, test } from './test.ts'
-import { open } from './helpers.ts'
+import { open, showSidebar } from './helpers.ts'
 import type { Page } from '@playwright/test'
 
 /** The Overview's measures: a list of 160px, a gap of 48px and one column beside it, in a frame of at most 1136px. */
@@ -70,6 +70,21 @@ test('the list views use the width of the window, and every line of words stays 
       expect(m.reach, `${name} at ${width}px`).toBeGreaterThan(720)
     }
   }
+})
+
+test('a reference stands beside its text where the page is wide, and above it where the sidebar leaves little room', async ({ page }) => {
+  const overview = await overviewOf(page, BOARDS[2]!, 1440)
+  await overview.getByRole('navigation', { name: 'Overview' }).getByRole('button', { name: 'References' }).click()
+  const entry = overview.locator('[data-ref]').first()
+  const places = () =>
+    entry.evaluate((el) => {
+      const [name, text] = [el.firstElementChild!.getBoundingClientRect(), el.lastElementChild!.getBoundingClientRect()]
+      return { beside: text.left >= name.right, under: Math.abs(text.left - name.left) < 1 && text.top >= name.bottom - 1 }
+    })
+  await expect.poll(places).toEqual({ beside: true, under: false })
+  await page.setViewportSize({ width: 1211, height: 800 })
+  await showSidebar(page)
+  await expect.poll(places).toEqual({ beside: false, under: true })
 })
 
 test('the rows of the list are 32px high and a name keeps its own direction', async ({ page }) => {

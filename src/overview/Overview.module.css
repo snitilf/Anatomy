@@ -88,6 +88,7 @@
 /* ----- A view ----- */
 
 .view {
+  container: view / inline-size;
   min-width: 0;
   /* The end of a page. */
   padding-bottom: var(--space-12);
@@ -321,6 +322,13 @@
 
 .refs > li + li {
   margin-top: var(--space-6);
+}
+
+/* Beside the sidebar in a small window a second column would cut the names that cite a file: the entry is one column then. */
+@container view (width < 720px) {
+  .refs > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .refs p {
