@@ -20,7 +20,7 @@ import {
   summaryRoom,
   wrapLines,
 } from './cards'
-import { overlaps, type Rect } from './geometry'
+import { overlaps, union, type Rect } from './geometry'
 
 const none = { positions: {}, sizes: {} }
 /** The height of a card with a name and two lines, which was the least a card had. */
@@ -42,12 +42,6 @@ function overlapping(rects: readonly Rect[]): number {
   let count = 0
   for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) if (overlaps(rects[i]!, rects[j]!)) count++
   return count
-}
-
-function bounds(rects: readonly Rect[]) {
-  const minX = Math.min(...rects.map((r) => r.x))
-  const minY = Math.min(...rects.map((r) => r.y))
-  return { width: Math.max(...rects.map((r) => r.x + r.width)) - minX, height: Math.max(...rects.map((r) => r.y + r.height)) - minY }
 }
 
 describe('card sizes', () => {
@@ -169,7 +163,7 @@ describe('autoLayout', () => {
   it('stays compact on the sixteen and forty part boards', () => {
     for (const board of [boardWith(16), boardWith(40)]) {
       const rects = Object.values(placeCards(withoutPositions(board), none))
-      const size = bounds(rects)
+      const size = union(rects)!
       // A long strip is hard to read at any zoom. The pieces are packed toward a screen-like shape.
       expect(size.width / size.height).toBeGreaterThan(0.5)
       expect(size.width / size.height).toBeLessThan(3)
@@ -205,7 +199,7 @@ describe('autoLayout', () => {
     b.relationships = []
     b.groups = []
     b.components = b.components.map(({ group: _g, ...c }) => c)
-    const size = bounds(Object.values(placeCards(b, none)))
+    const size = union(Object.values(placeCards(b, none)))!
     expect(size.width).toBeLessThan(CARD_WIDTH * 7)
     expect(size.height).toBeLessThan(USUAL_HEIGHT * 7)
   })
