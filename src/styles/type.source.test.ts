@@ -1,20 +1,8 @@
-import { readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { readFileSync } from 'node:fs'
+import { filesUnder } from '../../scripts/lib/css.ts'
 import { describe, expect, it } from 'vitest'
 
-/** Every file under a folder, each folder walked in full, as a path from the repository root, test files aside. */
-function sourceFiles(folder: string): string[] {
-  const out: string[] = []
-  const walk = (dir: string) => {
-    for (const entry of readdirSync(join(process.cwd(), dir), { withFileTypes: true })) {
-      const path = join(dir, entry.name)
-      if (entry.isDirectory()) walk(path)
-      else if (!/\.test\.(ts|tsx)$/.test(entry.name)) out.push(path)
-    }
-  }
-  walk(folder)
-  return out
-}
+const sourceFiles = () => filesUnder(['src']).filter((path) => !/\.test\.(ts|tsx)$/.test(path))
 
 // The owner asked for regular digits, so every number uses the proportional figures of the sans face.
 // The mono face stays for code, file paths, and the prompt wells, and this list names every file allowed to use it.
@@ -29,7 +17,7 @@ const monoAllowed = new Set([
 ])
 
 describe('figures and the mono face', () => {
-  const files = sourceFiles('src')
+  const files = sourceFiles()
 
   it('sets no tabular-nums in any CSS file, so digits keep the proportional figures of their font', () => {
     const offenders = files.filter((path) => path.endsWith('.css') && readFileSync(path, 'utf8').includes('tabular-nums'))
@@ -49,7 +37,7 @@ describe('icons', () => {
     [...source.matchAll(/<([A-Z][\w.]*)\b((?:[^>{}]|\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\})*?)\/?>/g)].filter((m) => /\bstrokeWidth=/.test(m[2]!)).map((m) => m[1]!)
 
   it('gives no component a stroke width, so every icon keeps the line of its weight', () => {
-    const found = sourceFiles('src')
+    const found = sourceFiles()
       .filter((file) => file.endsWith('.tsx'))
       .flatMap((path) => stroked(readFileSync(path, 'utf8')).map((tag) => `${path}: <${tag}>`))
     expect(found).toEqual([])

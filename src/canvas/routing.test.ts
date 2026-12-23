@@ -6,7 +6,6 @@ import { computeGeometry } from './mapGeometry'
 import { pillHeight, placeLabel, Pills, RunIndex, textArea, wrap, type LabelContext } from './labelPlacement'
 import {
   Drawn,
-  hitsAnyCard,
   lineHitsCards,
   Obstacles,
   pickSides,
@@ -229,7 +228,7 @@ describe('routeConnection', () => {
     const [plan] = [...planEdges({ a, middle, b }, [{ id: 'e', from: 'a', to: 'b' }]).values()]
     const route = routeConnection(plan!, [a, middle, b])
     expect(route.runs).toBeDefined()
-    expect(hitsAnyCard(route, [middle])).toBe(false)
+    expect(lineHitsCards(route.points, [middle])).toBe(false)
   })
 
   it('takes another track when the middle of the gap is taken', () => {
