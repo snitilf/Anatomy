@@ -1,5 +1,5 @@
 import { act, render } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createStore } from 'zustand/vanilla'
 import { AppStoreContext } from '../app/store'
 import { initialState, reducer } from '../app/state'
@@ -24,126 +24,136 @@ function setup() {
     const m = /translate\(([-\d.]+)px,\s*([-\d.]+)px\) scale\(([\d.]+)\)/.exec(style)!
     return { x: Number(m[1]), y: Number(m[2]), zoom: Number(m[3]) }
   }
-  // Chrome, Edge, and Safari also send `wheelDeltaY`: a multiple of 120 for a mouse notch at any page zoom.
-  const wheel = ({ wheelDeltaY, ...init }: WheelEventInit & { wheelDeltaY?: number }, timeStamp?: number) => {
+  // Chrome, Edge, and Safari also send `wheelDeltaY`: a multiple of 120 for a mouse notch, three times the delta for a trackpad.
+  const wheel = ({ wheelDeltaY, ...init }: WheelEventInit & { wheelDeltaY?: number }) => {
     const event = new WheelEvent('wheel', { bubbles: true, cancelable: true, clientX: 400, clientY: 300, ...init })
-    if (wheelDeltaY !== undefined) Object.defineProperty(event, 'wheelDeltaY', { value: wheelDeltaY })
-    if (timeStamp !== undefined) Object.defineProperty(event, 'timeStamp', { value: timeStamp })
+    const sent = wheelDeltaY ?? (init.deltaMode ? undefined : -3 * (init.deltaY ?? 0))
+    if (sent !== undefined) Object.defineProperty(event, 'wheelDeltaY', { value: sent })
     act(() => {
       map().dispatchEvent(event)
     })
     return event
   }
-  return { wheel, viewport }
+  const later = (ms: number) => {
+    act(() => {
+      vi.advanceTimersByTime(ms)
+    })
+  }
+  return { wheel, viewport, later }
 }
 
+/** A mouse wheel notch toward the user (`1`, out) or away (`-1`, in), as Chrome sends it on Windows. */
+const notch = (way: 1 | -1) => ({ deltaY: 100 * way, wheelDeltaY: -120 * way })
+
+/** What a quick flick of two fingers sends on a Mac: it speeds up, and the momentum after the fingers lift dies away. */
+const FLICK = [4, 12, 30, 62, 96, 120, 130, 118, 104, 91, 80, 70, 61, 53, 46, 40, 35, 30, 26, 22, 19, 16, 14, 12, 10, 8, 7, 6, 5, 4, 3, 2, 2, 1, 1, 1]
+
 describe('the wheel on the map', () => {
-  it('pans on a trackpad swipe (a small, fractional vertical delta)', () => {
-    const { wheel, viewport } = setup()
-    const before = viewport()
-    wheel({ deltaY: 7.5 })
-    const after = viewport()
-    expect(after.zoom).toBeCloseTo(before.zoom, 6)
-    expect(after.y).toBeCloseTo(before.y - 7.5, 3)
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
-  it('pans on a small whole-number swipe that is not a mouse notch', () => {
+  it('zooms on a two-finger swipe, at once: up is in, down is out', () => {
     const { wheel, viewport } = setup()
     const before = viewport()
-    wheel({ deltaY: 18 })
-    const after = viewport()
-    expect(after.zoom).toBeCloseTo(before.zoom, 6)
-    expect(after.y).toBeCloseTo(before.y - 18, 3)
+    wheel({ deltaY: -12.5 })
+    const zoomed = viewport()
+    expect(zoomed.zoom / before.zoom).toBeCloseTo(2 ** (12.5 * 0.002), 5)
+    wheel({ deltaY: 12.5 })
+    expect(viewport().zoom).toBeCloseTo(before.zoom, 5)
   })
 
-  it('pans sideways on a horizontal swipe', () => {
+  it('does nothing on a sideways swipe, and keeps the browser from turning the page back', () => {
     const { wheel, viewport } = setup()
+    wheel({ deltaY: -40 })
     const before = viewport()
-    wheel({ deltaX: 24, deltaY: 3 })
-    const after = viewport()
-    expect(after.zoom).toBeCloseTo(before.zoom, 6)
-    expect(after.x).toBeCloseTo(before.x - 24, 3)
-    expect(after.y).toBeCloseTo(before.y - 3, 3)
+    const event = wheel({ deltaX: 60, deltaY: 0 })
+    expect(event.defaultPrevented).toBe(true)
+    expect(viewport()).toEqual(before)
   })
 
-  it('zooms on a mouse wheel notch', () => {
+  it('takes only the vertical part of a diagonal swipe', () => {
     const { wheel, viewport } = setup()
-    const before = viewport()
-    wheel({ deltaY: -120 })
-    const after = viewport()
-    expect(after.zoom).toBeGreaterThan(before.zoom)
+    wheel({ deltaY: -20 })
+    const straight = viewport()
+    const second = setup()
+    second.wheel({ deltaX: 35, deltaY: -20 })
+    expect(second.viewport().zoom).toBeCloseTo(straight.zoom, 6)
   })
 
-  it('zooms on a pinch, which arrives as Ctrl and wheel', () => {
+  it('eases a mouse notch over 120 ms, and further notches add to where it is going', () => {
+    const { wheel, viewport, later } = setup()
+    const before = viewport().zoom
+    wheel(notch(-1))
+    expect(viewport().zoom).toBeCloseTo(before, 6)
+    later(48)
+    const onTheWay = viewport().zoom
+    expect(onTheWay).toBeGreaterThan(before)
+    expect(onTheWay).toBeLessThan(before * 2 ** 0.2)
+    wheel(notch(-1))
+    later(200)
+    expect(viewport().zoom).toBeCloseTo(before * 2 ** 0.4, 4)
+  })
+
+  it.each([
+    ['a Mac mouse, whose delta is 4 pixels', { deltaY: -4.000244140625, wheelDeltaY: 120 }],
+    ['a mouse at 150 per cent page zoom', { deltaY: -66.6667, wheelDeltaY: 120 }],
+    ['a mouse that counts in lines', { deltaY: -3, deltaMode: 1 }],
+  ])('takes a notch of %s as one notch', (_, event) => {
+    const { wheel, viewport, later } = setup()
+    const before = viewport().zoom
+    wheel(event)
+    later(200)
+    expect(viewport().zoom / before).toBeCloseTo(2 ** 0.2, 2)
+  })
+
+  it('applies a notch at once when motion is reduced', () => {
+    vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({ matches: query.includes('reduce') }) as MediaQueryList)
     const { wheel, viewport } = setup()
-    const before = viewport()
+    const before = viewport().zoom
+    wheel(notch(-1))
+    expect(viewport().zoom / before).toBeCloseTo(2 ** 0.2, 4)
+    vi.restoreAllMocks()
+  })
+
+  it('does not run away on the momentum after a quick swipe', () => {
+    const { wheel, viewport } = setup()
+    let last = viewport().zoom
+    const before = last
+    for (const delta of FLICK) {
+      wheel({ deltaY: -delta })
+      expect(viewport().zoom / last).toBeLessThanOrEqual(1.06)
+      last = viewport().zoom
+    }
+    // The flick is 1,300 pixels long, which unchecked would be a sixfold zoom.
+    expect(last / before).toBeGreaterThan(1.8)
+    expect(last / before).toBeLessThan(3)
+  })
+
+  it('rests quietly at both limits, and answers the first swipe back', () => {
+    const { wheel, viewport } = setup()
+    const fit = viewport()
+    for (let i = 0; i < 5; i++) wheel({ deltaY: 30 })
+    expect(viewport()).toEqual(fit)
+    for (let i = 0; i < 100; i++) wheel({ deltaY: -30 })
+    const most = viewport()
+    expect(most.zoom).toBeCloseTo(2, 6)
+    wheel({ deltaY: -30 })
+    expect(viewport()).toEqual(most)
+    wheel({ deltaY: 30 })
+    expect(viewport().zoom).toBeLessThan(2)
+  })
+
+  it('keeps the feel of a pinch and of Cmd and wheel', () => {
+    const { wheel, viewport } = setup()
+    const before = viewport().zoom
     wheel({ deltaY: -6.5, ctrlKey: true })
-    const after = viewport()
-    expect(after.zoom).toBeGreaterThan(before.zoom)
-  })
-
-  it('zooms on Cmd and wheel', () => {
-    const { wheel, viewport } = setup()
-    const before = viewport()
+    // Not a Mac here: a pinch or Ctrl and wheel is not amplified. Cmd and wheel is.
+    expect(viewport().zoom / before).toBeCloseTo(2 ** (6.5 * 0.002), 5)
     wheel({ deltaY: -6.5, metaKey: true })
-    expect(viewport().zoom).toBeGreaterThan(before.zoom)
-  })
-
-  it('keeps panning when a fast flick sends a large whole delta in the middle of a swipe', () => {
-    const { wheel, viewport } = setup()
-    wheel({ deltaY: 9.5 }, 1000)
-    const before = viewport()
-    wheel({ deltaY: 120 }, 1050)
-    const after = viewport()
-    expect(after.zoom).toBeCloseTo(before.zoom, 6)
-    expect(after.y).toBeCloseTo(before.y - 120, 3)
-  })
-
-  it('zooms on a notch once the swipe is over', () => {
-    const { wheel, viewport } = setup()
-    wheel({ deltaY: 9.5 }, 1000)
-    const before = viewport()
-    wheel({ deltaY: -120 }, 1300)
-    expect(viewport().zoom).toBeGreaterThan(before.zoom)
-  })
-
-  it('zooms on a pinch in the middle of a swipe', () => {
-    const { wheel, viewport } = setup()
-    wheel({ deltaY: 9.5 }, 1000)
-    const before = viewport()
-    wheel({ deltaY: -6.5, ctrlKey: true }, 1050)
-    expect(viewport().zoom).toBeGreaterThan(before.zoom)
-  })
-
-  // A 100 px notch at 110, 150 and 200 per cent page zoom, and a Linux notch, are not whole numbers over 60.
-  it.each([-90.909, -66.667, -50, -53])('zooms on a notch of %f when the browser says it is one notch', (deltaY) => {
-    const { wheel, viewport } = setup()
-    const before = viewport()
-    wheel({ deltaY, wheelDeltaY: 120 })
-    expect(viewport().zoom).toBeGreaterThan(before.zoom)
-  })
-
-  it('pans on a small delta whose wheelDeltaY is not a notch', () => {
-    const { wheel, viewport } = setup()
-    const before = viewport()
-    wheel({ deltaY: 20, wheelDeltaY: -60 })
-    const after = viewport()
-    expect(after.zoom).toBeCloseTo(before.zoom, 6)
-    expect(after.y).toBeCloseTo(before.y - 20, 3)
-  })
-
-  it('pans on a sideways swipe even when wheelDeltaY is a notch', () => {
-    const { wheel, viewport } = setup()
-    const before = viewport()
-    wheel({ deltaX: 24, deltaY: 40, wheelDeltaY: -120 })
-    expect(viewport().zoom).toBeCloseTo(before.zoom, 6)
-  })
-
-  it('keeps panning when Cmd is pressed in the tail of a swipe', () => {
-    const { wheel, viewport } = setup()
-    wheel({ deltaY: 9.5 }, 1000)
-    const before = viewport()
-    wheel({ deltaY: -6.5, metaKey: true }, 1050)
-    expect(viewport().zoom).toBeCloseTo(before.zoom, 6)
+    expect(viewport().zoom / before).toBeCloseTo(2 ** (6.5 * 0.022), 5)
   })
 })
