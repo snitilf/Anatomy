@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { drawerRested, focusOf, open, openStandInFolder, play, raw, standInFolder, type RawBoard } from './helpers.ts'
+import { dragMap, drawerRested, focusOf, open, openStandInFolder, play, raw, standInFolder, type RawBoard } from './helpers.ts'
 
 const BOARDS = [
   ['claude code harness', 'src/examples/claude-code-harness.board.json'],
@@ -199,9 +199,7 @@ test.describe('parts of a step that are off the screen', () => {
     await expect(hint).toBeFocused()
 
     // Panning both away counts both.
-    const map = (await page.locator('.react-flow').boundingBox())!
-    await page.mouse.move(map.x + 80, map.y + 80)
-    await page.mouse.wheel(-4000, 4000)
+    await dragMap(page, 4000, -4000)
     await expect(hint).toHaveText('2 more parts')
     await hint.click()
     await expect(hint).toHaveText('1 more part')
@@ -248,8 +246,7 @@ test.describe('parts of a step that are off the screen', () => {
     const map = (await page.locator('.react-flow').boundingBox())!
     const drawer = (await page.locator('aside[data-drawer]').boundingBox())!
     const card = (await page.locator('.react-flow__node-card[data-id="c-1"]').boundingBox())!
-    await page.mouse.move(map.x + 80, map.y + 80)
-    await page.mouse.wheel(card.x - (drawer.x + 20), card.y - (map.y + map.height / 3))
+    await dragMap(page, drawer.x + 20 - card.x, map.y + map.height / 3 - card.y)
     const hint = bar.getByRole('button', { name: /more parts?$/ })
     await expect(hint).toHaveText('2 more parts')
 

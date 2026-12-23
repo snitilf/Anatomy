@@ -2,7 +2,7 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
 import type { Page, TestInfo } from '@playwright/test'
-import { nextFrame, open, settleMap } from './helpers.ts'
+import { nextFrame, open, settleMap, swipe } from './helpers.ts'
 
 /** The room kept around the content, in screen pixels (`FIT_ROOM`). */
 const ROOM = 32
@@ -111,20 +111,26 @@ async function wheel(page: Page, kind: Kind, direction: 1 | -1, mac: boolean) {
 }
 
 /**
- * Waits for the view to show what a wheel event did: the transform changes, and one frame later it is drawn. At a limit it does
- * not change, and the wait ends after a quarter of a second. A busy machine needs more than one frame for it.
+ * Waits for the view to show what a wheel event did: the transform changes, and then stands still for three frames, since a notch
+ * is eased. At a limit it does not change, and the wait ends after a quarter of a second. A busy machine needs more than one
+ * frame for it.
  */
 const afterWheel = (page: Page, was: string) =>
   page.evaluate(
     (previous) =>
       new Promise<void>((resolve) => {
         const start = performance.now()
+        let last = previous
+        let still = 0
         const tick = () => {
-          if (document.querySelector<HTMLElement>('.react-flow__viewport')!.style.transform !== previous) requestAnimationFrame(() => resolve())
-          else if (performance.now() - start > 250) resolve()
+          const now = document.querySelector<HTMLElement>('.react-flow__viewport')!.style.transform
+          still = now === last ? still + 1 : 0
+          last = now
+          if (now !== previous && still >= 3) resolve()
+          else if (now === previous && performance.now() - start > 250) resolve()
           else requestAnimationFrame(tick)
         }
-        tick()
+        requestAnimationFrame(tick)
       }),
     was,
   )
@@ -195,31 +201,19 @@ for (const board of BOARDS) {
       }
     }
 
-    test('a two-finger swipe pans and does not zoom', async ({ page }, testInfo) => {
+    test('a two-finger swipe zooms at the pointer, and its sideways part does nothing', async ({ page }, testInfo) => {
       await open(page, await board.file(testInfo))
       const box = await mapBox(page)
-      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
-      for (let i = 0; i < 4; i++) {
-        await page.mouse.wheel(0, -120)
-        await nextFrame(page)
-      }
-      await settleMap(page, 250, 3000)
+      const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
       const before = await view(page)
-      expect(before.zoom).toBeGreaterThan(0)
       // Small, fractional deltas with a sideways part, as a trackpad sends them.
-      for (let i = 0; i < 12; i++) {
-        await page.mouse.wheel(-7.5, 5.5)
-        await nextFrame(page)
-      }
+      for (let i = 0; i < 12; i++) await swipe(page, at, -7.5, -5.5)
+      await settleMap(page, 250, 3000)
       const after = await view(page)
-      expect(after.zoom).toBeCloseTo(before.zoom, 6)
-      // The view pans unless a limit holds it on both axes, as on a board of one part.
-      if (board.name !== '1 part') expect(Math.abs(after.x - before.x) + Math.abs(after.y - before.y)).toBeGreaterThan(1)
-      for (const key of ['x', 'y'] as const) {
-        if (!free(before, key === 'x' ? 'x' : 'y') || !free(after, key === 'x' ? 'x' : 'y')) continue
-        // Pointer left of the content's edge on an axis that is free: the pan is the sum of the deltas, so the view moved with the fingers.
-        expect(after[key] - before[key], `moved with the fingers on ${key}`).toBeCloseTo(key === 'x' ? 12 * 7.5 : -12 * 5.5, 0)
-      }
+      expect(after.zoom).toBeCloseTo(Math.min(MAX_ZOOM, before.zoom * 2 ** (66 * 0.002)), 3)
+      for (let i = 0; i < 4; i++) await swipe(page, at, 40, 0)
+      await settleMap(page, 250, 3000)
+      expect(await view(page)).toEqual(after)
     })
 
     test('zooming out stops at the fit, with the whole board in view and no more than the margin around it', async ({ page }, testInfo) => {

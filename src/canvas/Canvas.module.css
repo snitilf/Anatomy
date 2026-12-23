@@ -6,6 +6,11 @@
   background: var(--bg);
 }
 
+/* A sideways swipe over the map, or over what floats on it, does nothing: it never turns the page back. */
+:global(html):has(.canvas) {
+  overscroll-behavior-x: none;
+}
+
 /* A place for focus to rest after Escape clears the selection. The browser outline stays off. */
 .canvas :global(.react-flow):focus {
   outline: none;

@@ -2,7 +2,7 @@
 import { readFile } from 'node:fs/promises'
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { type FolderFile, openStandInFolder, settleMap, viewport, writeStandInFile, zoomOf } from './helpers.ts'
+import { dragMap, type FolderFile, openStandInFolder, settleMap, viewport, writeStandInFile, zoomOf } from './helpers.ts'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -53,9 +53,7 @@ async function expectStill(page: Page, before: { view: string; card: Awaited<Ret
 }
 
 const pan = async (page: Page) => {
-  const box = (await page.locator('.react-flow').boundingBox())!
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
-  await page.mouse.wheel(40, 30)
+  await dragMap(page, -40, -30)
   await settleMap(page, 400, 4000)
 }
 

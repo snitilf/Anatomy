@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { focusOf, nextFrame, open, openStandInFolder, pickPart, play, raw, type RawBoard, viewport, writeStandInFile } from './helpers.ts'
+import { focusOf, nextFrame, open, openStandInFolder, pickPart, play, raw, type RawBoard, settleMap, viewport, writeStandInFile } from './helpers.ts'
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
 const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
@@ -133,6 +133,8 @@ async function zoomOutToFar(page: Page) {
   await expect
     .poll(async () => {
       await page.mouse.wheel(0, 120)
+      // A notch eases to its zoom, so the next one waits for it: the map stops just inside the far view.
+      await settleMap(page)
       return page.locator('[data-far]').count()
     })
     .toBe(1)
@@ -328,7 +330,7 @@ test.describe('with motion', () => {
       return el.getAttribute('data-camera')
     }, corner)
     expect(state).toBe('settled')
-    expect(Object.values(await inside(page, ['payout-ledger']))).toEqual([false])
+    await expect.poll(async () => Object.values(await inside(page, ['payout-ledger']))).toEqual([false])
     // The next step is judged where the camera is now, not where the stopped glide was going: it brings the ledger in.
     await page.keyboard.press('ArrowRight')
     await expect(page.getByRole('region', { name: `Walkthrough: ${walk.title}` }).getByText('Step 2 of 2')).toBeVisible()

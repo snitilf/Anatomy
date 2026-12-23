@@ -6,7 +6,7 @@ import { useUi, useUiApi } from '../app/ui'
 import { onSmall } from '../app/useMid'
 import { hasRememberedView, writeHash } from '../app/view'
 import type { Rect } from '../layout/geometry'
-import { backInLimits, freeWidth, partsOffScreen, revealFrame, shiftBesideDrawer, stepFrame, viewportFor, zoomAround } from './camera'
+import { backInLimits, easeOutCubic, freeWidth, partsOffScreen, revealFrame, shiftBesideDrawer, stepFrame, viewportFor } from './camera'
 import { GLIDE_MS, prefersStillness, useCamera } from './cameraContext'
 import { lastInputWasKeyboard } from '../app/inputMode'
 import { boundsOf } from './bundleFrame'
@@ -383,33 +383,43 @@ export function KeepInLimits({ limits, opening }: { limits: Limits; opening: () 
   return null
 }
 
-/** The most one wheel event may change the zoom: a share of 20 per cent either way. */
-const WHEEL_STEP = 1.2
-
-/** A mouse wheel notch is a delta of this many units, or a multiple of it. */
-const NOTCH = 120
-/** How long after a swipe the next wheel events are still part of it, even when one looks like a notch. */
-const SWIPE_MS = 200
+/** A notch of a mouse wheel zooms by this many octaves, about 15 per cent: four or five notches take a fitted board to 100 per cent. */
+const NOTCH_OCTAVES = 0.2
+/** A pixel of a two-finger swipe zooms as a hundredth of a notch does, so a comfortable swipe goes as far as five notches. */
+const PIXEL_OCTAVES = NOTCH_OCTAVES / 100
+/** The most pixels one swipe event counts for, so the momentum after a quick swipe does not run away. */
+const SWIPE_MOST = 40
+/** The most one notch, pinch, or Cmd event may zoom: about 20 per cent either way. */
+const STEP_MOST = Math.log2(1.2)
+/** How long a notch takes to arrive. */
+const NOTCH_MS = 120
 
 /**
- * Whether a wheel event is a two-finger swipe on a trackpad and not a mouse wheel notch. Most browsers send
- * `wheelDeltaY`, a multiple of 120 for a notch at any page zoom, so a vertical event with one is a notch. Otherwise a
- * swipe has a fractional delta or one under 60 pixels. A sideways part always makes a swipe. Lines and pages
- * (`deltaMode` other than 0) come from a mouse. Ctrl or Cmd with the wheel is a zoom, never a swipe.
+ * How far a wheel event asks to zoom, in octaves, in or out, and whether it is a strong step, which is eased so the map does
+ * not jump. A trackpad sends small steps, which are taken at once. A mouse wheel notch is strong, however small its delta:
+ * Chrome, Edge, and Safari say so in `wheelDeltaY`, a multiple of 120 that is not three times the delta as a trackpad's is,
+ * and a browser that counts in lines or pages does too. Only the vertical part counts.
  */
-function swipes(event: WheelEvent): boolean {
-  if (event.ctrlKey || event.metaKey || event.deltaMode !== 0) return false
-  if (event.deltaX !== 0) return true
-  const { wheelDeltaY } = event as WheelEvent & { wheelDeltaY?: number }
-  if (wheelDeltaY) return wheelDeltaY % NOTCH !== 0
-  return !Number.isInteger(event.deltaY) || Math.abs(event.deltaY) < NOTCH / 2
+function wheelZoom(event: WheelEvent, mac: boolean): { octaves: number; strong: boolean } {
+  const { wheelDeltaY = 0 } = event as WheelEvent & { wheelDeltaY?: number }
+  const pixels = event.deltaY * (event.deltaMode === 1 ? 100 / 3 : event.deltaMode === 2 ? 800 : 1)
+  const notch = event.deltaMode !== 0 || (wheelDeltaY !== 0 && wheelDeltaY % 120 === 0 && Math.abs(wheelDeltaY) !== Math.abs(3 * event.deltaY))
+  const within = (value: number, most: number) => Math.max(-most, Math.min(most, value))
+  // A pinch on a trackpad arrives as Ctrl and wheel. On a Mac its deltas are small, as those of Cmd and a swipe are, so both count ten times.
+  if (event.ctrlKey || event.metaKey) {
+    const amplified = (mac && event.ctrlKey) || event.metaKey
+    return { octaves: within(-pixels * 0.002 * (amplified ? 10 : 1), STEP_MOST), strong: notch && !(mac && event.ctrlKey) }
+  }
+  if (!notch) return { octaves: -within(pixels, SWIPE_MOST) * PIXEL_OCTAVES, strong: false }
+  // A Mac notch is a few pixels and a fast spin of the wheel many: each is at least one notch and at most one step.
+  return { octaves: -Math.sign(pixels) * Math.min(STEP_MOST, Math.max(NOTCH_OCTAVES, Math.abs(pixels) * PIXEL_OCTAVES)), strong: true }
 }
 
 /**
- * A swipe pans the map. A pinch on a trackpad (which arrives as Ctrl and wheel), Cmd and wheel, and a mouse wheel notch zoom around the
- * pointer. A notch sends a large delta, and React Flow turns the largest ones into a jump of several times the size.
- * This takes those events first and keeps each one to a step of about 20 per cent, inside the zoom limits. Panning is
- * also by dragging the empty map, with Space held, or with the Hand tool.
+ * Every wheel and swipe over the map zooms at the pointer: up is in, down is out. The map moves by a drag, on the empty map,
+ * with Space held, or with the Hand, never by the wheel. A sideways swipe does nothing, and it is taken, so the browser does
+ * not turn the page back. A pinch and a swipe are taken at once. A strong step such as a mouse notch is eased towards where
+ * the notches so far lead. At both limits the map rests.
  */
 export function WheelZoom() {
   const flow = useReactFlow()
@@ -418,41 +428,55 @@ export function WheelZoom() {
   useEffect(() => {
     if (!map) return
     const mac = /Mac/i.test(navigator.platform)
-    // When the last swipe event came. A fast flick sends large whole deltas, which must not turn into a zoom half way.
-    let swiped = Number.NEGATIVE_INFINITY
+    /** The notches on their way: the zoom in octaves they started from and lead to, and where the view was last put. */
+    let glide: { from: number; to: number; start: number; point: { x: number; y: number }; put: Viewport; frame: number } | undefined
+    const stop = () => {
+      if (glide) window.cancelAnimationFrame(glide.frame)
+      glide = undefined
+    }
+    /** Zooms to a level around a point of the map. All the way out, the whole board is framed. */
+    const zoomTo = (zoom: number, point: { x: number; y: number }): Viewport => {
+      if (zoom <= camera.limits().minZoom + 1e-6) return camera.frame()
+      return camera.zoomAt(zoom, point)
+    }
+    const step = () => {
+      const now = glide
+      if (!now) return
+      const at = flow.getViewport()
+      // Anything else that moves the camera, such as a drag or the glide to a walkthrough step, takes it over.
+      if (camera.heading() || Math.abs(at.x - now.put.x) + Math.abs(at.y - now.put.y) > 1 || Math.abs(at.zoom - now.put.zoom) > 1e-4) return stop()
+      const t = Math.min(1, Math.max(0, (performance.now() - now.start) / NOTCH_MS))
+      now.put = zoomTo(2 ** (now.from + (now.to - now.from) * easeOutCubic(t)), now.point)
+      if (t < 1) now.frame = window.requestAnimationFrame(step)
+      else glide = undefined
+    }
     const onWheel = (event: WheelEvent) => {
       if ((event.target as Element | null)?.closest('.nowheel')) return
       event.preventDefault()
       event.stopImmediatePropagation()
       // The view does not move under a group in hand.
       if (map.closest('[data-carrying]')) return
-      if (swipes(event) || (!event.ctrlKey && event.deltaMode === 0 && event.timeStamp - swiped < SWIPE_MS)) {
-        swiped = event.timeStamp
-        const at: Viewport = flow.getViewport()
-        camera.move({ ...at, x: at.x - event.deltaX, y: at.y - event.deltaY })
-        return
-      }
-      const unit = event.deltaMode === 1 ? 0.05 : event.deltaMode ? 1 : 0.002
-      // A pinch on a Mac, or Cmd and a swipe, sends small deltas, so it is amplified. A wheel notch is not.
-      const octaves = -event.deltaY * unit * ((mac && event.ctrlKey) || event.metaKey ? 10 : 1)
-      const limit = Math.log2(WHEEL_STEP)
-      const limits = camera.limits()
-      const view: Viewport = flow.getViewport()
+      const { octaves, strong } = wheelZoom(event, mac)
+      if (octaves === 0) return
+      const view = flow.getViewport()
+      const { minZoom, maxZoom } = camera.limits()
       // At or under the lowest zoom, as when the hint has gone from under a fitted view, there is nothing further out.
-      if (octaves < 0 && view.zoom <= limits.minZoom + 1e-6) return
-      const next = Math.min(limits.maxZoom, Math.max(limits.minZoom, view.zoom * 2 ** Math.max(-limit, Math.min(limit, octaves))))
-      if (next === view.zoom) return
-      // Zoomed all the way out, the whole board is in view.
-      if (next <= limits.minZoom + 1e-6) {
-        camera.frame()
-        return
-      }
-      // The point under the pointer stays where it is.
+      const from = Math.log2(view.zoom)
+      const goal = (octaves < 0 ? Math.min : Math.max)(from, glide?.to ?? from) + octaves
+      const to = Math.min(Math.log2(maxZoom), Math.max(Math.log2(minZoom), goal))
+      if (octaves < 0 ? view.zoom <= minZoom + 1e-6 : view.zoom >= maxZoom - 1e-6) return stop()
       const rect = map.getBoundingClientRect()
-      camera.move(zoomAround(view, next, { x: event.clientX - rect.left, y: event.clientY - rect.top }))
+      const point = { x: event.clientX - rect.left, y: event.clientY - rect.top }
+      stop()
+      if (!strong || prefersStillness()) zoomTo(2 ** to, point)
+      // The camera is taken where it is first, so a glide in flight stops at once and does not move it under the notch.
+      else glide = { from, to, start: performance.now(), point, put: camera.move(view), frame: window.requestAnimationFrame(step) }
     }
     map.addEventListener('wheel', onWheel, { capture: true, passive: false })
-    return () => map.removeEventListener('wheel', onWheel, { capture: true })
+    return () => {
+      stop()
+      map.removeEventListener('wheel', onWheel, { capture: true })
+    }
   }, [map, flow, camera])
   return null
 }

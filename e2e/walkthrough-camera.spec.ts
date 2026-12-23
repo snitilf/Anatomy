@@ -5,7 +5,7 @@
 import type { Page } from '@playwright/test'
 import { writeFileSync } from 'node:fs'
 import { expect, test } from './test.ts'
-import { focusOf, open, play, raw, showSidebar, viewport, walkStart, RING_SHOWN } from './helpers.ts'
+import { dragMap, focusOf, open, play, raw, showSidebar, viewport, walkStart, RING_SHOWN } from './helpers.ts'
 
 const BOARDS = [
   ['claude code harness', 'src/examples/claude-code-harness.board.json'],
@@ -55,7 +55,7 @@ async function wander(page: Page, way: 'in' | 'out') {
   for (let i = 0; i < 5; i++) await page.mouse.wheel(0, way === 'in' ? -120 : 120)
   // A map at its fit cannot be zoomed out or panned (it keeps 32 px around the board), so it is zoomed in a little before it is panned.
   if (way === 'out') for (let i = 0; i < 2; i++) await page.mouse.wheel(0, -120)
-  await page.mouse.wheel(233, 171)
+  await dragMap(page, -233, -171)
   await expect.poll(() => viewport(page)).not.toBe(before)
   await rested(page)
 }
@@ -116,7 +116,7 @@ test.describe('with motion', () => {
   /** Zoomed in and panned until no card of the first step is on screen. */
   async function leave(page: Page) {
     await wander(page, 'in')
-    await page.mouse.wheel(1500, 1000)
+    await dragMap(page, -1500, -1000)
     await expect(page.locator(`.react-flow__node-card[data-id="${focusOf(raw(FILE), walk.steps[0]!.highlight)[0]}"]`)).not.toBeInViewport()
     await rested(page)
   }

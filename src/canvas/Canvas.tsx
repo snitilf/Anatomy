@@ -730,6 +730,10 @@ export function Canvas() {
       return place(viewport, duration, within ? zoomLimits(union(boundsRef.current ? [boundsRef.current, within] : [within]), limitRoom(), belowNow()) : limits)
     }
     const move: CameraApi['move'] = (viewport, duration = 0, within) => moveIn(viewport, duration, within)
+    const zoomAt: CameraApi['zoomAt'] = (zoom, point) => {
+      const view = flowRef.current?.getViewport() ?? { x: 0, y: 0, zoom: 1 }
+      return moveIn(zoomAround(view, zoom, point), 0, undefined, zoom < view.zoom ? fresh(zoom) : current(zoom))
+    }
     const pull: CameraApi['pull'] = (viewport, duration = 0) => {
       const fitted = last.fitted
       const was = fitted && flowRef.current ? near(headingNow() ?? flowRef.current.getViewport(), fitted.at) : false
@@ -833,6 +837,7 @@ export function Canvas() {
       limits: fresh,
       size,
       move,
+      zoomAt,
       pull,
       frame,
       preview,

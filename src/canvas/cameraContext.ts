@@ -16,6 +16,8 @@ export interface Camera {
    * follows a drop before the map has drawn the new layout: the pan limits then reach past it.
    */
   move(viewport: Viewport, duration?: number, within?: Rect): Viewport
+  /** Zooms at once, keeping the point of the map where it is, inside the limits of that zoom. Returns where the camera goes. */
+  zoomAt(zoom: number, point: { x: number; y: number }): Viewport
   /** Moves the view back inside new limits. Unlike `move`, it leaves a fitted view fitted, so the board is still framed again when the map changes. */
   pull(viewport: Viewport, duration?: number): Viewport
   /** Frames the whole content, or a box of it. */
