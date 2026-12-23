@@ -1,9 +1,9 @@
 /**
  * The mark of Anatomy, Blade: an A cut from one solid form, a light leg and a heavy stem under a flat top, open below the middle.
- * It is one path in the text color, so it follows the theme with the word beside it, and it is the same drawing as
+ * It is one path in the text color, so it follows the theme with the words around it, and it is the same drawing as
  * `public/favicon.svg`. The drawing is fitted to 16 px: keep the 24 grid, keep the margins of the view box, and use it at 16, 32, 48,
  * 64 px or larger, never at 18, 20, or 24 px, where its flat edges fall between pixels.
- * It is a picture beside the word, so it has no name of its own.
+ * It is a picture with no name of its own: what holds it says what it is.
  */
 export function BrandMark() {
   return (
