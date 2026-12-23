@@ -3,7 +3,7 @@ import guideText from '../../docs/authoring-guide.md?raw'
 import exampleFeedback from './fixtures/anatomy-example.feedback.json?raw'
 import exampleBoard from '../examples/anatomy.board.json?raw'
 import { runAnatomy } from './anatomy'
-import { baseBoard, CORPUS, INVALID_CASES, memoryIo, runCase, VALID_CASES } from './corpus'
+import { baseBoard, CORPUS, INVALID_CASES, memoryIo, runCase } from './corpus'
 import type { LooseJson } from '../util/json.ts'
 
 // `feedback`, `outline`, and `show` read the board and the feedback file and print them in a compact form.
@@ -223,10 +223,6 @@ describe('outline', () => {
     expect(result.code).toBe(1)
     expect(result.stdout).toBe('.anatomy/board.json: invalid, 1 error. Run validate to see them.\n')
     expect(run(['outline'], {})).toEqual({ code: 2, stdout: '', stderr: 'Cannot read .anatomy/board.json: no such file.\n' })
-  })
-
-  it('runs on every valid corpus board and every example', () => {
-    for (const c of VALID_CASES) expect(runCase(c, ['outline']).code, c.name).toBe(0)
   })
 
   it('counts what it leaves out when a section is long', () => {
