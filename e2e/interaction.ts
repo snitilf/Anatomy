@@ -155,7 +155,7 @@ export async function middle(target: Locator) {
 }
 
 /** A point on a line of the map that a press would reach: of a connection, or of a bundle in the far view. */
-async function onLine(page: Page, line = '.react-flow__edge') {
+export async function onLine(page: Page, line = '.react-flow__edge') {
   const spot = await page.evaluate((line) => {
     for (const path of document.querySelectorAll<SVGPathElement>(`${line} path`)) {
       const m = path.getScreenCTM()
