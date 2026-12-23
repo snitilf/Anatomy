@@ -47,6 +47,7 @@ import {
   clampViewport,
   contentBounds,
   dragExtent,
+  comingSidebar,
   controlsBottom,
   coveredBottom,
   coveredRight,
@@ -396,6 +397,8 @@ export function Canvas() {
   const playing = useRef(false)
   /** Starts move mode, for the Move part command. */
   const startMoveRef = useRef<() => void>(() => {})
+  /** How the moves of the camera go while the sidebar opens or closes (`glide`). */
+  const gliding = useRef<{ duration: number; ease: (time: number) => number }>(undefined)
   const guides = useRef<GuideLines>(null)
   const hoverStyle = useRef<HTMLStyleElement>(null)
   /** Where the labels of the lit lines go. */
@@ -684,7 +687,7 @@ export function Canvas() {
       const bottom = coveredBottom(el)
       const playing = overlayBottom(el) > 0
       return {
-        width: r?.width ?? 0,
+        width: Math.max(0, (r?.width ?? 0) - comingSidebar()),
         height: r?.height ?? 0,
         top: coveredTop(el),
         bottom,
@@ -727,10 +730,13 @@ export function Canvas() {
       const flow = flowRef.current
       if (!flow) return viewport
       const next = clampViewport(viewport, limits, size())
+      const along = gliding.current
+      const time = along ? along.duration : duration
       // A glide that replaces one in flight starts at the speed the camera already has, so it eases out only.
-      const retarget = duration > 0 && headingNow() !== undefined
-      heading.current = duration > 0 ? { viewport: next, until: performance.now() + duration + HEADING_SLACK_MS } : undefined
-      return moveCamera(flow, next, limits, size(), duration, retarget ? easeOutCubic : undefined)
+      const retarget = time > 0 && headingNow() !== undefined
+      heading.current = time > 0 ? { viewport: next, until: performance.now() + time + HEADING_SLACK_MS } : undefined
+      const path = along ? { ease: along.ease, straight: true } : retarget ? { ease: easeOutCubic } : undefined
+      return moveCamera(flow, next, limits, size(), time, path)
     }
     // The last frame of the whole board: how it was framed, where it went, and the room it was framed in. Any other
     // move of the camera ends it. While it holds, the view is fitted, and a new size of the map frames the whole board
@@ -759,6 +765,14 @@ export function Canvas() {
     const zoomAt: CameraApi['zoomAt'] = (zoom, point) => {
       const view = flowRef.current?.getViewport() ?? { x: 0, y: 0, zoom: 1 }
       return moveIn(zoomAround(view, zoom, point), 0, undefined, zoom < view.zoom ? fresh(zoom) : current(zoom))
+    }
+    const glide: CameraApi['glide'] = (duration, ease, run) => {
+      gliding.current = { duration, ease }
+      try {
+        run()
+      } finally {
+        gliding.current = undefined
+      }
     }
     const pull: CameraApi['pull'] = (viewport, duration = 0) => {
       const fitted = last.fitted
@@ -814,8 +828,9 @@ export function Canvas() {
       const fitted = last.fitted
       // A fit of another board is not this one's: the new board makes its own first frame.
       if (!fitted || !flow || fitted.board !== viewRef.current?.board.id) return undefined
-      // A view somewhere else, set without the camera or still gliding to the fit, is not fitted now.
-      if (!near(flow.getViewport(), fitted.at)) return undefined
+      // A view somewhere else, set without the camera or still gliding to the fit, is not fitted now. A sidebar that turns
+      // round finds the view on its way to the fit.
+      if (!near((gliding.current && headingNow()) || flow.getViewport(), fitted.at)) return undefined
       // A card in hand stays under the pointer: the view is not moved under it.
       if (hold.current) return 'kept'
       // The revision banner that comes or grows, or a revision that lands under it, frames the board once below it, when it
@@ -864,6 +879,7 @@ export function Canvas() {
       size,
       move,
       zoomAt,
+      glide,
       pull,
       frame,
       preview,

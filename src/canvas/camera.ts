@@ -1,5 +1,6 @@
 import type { ReactFlowInstance, Viewport } from '@xyflow/react'
 import { union, type Rect } from '../layout/geometry'
+import { EASE_OUT } from '../app/curves'
 import type { Mark } from '../layer/model'
 import { markBounds } from '../whiteboard/geometry'
 import { FAR_ENTER, FAR_EXIT } from './far'
@@ -252,6 +253,14 @@ export function bannerCover(map: HTMLElement): boolean {
   return covers(edgesOf(r), boxes)
 }
 
+/**
+ * The width that the docked sidebar is about to take from the map, while it slides in over it (`Sidebar`). A move of the
+ * camera counts the map as it will be.
+ */
+export function comingSidebar(): number {
+  return document.querySelector<HTMLElement>('main[data-sidebar-coming][data-view="map"] aside#sidebar')?.offsetWidth ?? 0
+}
+
 /** The width at the right of the map that the open sidebar drawer covers, or 0. `offsetWidth` holds still while the drawer slides. */
 export function coveredRight(): number {
   return document.querySelector<HTMLElement>('main[data-drawer-open] aside[data-drawer][data-open]')?.offsetWidth ?? 0
@@ -454,10 +463,32 @@ export function viewportFor(
 /** The cubic ease-out: a glide that starts at speed and settles. */
 export const easeOutCubic = (t: number) => 1 - (1 - t) ** 3
 
-/** Moves the camera, always inside the limits, on the camera's own curve unless `ease` is given. Returns where it goes. */
-export function moveCamera(flow: ReactFlowInstance, viewport: Viewport, limits: Limits, map: Size, duration = 0, ease?: (t: number) => number): Viewport {
+/** `EASE_OUT` as a function of time, for a glide that goes in step with something that CSS or the browser moves. */
+export function easeOut(time: number): number {
+  const [x1 = 0, y1 = 0, x2 = 0, y2 = 0] = EASE_OUT.slice(EASE_OUT.indexOf('(') + 1, -1)
+    .split(',')
+    .map(Number)
+  const bezier = (s: number, a: number, b: number) => 3 * a * s * (1 - s) ** 2 + 3 * b * s ** 2 * (1 - s) + s ** 3
+  // The curve gives time and way for the same `s`: find the `s` of this time by halving.
+  let [low, high] = [0, 1]
+  for (let i = 0; i < 20; i++) {
+    const mid = (low + high) / 2
+    if (bezier(mid, x1, x2) < time) low = mid
+    else high = mid
+  }
+  return bezier((low + high) / 2, y1, y2)
+}
+
+/** How a glide goes. With `straight`, what is on the map moves one way all along, where the camera's own path zooms out on the way. */
+export interface Path {
+  ease: (time: number) => number
+  straight?: boolean
+}
+
+/** Moves the camera, always inside the limits, on the camera's own curve unless a path is given. Returns where it goes. */
+export function moveCamera(flow: ReactFlowInstance, viewport: Viewport, limits: Limits, map: Size, duration = 0, path?: Path): Viewport {
   const next = clampViewport(viewport, limits, map)
   // oxlint-disable-next-line no-restricted-properties -- the one place that moves the camera, inside the limits
-  void flow.setViewport(next, ease ? { duration, ease } : { duration })
+  void flow.setViewport(next, path ? { duration, ease: path.ease, ...(path.straight ? { interpolate: 'linear' as const } : {}) } : { duration })
   return next
 }

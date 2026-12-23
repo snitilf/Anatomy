@@ -47,6 +47,16 @@
   grid-template-columns: minmax(0, 1fr) var(--sidebar-width);
 }
 
+/* While the docked panel slides in, the map keeps its width under it and its controls stand where they will be, so no
+ * empty strip shows beside the panel and the map is laid out once, when the panel has landed. */
+.main[data-sidebar-coming][data-view='map'] {
+  --cover-right: var(--sidebar-width);
+}
+
+.main[data-sidebar-coming][data-view='map'] .canvas {
+  margin-right: calc(-1 * var(--sidebar-width));
+}
+
 /* Mid width: the sidebar is a drawer over the right of the map. The map keeps the whole panel. It leaves 440px, the least room
  * that holds the zoom bar, the "hidden" button, and their gaps, until the drawer is at its least width. */
 .main[data-drawer-open] {

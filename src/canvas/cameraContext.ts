@@ -6,6 +6,9 @@ import type { Rect } from '../layout/geometry'
 import type { Scene } from '../whiteboard/geometry'
 import type { Frame, Limits, Size } from './framing'
 
+/** Sent by the docked sidebar on `main` as it starts to open or close, with the time it takes in milliseconds. */
+export const SIDEBAR_MOVES = 'sidebar-moves'
+
 /** Moves the map's camera, always inside the zoom and pan limits of what is on the map. */
 export interface Camera {
   limits(): Limits
@@ -18,6 +21,8 @@ export interface Camera {
   move(viewport: Viewport, duration?: number, within?: Rect): Viewport
   /** Zooms at once, keeping the point of the map where it is, inside the limits of that zoom. Returns where the camera goes. */
   zoomAt(zoom: number, point: { x: number; y: number }): Viewport
+  /** Makes the moves that `run` asks for one straight glide of this long on this curve, in step with something else that moves. */
+  glide(duration: number, ease: (time: number) => number, run: () => void): void
   /** Moves the view back inside new limits. Unlike `move`, it leaves a fitted view fitted, so the board is still framed again when the map changes. */
   pull(viewport: Viewport, duration?: number): Viewport
   /** Frames the whole content, or a box of it. */

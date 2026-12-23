@@ -6,8 +6,8 @@ import { useUi, useUiApi } from '../app/ui'
 import { onSmall } from '../app/useMid'
 import { hasRememberedView, writeHash } from '../app/view'
 import type { Rect } from '../layout/geometry'
-import { backInLimits, easeOutCubic, freeWidth, partsOffScreen, revealFrame, shiftBesideDrawer, stepFrame, viewportFor } from './camera'
-import { GLIDE_MS, prefersStillness, useCamera } from './cameraContext'
+import { backInLimits, comingSidebar, easeOut, easeOutCubic, freeWidth, partsOffScreen, revealFrame, shiftBesideDrawer, stepFrame, viewportFor } from './camera'
+import { GLIDE_MS, prefersStillness, SIDEBAR_MOVES, useCamera } from './cameraContext'
 import { lastInputWasKeyboard } from '../app/inputMode'
 import { boundsOf } from './bundleFrame'
 import { DUR } from '../app/motion'
@@ -26,6 +26,12 @@ const RESIZE_MS = 150
 
 const sameSize = (a: { width: number; height: number } | undefined, b: { width: number; height: number }) =>
   a !== undefined && Math.round(a.width) === Math.round(b.width) && Math.round(a.height) === Math.round(b.height)
+
+/** The size of the map, as it will be once a sidebar that slides in over it has landed. */
+function landedSize(map: Element) {
+  const { width, height } = map.getBoundingClientRect()
+  return { width: width - comingSidebar(), height }
+}
 
 /** Whether two viewports are the same view, under a pixel apart. */
 const same = (a: Viewport, b: Viewport) => Math.abs(a.x - b.x) <= 1 && Math.abs(a.y - b.y) <= 1 && Math.abs(a.zoom - b.zoom) <= 1e-3
@@ -246,7 +252,7 @@ export function Camera({
       }
       stepView.current = camera.frame(framing, duration)
       settle(duration > 0, duration)
-      framed.current = map ? map.getBoundingClientRect() : undefined
+      framed.current = map ? landedSize(map) : undefined
     },
     [camera, map, rectOf, flow, settle],
   )
@@ -297,15 +303,35 @@ export function Camera({
   // view where it was. The zoom stays unless the new limits ask for another one. A view still fitted is fitted again.
   const keepMiddle = useCallback(() => {
     if (!map) return
-    const now = map.getBoundingClientRect()
+    const now = landedSize(map)
     const before = framed.current
     framed.current = now
     if (reframe() || !before || sameSize(before, now)) return
     // A view the reader has not moved since it was fitted is fitted again, or already was.
     if (camera.refit()) return
-    const view = flow.getViewport()
+    const view = camera.heading() ?? flow.getViewport()
     camera.move({ x: view.x + (now.width - before.width) / 2, y: view.y + (now.height - before.height) / 2, zoom: view.zoom })
   }, [camera, flow, map, reframe])
+
+  // The docked sidebar opening or closing: the view goes where it would end up, in step with the panel.
+  useEffect(() => {
+    const main = map?.closest('main')
+    if (!main) return
+    let frame = 0
+    const move = (event: Event) => {
+      const duration = (event as CustomEvent<number>).detail
+      window.cancelAnimationFrame(frame)
+      // In the next frame, where the panel's own animation starts too, so the two go by one clock.
+      frame = window.requestAnimationFrame(() => {
+        if (started.current && !busy.current && ui.store.getState().view === 'map') camera.glide(duration, easeOut, keepMiddle)
+      })
+    }
+    main.addEventListener(SIDEBAR_MOVES, move)
+    return () => {
+      window.cancelAnimationFrame(frame)
+      main.removeEventListener(SIDEBAR_MOVES, move)
+    }
+  }, [map, camera, ui, keepMiddle])
 
   useEffect(() => {
     if (!started.current) return
