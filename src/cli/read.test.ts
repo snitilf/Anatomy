@@ -375,11 +375,6 @@ describe('the other commands', () => {
     expect(result.stdout).not.toMatch(CONTROL)
     expect(result.stdout).toContain('\\x1b')
   })
-
-  it('lists the new commands in help', () => {
-    const help = runAnatomy(['help'], memoryIo(new Map())).stdout
-    for (const word of ['feedback', 'outline', 'show <id...>']) expect(help).toContain(word)
-  })
 })
 
 describe('every output path is safe', () => {

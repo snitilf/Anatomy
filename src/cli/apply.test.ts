@@ -743,11 +743,6 @@ describe('reading the patch', () => {
       expect(runAnatomy(args, memoryIo(new Map())).code, args.join(' ')).toBe(2)
     }
   })
-
-  it('is in the help', () => {
-    const help = runAnatomy(['help'], memoryIo(new Map())).stdout
-    for (const word of ['apply [patch|-]', '--base N', '--cascade', '--dry-run', 'board.prev.json']) expect(help).toContain(word)
-  })
 })
 
 describe('round trips on real boards', () => {

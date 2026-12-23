@@ -706,10 +706,4 @@ describe('fmt --fix with other options', () => {
     }
     expect(runAnatomy(['validate', '--dry-run'], memoryIo(new Map())).stderr).toMatch(/^"--dry-run" works only with fmt and apply\.\n/)
   })
-
-  it('is in the help', () => {
-    const help = runAnatomy(['help'], memoryIo(new Map())).stdout
-    expect(help).toMatch(/^ {2}--fix +\S.*\(fmt\)\.$/m)
-    expect(help).toMatch(/^ {2}--dry-run +\S.*\(fmt, apply\)\.$/m)
-  })
 })

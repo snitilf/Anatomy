@@ -279,6 +279,13 @@ describe('help', () => {
     expect(help).toMatch(/^ {2}--json .*\(validate, fmt, apply, id, feedback, outline, show, stale\)\.$/m)
     expect(runAnatomy(['topic', '--json'], memoryIo(new Map())).code).toBe(2)
   })
+
+  it('names what each command takes', () => {
+    const help = runAnatomy(['help'], memoryIo(new Map())).stdout
+    const commands = ['id <label>', 'apply [patch|-]', 'feedback', 'outline', 'show <id...>', /^ {2}stale +\S/m, /--board .*\bstale\b/]
+    const options = ['--base N', '--cascade', '--bump', 'board.prev.json', /^ {2}--fix +\S.*\(fmt\)\.$/m, /^ {2}--dry-run +\S.*\(fmt, apply\)\.$/m]
+    for (const part of [...commands, ...options]) expect(help).toMatch(part)
+  })
 })
 
 describe('fmt', () => {
