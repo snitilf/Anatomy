@@ -61,7 +61,11 @@
   padding: 0 var(--space-6) 0 calc(var(--space-6) - var(--space-2));
 }
 
+/* Down into the space over the title's words, so it does not crowd the bar above. */
 .back {
+  position: relative;
+  z-index: 1;
+  top: var(--space-1);
   max-width: 100%;
 }
 
