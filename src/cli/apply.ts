@@ -3,8 +3,8 @@ import type { Board } from '../board/schema.ts'
 import { LIMITS, RESPONSE_STATUSES } from '../board/schema.ts'
 import { inSchemaOrder, keysOf, schemaAt } from '../board/shape.ts'
 import { freeId, nearest } from '../board/suggest.ts'
-import { parseBoard, type BoardProblem } from '../board/validate.ts'
-import { idsOn, isObj, makeId, slugFor } from './ids.ts'
+import { idsOn, parseBoard, type BoardProblem } from '../board/validate.ts'
+import { isObj, makeId, slugFor } from './ids.ts'
 import { must } from '../util/must.ts'
 
 // `anatomy apply`: a short list of edits that addresses list items by ID, applied to a copy of the board, checked

@@ -111,7 +111,7 @@ export function checkBoard(input: unknown): ParseResult {
   const parsed = boardSchema.safeParse(data)
   if (!parsed.success) {
     // Hints are computed only for the problems that are reported, so a file with thousands of problems stays fast.
-    const ids = once(() => idsIn(data))
+    const ids = once(() => idsOn(data))
     const issues = parsed.error.issues
     const shape = issues.slice(0, MAX_REPORTED_ERRORS).map((issue) => fromIssue(issue, data, ids))
     // The parts of the board that do read still get their cross-checks, so one pass lists both kinds of problem.
@@ -378,8 +378,11 @@ function valueAt(data: unknown, path: readonly PropertyKey[]): unknown {
   return current
 }
 
-/** The IDs a board file declares, read from the raw JSON, for hints given before the schema passes. */
-function idsIn(data: unknown): Set<string> {
+/**
+ * The IDs a board file declares: the board itself and every item of every list, which share one set. Read from the raw
+ * JSON, for hints given before the schema passes and for the IDs the tool makes.
+ */
+export function idsOn(data: unknown): Set<string> {
   const ids = new Set<string>()
   if (data === null || typeof data !== 'object') return ids
   const record = data as Record<string, unknown>

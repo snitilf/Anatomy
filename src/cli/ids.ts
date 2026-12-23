@@ -8,20 +8,6 @@ type Obj = Record<string, unknown>
 
 export const isObj = (value: unknown): value is Obj => value !== null && typeof value === 'object' && !Array.isArray(value)
 
-/** The lists whose items have an `id`. */
-const ID_LISTS = ['groups', 'components', 'relationships', 'items', 'scenarios'] as const
-
-/** Every ID in use on a board: the board itself and every item of every list. They share one set of IDs. */
-export function idsOn(doc: Obj): Set<string> {
-  const ids = new Set<string>()
-  if (typeof doc.id === 'string') ids.add(doc.id)
-  for (const name of ID_LISTS) {
-    const list = doc[name]
-    if (Array.isArray(list)) for (const entry of list) if (isObj(entry) && typeof entry.id === 'string') ids.add(entry.id)
-  }
-  return ids
-}
-
 /**
  * A valid ID that is not in `taken`, made from `text`: `payment-step`, then `payment-step-2`. Undefined when the text
  * has no letter or digit that an ID can keep.

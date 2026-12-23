@@ -2,11 +2,11 @@ import { boardAdvice, explanationAdvice, feedbackAdvice, firstBoardAdvice, revis
 import { withoutRetiredFields } from '../board/retiredFields.ts'
 import { board as boardSchema, LIMITS } from '../board/schema.ts'
 import { inSchemaOrder } from '../board/shape.ts'
-import { checkBoard, formatPath, parseBoard, type BoardProblem, type ParseResult, type ProblemCode } from '../board/validate.ts'
+import { checkBoard, formatPath, idsOn, parseBoard, type BoardProblem, type ParseResult, type ProblemCode } from '../board/validate.ts'
 import { editDistance } from '../board/suggest.ts'
 import { feedbackBeside, runApply } from './applyCommand.ts'
 import { fixIds, type IdFix } from './fix.ts'
-import { idsOn, makeId, previousName, revisionIn } from './ids.ts'
+import { makeId, previousName, revisionIn } from './ids.ts'
 import { MAX_SHOW_IDS, runRead } from './readCommands.ts'
 import { runStale } from './staleCommand.ts'
 import { clip, count, cutText, finalText, jsonLine, line, MAX_WARNINGS, plain, safe, shown as quoted, type CliIo, type CliResult } from './output.ts'
@@ -171,7 +171,7 @@ function runId(label: string, boardFile: string | undefined, json: boolean, io: 
   if (read.ok) {
     try {
       const doc: unknown = JSON.parse(read.text.replace(/^\uFEFF/, ''))
-      if (doc !== null && typeof doc === 'object' && !Array.isArray(doc)) taken = idsOn(doc as Record<string, unknown>)
+      taken = idsOn(doc)
     } catch {
       return { code: 2, stdout: '', stderr: `Cannot read ${io.display(file)}: it is not valid JSON.\n` }
     }
