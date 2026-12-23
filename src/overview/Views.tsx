@@ -11,14 +11,14 @@ import { WatchedPath } from '../app/WatchBadge'
 import type { Board } from '../board/schema'
 import { CameraSlotContext } from '../canvas/cameraContext'
 import { previewFeedback, unsentCount } from '../feedback/build'
-import { CaretRight } from '../icons/icons'
 import { shortDate } from '../inspector/names'
 import { plural, roundCounts } from '../layer/round'
 import { plainText } from '../text/markdown'
 import { WalkList } from '../scenarios/WalkList'
 import { useOverviewActions, type OverviewActions } from './actions'
 import styles from './Overview.module.css'
-import { madeOf, openGroups, refEntries } from './lists'
+import { openGroups, refEntries } from './lists'
+import { madeOf } from './madeOf'
 
 /** A name that shows a part or a connection on the map. */
 function About({
@@ -78,7 +78,6 @@ export function GoalView({ board }: { board: Board }) {
       {first && (
         <button type="button" className={clsx(buttons.button, buttons.primary, styles.start)} onClick={() => actions.play(first.id)}>
           Start the first walkthrough
-          <CaretRight size={14} />
         </button>
       )}
       <MadeOf board={board} actions={actions} />

@@ -137,7 +137,9 @@
   font-weight: var(--weight-medium);
 }
 
+/* Wide, so it does not shrink under a press. */
 .start {
+  --held-by: 1;
   margin-top: var(--space-6);
 }
 
@@ -152,9 +154,10 @@
 
 .heading {
   margin: 0 0 var(--space-4);
+  color: var(--fg-3);
   font-size: var(--text-lg);
   line-height: var(--leading-lg);
-  font-weight: var(--weight-strong);
+  font-weight: var(--weight-medium);
 }
 
 .block + .block {

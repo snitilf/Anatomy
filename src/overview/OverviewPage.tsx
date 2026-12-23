@@ -7,6 +7,7 @@ import { BoardProblem } from '../app/RevisionBanner'
 import rowStyles from '../app/rows.module.css'
 import { useAppStore } from '../app/store'
 import { useUi, useUiApi } from '../app/ui'
+import { prefersStillness } from '../canvas/cameraContext'
 import { GoalView, OpenView, RefsView, ScopeView, WalksView } from './Views'
 import styles from './Overview.module.css'
 import { OVERVIEW_VIEWS, viewCounts } from './lists'
@@ -23,12 +24,13 @@ export function OverviewPage() {
   const asked = useUi((u) => u.overviewAsked)
   const page = useRef<HTMLDivElement>(null)
   const column = useRef<HTMLDivElement>(null)
-  // A section that is chosen fades in, as a page does; a key has no wait. The first one comes with the page's own fade.
+  // A section that is chosen fades in, as a page does; a key or less motion has no wait. The first one comes with the page's own fade.
   const shown = useRef(view)
   useLayoutEffect(() => {
     if (shown.current === view) return
     shown.current = view
-    if (!lastInputWasKeyboard()) column.current?.animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: DUR.base, easing: EASE_OUT })
+    if (!lastInputWasKeyboard() && !prefersStillness() && typeof column.current?.animate === 'function')
+      column.current.animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: DUR.base, easing: EASE_OUT })
   }, [view])
   // A view that was chosen starts at its top, and the view the reader comes back to is where they left it.
   useLayoutEffect(() => {
