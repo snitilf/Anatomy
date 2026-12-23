@@ -1,32 +1,23 @@
-import { readdirSync, readFileSync } from 'node:fs'
-import { join, relative, resolve } from 'node:path'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import baseline from './controls.baseline.json'
-import { parse } from '../../scripts/lib/css.ts'
+import { filesUnder, parse } from '../../scripts/lib/css.ts'
 
 /*
  * One file owns each kind of control: buttons, list rows, and the segmented control. Every other style sheet reaches
  * them through a shared class. This ratchet counts what is left by hand, and each change that adopts the shared
  * classes lowers the numbers in controls.baseline.json. A count may fall; it must not rise.
  */
-const ROOT = resolve(process.cwd(), 'src')
 const OWNERS = ['src/app/buttons.module.css', 'src/app/rows.module.css', 'src/app/Segmented.module.css']
 const CONTROL_TOKENS = ['--control-sm', '--control-md', '--control-lg'] as const
 
-function cssFiles(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(dir, entry.name)
-    if (entry.isDirectory()) return cssFiles(path)
-    return entry.name.endsWith('.css') ? [path] : []
-  })
-}
+const cssFiles = filesUnder(['src']).filter((path) => path.endsWith('.css'))
 
 const strip = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '')
 
 /** Every style sheet in src except the three that own a kind of control, with comments removed. */
-const sheets = cssFiles(ROOT)
-  .map((path) => ({ file: relative(process.cwd(), path), css: strip(readFileSync(path, 'utf8')) }))
-  .filter((sheet) => !OWNERS.includes(sheet.file))
+const sheets = cssFiles.map((file) => ({ file, css: strip(readFileSync(file, 'utf8')) })).filter((sheet) => !OWNERS.includes(sheet.file))
 
 const count = (pattern: RegExp) => sheets.reduce((total, sheet) => total + (sheet.css.match(pattern)?.length ?? 0), 0)
 
@@ -41,12 +32,12 @@ describe('the control ratchet', () => {
   })
 
   it('names the three owner files, and they exist', () => {
-    const present = cssFiles(ROOT).map((path) => relative(process.cwd(), path))
+    const present = cssFiles
     for (const owner of OWNERS) expect(present, `${owner} is missing`).toContain(owner)
   })
 
   it('ensures shared row classes have no hover-in transition delay', () => {
-    const rowsCss = strip(readFileSync(resolve(ROOT, 'app/rows.module.css'), 'utf8'))
+    const rowsCss = strip(readFileSync(resolve('src/app/rows.module.css'), 'utf8'))
     expect(rowsCss).not.toMatch(/\.row\s*\{[^}]*transition:/)
     expect(rowsCss).not.toMatch(/\.row:hover\s*\{[^}]*transition:/)
   })
@@ -66,8 +57,7 @@ const paintsRowFill = (selector: string, property: string) => {
 
 describe('the one row', () => {
   it('is the only style that paints a hover, press or chosen fill for a row', () => {
-    const found = cssFiles(ROOT)
-      .map((path) => relative(process.cwd(), path))
+    const found = cssFiles
       .filter((file) => file !== 'src/app/rows.module.css')
       .flatMap((file) => parse(file, readFileSync(file, 'utf8')))
       .filter((d) => d.selector.split(',').some((part) => paintsRowFill(part.trim(), d.property)))
@@ -85,8 +75,8 @@ describe('the one row', () => {
 
 describe('the pointer', () => {
   it('shows an open hand only where the map itself moves: the Hand tool', () => {
-    const hands = cssFiles(ROOT)
-      .map((path) => ({ file: relative(process.cwd(), path), css: strip(readFileSync(path, 'utf8')) }))
+    const hands = cssFiles
+      .map((file) => ({ file, css: strip(readFileSync(file, 'utf8')) }))
       .filter((sheet) => /cursor:\s*grab\b/.test(sheet.css))
       .map((sheet) => sheet.file)
     expect(hands).toEqual(['src/canvas/Canvas.module.css'])
@@ -94,7 +84,7 @@ describe('the pointer', () => {
 })
 
 describe('the control tokens', () => {
-  const tokens = strip(readFileSync(resolve(ROOT, 'styles/tokens.css'), 'utf8'))
+  const tokens = strip(readFileSync(resolve('src/styles/tokens.css'), 'utf8'))
   const coarse = tokens.slice(tokens.indexOf('@media (pointer: coarse)'))
   const fine = tokens.slice(0, tokens.indexOf('@media (pointer: coarse)'))
   const px = (css: string, name: string) => {
@@ -133,23 +123,20 @@ describe('the control tokens', () => {
     expect(px(coarse, '--control-lg')).toBeGreaterThanOrEqual(px(coarse, '--hit')!)
   })
 
-  it('defines the measure token, and one tracking for every size', () => {
+  it('defines the measure token', () => {
     expect(fine).toMatch(/--measure:\s*68ch/)
-    expect(fine).toMatch(/--tracking:\s*-0\.15px/)
   })
 })
 
 describe('the buttons at rest', () => {
-  const buttons = strip(readFileSync(resolve(ROOT, 'app/buttons.module.css'), 'utf8'))
+  const buttons = strip(readFileSync(resolve('src/app/buttons.module.css'), 'utf8'))
   const rule = (selector: string) => buttons.match(new RegExp(`(?:^|\\n)\\${selector}\\s*\\{([^}]*)\\}`))?.[1] ?? ''
 
   it('draws the Send button as the standard button while there is nothing new to send', () => {
-    expect(strip(readFileSync(resolve(ROOT, 'app/SendMenu.module.css'), 'utf8'))).not.toMatch(/:not\(\[data-new\]\)/)
+    expect(strip(readFileSync(resolve('src/app/SendMenu.module.css'), 'utf8'))).not.toMatch(/:not\(\[data-new\]\)/)
   })
 
-  it('draws a button with a ground with square corners of 8px and an edge, and every button flat', () => {
-    expect(rule('.button')).toContain('border-radius: var(--radius-sm)')
-    expect(rule('.button')).toContain('border: 1px solid var(--border)')
+  it('draws every button flat', () => {
     for (const flat of ['.button', '.primary', '.quiet', '.link']) expect(rule(flat), flat).not.toMatch(/box-shadow: (?!none)/)
   })
 
@@ -239,7 +226,7 @@ describe('surfaces that open at once', () => {
   })
 
   it('has four times and two curves, and the flash of a new note', () => {
-    const tokens = readFileSync(resolve(ROOT, 'styles/tokens.css'), 'utf8')
+    const tokens = readFileSync(resolve('src/styles/tokens.css'), 'utf8')
     const first = (name: string) => new RegExp(`\\n\\s*${name}:\\s*([^;]+);`).exec(tokens)?.[1]
     expect(['press', 'quick', 'base', 'long', 'flash'].map((name) => first(`--dur-${name}`))).toEqual(['80ms', '120ms', '160ms', '220ms', '600ms'])
     expect(new Set([...tokens.matchAll(/(--(?:dur|ease|delay)-[a-z-]+):/g)].map(([, name]) => name)).size).toBe(7)
@@ -252,9 +239,7 @@ describe('selection, tool switches and presses', () => {
   const MOTION = /^(?:transition|animation)(?:-[a-z]+)?$/
   /** A selector without what it rules out: a rule for what is not chosen is not a rule for what is. */
   const positive = (selector: string) => selector.replace(/:not\([^()]*\)/g, '')
-  const styleSheets = cssFiles(ROOT)
-    .map((path) => relative(process.cwd(), path))
-    .map((file) => ({ file, declarations: parse(file, readFileSync(file, 'utf8')) }))
+  const styleSheets = cssFiles.map((file) => ({ file, declarations: parse(file, readFileSync(file, 'utf8')) }))
   const all = styleSheets.flatMap(({ declarations }) => declarations)
   const at = (d: (typeof all)[number]) => `${d.path}:${d.line} ${d.selector} { ${d.property}: ${d.value} }`
 

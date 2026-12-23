@@ -321,11 +321,6 @@ export function lineHitsCards(points: readonly Point[], cards: readonly Rect[]):
   return false
 }
 
-export function hitsAnyCard(route: Route, cards: readonly Rect[]): boolean {
-  const boxes = cards.map((c) => inflate(c, 4))
-  return route.points.some((p) => boxes.some((b) => inside(b, p)))
-}
-
 /** How many times lines that found no room are routed again first. */
 export const RIP_UP_PASSES = 2
 /** Lines keep this far from every card they pass. */
