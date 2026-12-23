@@ -1,31 +1,17 @@
 import { render, screen } from '@testing-library/react'
 import { useContext } from 'react'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { ExampleList } from './ExamplesMenu'
 import { EXAMPLES } from './examples'
 import { MapCard } from './MapCard'
 import { SavedBoardList } from './SavedBoards'
 import { WorkspaceContext, type WorkspaceApi } from './workspaceContext'
+import { cutLongNames } from '../test/cutNames'
 
 const SHORT = 'Refunds'
 const LONG = 'A very long name for a board that cannot fit on one line of the menu'
 
-// jsdom has no layout. A text longer than twenty letters stands in for a name that is wider than its row.
-const scrollWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollWidth')
-const clientWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth')
-beforeAll(() => {
-  Object.defineProperty(HTMLElement.prototype, 'scrollWidth', {
-    configurable: true,
-    get: function (this: HTMLElement) {
-      return (this.textContent ?? '').length > 20 ? 400 : 100
-    },
-  })
-  Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 200 })
-})
-afterAll(() => {
-  if (scrollWidth) Object.defineProperty(HTMLElement.prototype, 'scrollWidth', scrollWidth)
-  if (clientWidth) Object.defineProperty(HTMLElement.prototype, 'clientWidth', clientWidth)
-})
+cutLongNames()
 
 function board(id: string, title: string) {
   return { id, title, revision: 1, savedAt: '2026-12-01T10:00:00.000Z' }
