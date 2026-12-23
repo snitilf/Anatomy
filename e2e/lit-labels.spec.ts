@@ -129,6 +129,9 @@ test('on a crowded map, a card under the pointer shows no label that has no free
   await openedView(page)
   await zoomTo(page, 0.65)
   await expect(page.locator('[data-labels="quiet"]')).toBeAttached()
-  const found = await coveredBy(page, board.components.map(({ id }) => ({ kind: 'card', id })))
+  const found = await coveredBy(
+    page,
+    board.components.map(({ id }) => ({ kind: 'card', id })),
+  )
   expect(found.slice(0, 20), `${found.length} lit labels cover something or show with no place`).toEqual([])
 })
