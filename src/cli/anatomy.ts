@@ -1,10 +1,10 @@
-import { boardAdvice, explanationAdvice, feedbackAdvice, firstBoardAdvice, readFeedback, revisionAdvice } from '../board/advice.ts'
+import { boardAdvice, explanationAdvice, feedbackAdvice, firstBoardAdvice, revisionAdvice } from '../board/advice.ts'
 import { withoutRetiredFields } from '../board/retiredFields.ts'
 import { board as boardSchema, LIMITS } from '../board/schema.ts'
 import { inSchemaOrder } from '../board/shape.ts'
 import { checkBoard, formatPath, parseBoard, type BoardProblem, type ParseResult, type ProblemCode } from '../board/validate.ts'
 import { editDistance } from '../board/suggest.ts'
-import { runApply, type ApplyOptions } from './applyCommand.ts'
+import { feedbackBeside, runApply } from './applyCommand.ts'
 import { fixIds, type IdFix } from './fix.ts'
 import { idsOn, makeId, previousName, revisionIn } from './ids.ts'
 import { MAX_SHOW_IDS, runRead } from './readCommands.ts'
@@ -230,17 +230,7 @@ function runCommand(args: readonly string[], io: CliIo): CliResult {
   }
   if (options.command === 'stale') return runStale({ board: options.board, json: options.json }, io)
   if (options.command === 'id') return runId(options.file ?? '', options.board, options.json, io)
-  if (options.command === 'apply') {
-    const apply: ApplyOptions = {
-      patch: options.file,
-      board: options.board,
-      base: options.base,
-      cascade: options.cascade,
-      dryRun: options.dryRun,
-      json: options.json,
-    }
-    return runApply(apply, io)
-  }
+  if (options.command === 'apply') return runApply({ ...options, patch: options.file }, io)
 
   const file = options.file ?? io.defaultBoard
   const shown = io.display(file)
@@ -357,14 +347,7 @@ function runCommand(args: readonly string[], io: CliIo): CliResult {
   let warnings: BoardProblem[] = []
   const skipped = result.ok ? undefined : result.skipped
   if (result.ok) {
-    const feedbackPath = io.sibling(file, 'feedback.json')
-    const feedbackFile = feedbackPath === file ? undefined : io.read(feedbackPath)
-    const feedback =
-      feedbackFile === undefined || (!feedbackFile.ok && feedbackFile.missing)
-        ? undefined
-        : feedbackFile.ok
-          ? (readFeedback(feedbackFile.text) ?? 'unreadable')
-          : 'unreadable'
+    const feedback = feedbackBeside(io, file)
     // Feedback warnings come first, so the cap below never hides them.
     const current = board ?? result.board
     warnings = [

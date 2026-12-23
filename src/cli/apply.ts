@@ -4,7 +4,7 @@ import { LIMITS, RESPONSE_STATUSES } from '../board/schema.ts'
 import { inSchemaOrder, keysOf, schemaAt } from '../board/shape.ts'
 import { freeId, nearest } from '../board/suggest.ts'
 import { parseBoard, type BoardProblem } from '../board/validate.ts'
-import { idsOn, makeId, slugFor } from './ids.ts'
+import { idsOn, isObj, makeId, slugFor } from './ids.ts'
 import { must } from '../util/must.ts'
 
 // `anatomy apply`: a short list of edits that addresses list items by ID, applied to a copy of the board, checked
@@ -135,7 +135,6 @@ export type ApplyResult =
 
 type Obj = Record<string, unknown>
 
-const isObj = (value: unknown): value is Obj => value !== null && typeof value === 'object' && !Array.isArray(value)
 const idOf = (value: unknown): string | undefined => (isObj(value) && typeof value.id === 'string' ? value.id : undefined)
 
 /** Sets an own property, so a key such as "__proto__" stays data and never reaches a prototype. */
@@ -188,7 +187,6 @@ interface Op {
   op: 'test' | 'add' | 'remove' | 'replace' | 'respond'
   path: string
   segments: string[]
-  has: { value: boolean }
   value: unknown
   for: string | undefined
   before: string | undefined
@@ -255,7 +253,6 @@ function readOp(raw: unknown): Op {
     op: kind,
     path: '',
     segments: [],
-    has: { value: Object.hasOwn(raw, 'value') },
     value: raw.value,
     for: undefined,
     before: undefined,
@@ -265,7 +262,7 @@ function readOp(raw: unknown): Op {
   if (kind !== 'respond') {
     op.path = text(raw, 'path', true) ?? ''
     op.segments = segmentsOf(op.path)
-    if ((kind === 'test' || kind === 'add' || kind === 'replace') && !op.has.value) fail('missing-field', 'The "value" field is missing.')
+    if ((kind === 'test' || kind === 'add' || kind === 'replace') && !Object.hasOwn(raw, 'value')) fail('missing-field', 'The "value" field is missing.')
   }
   if (kind !== 'test') op.for = text(raw, 'for', kind === 'respond')
   if (kind === 'add') op.before = text(raw, 'before', false)
@@ -573,14 +570,6 @@ export function applyPatch(input: ApplyInput): ApplyResult {
     if (partId !== undefined && (list === 'components' || list === 'relationships') && !entry.ids.includes(partId)) entry.ids.push(partId)
   }
 
-  const guardKey = (located: Extract<Located, { kind: 'key' }>, op: Op): void => {
-    const [first] = op.segments
-    if (op.segments.length === 1 && first !== undefined && Object.hasOwn(RESERVED, first))
-      fail('reserved-path', `${pathOf(op.segments)} cannot be edited. ${RESERVED[first]}`)
-    if (located.key === 'id' && op.segments.length === 3 && isList(must(op.segments[0])))
-      fail('id-immutable', 'An ID never changes, because the notes of the user stay attached by it.', 'Remove the item and add a new one.')
-  }
-
   rawOps.forEach((raw, index) => {
     if (halted) return
     const label = isObj(raw) && typeof raw.path === 'string' ? raw.path.slice(0, 120) : ''
@@ -641,7 +630,8 @@ export function applyPatch(input: ApplyInput): ApplyResult {
         return
       }
 
-      guardKey(located, op)
+      if (located.key === 'id' && op.segments.length === 3 && isList(must(op.segments[0])))
+        fail('id-immutable', 'An ID never changes, because the notes of the user stay attached by it.', 'Remove the item and add a new one.')
       if (located.idList) {
         const list = (Array.isArray(doc[located.key]) ? doc[located.key] : []) as unknown[]
         const listName = located.key as ListName

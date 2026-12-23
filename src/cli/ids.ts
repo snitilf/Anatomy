@@ -6,7 +6,7 @@ import { freeId, numbered, slugify } from '../board/suggest.ts'
 
 type Obj = Record<string, unknown>
 
-const isObj = (value: unknown): value is Obj => value !== null && typeof value === 'object' && !Array.isArray(value)
+export const isObj = (value: unknown): value is Obj => value !== null && typeof value === 'object' && !Array.isArray(value)
 
 /** The lists whose items have an `id`. */
 const ID_LISTS = ['groups', 'components', 'relationships', 'items', 'scenarios'] as const
