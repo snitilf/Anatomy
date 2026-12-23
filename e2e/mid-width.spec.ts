@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { drawerRested, nextFrame, open, settleMap, viewport, walkStart } from './helpers.ts'
+import { dragMap, drawerRested, nextFrame, open, settleMap, viewport, walkStart } from './helpers.ts'
 
 /** The hub board: one part with a line to almost every other part, and a far view at these sizes. */
 const HARNESS = 'e2e/fixtures/agent-loop-hub.board.json'
@@ -318,7 +318,7 @@ for (const win of WINDOWS) {
       expect(Math.abs(spread.left - map.left - (map.right - spread.right))).toBeLessThan(8)
     })
 
-    test('after a fit beside the drawer and closing it, the wheel zooms around the pointer and a swipe pans without a zoom', async ({ page }) => {
+    test('after a fit beside the drawer and closing it, the wheel zooms around the pointer and a drag pans without a zoom', async ({ page }) => {
       await open(page, HARNESS)
       await toggle(page).click()
       await expect(drawer(page)).toBeVisible()
@@ -344,9 +344,9 @@ for (const win of WINDOWS) {
       expect(zoomed.zoom).toBeLessThan(fitted.zoom * 1.21)
       const at = (pointer.x - map.left - fitted.x) / fitted.zoom
       expect(Math.abs(at * zoomed.zoom + zoomed.x - (pointer.x - map.left))).toBeLessThan(1)
-      // A swipe pans: the zoom and the detail level stay.
+      // A drag pans: the zoom and the detail level stay.
       const level = await page.locator('[data-detail]').first().getAttribute('data-detail')
-      await page.mouse.wheel(20, 0)
+      await dragMap(page, -20, 0)
       await expect.poll(async () => viewOf(await viewport(page)).x).toBeLessThan(zoomed.x)
       await viewStill(page)
       const panned = viewOf(await viewport(page))
