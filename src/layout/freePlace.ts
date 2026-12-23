@@ -1,6 +1,6 @@
 import type { Board } from '../board/schema'
 import { areaAround, groupAreas, groupPadding, LANE, offLanes, wholeLanes } from './groupArea'
-import { inflate, overlaps, type Point, type Rect } from './geometry'
+import { inflate, overlaps, type Point, type Rect, union } from './geometry'
 import { GROUP_GAP } from './groups'
 import { PUSH_GAP } from './push'
 
@@ -9,11 +9,8 @@ const RINGS = 100
 
 const shift = (r: Rect, dx: number, dy: number): Rect => ({ ...r, x: r.x + dx, y: r.y + dy })
 
-function boxOf(rects: readonly Rect[]): Rect {
-  const x = Math.min(...rects.map((r) => r.x))
-  const y = Math.min(...rects.map((r) => r.y))
-  return { x, y, width: Math.max(...rects.map((r) => r.x + r.width)) - x, height: Math.max(...rects.map((r) => r.y + r.height)) - y }
-}
+/** The box around rectangles, where there is at least one. */
+const boxOf = (rects: readonly Rect[]) => union(rects) as Rect
 
 /**
  * Where a drop lands: the step from where the cards in hand were let go to the nearest place where they cover nothing.

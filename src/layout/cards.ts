@@ -150,7 +150,7 @@ export function contentSize(c: { label: string; summary: string }): Size {
     natural.set(key, box)
     return box
   }
-  const body = text ? CARD_TEXT.gap + sentenceLines(text, CARD_WIDTH) * CARD_TEXT.summaryLine : 0
+  const body = CARD_TEXT.gap + sentenceLines(text, CARD_WIDTH) * CARD_TEXT.summaryLine
   const height = CARD_TEXT.padY * 2 + nameLineCount(c.label, CARD_WIDTH) * CARD_TEXT.nameLine + body
   const size = {
     width: CARD_WIDTH,

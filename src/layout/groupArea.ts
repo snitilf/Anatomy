@@ -1,5 +1,5 @@
 import type { Board } from '../board/schema'
-import type { Rect } from './geometry'
+import { union, type Rect } from './geometry'
 
 /**
  * A board of more parts than this is read in the far view when fitted. Its layout keeps more room, so the bundles
@@ -41,12 +41,8 @@ export function groupAreas(board: Board, rects: Readonly<Record<string, Rect>>):
   const pad = groupPadding(board)
   for (const g of board.groups) {
     const members = board.components.filter((c) => c.group === g.id && rects[c.id]).map((c) => rects[c.id] as Rect)
-    if (members.length === 0) continue
-    const minX = Math.min(...members.map((r) => r.x))
-    const minY = Math.min(...members.map((r) => r.y))
-    const maxX = Math.max(...members.map((r) => r.x + r.width))
-    const maxY = Math.max(...members.map((r) => r.y + r.height))
-    out[g.id] = areaAround({ x: minX, y: minY, width: maxX - minX, height: maxY - minY }, pad)
+    const box = union(members)
+    if (box) out[g.id] = areaAround(box, pad)
   }
   return out
 }
