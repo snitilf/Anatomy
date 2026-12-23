@@ -39,45 +39,31 @@ import { useGoToStep } from './walkthroughStep'
 
 /**
  * The agent's answer to one of the user's items. The agent wrote it, so it is neutral: never the color of the user's own work.
- * `onDismiss` puts the item and its answer in the archive. `bare` leaves out the status line, for a row that shows the status itself.
+ * `onDismiss` puts the item and its answer in the archive.
  */
-export function AgentAnswer({
-  board,
-  answer,
-  onDismiss,
-  bare = false,
-}: {
-  board: Board
-  answer: Response
-  onDismiss?: (() => void) | undefined
-  bare?: boolean
-}) {
+export function AgentAnswer({ board, answer, onDismiss }: { board: Board; answer: Response; onDismiss?: (() => void) | undefined }) {
   return (
     <div className={styles.answer}>
       {/* Plain words say who wrote it, so it never rests on color: the agent's answer is the grey word. */}
       <span className={styles.who} data-from="agent">
-        Agent<span className="sr-only">{bare ? ':' : `, ${STATE_WORD[answer.status].toLowerCase()}:`} </span>
+        Agent<span className="sr-only">{`, ${STATE_WORD[answer.status].toLowerCase()}:`} </span>
       </span>
       <div className={styles.messageBody}>
         {answer.text !== '' && <Markdown source={answer.text} className={clsx(view.prose, styles.answerText)} />}
-        {(!bare || (answer.status === 'adopted' && answer.changed.length > 0)) && (
-          <p className={clsx(styles.meta, styles.answerMeta)}>
-            {!bare && (
-              <span aria-hidden="true">
-                <StatusWord state={answer.status} />
-              </span>
-            )}
-            {answer.status === 'adopted' && answer.changed.length > 0 && (
-              <span className={styles.changed}>
-                Changed:{' '}
-                <Joined
-                  items={answer.changed}
-                  render={(id) => <PartLink id={id} name={partName(board, id) ?? board.relationships.find((r) => r.id === id)?.label} />}
-                />
-              </span>
-            )}
-          </p>
-        )}
+        <p className={clsx(styles.meta, styles.answerMeta)}>
+          <span aria-hidden="true">
+            <StatusWord state={answer.status} />
+          </span>
+          {answer.status === 'adopted' && answer.changed.length > 0 && (
+            <span className={styles.changed}>
+              Changed:{' '}
+              <Joined
+                items={answer.changed}
+                render={(id) => <PartLink id={id} name={partName(board, id) ?? board.relationships.find((r) => r.id === id)?.label} />}
+              />
+            </span>
+          )}
+        </p>
         {onDismiss && (
           <div className={styles.answerActions}>
             <button type="button" className={clsx(buttons.button, buttons.link, buttons.small, styles.textAction)} onClick={onDismiss}>
@@ -108,17 +94,12 @@ export function YouLine({ entry, id, whole = false, ...rest }: { entry: UserItem
 }
 
 /** The answer to an item still on the map, with Dismiss. Nothing when the agent has not answered it. */
-export function ItemAnswer({ board, id, bare = false }: { board: Board; id: string; bare?: boolean }) {
+export function ItemAnswer({ board, id }: { board: Board; id: string }) {
   const dispatch = useAppDispatch()
   const answer = useAppStore((s) => answerFor(s.layer, id))
   if (!answer) return null
   return (
-    <AgentAnswer
-      board={board}
-      answer={answer}
-      bare={bare}
-      onDismiss={() => dispatch({ type: 'itemsArchived', answers: [{ id, response: answer }], now: new Date() })}
-    />
+    <AgentAnswer board={board} answer={answer} onDismiss={() => dispatch({ type: 'itemsArchived', answers: [{ id, response: answer }], now: new Date() })} />
   )
 }
 
