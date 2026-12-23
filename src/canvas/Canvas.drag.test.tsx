@@ -10,6 +10,7 @@ import { putBackInHand } from '../app/inHand'
 import { Canvas } from './Canvas'
 import { freeStep } from '../test/boards'
 import { Shellless } from '../test/Shellless'
+import { mouse } from '../test/press'
 
 const ID = refundBoard().components[0]!.id
 
@@ -27,12 +28,6 @@ function setup(walkthrough = false) {
     </AppStoreContext.Provider>,
   )
   const node = () => view.container.querySelector(`.react-flow__node[data-id="${ID}"]`) as HTMLElement
-  // d3-drag reads `view` from the event. jsdom only accepts its own window object there, so it is set afterwards.
-  const mouse = (type: string, x: number, y: number) => {
-    const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0 })
-    Object.defineProperty(event, 'view', { value: window })
-    return event
-  }
   const press = (x = 100, y = 100) => {
     fireEvent(node(), mouse('mousedown', x, y))
   }

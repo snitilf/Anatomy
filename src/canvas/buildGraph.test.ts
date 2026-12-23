@@ -5,7 +5,7 @@ import { parseBoard } from '../board/validate'
 import { CARD_SIZE, placeCards } from '../layout/cards'
 import type { Point, Rect } from '../layout/geometry'
 import { anatomyBoard, refundBoard } from '../layer/testBoards'
-import { assembleGraph, buildGraph, type EdgeData, GraphCache, moveCard } from './buildGraph'
+import { assembleGraph, type EdgeData, GraphCache, moveCard } from './buildGraph'
 import { computeGeometry } from './mapGeometry'
 import { FAR_ENTER, farLabelScale, labelScale } from './far'
 import { RunIndex } from './labelPlacement'
@@ -19,9 +19,24 @@ const forty = (): Board => {
   return r.board
 }
 
-function setup(board: Board) {
+/** The cards of a board where a first layout puts them, and the lines between them. */
+function laid(board: Board) {
   const positions = placeCards(board, { positions: {}, sizes: {} })
-  const geometry = computeGeometry(board, positions)
+  return { positions, geometry: computeGeometry(board, positions) }
+}
+
+/** The graph of one build with nothing cached and no notes. */
+const graphOf = (
+  board: Board,
+  rects: Record<string, Rect>,
+  geometry = computeGeometry(board, rects),
+  selection?: Parameters<typeof assembleGraph>[3],
+  highlight?: ReadonlySet<string>,
+  held?: string,
+) => assembleGraph(board, rects, geometry, selection, highlight, new Map(), new GraphCache(), held === undefined ? undefined : [held])
+
+function setup(board: Board) {
+  const { positions, geometry } = laid(board)
   const cache = new GraphCache()
   const noCounts = new Map<string, number>()
   const build = (pos: Record<string, Rect>, geo = geometry, held?: string) =>
@@ -126,11 +141,9 @@ describe('a walkthrough', () => {
   it('never dims the selected card or the card being held', () => {
     const board = refundBoard()
     const [a, b, c] = board.components
-    const positions = placeCards(board, { positions: {}, sizes: {} })
-    const geometry = computeGeometry(board, positions)
+    const { positions, geometry } = laid(board)
     const highlight = new Set([a!.id])
-    const build = (selection: Parameters<typeof assembleGraph>[3], held?: string) =>
-      assembleGraph(board, positions, geometry, selection, highlight, new Map(), new GraphCache(), held === undefined ? undefined : [held])
+    const build = (selection: Parameters<typeof assembleGraph>[3], held?: string) => graphOf(board, positions, geometry, selection, highlight, held)
     const dimmed = (graph: ReturnType<typeof build>, id: string) => (graph.nodes.find((n) => n.id === id)!.data as { dimmed: boolean }).dimmed
     const plain = build(undefined)
     expect(dimmed(plain, a!.id)).toBe(false)
@@ -143,11 +156,10 @@ describe('a walkthrough', () => {
 
 describe('softening the lines while a part is selected', () => {
   const board = refundBoard()
-  const positions = placeCards(board, { positions: {}, sizes: {} })
-  const geometry = computeGeometry(board, positions)
+  const { positions, geometry } = laid(board)
   const part = board.components.find((c) => board.relationships.some((r) => r.from === c.id || r.to === c.id))!
   const build = (selection: Parameters<typeof assembleGraph>[3], held?: string, highlight?: ReadonlySet<string>) =>
-    assembleGraph(board, positions, geometry, selection, highlight, new Map(), new GraphCache(), held === undefined ? undefined : [held])
+    graphOf(board, positions, geometry, selection, highlight, held)
   const faded = (graph: ReturnType<typeof build>) => new Map(graph.edges.map((e) => [e.id, (e.data as { faded: boolean }).faded]))
 
   it('keeps the lines of the selected part strong and softens the rest', () => {
@@ -165,9 +177,8 @@ describe('softening the lines while a part is selected', () => {
 
 describe('the spotlight on a selection', () => {
   const board = refundBoard()
-  const positions = placeCards(board, { positions: {}, sizes: {} })
-  const geometry = computeGeometry(board, positions)
-  const build = (selection: Parameters<typeof assembleGraph>[3]) => assembleGraph(board, positions, geometry, selection, undefined, new Map(), new GraphCache())
+  const { positions, geometry } = laid(board)
+  const build = (selection: Parameters<typeof assembleGraph>[3]) => graphOf(board, positions, geometry, selection)
   const fadedCards = (graph: ReturnType<typeof build>) => graph.nodes.filter((n) => n.type === 'card' && (n.data as { faded: boolean }).faded).map((n) => n.id)
 
   it('keeps a selected part and its neighbors, and steps every other card back', () => {
@@ -197,7 +208,7 @@ describe('the spotlight on a selection', () => {
 
 describe('arrowheads', () => {
   it('share one marker object per color', () => {
-    const { edges } = buildGraph(forty(), placeCards(forty(), { positions: {}, sizes: {} }), undefined)
+    const { edges } = graphOf(forty(), laid(forty()).positions)
     const byColor = new Map<string, unknown>()
     for (const e of edges) {
       const marker = e.markerEnd as { color: string }
@@ -210,7 +221,7 @@ describe('arrowheads', () => {
 
   it('are sized in board units, so a line of any width carries the same head', () => {
     for (const board of [refundBoard(), forty()]) {
-      const { edges } = buildGraph(board, placeCards(board, { positions: {}, sizes: {} }), undefined)
+      const { edges } = graphOf(board, laid(board).positions)
       expect(edges.length).toBeGreaterThan(0)
       for (const e of edges) expect(e.markerEnd).toMatchObject({ markerUnits: 'userSpaceOnUse', width: 20, height: 20 })
     }
@@ -220,8 +231,7 @@ describe('arrowheads', () => {
 describe('the description a screen reader reads after a card', () => {
   it('ends the description with how many connections a card has and which way they run, the way the map draws them', () => {
     const board = refundBoard()
-    const rects = placeCards(board, { positions: {}, sizes: {} })
-    const { nodes } = assembleGraph(board, rects, computeGeometry(board, rects), undefined, undefined, new Map(), new GraphCache())
+    const { nodes } = graphOf(board, laid(board).positions)
     const description = (id: string) =>
       (nodes.find((n) => n.id === id)?.domAttributes as { 'aria-description'?: string } | undefined)?.['aria-description'] ?? ''
     for (const id of board.components.map((x) => x.id)) {
@@ -276,8 +286,8 @@ describe.each([
   const id = [...board.components].sort((a, b) => touching(b.id).length - touching(a.id).length)[0]!.id
   const mine = new Set(touching(id))
   const start = () => {
-    const positions = placeCards(board, { positions: {}, sizes: {} })
-    return { positions, solved: computeGeometry(board, positions) }
+    const { positions, geometry } = laid(board)
+    return { positions, solved: geometry }
   }
   const drop = (to: Point) => {
     const { positions, solved } = start()
@@ -346,7 +356,7 @@ describe.each([
     const { positions, solved } = start()
     const away = { ...positions, [id]: { ...positions[id]!, x: positions[id]!.x + 40, y: positions[id]!.y + 30 } }
     const cheap = moveCard(board, solved, away, id)
-    const build = (geometry: typeof cheap) => assembleGraph(board, away, geometry, undefined, undefined, new Map(), new GraphCache(), [id]).edges
+    const build = (geometry: typeof cheap) => graphOf(board, away, geometry, undefined, undefined, id).edges
     for (const edge of build(cheap)) expect((edge.data as { moving: boolean }).moving).toBe(mine.has(edge.id))
     for (const edge of build(computeGeometry(board, away, cheap))) expect((edge.data as { moving: boolean }).moving).toBe(false)
   })
@@ -360,7 +370,7 @@ describe('card sizes', () => {
     const before = computeGeometry(board, rects)
     const big = { ...rects, [grouped.id]: { ...rects[grouped.id]!, width: 480, height: 320 } }
     const after = computeGeometry(board, big, before)
-    const node = assembleGraph(board, big, after, undefined, undefined, new Map(), new GraphCache()).nodes.find((n) => n.id === grouped.id)!
+    const node = graphOf(board, big, after).nodes.find((n) => n.id === grouped.id)!
     expect(node).toMatchObject({ width: 480, height: 320, measured: { width: 480, height: 320 } })
     const group = after.groups.find((g) => g.id === grouped.group)!
     expect(group.x + group.width).toBeGreaterThanOrEqual(big[grouped.id]!.x + 480)
@@ -401,8 +411,7 @@ describe('a kept line after another card moves', () => {
 describe('a hidden label after room frees up', () => {
   it('is placed again by the next build, when its line stays', () => {
     const board = refundBoard()
-    const positions = placeCards(board, { positions: {}, sizes: {} })
-    const before = computeGeometry(board, positions)
+    const { positions, geometry: before } = laid(board)
     const shown = [...before.edges.values()].find((e) => e.labelWidth > 0 && !e.labelHidden)!
     // The same build, but this label had been held back: its line is kept, and the room it needs is free.
     const held = new Map(before.edges)
@@ -437,8 +446,7 @@ describe('the hue of a group area', () => {
     board.components.forEach((c, i) => {
       c.group = `g${i % 7}`
     })
-    const positions = placeCards(board, { positions: {}, sizes: {} })
-    const geometry = computeGeometry(board, positions)
+    const { geometry } = laid(board)
     expect(geometry.groups.map((g) => g.hue)).toEqual([1, 2, 3, 4, 1, 2, 3])
   })
 
@@ -451,7 +459,7 @@ describe('the hue of a group area', () => {
     board.components.forEach((c) => {
       c.group = 'used'
     })
-    const geometry = computeGeometry(board, placeCards(board, { positions: {}, sizes: {} }))
+    const { geometry } = laid(board)
     expect(geometry.groups.map((g) => [g.id, g.hue])).toEqual([['used', 2]])
   })
 })
@@ -473,9 +481,8 @@ describe('the ink of a lit line', () => {
     return { board, a, b, c, one, two }
   }
   const draw = (board: Board, selection: Parameters<typeof assembleGraph>[3], highlight?: ReadonlySet<string>) => {
-    const positions = placeCards(board, { positions: {}, sizes: {} })
-    const geometry = computeGeometry(board, positions)
-    const { edges } = assembleGraph(board, positions, geometry, selection, highlight, new Map(), new GraphCache())
+    const { positions, geometry } = laid(board)
+    const { edges } = graphOf(board, positions, geometry, selection, highlight)
     return new Map(edges.map((e) => [e.id, e]))
   }
   const litOf = (edge: { data?: unknown } | undefined) => (edge!.data as EdgeData).lit
@@ -535,8 +542,7 @@ describe('moving every card of a group', () => {
     const board = forty()
     const group = board.groups[0]!
     const ids = board.components.filter((c) => c.group === group.id).map((c) => c.id)
-    const positions = placeCards(board, { positions: {}, sizes: {} })
-    const geometry = computeGeometry(board, positions)
+    const { positions, geometry } = laid(board)
     const next = { ...positions }
     for (const id of ids) next[id] = { ...positions[id]!, x: positions[id]!.x + 64, y: positions[id]!.y + 32 }
     const after = moveCard(board, geometry, next, ids)

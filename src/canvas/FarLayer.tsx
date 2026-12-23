@@ -1,6 +1,6 @@
 import { useReactFlowStoreApi, useViewportStore, ViewportPortal } from '@xyflow/react'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties, type FocusEvent, type MouseEvent, type PointerEvent } from 'react'
-import type { Point, Rect } from '../layout/geometry'
+import { union, type Point, type Rect } from '../layout/geometry'
 import { type BundleWords } from './bundleWords'
 import { middleOf, nearestBundle, visibleArrows, type Bundle } from './bundleRoutes'
 import { spotlight } from './emphasis'
@@ -87,9 +87,7 @@ export const FarLayer = memo(function FarLayer({
   // the lines, and the name tags that stay up.
   const names = useMemo(() => {
     const boxes = [...groups.map((g) => g.area), ...tiles]
-    const x = Math.min(...boxes.map((b) => b.x))
-    const y = Math.min(...boxes.map((b) => b.y))
-    const frame = { x, y, width: Math.max(...boxes.map((b) => b.x + b.width)) - x, height: Math.max(...boxes.map((b) => b.y + b.height)) - y }
+    const frame = union(boxes) ?? { x: 0, y: 0, width: 0, height: 0 }
     const tags = lit.flatMap((t) => (naming === 'list' && t.step ? [] : [tagRect(t.rect, t.label, scale)]))
     return farNames(
       groups.map((g) => ({ ...g, note: naming === 'count' ? partsOf(g.count) : '' })),

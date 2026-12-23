@@ -1,4 +1,4 @@
-import type { Point, Rect } from '../layout/geometry'
+import { overlaps, type Point, type Rect } from '../layout/geometry'
 import { drawnPoints, type Bundle } from './bundleRoutes'
 import { textWidth } from './textMeasure'
 
@@ -7,8 +7,6 @@ const NAME_LINE = 20
 const NAME_LIFT = 5
 const NAME_MAX = 260
 const CHIP_HEIGHT = 18
-
-const touches = (a: Rect, b: Rect) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y
 
 /** The width of a group's name and its note ("3 parts", or nothing) at natural size, before any cut. */
 const naturalWidth = (label: string, note: string) => ((textWidth(label, 'title') + (note ? textWidth(note, 'title') : 0)) * 13) / 12 + (note ? 6 : 0) + 4
@@ -231,7 +229,7 @@ export function placeLabels(bundles: readonly Bundle[], words: ReadonlyMap<strin
       for (const t of [0.5, 0.35, 0.65, 0.2, 0.8, 0.1, 0.9]) {
         const at = { x: run.p.x + (run.q.x - run.p.x) * t, y: run.p.y + (run.q.y - run.p.y) * t }
         const box = { x: at.x - width / 2, y: at.y - height / 2, width, height }
-        if (taken.some((r) => touches(box, r))) continue
+        if (taken.some((r) => overlaps(box, r))) continue
         found = at
         taken.push(box)
         break
