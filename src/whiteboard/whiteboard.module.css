@@ -92,10 +92,3 @@
   touch-action: none;
   cursor: crosshair;
 }
-
-/* The part an end would attach to if let go now. */
-:global(.react-flow__node[data-drop-target]) {
-  border-radius: var(--radius-md);
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
