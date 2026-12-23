@@ -1,8 +1,7 @@
 /// <reference lib="dom" />
 /**
- * A revision arrives: a banner says what the agent did and stays until the user acts, the tab title counts it, the
- * Send button waits for the agent, a changed part shows its words before and after, and a file that cannot be opened leaves
- * the open board alone with a quiet warning.
+ * A revision arrives: a changed part shows its words before and after, the banner is at rest under reduced motion, and
+ * on the Overview a file problem sits in the page.
  */
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
@@ -11,8 +10,6 @@ import { type FolderFile, openStandInFolder, reviewButton, writeStandInFile } fr
 const BOARD = 'e2e/fixtures/url-shortener.board.json'
 
 type BoardFile = FolderFile & { goal: string }
-
-const writeFile = (page: Page, name: string, text: string) => writeStandInFile(page, name, text)
 
 async function openFolder(page: Page, file = BOARD) {
   return (await openStandInFolder(page, file)) as BoardFile
@@ -31,7 +28,7 @@ test('a changed part shows its words before and after in the details, until the 
   const was = part.summary
   part.summary = `${was} It also logs the request.`
   next.goal = 'Turn a long link into a short one, and count the visits.'
-  await writeFile(page, 'board.json', JSON.stringify(next, null, 2))
+  await writeStandInFile(page, 'board.json', JSON.stringify(next, null, 2))
   await expect(banner(page)).toHaveText(/^2 changes/, { timeout: 15_000 })
 
   await page.getByRole('group', { name: new RegExp(`^${part.label}(,|$)`) }).click()
@@ -71,7 +68,7 @@ for (const size of [
     const broken = structuredClone(board) as Partial<BoardFile>
     delete broken.goal
     broken.revision = 2
-    await writeFile(page, 'board.json', JSON.stringify(broken))
+    await writeStandInFile(page, 'board.json', JSON.stringify(broken))
     await expect(problem(page)).toContainText('board.json has 1 problem, so revision 1 stays open.', { timeout: 15_000 })
     // It is part of the page, so it scrolls with the page, and its box is clear of the title and the goal.
     await expect(overview.getByRole('status', { name: 'Board file problem' })).toBeVisible()
@@ -85,7 +82,7 @@ for (const size of [
     await problem(page).getByRole('button', { name: 'Dismiss' }).click()
     await expect(problem(page)).toHaveCount(0)
     // On the map it floats as before, and the Overview does not carry a second copy.
-    await writeFile(page, 'board.json', JSON.stringify({ ...broken, revision: 3 }))
+    await writeStandInFile(page, 'board.json', JSON.stringify({ ...broken, revision: 3 }))
     await expect(problem(page)).toHaveCount(1, { timeout: 15_000 })
     await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' }).click()
     await expect(problem(page)).toHaveCount(1)
@@ -101,7 +98,7 @@ test.describe('with reduced motion', () => {
     const next = structuredClone(board)
     next.revision = 2
     next.components[0]!.summary = 'A new summary of the form.'
-    await writeFile(page, 'board.json', JSON.stringify(next, null, 2))
+    await writeStandInFile(page, 'board.json', JSON.stringify(next, null, 2))
     await expect(banner(page)).toBeVisible({ timeout: 15_000 })
     const rest = await banner(page).evaluate((el) => ({
       opacity: Number(getComputedStyle(el).opacity),
