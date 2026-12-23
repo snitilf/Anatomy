@@ -1,6 +1,8 @@
 // A short list of every field of a board and its limits, made from the JSON Schema. `npm run schema` writes it as
 // `schema/board.v1.fields.txt`, and `anatomy schema` prints it, so an agent does not have to read the whole schema.
 
+import { ID_PATTERN } from './limits.ts'
+
 interface Node {
   type?: string
   const?: unknown
@@ -16,8 +18,6 @@ interface Node {
   required?: string[]
 }
 
-const ID_PATTERN = '^[a-z0-9]+(?:-[a-z0-9]+)*$'
-
 /** "list max 20", "list 1 to 60", or "list". */
 function list(node: Node): string {
   if (node.minItems !== undefined && node.maxItems !== undefined) return `list ${node.minItems} to ${node.maxItems}`
@@ -29,7 +29,7 @@ function list(node: Node): string {
 function value(node: Node): string | undefined {
   if (node.const !== undefined) return JSON.stringify(node.const)
   if (node.enum) return node.enum.join(' | ')
-  if (node.type === 'string') return node.pattern === ID_PATTERN ? 'id' : `text max ${node.maxLength}`
+  if (node.type === 'string') return node.pattern === ID_PATTERN.source ? 'id' : `text max ${node.maxLength}`
   if (node.type === 'integer') return node.minimum === undefined ? 'integer' : `integer min ${node.minimum}`
   if (node.type === 'number') return `number from ${node.minimum} to ${node.maximum}`
   if (node.type === 'array' && node.items && value(node.items) !== undefined) return `${list(node)} of ${value(node.items)}`

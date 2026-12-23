@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { allBoards } from '../layer/testBoards'
 import { groupAreas, placeCards } from './cards'
-import { overlaps, type Rect } from './geometry'
+import { overlaps, union, type Rect } from './geometry'
 import { PUSH_GAP, pushApart } from './push'
 
 const card = (x: number, y: number, width = 240, height = 112): Rect => ({ x, y, width, height })
@@ -13,12 +13,8 @@ function apply(rects: Record<string, Rect>, moves: Record<string, { x: number; y
 }
 
 function groupAreasOf(rects: Record<string, Rect>, ids: string[]): Rect {
-  const list = ids.map((id) => rects[id]!)
-  const minX = Math.min(...list.map((r) => r.x))
-  const minY = Math.min(...list.map((r) => r.y))
-  const maxX = Math.max(...list.map((r) => r.x + r.width))
-  const maxY = Math.max(...list.map((r) => r.y + r.height))
-  return { x: minX - 24, y: minY - 46, width: maxX - minX + 48, height: maxY - minY + 70 }
+  const { x, y, width, height } = union(ids.map((id) => rects[id]!))!
+  return { x: x - 24, y: y - 46, width: width + 48, height: height + 70 }
 }
 
 describe('pushApart', () => {

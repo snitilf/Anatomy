@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { parseBoard } from '../board/validate'
 import { clip, runAnatomy } from './anatomy'
 import { baseBoard, CORPUS, INVALID_CASES, memoryIo, runCase, VALID_CASES } from './corpus'
+import { seeded } from './patchKit'
 
 const examples = import.meta.glob(['../examples/*.board.json', '../../eval/tasks/*/board.json'], { query: '?raw', import: 'default', eager: true }) as Record<
   string,
@@ -181,15 +182,9 @@ describe('long output', () => {
 })
 
 describe('speed', () => {
-  /** Distinct 64-character IDs that look random but are the same on every run (a seeded mulberry32 generator). */
+  /** Distinct 64-character IDs that look random but are the same on every run (the same generator as the round trips). */
   function ids(count: number, seed: number): string[] {
-    let state = seed
-    const next = () => {
-      state = (state + 0x6d2b79f5) | 0
-      let t = Math.imul(state ^ (state >>> 15), 1 | state)
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-    }
+    const next = seeded(seed)
     const letters = 'abcdefghijklmnopqrstuvwxyz0123456789'
     return Array.from({ length: count }, () => Array.from({ length: 64 }, () => letters[Math.floor(next() * 36)]).join(''))
   }
@@ -278,6 +273,13 @@ describe('help', () => {
     // topic and schema print plain text, so --json names the commands it works with.
     expect(help).toMatch(/^ {2}--json .*\(validate, fmt, apply, id, feedback, outline, show, stale\)\.$/m)
     expect(runAnatomy(['topic', '--json'], memoryIo(new Map())).code).toBe(2)
+  })
+
+  it('names what each command takes', () => {
+    const help = runAnatomy(['help'], memoryIo(new Map())).stdout
+    const commands = ['id <label>', 'apply [patch|-]', 'feedback', 'outline', 'show <id...>', /^ {2}stale +\S/m, /--board .*\bstale\b/]
+    const options = ['--base N', '--cascade', '--bump', 'board.prev.json', /^ {2}--fix +\S.*\(fmt\)\.$/m, /^ {2}--dry-run +\S.*\(fmt, apply\)\.$/m]
+    for (const part of [...commands, ...options]) expect(help).toMatch(part)
   })
 })
 

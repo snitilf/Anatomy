@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import { seeded } from '../cli/patchKit'
 import type { Board } from '../board/schema'
 import { boardSources, generatedBoard, parsedBoard } from '../test/boards'
 import { allBoards } from '../layer/testBoards'
 import { groupAreas, placeCards } from './cards'
 import { freePlace } from './freePlace'
-import { inflate, overlaps, type Rect } from './geometry'
+import { inflate, overlaps, union, type Rect } from './geometry'
 import { LANE } from './groupArea'
 import { GROUP_GAP } from './groups'
 import { PUSH_GAP } from './push'
@@ -56,17 +57,6 @@ function coversNothing(board: Board, rects: Record<string, Rect>, ids: readonly 
     for (const id of ids)
       for (const m of members) if (!hand.has(m.id) && overlaps(rects[id]!, inflate(rects[m.id]!, PUSH_GAP))) out.push(`${id} covers ${m.id}`)
   return out
-}
-
-/** A small seeded generator, so a failing drop is the same on every run. */
-function seeded(seed: number): () => number {
-  let a = seed
-  return () => {
-    a = (a + 0x6d2b79f5) | 0
-    let t = Math.imul(a ^ (a >>> 15), 1 | a)
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
 }
 
 describe('freePlace', () => {
@@ -159,20 +149,14 @@ describe('freePlace', () => {
     let drops = 0
     for (const b of boards) {
       const rects = placeCards(b, NONE)
-      const all = Object.values(rects)
-      const span = {
-        x: Math.min(...all.map((r) => r.x)),
-        y: Math.min(...all.map((r) => r.y)),
-        right: Math.max(...all.map((r) => r.x + r.width)),
-        bottom: Math.max(...all.map((r) => r.y + r.height)),
-      }
+      const span = union(Object.values(rects))!
       for (let i = 0; i < 24; i++) {
         const asGroup = roll() < 0.4 && b.groups.length > 0
         const g = b.groups[Math.floor(roll() * b.groups.length)]
         const ids = asGroup && g ? b.components.filter((c) => c.group === g.id).map((c) => c.id) : [b.components[Math.floor(roll() * b.components.length)]!.id]
         if (ids.length === 0) continue
         const first = rects[ids[0]!] as Rect
-        const to = { x: span.x + roll() * (span.right - span.x), y: span.y + roll() * (span.bottom - span.y) }
+        const to = { x: span.x + roll() * span.width, y: span.y + roll() * span.height }
         // A group lands on whole lanes, as the drop works it out.
         const q = (d: number) => (ids.length > 1 || asGroup ? Math.round(d / LANE) * LANE : Math.round(d))
         const dropped = moved(rects, ids, q(to.x - first.x), q(to.y - first.y))
