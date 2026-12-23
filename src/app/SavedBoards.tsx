@@ -1,4 +1,5 @@
 import { clsx } from 'clsx'
+import { MapTrifold } from '../icons/icons'
 import buttons from './buttons.module.css'
 import rows from './rows.module.css'
 import { useCutTitle } from './useCutTitle'
@@ -13,6 +14,7 @@ export function SavedBoardList({ onChosen }: { onChosen?: () => void }) {
     <ul className={styles.list}>
       {saved.map((board) => (
         <li key={board.id} className={clsx(rows.row, rows.nav, styles.item)}>
+          <MapTrifold className={clsx(rows.icon, styles.glyph)} size={14} />
           <span className={styles.info}>
             <BoardTitle title={board.title} />
             <span className={styles.meta}>{recentMeta(board)}</span>
