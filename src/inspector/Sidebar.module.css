@@ -49,6 +49,29 @@
   outline: none;
 }
 
+/*
+ * The way back, on a row that every page has, so the title under it stays where it is whether Back shows or not. The arrow
+ * starts on the left edge of the title.
+ */
+.backRow {
+  display: flex;
+  flex: none;
+  align-items: flex-end;
+  height: var(--space-8);
+  padding: 0 var(--space-6) 0 calc(var(--space-6) - var(--space-2));
+}
+
+.back {
+  max-width: 100%;
+}
+
+.backName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .scroll {
   flex: 1;
   min-height: 0;
@@ -61,9 +84,9 @@
   container: panel / inline-size;
 }
 
-/* One inset, on the left, the right and the top. The scrollbar (10px, see index.css) takes its part of the right one. */
+/* One inset on the left and the right, under the row of Back. The scrollbar (10px, see index.css) takes its part of the right one. */
 .content {
-  padding: var(--space-6) calc(var(--space-6) - var(--scrollbar)) var(--space-6) var(--space-6);
+  padding: 0 calc(var(--space-6) - var(--scrollbar)) var(--space-6) var(--space-6);
 }
 
 /* While the composer is open it covers the foot of the list. The list gets room to scroll above it. */

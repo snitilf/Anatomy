@@ -265,7 +265,7 @@ test('a change of view does not move the panel: the title and the note field kee
   await card(page, 'link-store').click()
   await expect(side.getByRole('heading', { level: 2 })).toHaveText('Link store')
   await arrived(page)
-  await side.getByRole('button', { name: 'Back to board' }).click()
+  await side.getByRole('button', { name: 'Close', exact: true }).click()
   await expect(side.getByRole('region', { name: 'Waiting for you' })).toBeVisible()
   await arrived(page)
   const log = await frames(page)

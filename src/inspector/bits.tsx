@@ -5,6 +5,7 @@ import { Fragment, useId, useState, type ReactNode } from 'react'
 import buttons from '../app/buttons.module.css'
 import { Excerpt, Fold, MoreButton } from '../app/Fold'
 import { SourceNote } from '../app/SourceNote'
+import { Tip } from '../app/Tip'
 import { useAppStore } from '../app/store'
 import { useUiApi } from '../app/ui'
 import type { Source } from '../board/schema'
@@ -21,7 +22,7 @@ import styles from './view.module.css'
  * changes from inside the panel.
  */
 export function Heading({ children, icon: Icon }: { children: ReactNode; icon?: IconComponent | undefined }) {
-  const { headingRef, back } = usePanel()
+  const { headingRef, close } = usePanel()
   const heading = (
     <h2 className={styles.title} tabIndex={-1} ref={headingRef}>
       {children}
@@ -35,18 +36,20 @@ export function Heading({ children, icon: Icon }: { children: ReactNode; icon?: 
   ) : (
     heading
   )
-  if (!back) return title
+  if (!close) return title
   return (
     <div className={styles.titleBar}>
       {title}
-      <button
-        type="button"
-        className={clsx(buttons.button, buttons.quiet, buttons.large, buttons.icon, styles.close)}
-        aria-label={back.label}
-        onClick={back.go}
-      >
-        <X size={14} />
-      </button>
+      <Tip label={close.label} keys="Esc">
+        <button
+          type="button"
+          className={clsx(buttons.button, buttons.quiet, buttons.large, buttons.icon, styles.close)}
+          aria-label={close.label}
+          onClick={close.go}
+        >
+          <X size={14} />
+        </button>
+      </Tip>
     </div>
   )
 }
