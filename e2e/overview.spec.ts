@@ -256,6 +256,107 @@ for (const [width, height] of [
 
 const count = async (page: Page, name: string) => Number((await view(page, name).innerText()).replace(/\D+/g, ''))
 
+const BLOCKS = (page: Page) => page.getByTestId('overview').locator('[data-block]')
+
+test('the first view says what the board is made of, starts the first walkthrough, and opens a part on the map', async ({ page }) => {
+  const board = JSON.parse(await readFile(REFUND, 'utf8')) as {
+    groups: { label: string; description?: string }[]
+    components: { label: string }[]
+    scenarios: { title: string }[]
+  }
+  await open(page, REFUND)
+  await tab(page, 'Overview').click()
+  const overview = page.getByTestId('overview')
+  await expect(overview.getByRole('heading', { level: 2, name: 'What it is made of' })).toBeVisible()
+  await expect(overview.getByRole('heading', { level: 3 })).toHaveText(board.groups.map((g) => g.label))
+  await expect(BLOCKS(page).getByRole('button')).toHaveCount(board.components.length)
+  for (const g of board.groups) if (g.description) await expect(overview.getByText(g.description)).toBeVisible()
+  await overview.getByRole('button', { name: 'Start the first walkthrough' }).click()
+  await expect(page.getByRole('region', { name: `Walkthrough: ${board.scenarios[0]!.title}` })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await tab(page, 'Overview').click()
+  const part = BLOCKS(page).getByRole('button').last()
+  const name = (await part.textContent())!
+  await part.click()
+  await expect(overview).toHaveCount(0)
+  await expect(page.locator('.react-flow__node-card.selected')).toContainText(name)
+  await expect(page.getByTestId('inspector').getByRole('heading', { level: 2 })).toHaveText(name)
+})
+
+test('a board with no walkthrough has no button, a group with no description no empty line, and parts in no group a block of their own', async ({
+  page,
+}, testInfo) => {
+  const board = JSON.parse(await readFile(SHORTENER, 'utf8')) as {
+    groups: { description?: string }[]
+    components: { group?: string }[]
+    scenarios: unknown[]
+  }
+  board.scenarios = []
+  for (const g of board.groups) delete g.description
+  delete board.components[0]!.group
+  const path = testInfo.outputPath('bare.board.json')
+  await writeFile(path, JSON.stringify(board))
+  await open(page, path)
+  await tab(page, 'Overview').click()
+  await expect(BLOCKS(page).last().getByRole('heading', { level: 3 })).toHaveText('Not in a group')
+  await expect(page.getByTestId('overview').getByRole('button', { name: /^Start/ })).toHaveCount(0)
+  await expect(BLOCKS(page).locator('p')).toHaveCount(0)
+})
+
+/** A board at the limits of its groups and parts, with names as long as a name may be, with and without spaces. */
+async function largestBoard(testInfo: TestInfo) {
+  const long = (start: string, length: number) => `${start} ${'and more words '.repeat(20)}`.slice(0, length).trim()
+  const groups = Array.from({ length: 12 }, (_, i) => ({
+    id: `g${i}`,
+    label: i === 1 ? 'W'.repeat(60) : long(`Group ${i}`, 60),
+    description: long('It does', 280),
+  }))
+  const components = Array.from({ length: 60 }, (_, i) => ({
+    id: `p${i}`,
+    label: i === 1 ? 'x'.repeat(60) : long(`Part ${i}`, 60),
+    summary: 'A part.',
+    group: `g${i % 12}`,
+    source: { kind: 'agent-explanation' },
+  }))
+  const path = testInfo.outputPath('largest.board.json')
+  await writeFile(
+    path,
+    JSON.stringify({
+      format: 'anatomy-board',
+      schemaVersion: 1,
+      revision: 1,
+      id: 'largest',
+      title: long('A board', 120),
+      goal: long('The goal', 600),
+      scope: { includes: [], excludes: [] },
+      groups,
+      components,
+    }),
+  )
+  return path
+}
+
+test('the most groups and parts a board may have, with very long names, stay inside the page', async ({ page }, testInfo) => {
+  const file = await largestBoard(testInfo)
+  await page.setViewportSize({ width: 1211, height: 800 })
+  await open(page, file)
+  await tab(page, 'Overview').click()
+  for (const [width, height] of [
+    [1440, 900],
+    [1211, 800],
+    [720, 450],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    await expect(BLOCKS(page)).toHaveCount(12)
+    await expect(BLOCKS(page).getByRole('button')).toHaveCount(60)
+    const out = await page.getByTestId('overview').evaluate((root) => {
+      const edge = root.querySelector('[data-overview-column]')!.getBoundingClientRect().right
+      return [...root.querySelectorAll('[data-block] :is(h3, p, button), h1')].filter((el) => el.getBoundingClientRect().right > edge + 0.5).length
+    })
+    expect(out).toBe(0)
+  }
+})
+
 test('the Waiting line links to what waits', async ({ page }) => {
   await openStates(page)
   await tab(page, 'Overview').click()

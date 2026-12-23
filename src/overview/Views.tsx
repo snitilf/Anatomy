@@ -1,5 +1,6 @@
 import { clsx } from 'clsx'
 import { Fragment, useContext, useMemo, type ReactNode } from 'react'
+import buttons from '../app/buttons.module.css'
 import { GroupDot } from '../app/GroupDot'
 import { ITEM_LABEL, ITEM_MEANING } from '../app/labels'
 import { useAppStore } from '../app/store'
@@ -10,13 +11,14 @@ import { WatchedPath } from '../app/WatchBadge'
 import type { Board } from '../board/schema'
 import { CameraSlotContext } from '../canvas/cameraContext'
 import { previewFeedback, unsentCount } from '../feedback/build'
+import { CaretRight } from '../icons/icons'
 import { shortDate } from '../inspector/names'
 import { plural, roundCounts } from '../layer/round'
 import { plainText } from '../text/markdown'
 import { WalkList } from '../scenarios/WalkList'
 import { useOverviewActions, type OverviewActions } from './actions'
 import styles from './Overview.module.css'
-import { openGroups, refEntries } from './lists'
+import { madeOf, openGroups, refEntries } from './lists'
 
 /** A name that shows a part or a connection on the map. */
 function About({
@@ -37,7 +39,7 @@ function About({
   )
 }
 
-/** The board title and goal, and what waits for the user. */
+/** The board title and goal, what waits for the user, the way into the first walkthrough, and what the board is made of. */
 export function GoalView({ board }: { board: Board }) {
   const ui = useUiApi()
   const actions = useOverviewActions()
@@ -54,6 +56,7 @@ export function GoalView({ board }: { board: Board }) {
   if (waiting.changes > 0) links.push({ key: 'changes', text: `${plural(waiting.changes, 'change', 'changes')} to approve`, run: actions.openReview })
   if (waiting.notes > 0) links.push({ key: 'notes', text: `${plural(waiting.notes, 'note', 'notes')} to check`, run: actions.openReview })
   if (waiting.unsent > 0) links.push({ key: 'unsent', text: `${plural(waiting.unsent, 'note', 'notes')} of yours not sent`, run: () => ui.setSendOpen(true) })
+  const first = board.scenarios[0]
   return (
     <>
       <h1 className={styles.title} tabIndex={-1} dir="auto">
@@ -72,7 +75,49 @@ export function GoalView({ board }: { board: Board }) {
           ))}
         </p>
       )}
+      {first && (
+        <button type="button" className={clsx(buttons.button, buttons.primary, styles.start)} onClick={() => actions.play(first.id)}>
+          Start the first walkthrough
+          <CaretRight size={14} />
+        </button>
+      )}
+      <MadeOf board={board} actions={actions} />
     </>
+  )
+}
+
+/** Each group with its circle, its name, its own description, and its parts as links that open them on the map. */
+function MadeOf({ board, actions }: { board: Board; actions: OverviewActions }) {
+  return (
+    <section className={styles.made}>
+      <h2 className={styles.heading}>What it is made of</h2>
+      {madeOf(board).map((block) => (
+        <div key={block.key} className={clsx(styles.block, block.marker && styles.marked)} data-block={block.key}>
+          {block.marker && <GroupDot target={block.marker} className={styles.mark} />}
+          {block.name !== undefined && (
+            <h3 className={styles.name} dir="auto">
+              {block.name}
+            </h3>
+          )}
+          {block.description !== undefined && (
+            <p className={styles.note} dir="auto">
+              {block.description}
+            </p>
+          )}
+          {block.parts.length > 0 && (
+            <ul className={styles.parts}>
+              {block.parts.map((part) => (
+                <li key={part.id} dir="auto">
+                  <About id={part.id} target={{ type: 'component', id: part.id }} actions={actions}>
+                    {part.label}
+                  </About>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      ))}
+    </section>
   )
 }
 
