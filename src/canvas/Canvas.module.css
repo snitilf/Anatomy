@@ -157,21 +157,25 @@
   pointer-events: none !important;
 }
 
-/* Hand: the map pans from anywhere, cards included. */
+/* Hand: the map pans from anywhere, whatever is under the pointer. */
 .canvas[data-tool='hand'] :global(.react-flow__pane),
-.canvas[data-tool='hand'] :global(.react-flow__node),
-.canvas[data-tool='hand'] :global(.react-flow__node) * {
+.canvas[data-tool='hand'] :global(.react-flow__pane) * {
   cursor: grab !important;
 }
 
-.canvas[data-tool='hand'] :global(.react-flow__pane.dragging) {
+.canvas[data-tool='hand'] :global(.react-flow__pane.dragging),
+.canvas[data-tool='hand'] :global(.react-flow__pane.dragging) * {
   cursor: grabbing !important;
 }
 
-/* Away from Select, labels and the link dots stay out of the way of the tool. */
-.canvas:not([data-tool='select']) [data-label],
+/* Away from Select nothing is moved or resized by hand, and under a drawing tool labels stay out of the way of the line. */
+.canvas:is([data-tool='pen'], [data-tool='circle']) [data-label],
 .canvas:not([data-tool='select']) :global(.react-flow__handle) {
   pointer-events: none !important;
+}
+
+.canvas:not([data-tool='select']) :global(.react-flow__resize-control) {
+  display: none !important;
 }
 
 /*

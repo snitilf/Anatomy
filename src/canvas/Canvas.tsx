@@ -237,6 +237,8 @@ const ARRIVE_MS = 300
 const NO_ARRIVALS: ReadonlySet<string> = new Set()
 
 const DROP_PAN_MS = DUR.base
+/** How far a press with the Hand may travel, in screen pixels, and still be a click. */
+const HAND_SLOP = 4
 /** How long cards glide when a drop pushes them aside. */
 const PUSH_MS = DUR.long
 /** How long past its duration a glide still counts as in flight when nothing has said it landed: a backstop only. */
@@ -1586,6 +1588,10 @@ export function Canvas() {
           zoomOnPinch
           onPaneClick={onPaneClick}
           panOnDrag={props.panOnDrag}
+          // With the Hand, a press that travels this far is still a click, and past it a drag pans, also one that starts on a
+          // label or a drawing: the class that keeps the map still under them is not the one the map looks for.
+          paneDragThreshold={activeTool === 'hand' ? HAND_SLOP : 0}
+          noPanClassName={activeTool === 'hand' ? 'hand-pans-all' : 'nopan'}
           nodesDraggable={props.nodesDraggable}
           elementsSelectable={props.elementsSelectable}
           minZoom={limits.minZoom}
@@ -1636,7 +1642,8 @@ export function Canvas() {
           <InkLayer
             marks={marks ?? []}
             selected={selection?.type === 'mark' ? selection.id : undefined}
-            interactive={activeTool === 'select'}
+            interactive={activeTool === 'select' || activeTool === 'hand'}
+            movable={activeTool === 'select'}
             onSelect={onInkSelect}
             onMoved={onInkMoved}
           ></InkLayer>
