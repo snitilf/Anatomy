@@ -245,6 +245,40 @@ test('every row of the Open menu has a glyph in one column, and its words start 
   expect(rows[0]).toMatch(/^\d+ \d+ 0$/)
 })
 
+test('the way to add a map stands on the baseline of "Your maps", wherever the two share a row', async ({ page }) => {
+  await launch(page, await project('alpha'))
+  await homePage(page)
+  await expect(cards(page)).toHaveCount(1)
+  const shared: number[] = []
+  for (const width of [1440, 1211, 1024, 900, 800, 720, 640]) {
+    await page.setViewportSize({ width, height: 800 })
+    const rows = await main(page).evaluate(() => {
+      // An empty inline box stands on the baseline of the line it is in, so its bottom is that baseline.
+      const baseline = (of: Node) => {
+        const probe = document.createElement('span')
+        probe.style.cssText = 'display:inline-block;width:0;height:0'
+        const line = document.createElement('span')
+        of.parentNode!.insertBefore(line, of)
+        line.append(probe, of)
+        const at = probe.getBoundingClientRect().bottom
+        line.replaceWith(of)
+        return at
+      }
+      const title = document.querySelector('main h1')!
+      const sentence = [...title.parentElement!.querySelectorAll('p')].find((p) => p.textContent?.startsWith('To add one'))!
+      const [a, b] = [title.getBoundingClientRect(), sentence.getBoundingClientRect()]
+      if (b.top >= a.bottom || a.top >= b.bottom) return undefined
+      const words = [...sentence.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE)
+      return { title: baseline(title.firstChild!), words: words.map(baseline), command: baseline(sentence.querySelector('code')!.firstChild!) }
+    })
+    if (!rows) continue
+    shared.push(width)
+    for (const at of [...rows.words, rows.command]) expect(Math.abs(at - rows.title), `${width} wide`).toBeLessThanOrEqual(0.5)
+  }
+  expect(shared).toContain(1440)
+  expect(shared).toContain(1211)
+})
+
 test('thirty maps stand on one wall, newest first, and the Open menu keeps its five', async ({ page }) => {
   test.slow()
   const names = Array.from({ length: 31 }, (_, i) => `project-${String(i).padStart(2, '0')}`)
