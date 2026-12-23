@@ -1,5 +1,4 @@
 import { clsx } from 'clsx'
-import { useImperativeHandle, type Ref } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useCommand, useCommands } from '../commands/context'
 import { frameGroup } from '../canvas/groupFrame'
@@ -12,21 +11,8 @@ import { useCutTitle } from './useCutTitle'
 import { useUi } from './ui'
 
 /** A crumb button. Its name is cut with an ellipsis when the bar is short, and only then it has the full name as its native title (D233). */
-export function CrumbButton({
-  label,
-  className,
-  buttonRef,
-  current,
-  onClick,
-}: {
-  label: string
-  className?: string
-  buttonRef?: Ref<HTMLButtonElement>
-  current?: boolean
-  onClick: () => void
-}) {
+export function CrumbButton({ label, className, current, onClick }: { label: string; className?: string; current?: boolean; onClick: () => void }) {
   const ref = useCutTitle<HTMLButtonElement>(label)
-  useImperativeHandle(buttonRef, () => ref.current as HTMLButtonElement)
   return (
     <button type="button" ref={ref} className={className} data-cut aria-current={current ? 'location' : undefined} onClick={onClick}>
       {label}
