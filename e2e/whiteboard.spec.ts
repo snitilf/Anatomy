@@ -2,7 +2,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
 import type { Page } from '@playwright/test'
-import { cards, dragLine, settleMap, walkStart } from './helpers.ts'
+import { cards, cardTransform, dragLine, settleMap, swipe, viewport, walkStart } from './helpers.ts'
 
 // The key src/workspace/testFolder.ts reads: a stand-in repository folder kept in localStorage.
 const KEY = 'anatomy:test-folder'
@@ -189,6 +189,86 @@ for (const size of [
     await expect(note).toHaveValue('check this')
   })
 }
+
+test('with the Hand, or Space held, a click shows what it hits in the sidebar and a drag only moves the map', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openFolder(page, 'e2e/fixtures/refund-approval.board.json')
+  const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
+  const title = (name: string | RegExp) => expect(sidebar.getByRole('heading', { level: 2, name })).toBeVisible()
+  const card = page.locator('.react-flow__node-card[data-id="refund-request"]')
+  const label = page.locator('[data-label]').filter({ hasText: 'proposes a payout' }).first()
+  const ring = page.locator('[data-mark]')
+  const middle = async (target: typeof card) => {
+    const box = (await target.boundingBox())!
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  }
+  // The left end of the ring, where its line is.
+  const onRing = async () => {
+    const box = (await ring.locator('ellipse').first().boundingBox())!
+    return { x: box.x + 1, y: box.y + box.height / 2 }
+  }
+  /** A press that travels as far as a hand trembles is still a click. */
+  const press = async (at: { x: number; y: number }, dx = 3) => {
+    await page.mouse.move(at.x, at.y)
+    await page.mouse.down()
+    await page.mouse.move(at.x + dx, at.y, { steps: 2 })
+    await page.mouse.up()
+  }
+  /** A drag from here pans the map by what the pointer travels, and moves nothing on it. */
+  const dragOnlyPans = async (at: { x: number; y: number }, shows: string) => {
+    const [view, place, drawn] = [await viewport(page), await cardTransform(page, 'refund-request'), await ring.getAttribute('transform')]
+    await page.mouse.move(at.x, at.y)
+    await page.mouse.down()
+    await page.mouse.move(at.x + 50, at.y + 30, { steps: 6 })
+    await page.mouse.up()
+    await expect.poll(() => viewport(page)).not.toBe(view)
+    expect(await cardTransform(page, 'refund-request')).toBe(place)
+    expect(await ring.getAttribute('transform')).toBe(drawn)
+    await title(shows)
+    await page.mouse.move(at.x + 50, at.y + 30)
+    await page.mouse.down()
+    await page.mouse.move(at.x, at.y, { steps: 6 })
+    await page.mouse.up()
+  }
+
+  const map = await boxOf(page, '.react-flow')
+  await page.keyboard.press('o')
+  await dragLine(page, { x: map.x + 60, y: map.y + map.height - 200 }, { x: map.x + 220, y: map.y + map.height - 100 })
+  await title('Circle')
+  await page.keyboard.press('Escape')
+  // Zoomed in a little, so the map has room to move under a drag.
+  await swipe(page, { x: map.x + 200, y: map.y + map.height - 150 }, 0, -40)
+  await swipe(page, { x: map.x + 200, y: map.y + map.height - 150 }, 0, -40)
+  await settleMap(page)
+
+  await page.keyboard.press('h')
+  await press(await middle(card))
+  await title('Refund request')
+  await press(await middle(label))
+  await title(/proposes a payout/)
+  await press(await onRing())
+  await title('Circle')
+
+  // Nothing is taken hold of: no size grip, and a drag from a card, a label or a drawing only pans.
+  await press(await middle(card))
+  await card.hover()
+  await expect(card.locator('.react-flow__resize-control')).toBeHidden()
+  await dragOnlyPans(await middle(card), 'Refund request')
+  await dragOnlyPans(await middle(label), 'Refund request')
+  await dragOnlyPans(await onRing(), 'Refund request')
+
+  // Space held over the pointer tool is the same hand.
+  await page.keyboard.press('v')
+  await page.keyboard.press('Escape')
+  await page.mouse.move(map.x + 10, map.y + 10)
+  await page.keyboard.down(' ')
+  await press(await middle(label))
+  await title(/proposes a payout/)
+  await press(await middle(card))
+  await title('Refund request')
+  await dragOnlyPans(await middle(card), 'Refund request')
+  await page.keyboard.up(' ')
+})
 
 test('V returns to Select, Space pans with any tool, and the tool bar is gone while a walkthrough plays', async ({ page }) => {
   await openFolder(page, 'src/examples/anatomy.board.json')
