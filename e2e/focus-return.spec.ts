@@ -103,9 +103,10 @@ test.describe('Dismiss on a notice', () => {
     await expect(map(page)).toBeFocused()
   })
 
-  test('with the keyboard goes the same way, and the ring is drawn', async ({ page }) => {
+  test('with Tab and Enter goes the same way, and the ring is drawn', async ({ page }) => {
     const board = (await openStandInFolder(page, BOARD)) as FolderFile & { revision: number }
     await arrive(page, board)
+    await page.keyboard.press('Tab')
     await dismiss(revisionBanner(page)).focus()
     await page.keyboard.press('Enter')
     await expect(revisionBanner(page)).toHaveCount(0)

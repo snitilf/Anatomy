@@ -27,7 +27,7 @@ const mapRing = (page: Page) =>
     return `${after.boxShadow} ${after.outlineStyle}`
   })
 
-test('the map shows a ring after Escape, and the ring goes with Tab', async ({ page }) => {
+test('the map shows a ring after Escape to someone who moves with Tab, and to nobody else', async ({ page }) => {
   await open(page, SHORTENER)
   await settleMap(page)
   const map = page.getByRole('application', { name: 'Map of the board' })
@@ -36,8 +36,14 @@ test('the map shows a ring after Escape, and the ring goes with Tab', async ({ p
   await page.keyboard.press('Enter')
   await page.keyboard.press('Escape')
   await expect(map).toBeFocused()
+  await expect.poll(() => mapRing(page)).not.toMatch(/inset/)
+
+  await page.keyboard.press('Tab')
+  await card.focus()
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Escape')
+  await expect(map).toBeFocused()
   await expect.poll(() => mapRing(page)).toMatch(/inset/)
-  await expect.poll(() => map.evaluate((el) => el.matches(':focus-visible'))).toBe(true)
   await page.keyboard.press('Tab')
   await expect(card).toBeFocused()
   await expect.poll(() => mapRing(page)).not.toMatch(/inset/)

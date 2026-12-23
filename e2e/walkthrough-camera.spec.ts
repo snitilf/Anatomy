@@ -272,8 +272,9 @@ test.describe('closing a walkthrough', () => {
     })
   }
 
-  test('gives focus back to Play, with its ring, when the keyboard started it', async ({ page }) => {
+  test('gives focus back to Play, with its ring, when Tab brought the person who started it', async ({ page }) => {
     const { button, bar } = await openSidebarPlay(page)
+    await page.keyboard.press('Tab')
     await button.focus()
     await page.keyboard.press('Enter')
     await expect(bar.getByRole('button', { name: 'Next' })).toBeFocused()
