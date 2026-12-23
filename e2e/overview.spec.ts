@@ -1,7 +1,6 @@
-import { existsSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
-import { fitBoard, nextFrame, open, quiet, settleMap, showSidebar, viewport, zoomOf } from './helpers.ts'
+import { fitBoard, nextFrame, open, quiet, settleMap, showSidebar, viewport } from './helpers.ts'
 import { openStates } from './states.ts'
 import type { Locator, Page, TestInfo } from '@playwright/test'
 
@@ -20,7 +19,6 @@ const goTo = async (page: Page, name: string) => {
   await tab(page, 'Overview').click()
   await view(page, name).click()
 }
-const BOARDS = ['e2e/fixtures/sixty-parts.board.json', REFUND, SHORTENER, ...EXAMPLES.map((e) => e.file)]
 
 test('a board opens on the map, and the tabs switch the view and the address', async ({ page }) => {
   await open(page, SHORTENER)
@@ -354,141 +352,6 @@ test('a section opens at its top, and the Overview comes back from the map at th
   }
 })
 
-const MAP_BOARDS = [...BOARDS, 'e2e/fixtures/one-part.board.json', 'e2e/fixtures/worst-text.board.json']
-
-/** Every card and group block that the map draws, in the pixels of the window. */
-const drawn = (page: Page) =>
-  page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>('.react-flow__node')]
-      .map((el) => el.getBoundingClientRect())
-      .filter((r) => r.width > 0 && r.height > 0)
-      .map((r) => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom })),
-  )
-
-for (const file of MAP_BOARDS) {
-  for (const [width, height] of [
-    [1211, 800],
-    [1440, 900],
-    [1750, 900],
-    [2200, 1000],
-    [720, 450],
-  ] as const) {
-    test(`the map of the Goal view starts at the left edge of the list, well below it, and shows the whole board: ${file} at ${width}px`, async ({ page }) => {
-      await page.setViewportSize({ width, height })
-      await open(page, file)
-      await tab(page, 'Overview').click()
-      await settleMap(page, 250, 3000)
-      const list = (await page.getByTestId('overview').getByRole('navigation', { name: 'Overview' }).boundingBox())!
-      const box = (await page.getByTestId('overview').locator('[data-overview-map]').boundingBox())!
-      expect(Math.abs(box.x - list.x)).toBeLessThanOrEqual(1)
-      // The box spans the whole frame: it ends as far from the page's right edge (its scrollbar left out) as the list starts from its left.
-      const pageBox = await page.getByTestId('overview').evaluate((el) => ({ left: el.getBoundingClientRect().left, inner: el.clientWidth }))
-      expect(Math.abs(pageBox.left + pageBox.inner - (box.x + box.width) - (list.x - pageBox.left))).toBeLessThanOrEqual(1)
-      expect(box.y).toBeGreaterThanOrEqual(list.y + list.height + 31)
-      const nodes = await drawn(page)
-      expect(nodes.length).toBeGreaterThan(0)
-      expect(Math.abs(Math.min(...nodes.map((n) => n.left)) - list.x)).toBeLessThanOrEqual(1)
-      expect(Math.min(...nodes.map((n) => n.top))).toBeGreaterThanOrEqual(list.y + list.height + 31)
-      for (const n of nodes) {
-        expect(n.left).toBeGreaterThanOrEqual(box.x - 1)
-        expect(n.top).toBeGreaterThanOrEqual(box.y - 1)
-        expect(n.right).toBeLessThanOrEqual(box.x + box.width + 1)
-        expect(n.bottom).toBeLessThanOrEqual(box.y + box.height + 1)
-      }
-    })
-  }
-}
-
-/** A copy of a real project, kept outside the repository: its cases run where the copy is. */
-const NORDET = '/Users/snitil/Documents/GitHub/anatomy/scratch/run/improve/nordet-copy-7/.anatomy/'
-interface WideCase {
-  name: string
-  file: string
-  /** The files of a project folder, when the case is one. */
-  files?: string[]
-}
-const WIDE_CASES: WideCase[] = [
-  ...MAP_BOARDS.map((file) => ({ name: file, file })),
-  { name: 'e2e/fixtures/forty-parts.board.json', file: 'e2e/fixtures/forty-parts.board.json' },
-  ...(existsSync(NORDET) ? [{ name: 'a copy of a real project', file: NORDET, files: ['board.json', 'layer.json', 'feedback.json'] }] : []),
-]
-
-/** Opens a case, on the stand-in folder with all its files when it has some, and goes to the Overview. */
-async function openCase(page: Page, c: WideCase) {
-  if (c.files) {
-    const files: Record<string, { text: string; lastModified: number }> = {}
-    for (const f of c.files) files[f] = { text: await readFile(c.file + f, 'utf8'), lastModified: 1 }
-    await page.addInitScript(
-      ([key, body]) => {
-        if (localStorage.getItem(key) === null) localStorage.setItem(key, JSON.stringify({ name: 'project', files: body, remembered: false }))
-      },
-      ['anatomy:test-folder', files] as const,
-    )
-    await page.goto('/')
-    await expect(page.locator('.react-flow__node').first()).toBeVisible()
-  } else await open(page, c.file)
-  await tab(page, 'Overview').click()
-  await expect(page.getByTestId('overview')).toBeVisible()
-  await settleMap(page, 400, 4000)
-}
-
-for (const c of WIDE_CASES) {
-  for (const [width, height] of [
-    [1211, 800],
-    [1440, 900],
-  ] as const) {
-    test(`the map of the Goal view fills the width of the frame and the page scrolls: ${c.name} at ${width}px`, async ({ page }) => {
-      await page.setViewportSize({ width, height })
-      await openCase(page, c)
-      const list = (await page.getByTestId('overview').getByRole('navigation', { name: 'Overview' }).boundingBox())!
-      const box = (await page.getByTestId('overview').locator('[data-overview-map]').boundingBox())!
-      const nodes = await drawn(page)
-      const left = Math.min(...nodes.map((n) => n.left))
-      const right = Math.max(...nodes.map((n) => n.right))
-      const zoom = await zoomOf(page)
-      // The zoom is the one that fits the width, or 100% for a board narrower than the box.
-      // A far view draws labels past the parts, so the fit counts them: allow that margin.
-      expect(zoom).toBeGreaterThanOrEqual(Math.min(1, box.width / ((right - left) / zoom)) * 0.97)
-      expect(Math.abs(left - list.x)).toBeLessThanOrEqual(1)
-      if (zoom < 0.995) expect(Math.abs(right - (box.x + box.width))).toBeLessThanOrEqual(box.width * 0.04)
-      expect(Math.min(...nodes.map((n) => n.top))).toBeGreaterThanOrEqual(list.y + list.height + 31)
-      // The whole board is in the box, and the box is as tall as the board needs.
-      for (const n of nodes) {
-        expect(n.right).toBeLessThanOrEqual(box.x + box.width + 1)
-        expect(n.bottom).toBeLessThanOrEqual(box.y + box.height + 1)
-      }
-      // A group name with no room at its smallest size ends in an ellipsis, and then it can be read whole on hover.
-      const cut = await page.evaluate(() =>
-        [...document.querySelectorAll<HTMLElement>('[data-group-name]')]
-          .filter((el) => el.scrollWidth > el.clientWidth + 1 && el.getBoundingClientRect().width > 0 && el.title !== el.textContent)
-          .map((el) => el.textContent),
-      )
-      expect(cut).toEqual([])
-    })
-  }
-}
-
-test('the wheel scrolls the Overview page over its map until the map is clicked', async ({ page }) => {
-  await page.setViewportSize({ width: 1211, height: 800 })
-  await openCase(page, WIDE_CASES.find((x) => x.files) ?? { name: 'forty-parts', file: 'e2e/fixtures/forty-parts.board.json' })
-  const pageBox = page.locator('[data-overview-page]')
-  expect(await pageBox.evaluate((el) => el.scrollHeight > el.clientHeight + 1)).toBe(true)
-  const at = (await page.locator('[data-overview-map]').boundingBox())!
-  await page.mouse.move(at.x + at.width / 2, at.y + 100)
-  const zoom = await zoomOf(page)
-  await page.mouse.wheel(0, 240)
-  await expect.poll(() => pageBox.evaluate((el) => el.scrollTop)).toBeGreaterThan(100)
-  expect(await zoomOf(page)).toBe(zoom)
-  // A click on the map gives it the wheel.
-  await pageBox.evaluate((el) => el.scrollTo(0, 0))
-  const spot = (await page.locator('[data-overview-map]').boundingBox())!
-  await page.mouse.click(spot.x + spot.width - 6, spot.y + 12)
-  await page.mouse.move(spot.x + spot.width / 2, spot.y + 100)
-  await page.mouse.wheel(0, -240)
-  await expect.poll(() => zoomOf(page)).not.toBe(zoom)
-  expect(await pageBox.evaluate((el) => el.scrollTop)).toBe(0)
-})
-
 test('the open walkthrough lies inside the scroller, its words stay in the column, and the scroller reaches the bottom', async ({ page }) => {
   for (const [width, height] of [
     [1211, 800],
@@ -539,33 +402,6 @@ test('a notice never covers the heading of the Overview', async ({ page }, testI
   }
 })
 
-test('the map of the Overview fits again when the window changes size', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await open(page, EXAMPLES[0].file)
-  await tab(page, 'Overview').click()
-  await settleMap(page, 250, 3000)
-  await page.setViewportSize({ width: 1211, height: 800 })
-  await settleMap(page, 400, 4000)
-  const list = (await page.getByTestId('overview').getByRole('navigation', { name: 'Overview' }).boundingBox())!
-  const box = (await page.getByTestId('overview').locator('[data-overview-map]').boundingBox())!
-  const nodes = await drawn(page)
-  expect(Math.abs(Math.min(...nodes.map((n) => n.left)) - list.x)).toBeLessThanOrEqual(1)
-  expect(Math.max(...nodes.map((n) => n.right))).toBeLessThanOrEqual(box.x + box.width + 1)
-  expect(Math.max(...nodes.map((n) => n.bottom))).toBeLessThanOrEqual(box.y + box.height + 1)
-})
-
-test('only the zoom buttons of the map show on the Overview', async ({ page }) => {
-  await open(page, SHORTENER)
-  await tab(page, 'Overview').click()
-  await settleMap(page, 250, 3000)
-  const zoom = page.getByRole('toolbar', { name: 'Zoom' })
-  await expect(zoom.getByRole('button', { name: 'Zoom in' })).toBeVisible()
-  await expect(zoom.getByRole('button', { name: 'Undo' })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Select' })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: /Tidy layout/ })).toHaveCount(0)
-  await expect(page.getByRole('note')).toHaveCount(0)
-})
-
 test('the map comes back from the Overview as it was left', async ({ page }) => {
   await open(page, EXAMPLES[0].file)
   await page.getByRole('button', { name: 'Zoom in' }).click()
@@ -574,21 +410,9 @@ test('the map comes back from the Overview as it was left', async ({ page }) => 
   const before = await viewport(page)
   await tab(page, 'Overview').click()
   await settleMap(page, 400, 4000)
-  expect(await viewport(page)).not.toBe(before)
   await tab(page, 'Map').click()
   await settleMap(page, 600, 4000)
   expect(await viewport(page)).toBe(before)
-})
-
-test('a card picked on the map of the Overview is open on the Map', async ({ page }) => {
-  await page.setViewportSize({ width: 1750, height: 900 })
-  await open(page, SHORTENER)
-  await tab(page, 'Overview').click()
-  await settleMap(page, 250, 3000)
-  await page.locator('.react-flow__node-card').first().click()
-  await expect(page.getByTestId('overview')).toHaveCount(0)
-  await expect(tab(page, 'Map')).toHaveAttribute('aria-current', 'page')
-  await expect(page.locator('.react-flow__node-card.selected')).toHaveCount(1)
 })
 
 for (const { name, file } of [EXAMPLES[0], EXAMPLES[2]]) {

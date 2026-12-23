@@ -47,12 +47,6 @@
   grid-template-columns: minmax(0, 1fr) var(--sidebar-width);
 }
 
-/* The map in the Goal view is out of the grid, so the sidebar keeps its own column. */
-.main[data-sidebar] .panel > aside {
-  grid-column: 2;
-  grid-row: 1;
-}
-
 /* Mid width: the sidebar is a drawer over the right of the map. The map keeps the whole panel. It leaves 440px, the least room
  * that holds the zoom bar, the "hidden" button, and their gaps, until the drawer is at its least width. */
 .main[data-drawer-open] {
@@ -88,17 +82,6 @@
   animation: map-in var(--dur-base) var(--ease-out);
 }
 
-/* In the Goal view the map sits on a box of the Overview page, which writes the place of the box. It is above the page. */
-.canvas[data-on-page] {
-  position: absolute;
-  z-index: 11;
-  left: var(--map-x, 0);
-  top: var(--map-y, 0);
-  width: var(--map-w, 100%);
-  height: var(--map-h, 100%);
-  animation-name: map-on-page;
-}
-
 .canvas[inert] {
   visibility: hidden;
   /* Behind the Overview the map keeps its state and draws nothing. */
@@ -106,16 +89,9 @@
   animation: none;
 }
 
-/* The change between the Map and the Overview is a fade. The map is one element that changes its place by an attribute, so it
- * has the same fade under two names: a change of name starts it again. It starts at 0.4, so the view that
- * arrives is seen on its first frame, and no change of view shows an empty page. */
+/* The change between the Map and the Overview is a fade. It starts at 0.4, so the view that arrives is seen on its first
+ * frame, and no change of view shows an empty page. */
 @keyframes map-in {
-  from {
-    opacity: 0.4;
-  }
-}
-
-@keyframes map-on-page {
   from {
     opacity: 0.4;
   }

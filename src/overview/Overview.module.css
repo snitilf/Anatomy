@@ -1,7 +1,7 @@
 /*
  * The Overview: one window. A list of views at the left (rows.module.css, the nav row) and the chosen view beside it.
- * The frame is centered. On the first view the map box takes its whole width below the list, and a view that is longer than
- * the window scrolls inside its own column. Under 900px the list is a row above the view. No cards, no boxes: space only.
+ * The frame is centered, and a view that is longer than the window scrolls inside its own column. Under 900px the list is
+ * a row above the view. No cards, no boxes: space only.
  */
 
 .page {
@@ -24,7 +24,6 @@
 .frame {
   --list: 160px;
   display: grid;
-  /* The second track takes the rest of the frame, so the map of the Goal view spans it; the text holds its own measure. */
   grid-template-columns: var(--list) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   column-gap: var(--space-12);
@@ -33,16 +32,8 @@
   width: min(100% - 2 * var(--space-6), 1280px);
   height: 100%;
   margin-inline: auto;
-  padding-block: max(var(--space-8), var(--notice-room, 0px)) var(--space-6);
-}
-
-/* The first view is the head, then the map. The map is as tall as its board needs at its width (`--map-need`, from the map), and
- * the page scrolls when that is more than the window has. */
-.frame[data-view='goal'] {
-  --map-row: max(240px, var(--map-need, 0px));
-  grid-template-rows: auto minmax(var(--map-row), 1fr);
-  height: auto;
-  min-height: 100%;
+  /* The view runs to the bottom of the window: the space under its last line scrolls with it. */
+  padding-block: max(var(--space-8), var(--notice-room, 0px)) 0;
 }
 
 @media (width < 900px) {
@@ -50,11 +41,7 @@
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
     row-gap: var(--space-4);
-    padding-block: max(var(--space-4), var(--notice-room, 0px)) var(--space-4);
-  }
-
-  .frame[data-view='goal'] {
-    grid-template-rows: auto auto minmax(var(--map-row), 1fr);
+    padding-block: max(var(--space-4), var(--notice-room, 0px)) 0;
   }
 }
 
@@ -97,21 +84,9 @@
   min-height: 0;
   margin-inline: calc(var(--space-3) * -1);
   padding-inline: var(--space-3);
+  padding-bottom: var(--space-6);
   overflow-y: auto;
   overscroll-behavior: contain;
-}
-
-.frame[data-view='goal'] .view {
-  overflow-y: visible;
-}
-
-/* A view of text runs to the bottom of the window: the space under its last line scrolls with it. */
-.frame:not([data-view='goal']) {
-  padding-bottom: 0;
-}
-
-.frame:not([data-view='goal']) .view {
-  padding-bottom: var(--space-6);
 }
 
 .title {
@@ -160,14 +135,6 @@
 .quiet {
   margin: 0;
   color: var(--fg-2);
-}
-
-/* The box that the map takes. It starts at the left edge of the list and ends at the right edge of the frame. */
-.map {
-  grid-column: 1 / -1;
-  position: relative;
-  min-width: 0;
-  min-height: 0;
 }
 
 /* ----- Text links ----- */

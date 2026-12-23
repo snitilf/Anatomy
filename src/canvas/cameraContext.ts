@@ -10,7 +10,7 @@ import type { Frame, Limits, Size } from './framing'
 export interface Camera {
   limits(): Limits
   /** The size of the map, and how much of its top and bottom overlays cover. */
-  size(): Size & { top: number; bottom?: number; right?: number; playing?: boolean; flush?: boolean }
+  size(): Size & { top: number; bottom?: number; right?: number; playing?: boolean }
   /**
    * Returns where the camera goes, after the limits. `within` is a box that counts as content already, for a move that
    * follows a drop before the map has drawn the new layout: the pan limits then reach past it.

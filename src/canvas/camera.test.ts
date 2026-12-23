@@ -199,20 +199,6 @@ describe('framing', () => {
     expect(board.x * big.zoom + big.x).toBeGreaterThanOrEqual(0)
     expect((board.x + board.width) * big.zoom + big.x).toBeLessThanOrEqual(map.width)
   })
-
-  it('fits a board in the Overview by its width and starts it at the left edge, whatever its height', () => {
-    const flush = { ...map, top: 0, flush: true }
-    for (const shape of [
-      { x: 30, y: 10, width: 900, height: 500 },
-      { x: -40, y: 0, width: 300, height: 1200 },
-      { x: 5, y: 5, width: 4000, height: 300 },
-    ]) {
-      const view = frameViewport(zoomLimits(shape, flush), flush, { readable: true })
-      expect(shape.x * view.zoom + view.x).toBeCloseTo(0, 6)
-      expect((shape.x + shape.width) * view.zoom + view.x).toBeLessThanOrEqual(map.width)
-      expect(view.zoom).toBeCloseTo(Math.min(1, map.width / shape.width), 2)
-    }
-  })
 })
 
 describe('opening a board with many parts', () => {

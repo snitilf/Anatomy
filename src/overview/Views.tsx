@@ -37,7 +37,7 @@ function About({
   )
 }
 
-/** The board title and goal, what waits for the user, and the box that the map takes. */
+/** The board title and goal, and what waits for the user. */
 export function GoalView({ board }: { board: Board }) {
   const ui = useUiApi()
   const actions = useOverviewActions()

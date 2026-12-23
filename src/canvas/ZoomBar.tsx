@@ -2,7 +2,6 @@ import { useOptionsStore, useViewportStore } from '@xyflow/react'
 import { useCommand, type CommandView } from '../commands/context'
 import { ariaShortcut } from '../commands/keys'
 import { Tip } from '../app/Tip'
-import { useUi } from '../app/ui'
 import { useCamera, type ZoomCommand } from './cameraContext'
 import styles from './ZoomBar.module.css'
 
@@ -62,19 +61,15 @@ export function ZoomBar() {
   const zoomOut = useCommand('zoom.out')
   const reset = useCommand('zoom.reset')
   const fit = useCommand('zoom.fit')
-  // The map of the Overview only zooms: it has no undo and redo.
-  const overview = useUi((u) => u.view === 'overview')
 
   return (
     <div className={styles.dock}>
       <div className={styles.bar} role="toolbar" aria-label="Zoom">
-        {!overview && (
-          <span className={styles.history}>
-            <HistoryButton view={undo} />
-            <HistoryButton view={redo} />
-            <span className={styles.divider} aria-hidden="true" />
-          </span>
-        )}
+        <span className={styles.history}>
+          <HistoryButton view={undo} />
+          <HistoryButton view={redo} />
+          <span className={styles.divider} aria-hidden="true" />
+        </span>
         <span className={styles.steps}>
           <ZoomButton view={zoomOut} zoom="out" disabled={atMin} />
           <Tip label={reset.label} keys={reset.shortcut} side="top">
