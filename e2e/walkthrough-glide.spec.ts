@@ -557,10 +557,20 @@ test.describe('with motion', () => {
     }
   })
 
-  for (const [name, file, scenarioId, stepIndex, litParts, dimmedPart, lines] of [
-    ['claude code harness', CLAUDE, 'fix-a-failing-test', 1, ['context-window', 'model'], 'permission-check', ['context-to-model']],
-    ['agent loop hub', HUB, 'fix-a-failing-test', 1, ['agent-loop', 'model', 'context-window'], 'permission-check', ['loop-to-context', 'loop-calls-model']],
-    ['large language model', LLM, 'prompt-to-first-token', 0, ['tokenizer', 'context-window'], 'feed-forward', ['tokenizer-to-context']],
+  // The last list is the lines whose labels find no free place at this zoom: the words would cover a card, so they stay out.
+  for (const [name, file, scenarioId, stepIndex, litParts, dimmedPart, lines, noRoom] of [
+    ['claude code harness', CLAUDE, 'fix-a-failing-test', 1, ['context-window', 'model'], 'permission-check', ['context-to-model'], []],
+    [
+      'agent loop hub',
+      HUB,
+      'fix-a-failing-test',
+      1,
+      ['agent-loop', 'model', 'context-window'],
+      'permission-check',
+      ['loop-to-context', 'loop-calls-model'],
+      ['loop-calls-model'],
+    ],
+    ['large language model', LLM, 'prompt-to-first-token', 0, ['tokenizer', 'context-window'], 'feed-forward', ['tokenizer-to-context'], []],
   ] as const) {
     test(`a step lights both ends of the lines it follows, with their labels: ${name}`, async ({ page }) => {
       const board = raw(file)
@@ -576,12 +586,16 @@ test.describe('with motion', () => {
       for (const id of litParts) await expect(page.locator(`.react-flow__node-card[data-id="${id}"] [data-card]`)).toHaveAttribute('data-highlighted', 'true')
       // A part the step is not about stays dimmed.
       await expect(page.locator(`.react-flow__node-card[data-id="${dimmedPart}"] [data-card]`)).toHaveAttribute('data-dimmed', 'true')
-      // The followed lines are lit, and their labels show whole.
+      // The followed lines are lit, and their labels show whole where they have a free place.
       for (const id of lines) {
         await expect(page.locator(`.react-flow__edge[data-id="${id}"] g[data-edge]`)).toHaveAttribute('data-highlighted', 'true')
         const label = page.locator(`[data-label][data-edge="${id}"]`)
         // The label fades in as its line draws, so it is whole once the draw is done.
         await expect(page.locator(`.react-flow__edge[data-id="${id}"] path.react-flow__edge-path`)).toHaveAttribute('data-drawn', 'done')
+        if ((noRoom as readonly string[]).includes(id)) {
+          await expect(label).toBeHidden()
+          continue
+        }
         await expect(label).toBeVisible()
         await expect(label).toHaveCSS('opacity', '1')
       }
