@@ -1,4 +1,4 @@
-import { inflate, type Point, type Rect } from '../layout/geometry'
+import { inflate, overlaps, type Point, type Rect } from '../layout/geometry'
 import { FAR_ENTER, labelScale } from './far'
 import { charWidth, labelCutY, labelSize, textWidth } from './textMeasure'
 
@@ -202,8 +202,6 @@ const scaled = (box: Rect, k: number): Rect => ({
   width: box.width * k,
   height: box.height * k,
 })
-
-const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y
 
 /** Counts of the work label placement does, for tests to assert on. Each is one integer increment, and nothing reads them in the app. */
 export const labelStats = { placements: 0, candidates: 0 }
