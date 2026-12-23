@@ -25,6 +25,7 @@
   outline: none;
 }
 
+/* As wide as the list, a name column of a third of the view, and a line of prose at its longest. */
 .frame {
   --list: 160px;
   display: grid;
@@ -33,7 +34,7 @@
   column-gap: var(--space-12);
   row-gap: var(--space-8);
   box-sizing: border-box;
-  width: min(100% - 2 * var(--space-6), 1280px);
+  width: min(100% - 2 * var(--space-6), 1136px);
   margin-inline: auto;
   padding-top: max(var(--space-8), var(--notice-room, 0px));
 }
@@ -87,7 +88,6 @@
 /* ----- A view ----- */
 
 .view {
-  max-width: 720px;
   min-width: 0;
   /* The end of a page. */
   padding-bottom: var(--space-12);
@@ -256,9 +256,13 @@
 
 .pair {
   display: grid;
-  grid-template-columns: var(--list) minmax(0, 1fr);
+  grid-template-columns: minmax(var(--list), 33%) minmax(0, var(--measure));
   column-gap: var(--space-6);
   align-items: baseline;
+}
+
+.pair > * {
+  min-width: 0;
 }
 
 .pair + .pair {
@@ -266,7 +270,6 @@
 }
 
 .name {
-  min-width: 0;
   margin: 0;
   color: var(--fg);
   font-size: inherit;
@@ -276,7 +279,6 @@
 }
 
 .bullets {
-  min-width: 0;
   margin: 0;
   padding: 0 0 0 var(--space-4);
 }
@@ -314,7 +316,7 @@
 }
 
 .refs > li + li {
-  margin-top: var(--space-4);
+  margin-top: var(--space-6);
 }
 
 .refs p {
@@ -323,7 +325,10 @@
 }
 
 .note {
+  margin: 0;
   color: var(--fg-2);
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
 
 .cited {
@@ -333,7 +338,7 @@
 }
 
 .path {
-  margin-left: var(--space-2);
+  display: block;
   color: var(--fg-2);
   font-size: var(--text-sm);
 }

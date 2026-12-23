@@ -231,23 +231,25 @@ export function RefsView({ board }: { board: Board }) {
       {entries.length === 0 && <p className={styles.quiet}>This board names no files.</p>}
       <ul className={styles.refs}>
         {entries.map((e) => (
-          <li key={e.key} data-ref={e.key}>
+          <li key={e.key} className={styles.pair} data-ref={e.key}>
             <p>
               <span className={styles.name}>{e.label}</span>
               {e.path && <code className={styles.path}>{e.path}</code>}
             </p>
-            {e.note && <p className={styles.note}>{e.note}</p>}
-            <p className={styles.cited}>
-              {'Cited by '}
-              {e.citedBy.map((c, i) => (
-                <Fragment key={c.id}>
-                  {i > 0 && ', '}
-                  <About id={c.id} target={c} actions={actions}>
-                    {c.name}
-                  </About>
-                </Fragment>
-              ))}
-            </p>
+            <div>
+              {e.note && <p className={styles.note}>{e.note}</p>}
+              <p className={styles.cited}>
+                {'Cited by '}
+                {e.citedBy.map((c, i) => (
+                  <Fragment key={c.id}>
+                    {i > 0 && ', '}
+                    <About id={c.id} target={c} actions={actions}>
+                      {c.name}
+                    </About>
+                  </Fragment>
+                ))}
+              </p>
+            </div>
           </li>
         ))}
       </ul>
