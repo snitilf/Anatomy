@@ -138,14 +138,14 @@ export function SendMenu({ className }: { className?: string | undefined }) {
     })
   }
 
-  function send(download = !inFolder) {
+  function send() {
     const { board: b, layer: l } = store.getState()
     if (!b || !l || busy) return
     // The copy starts inside the press, where the browser still allows it.
     const copying = copyText(prompt)
     const ready = buildFeedback(b, l, { id: newId('feedback'), now: new Date(), scene: camera.get()?.scene() })
     setBusy(true)
-    void deliver(ready, prompt, copying, download).finally(() => setBusy(false))
+    void deliver(ready, prompt, copying, !inFolder).finally(() => setBusy(false))
   }
 
   function retry(download: boolean) {
