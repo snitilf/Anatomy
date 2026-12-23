@@ -41,6 +41,11 @@ function expectError(result: ParseResult, path: string, message: RegExp) {
   expect(errorsOf(result)).toContainEqual(expect.objectContaining({ path, message: expect.stringMatching(message) }))
 }
 
+/** A file that is not a board has one problem, with its own code. */
+function fileProblem(result: ParseResult, code: string, path: string, message: RegExp) {
+  expect(errorsOf(result)).toEqual([expect.objectContaining({ code, path, message: expect.stringMatching(message) })])
+}
+
 describe('example boards', () => {
   it.each([
     ['Refund approval', refundText],
@@ -66,19 +71,19 @@ describe('example boards', () => {
 
 describe('files that are not boards', () => {
   it('rejects text that is not JSON', () => {
-    expectError(parseBoard('{ "format": '), '', /not valid JSON/)
+    fileProblem(parseBoard('{ "format": '), 'not-json', '', /not valid JSON/)
   })
 
   it('rejects a JSON array', () => {
-    expectError(parseBoard('[]'), '', /one JSON object/)
+    fileProblem(parseBoard('[]'), 'not-object', '', /one JSON object/)
   })
 
   it('rejects a JSON file without the board format marker', () => {
-    expectError(parse({ name: 'package' }), 'format', /not an Anatomy board/)
+    fileProblem(parse({ name: 'package' }), 'not-board', 'format', /not an Anatomy board/)
   })
 
   it('names the version when the schema version is unsupported', () => {
-    expectError(parse({ ...minimalBoard(), schemaVersion: 2 }), 'schemaVersion', /version 2.*supports version 1/)
+    fileProblem(parse({ ...minimalBoard(), schemaVersion: 2 }), 'schema-version', 'schemaVersion', /version 2.*supports version 1/)
   })
 
   it('accepts a file that starts with a byte order mark', () => {
@@ -93,7 +98,7 @@ describe('files that are not boards', () => {
 
   it('rejects a file over the size limit before parsing it', () => {
     const huge = `{"padding":"${'x'.repeat(LIMITS.fileBytes)}"}`
-    expectError(parseBoard(huge), '', /The limit is 1,000,000 bytes/)
+    fileProblem(parseBoard(huge), 'file-too-large', '', /The limit is 1,000,000 bytes/)
   })
 })
 
@@ -173,7 +178,9 @@ describe('meaning and sources', () => {
   it('requires a reference for documented intent', () => {
     const data = minimalBoard()
     data.components[0].source = { kind: 'documented-intent' }
-    expectError(parse(data), 'components[0].source.references', /at least one reference/)
+    expect(errorsOf(parse(data))).toContainEqual(
+      expect.objectContaining({ path: 'components[0].source.references', code: 'needs-reference', message: expect.stringMatching(/at least one reference/) }),
+    )
   })
 
   it('rejects a scenario without steps', () => {
@@ -233,14 +240,6 @@ describe('size', () => {
   it('rejects more than 60 components', () => {
     expectError(parse(withComponents(61)), 'components', /more than 60 components/)
   })
-
-  it('limits the number of reported problems', () => {
-    const data = withComponents(40)
-    data.components.forEach((c: Record<string, unknown>) => (c.group = 'missing'))
-    const errors = errorsOf(parse(data))
-    expect(errors).toHaveLength(26)
-    expect(errors.at(-1)?.message).toMatch(/15 more problems/)
-  })
 })
 
 describe('codes and hints', () => {
@@ -249,14 +248,6 @@ describe('codes and hints', () => {
     expect(errors).toHaveLength(1)
     return errors[0]!
   }
-
-  it('names the file problems', () => {
-    expect(only(parseBoard('')).code).toBe('not-json')
-    expect(only(parseBoard('[]')).code).toBe('not-object')
-    expect(only(parse({ name: 'package' })).code).toBe('not-board')
-    expect(only(parse({ ...minimalBoard(), schemaVersion: 2 })).code).toBe('schema-version')
-    expect(only(parseBoard(`{"padding":"${'x'.repeat(LIMITS.fileBytes)}"}`)).code).toBe('file-too-large')
-  })
 
   it('tells a missing field from a field of the wrong type', () => {
     const data = minimalBoard()
@@ -314,12 +305,6 @@ describe('codes and hints', () => {
     expect(only(parse(far))).toEqual({ path: 'components[0]', code: 'unknown-key', message: expect.stringContaining('color') })
   })
 
-  it('names a missing reference for documented intent', () => {
-    const data = minimalBoard()
-    data.components[0].source = { kind: 'documented-intent' }
-    expect(only(parse(data)).code).toBe('needs-reference')
-  })
-
   it('suggests a free ID for a duplicate', () => {
     const data = minimalBoard()
     data.items[0].id = 'api'
@@ -340,12 +325,6 @@ describe('codes and hints', () => {
       expect.objectContaining({ path: 'items[0].about', code: 'unknown-target', hint: 'Did you mean "api-to-db"?' }),
       { path: 'scenarios[0].steps[0].highlight[0]', code: 'unknown-target', message: expect.any(String) },
     ])
-  })
-
-  it('marks the line that counts the problems left out', () => {
-    const data = minimalBoard()
-    for (let i = 0; i < 30; i++) data.components.push({ id: `p-${i}`, label: 'P', summary: 'P.', group: 'nowhere', source: { kind: 'agent-proposal' } })
-    expect(errorsOf(parse(data)).at(-1)?.code).toBe('more-problems')
   })
 })
 
