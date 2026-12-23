@@ -96,10 +96,6 @@ describe('far-view routes in the fit', () => {
   const cards = [{ x: 0, y: 0, width: 800, height: 600 }]
   const route = { x: 780, y: -40, width: 500, height: 700 }
 
-  it('counts the routes of the far view in the content', () => {
-    expect(contentBounds(cards, [], [], [route])).toEqual({ x: 0, y: -40, width: 1280, height: 700 })
-  })
-
   it('adds the routes to the box when the fit lands in the far view', () => {
     const narrow = { width: 300, height: 844 }
     expect(fitBounds(cards[0], () => route, narrow)).toEqual({ x: 0, y: -40, width: 1280, height: 700 })

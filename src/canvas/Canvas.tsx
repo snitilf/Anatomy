@@ -275,14 +275,6 @@ interface Hold {
 }
 
 /**
- * Moves the cards that a dropped or resized card covers out of its way, then moves the groups apart so that no two group
- * areas overlap.
- */
-function pushAside(view: View, ids: readonly string[]): Record<string, Point> {
-  return settleMoves(view.board, view.rects, ids)
-}
-
-/**
  * Where cards that were let go come to rest: each by the same step, to the nearest place where they cover nothing, with a
  * place in view before a nearer one out of it. `rects` holds every card, those in hand where they were let go.
  */
@@ -617,21 +609,7 @@ export function Canvas() {
   // They are solved once for each layout and shared with the far layer below.
   const bundlesFor = useCallback((rects: Readonly<Record<string, Rect>>): Bundle[] => (board ? sharedBundles(board, rects, bundleGroups(board)) : []), [board])
   const routesBox = useCallback(
-    () =>
-      solved
-        ? contentBounds(
-            [],
-            [],
-            [],
-            bundlesFor(solved).flatMap((b) => {
-              const xs = b.points.map((p) => p.x)
-              const ys = b.points.map((p) => p.y)
-              return xs.length === 0
-                ? []
-                : [{ x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) }]
-            }),
-          )
-        : undefined,
+    () => (solved ? union(bundlesFor(solved).flatMap((b) => b.points.map((p) => ({ x: p.x, y: p.y, width: 0, height: 0 })))) : undefined),
     [solved, bundlesFor],
   )
   // What the open revision added, changed, and removed, until it is marked seen.
@@ -1325,7 +1303,8 @@ export function Canvas() {
             const current = viewRef.current
             const rect = current?.rects[id]
             if (!held || !current || !rect) continue
-            const aside = pushAside(current, [id])
+            // The cards that the resized card now covers move out of its way, and then the groups move apart.
+            const aside = settleMoves(current.board, current.rects, [id])
             dispatch({ type: 'cardResized', id, size: { width: rect.width, height: rect.height }, positions: aside })
             showPushed(Object.keys(aside))
           }

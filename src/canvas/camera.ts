@@ -26,14 +26,9 @@ export const MAX_ZOOM = 2
 /** The zoom steps of the zoom buttons and keys. */
 export const ZOOM_STEPS = [0.1, 0.15, 0.25, 0.33, 0.5, 0.67, 0.8, 1, 1.25, 1.5, 2] as const
 
-/** Everything on the map, as one box: cards, group areas, drawings, and the routes of the far-view lines when given. */
-export function contentBounds(
-  cards: readonly Rect[],
-  groups: readonly Rect[] = [],
-  marks: readonly Mark[] = [],
-  routes: readonly Rect[] = [],
-): Rect | undefined {
-  return union([...cards, ...groups, ...routes, ...marks.map(markBounds)])
+/** Everything on the map, as one box: cards, group areas, and drawings. */
+export function contentBounds(cards: readonly Rect[], groups: readonly Rect[] = [], marks: readonly Mark[] = []): Rect | undefined {
+  return union([...cards, ...groups, ...marks.map(markBounds)])
 }
 
 /** The smallest zoom of a walkthrough step: cards still show their names there, whatever view the map was in before. */
