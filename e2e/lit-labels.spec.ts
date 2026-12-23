@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { MAP_BOARDS, open, play, raw, settleMap, zoomOf } from './helpers.ts'
+import { MAP_BOARDS, open, openedView, openKept, play, raw, settleMap, zoomOf } from './helpers.ts'
 
 /** The zooms the labels are read at, from the closest: the map draws them larger the further out it is. */
 const ZOOMS = [1.5, 1, 0.83, 0.65, 0.45]
@@ -40,12 +40,14 @@ function coveredBy(page: Page, lights: Lights) {
     const boxes = (all: string) => [...document.querySelectorAll(all)].map((el) => el.getBoundingClientRect())
     const found: string[] = []
     const look = (what: string, lit: (label: Element) => boolean) => {
+      // A lit label that found no free place is not drawn at all.
+      for (const l of document.querySelectorAll('[data-label][data-lit="none"]'))
+        if (getComputedStyle(l).visibility === 'visible' && getComputedStyle(l).opacity !== '0') found.push(`${what}: “${l.textContent}” shows with no place`)
       const cards = boxes('.react-flow__node-card')
       const names = boxes('[data-group-name] [data-cutout]')
       const labels = [...document.querySelectorAll('[data-label]')]
-        // The far view draws the selected label alone, and a held-back label shows only where it was given a place.
-        .filter((l) => lit(l) && getComputedStyle(l).visibility === 'visible' && !l.matches('[data-far] [data-label]:not([data-selected])'))
-        .filter((l) => !l.matches('[data-hidden]:not([data-lit="at"], [data-selected], [data-highlighted], [data-hover])'))
+        // What is drawn counts: not a label that is hidden or clear, as all but the selected one are in the far view.
+        .filter((l) => lit(l) && getComputedStyle(l).visibility === 'visible' && getComputedStyle(l).opacity !== '0')
         .map((l) => ({ words: l.textContent, boxes: [...l.querySelectorAll('[data-cutout]')].map((c) => c.getBoundingClientRect()) }))
       for (const [i, label] of labels.entries()) {
         const hits = (others: DOMRect[]) => label.boxes.some((b) => others.some((o) => overlap(b, o)))
@@ -115,3 +117,18 @@ for (const file of MAP_BOARDS) {
     expect(found.slice(0, 20), `${found.length} lit labels cover something`).toEqual([])
   })
 }
+
+// A crowded map hides its labels below the closest zooms, and shows those of the card under the pointer: not one that has no
+// free place. No board of the set is both crowded and short of room, so the board of long words gets its lines three times.
+test('on a crowded map, a card under the pointer shows no label that has no free place', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 900, height: 640 })
+  const board = raw('e2e/fixtures/worst-text.board.json')
+  const more = [1, 2].flatMap((copy) => board.relationships.map((r) => ({ ...r, id: `${r.id}-${copy}` })))
+  await openKept(page, JSON.stringify({ ...board, relationships: [...board.relationships, ...more] }))
+  await openedView(page)
+  await zoomTo(page, 0.65)
+  await expect(page.locator('[data-labels="quiet"]')).toBeAttached()
+  const found = await coveredBy(page, board.components.map(({ id }) => ({ kind: 'card', id })))
+  expect(found.slice(0, 20), `${found.length} lit labels cover something or show with no place`).toEqual([])
+})
