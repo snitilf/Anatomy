@@ -1,9 +1,9 @@
 import { existsSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
-import { fitBoard, nextFrame, open, settleMap, showSidebar, viewport, zoomOf } from './helpers.ts'
+import { fitBoard, nextFrame, open, quiet, settleMap, showSidebar, viewport, zoomOf } from './helpers.ts'
 import { openStates } from './states.ts'
-import type { Locator, Page } from '@playwright/test'
+import type { Locator, Page, TestInfo } from '@playwright/test'
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
 const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
@@ -309,6 +309,49 @@ test('a long view scrolls inside its column and the list stays', async ({ page }
     .locator('[data-overview-column]')
     .evaluate((el) => el.scrollTo(0, 9999))
   expect((await nav.boundingBox())!.y).toBe(before.y)
+})
+
+/** The Anatomy example with open items enough that they and its references are both longer than a window. */
+async function longBoard(testInfo: TestInfo) {
+  const board = JSON.parse(await readFile(EXAMPLES[1].file, 'utf8')) as { items: object[] }
+  for (let i = 0; i < 40; i++) board.items.push({ id: `more-${i}`, kind: 'question', text: `Does case ${i} need a second look before it ships?` })
+  const path = testInfo.outputPath('long.board.json')
+  await writeFile(path, JSON.stringify(board))
+  return path
+}
+
+test('a section opens at its top, and the Overview comes back from the map at the same place', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1211, height: 800 })
+  await open(page, await longBoard(testInfo))
+  await goTo(page, 'Open items')
+  const overview = page.getByTestId('overview')
+  const title = (name: string) => overview.getByRole('heading', { level: 2, name })
+  const entry = overview.locator('[data-item-kind]').nth(20)
+  const scrollDown = async () => {
+    await page.mouse.move(600, 500)
+    await page.mouse.wheel(0, 900)
+    await expect(title('Open items')).not.toBeInViewport()
+    await quiet(entry)
+  }
+  await scrollDown()
+  await view(page, 'References').click()
+  await expect(title('References')).toBeInViewport()
+  await view(page, 'Open items').click()
+  await expect(title('Open items')).toBeInViewport()
+  // Choosing the section that shows goes to its top too.
+  await scrollDown()
+  await view(page, 'Open items').click()
+  await expect(title('Open items')).toBeInViewport()
+  // To the map and back, by the tabs and by the browser's own Back: the same section, at the same place.
+  await scrollDown()
+  const before = (await entry.boundingBox())!.y
+  for (const back of [() => tab(page, 'Overview').click(), () => page.goBack()]) {
+    await tab(page, 'Map').click()
+    await expect(overview).toHaveCount(0)
+    await back()
+    await expect(view(page, 'Open items')).toHaveAttribute('aria-current', 'page')
+    await expect.poll(async () => (await entry.boundingBox())!.y).toBeCloseTo(before, 0)
+  }
 })
 
 const MAP_BOARDS = [...BOARDS, 'e2e/fixtures/one-part.board.json', 'e2e/fixtures/worst-text.board.json']
