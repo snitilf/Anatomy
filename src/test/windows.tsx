@@ -22,9 +22,9 @@ import { createSaveLog, type Announcement, type SaveLog } from '../workspace/sav
 export const board = refundBoard()
 export const [card, card2] = board.components
 export { refundRaw }
-const POLL = 2000
-const CONFIRM = 250
-const SAVE = 400
+export const POLL = 2000
+export const CONFIRM = 250
+export const SAVE = 400
 /** A change of another window is on the page after this long, at the latest. */
 export const SEEN = SAVE + POLL + CONFIRM + 100
 
@@ -150,6 +150,11 @@ export function desk(files: Record<string, string> = { [FILES.board]: refundRaw 
         </WorkspaceProvider>
       </AppStoreContext.Provider>,
     )
+    /** How often the window took in what another one wrote. */
+    const merges = { count: 0 }
+    store.subscribe((now, before) => {
+      if (now.merged !== before.merged) merges.count++
+    })
     for (let i = 0; i < 100 && !store.getState().layer; i++) await pass(50)
     if (!store.getState().layer) throw new Error('the window did not open the folder')
     const layer = () => store.getState().layer!
@@ -157,6 +162,7 @@ export function desk(files: Record<string, string> = { [FILES.board]: refundRaw 
       line,
       saveLog,
       store,
+      merges,
       layer,
       save: () => api.save,
       /** What the Retry button does. */

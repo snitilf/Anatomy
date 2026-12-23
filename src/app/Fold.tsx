@@ -103,16 +103,6 @@ export function MoreButton({ open, more, onClick }: { open: boolean; more: strin
   )
 }
 
-/** Open or not: kept here, or by the caller when it passes `open` and `onToggle`. */
-interface Toggled {
-  open?: boolean | undefined
-  onToggle?: (() => void) | undefined
-}
-function useToggled({ open, onToggle }: Toggled): [boolean, () => void] {
-  const [own, setOwn] = useState(false)
-  return [open ?? own, onToggle ?? (() => setOwn(!own))]
-}
-
 /**
  * Text that is cut, with a MoreButton. `lines` cuts at whole lines, and only when at least one full line would be hidden.
  * `measure(el)` instead returns the px to keep, or null for no cut. Uses a Fold with a rest, so only the height moves.
@@ -123,8 +113,7 @@ export function Excerpt({
   more,
   className,
   children,
-  ...toggled
-}: Toggled & {
+}: {
   lines?: number | undefined
   /** The words of the button when lines are cut, from the number of lines that are hidden. Default "Show more". */
   more?: ((hidden: number) => string) | undefined
@@ -133,7 +122,7 @@ export function Excerpt({
   children: ReactNode
 }) {
   const body = useRef<HTMLDivElement>(null)
-  const [open, toggle] = useToggled(toggled)
+  const [open, setOpen] = useState(false)
   const [rest, setRest] = useState<number | null>(null)
   const [hidden, setHidden] = useState(0)
   useLayoutEffect(() => {
@@ -166,7 +155,7 @@ export function Excerpt({
           {children}
         </div>
       </Fold>
-      {cut && <MoreButton open={open} more={more?.(hidden) ?? 'Show more'} onClick={toggle} />}
+      {cut && <MoreButton open={open} more={more?.(hidden) ?? 'Show more'} onClick={() => setOpen(!open)} />}
     </div>
   )
 }
@@ -175,18 +164,14 @@ export function Excerpt({
 export function CappedList({
   rows,
   limit,
-  keep,
   listProps,
-  ...toggled
-}: Toggled & {
+}: {
   rows: ReactNode[]
   limit: number
-  /** The rest stays in the page while closed, so find in page reaches it and opens it. */
-  keep?: boolean | undefined
   /** Attributes of both lists: their class and their name. */
   listProps: HTMLAttributes<HTMLUListElement>
 }) {
-  const [open, toggle] = useToggled(toggled)
+  const [open, setOpen] = useState(false)
   // A button that hides one row takes the room the row would.
   const cut = rows.length > limit + 1
   const shown = cut ? limit : rows.length
@@ -195,10 +180,10 @@ export function CappedList({
       <ul {...listProps}>{rows.slice(0, shown)}</ul>
       {cut && (
         <>
-          <Fold open={open} keep={keep} onFound={toggle}>
+          <Fold open={open}>
             <ul {...listProps}>{rows.slice(shown)}</ul>
           </Fold>
-          <MoreButton open={open} more={`Show all ${rows.length}`} onClick={toggle} />
+          <MoreButton open={open} more={`Show all ${rows.length}`} onClick={() => setOpen(!open)} />
         </>
       )}
     </div>

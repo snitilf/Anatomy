@@ -174,14 +174,8 @@ function toStorageError(error: unknown, fallback: string): StorageError {
   return new StorageError('failed', fallback, { cause: error })
 }
 
-function unavailable(cause?: unknown): StorageError {
-  return new StorageError('unavailable', 'This browser does not allow local storage here.', {
-    cause,
-  })
-}
-
 export async function openStore(factory: Pick<IDBFactory, 'open'> | undefined = typeof indexedDB === 'undefined' ? undefined : indexedDB): Promise<BoardStore> {
-  if (!factory) throw unavailable()
+  if (!factory) throw new StorageError('unavailable', 'This browser does not allow local storage here.')
   const db = await openDatabase(DB_NAME, factory)
   return createStore(db)
 }

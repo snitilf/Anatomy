@@ -14,6 +14,7 @@ import { press } from './test/press'
 import { ITEM_STATES, STATE_MEANING, STATE_WORD } from './status/state'
 import { mapLoaded } from './test/mapLoaded'
 import { boardMenu } from './test/boardMenu'
+import { installDialogStubs } from './test/workspaceKit'
 import { bridge } from './test/folderBridge'
 import { FILES } from './workspace/folder'
 import { createMemoryFolder, memoryFolderAccess } from './test/memoryFolder'
@@ -46,12 +47,7 @@ const part = (id: string) => refund.components.find((c) => c.id === id)!
 const blobs: Blob[] = []
 
 beforeAll(() => {
-  HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) {
-    this.setAttribute('open', '')
-  })
-  HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
-    this.removeAttribute('open')
-  })
+  installDialogStubs()
   URL.createObjectURL = vi.fn((blob: Blob) => {
     blobs.push(blob)
     return 'blob:test'

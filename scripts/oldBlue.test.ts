@@ -147,7 +147,6 @@ const CORAL_FILES: Record<string, string> = {
 // Sky is the user's own work only: their notes and drawings. Each file that reads it is listed with its use.
 const SKY = /(?<![\w-])--yours(?![\w])/
 const SKY_FILES: Record<string, string> = {
-  'src/app/rows.module.css': "the mark of a row that is the user's",
   'src/inspector/notes.module.css': "the user's notes",
   'src/inspector/view.module.css': "the user's group and items in the sidebar",
   'src/status/tones.ts': 'an item the user has not sent',

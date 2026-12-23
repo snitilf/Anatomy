@@ -77,7 +77,7 @@ export function TopBar() {
           <code.BoardStart title={title} />
         ) : (
           <div className={styles.brand}>
-            <BrandMark size={16} />
+            <BrandMark />
             <span className={styles.wordmark}>Anatomy</span>
           </div>
         )}

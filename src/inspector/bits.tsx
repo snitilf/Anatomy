@@ -67,30 +67,25 @@ export function Prop({ label, children }: { label: string; children: ReactNode }
 
 /**
  * A collapsible section of the panel: the heading is a disclosure (13/20 semibold, count in the quiet color, a chevron that
- * turns), the body a Fold, and an optional action button beside the heading.
+ * turns), and the body a Fold.
  */
 export function Group({
   name,
   title,
   count,
   defaultOpen = true,
-  forceOpen = false,
   label,
-  action,
   children,
 }: {
   name: string
   title: string
   count?: number | undefined
   defaultOpen?: boolean
-  forceOpen?: boolean
   label?: string
-  action?: ReactNode
   children: ReactNode
 }) {
-  const [stored, toggle] = useGroup(name, defaultOpen)
+  const [open, toggle] = useGroup(name, defaultOpen)
   const titleId = useId()
-  const open = stored || forceOpen
   return (
     <section className={styles.group} aria-label={label ?? title}>
       <div className={styles.groupBar}>
@@ -104,7 +99,6 @@ export function Group({
             <CaretRight className={styles.chevron} size={12} />
           </button>
         </h3>
-        {action && <div className={styles.groupAction}>{action}</div>}
       </div>
       <Fold open={open}>
         <div className={styles.groupBody}>{children}</div>

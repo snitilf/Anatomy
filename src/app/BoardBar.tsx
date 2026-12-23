@@ -42,7 +42,7 @@ const NameTrigger = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButto
         onPointerEnter={measure}
         onFocus={measure}
       >
-        <BrandMark size={16} />
+        <BrandMark />
         <span ref={name} className={styles.nameText} data-cut dir="auto">
           {boardTitle}
         </span>

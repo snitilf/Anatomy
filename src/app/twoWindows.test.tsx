@@ -1,145 +1,29 @@
-import 'fake-indexeddb/auto'
-import { act, cleanup, render } from '@testing-library/react'
-import { IDBFactory } from 'fake-indexeddb'
-import { createHash } from 'node:crypto'
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import refundRaw from '../../e2e/fixtures/refund-approval.board.json?raw'
+import { describe, expect, it } from 'vitest'
 import { serializeLayer, type Layer, type Mark } from '../layer/model'
-import { refundBoard } from '../layer/testBoards'
-import { FILES, parkedFile, type Folder } from '../workspace/folder'
-import { createMemoryFolder, memoryFolderAccess, type MemoryFile } from '../test/memoryFolder'
-import { AppStoreContext, createAppStore } from './store'
-import { WorkspaceProvider } from './workspace'
-import { useWorkspace, type WorkspaceApi } from './workspaceContext'
+import {
+  card,
+  card2,
+  board,
+  desk,
+  newNote,
+  now,
+  pass,
+  CONFIRM,
+  POLL,
+  random,
+  refundRaw,
+  SAVE,
+  SEEN,
+  setUpWindows,
+  nextId,
+  type Line,
+  type Window,
+} from '../test/windows'
+import { FILES, parkedFile } from '../workspace/folder'
 
-// Two windows on one folder, each with its own page, over one set of files. Only the timers are fake, so a test decides when a
-// window looks and saves. What each window asks of the folder takes as long as the test says, and can fail.
+// Two windows on one folder, each with its own page, over one set of files (`src/test/windows.tsx`).
 
-const board = refundBoard()
-const [card, card2] = board.components
-const POLL = 2000
-const CONFIRM = 250
-const SAVE = 400
-/** A change of another window is on the page after this long, at the latest. */
-const SEEN = SAVE + POLL + CONFIRM + 100
-
-/** What the test does to everything a window asks of its folder. */
-interface Line {
-  /** How long an answer takes. */
-  delay: () => number
-  /** Every write fails: before it is done, or after it, when the window does not hear that it worked. */
-  fail?: 'before' | 'after' | undefined
-  /** The computer sleeps: nothing happens until it wakes. */
-  asleep?: Promise<void> | undefined
-}
-
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
-
-function desk(files: Record<string, string> = { [FILES.board]: refundRaw }) {
-  let time = 1000
-  const map = new Map<string, MemoryFile>(Object.entries(files).map(([name, text]) => [name, { text, lastModified: ++time }]))
-  const disk = createMemoryFolder('shop', map, { clock: () => ++time })
-  const writes: string[] = []
-
-  async function open(line: Line = { delay: () => 0 }) {
-    const awake = async () => {
-      while (line.asleep) await line.asleep
-    }
-    const through =
-      <A extends unknown[], R>(work: (...args: A) => Promise<R>, isWrite = false) =>
-      async (...args: A): Promise<R> => {
-        const delay = line.delay()
-        if (delay > 0) await wait(delay)
-        await awake()
-        if (isWrite && line.fail === 'before') throw new Error('disk full')
-        const result = await work(...args)
-        if (isWrite && args[0] === FILES.layer) writes.push(args[1] as string)
-        await awake()
-        if (isWrite && line.fail === 'after') throw new Error('no answer')
-        return result
-      }
-    const folder: Folder = {
-      name: 'shop',
-      path: disk.path,
-      stat: through(disk.stat),
-      read: through(disk.read),
-      write: through(disk.write, true),
-      remove: through(disk.remove, true),
-    }
-    const { store, dispatch } = createAppStore()
-    let api!: WorkspaceApi
-    function Spy() {
-      api = useWorkspace()
-      return null
-    }
-    const merges = { count: 0 }
-    store.subscribe((now, before) => {
-      if (now.merged !== before.merged) merges.count++
-    })
-    const view = render(
-      <AppStoreContext.Provider value={{ store, dispatch }}>
-        <WorkspaceProvider folderAccess={memoryFolderAccess(folder)}>
-          <Spy />
-        </WorkspaceProvider>
-      </AppStoreContext.Provider>,
-    )
-    for (let i = 0; i < 100 && !store.getState().layer; i++) await pass(50)
-    if (!store.getState().layer) throw new Error('the window did not open the folder')
-    const layer = () => store.getState().layer!
-    return {
-      line,
-      store,
-      merges,
-      layer,
-      save: () => api.save,
-      notes: () => layer().notes.map((n) => n.text),
-      do: (...actions: Parameters<typeof dispatch>[0][]) => act(() => actions.forEach(dispatch)),
-      close: () => view.unmount(),
-    }
-  }
-
-  return {
-    disk,
-    writes,
-    open,
-    file: () => (disk.files.has(FILES.layer) ? (JSON.parse(disk.files.get(FILES.layer)!.text) as Layer) : undefined),
-    notes: () => (JSON.parse(disk.files.get(FILES.layer)!.text) as Layer).notes.map((n) => n.text),
-    copies: () => [...disk.files.keys()].filter((name) => name.startsWith('kept/copy.')),
-  }
-}
-
-type Window = Awaited<ReturnType<ReturnType<typeof desk>['open']>>
-
-/** Lets this much time go by, and whatever comes due in it. */
-const pass = (ms: number) =>
-  act(async () => {
-    await vi.advanceTimersByTimeAsync(ms)
-    // What the timers do not know: the browser database.
-    for (let i = 0; i < 4; i++) await new Promise((resolve) => setImmediate(resolve))
-    await vi.advanceTimersByTimeAsync(0)
-  })
-
-const now = new Date('2026-01-01T00:00:00.000Z')
-let ids = 0
-const newNote = (text: string, id = `note-${String(++ids).padStart(6, '0')}`) =>
-  ({ type: 'noteAdded', kind: 'note', text, target: { type: 'board' }, id, now }) as const
-
-// The page loads it with the first folder, and the fake timers do not wait for that.
-beforeAll(() => import('../workspace/layerFile'))
-beforeEach(() => {
-  globalThis.indexedDB = new IDBFactory()
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-  // The real one works in a thread that the fake timers do not wait for.
-  vi.spyOn(crypto.subtle, 'digest').mockImplementation(async (_, data) => {
-    const bytes = data instanceof ArrayBuffer ? new Uint8Array(data) : new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
-    return new Uint8Array(createHash('sha256').update(bytes).digest()).buffer
-  })
-})
-afterEach(() => {
-  cleanup()
-  vi.useRealTimers()
-  vi.restoreAllMocks()
-})
+setUpWindows()
 
 describe('two windows on one folder', () => {
   it('show the notes of each other without a change of their own, and write nothing for it', async () => {
@@ -406,16 +290,6 @@ describe('two windows on one folder', () => {
 
 // Random histories
 
-function random(seed: number): () => number {
-  let a = seed
-  return () => {
-    a = (a + 0x6d2b79f5) | 0
-    let t = Math.imul(a ^ (a >>> 15), 1 | a)
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}
-
 const textsOf = (layer: Layer | undefined): Set<string> =>
   new Set([...(layer?.notes ?? []).map((n) => n.text), ...(layer?.marks ?? []).flatMap((m) => m.note ?? [])])
 
@@ -485,7 +359,7 @@ async function play(seed: number) {
     else if (choice === 9) acts(i, { type: 'redo' })
     else if (choice === 10) acts(i, { type: 'cardsMoved', positions: { [one([card!, card2!])!.id]: { x: pick(500), y: pick(500) } } })
     else if (choice === 11) {
-      const id = `mark-${String(++ids).padStart(6, '0')}`
+      const id = nextId('mark')
       const circle: Mark = { id, kind: 'ellipse', x: 1, y: 2, width: 200, height: 100, note: text(i), createdAt: now.toISOString() }
       acts(i, { type: 'markAdded', mark: circle })
     } else if (choice === 12 && mark) acts(i, { type: 'markChanged', id: mark.id, mark: { ...mark, note: text(i) } })

@@ -26,7 +26,7 @@ import { selectionOfTarget } from '../notes/review'
 import { StatusGlyph, StatusWord } from '../status/StatusGlyph'
 import { Markdown, plainText } from '../text/markdown'
 import { noteState, STATE_WORD } from '../status/state'
-import { answerFor, pickedTarget, targetItems } from './answers'
+import { answerFor } from './answers'
 import { formatKeys } from '../commands/keys'
 import { Group, Joined, PartLink } from './bits'
 import { useHandFocusOn } from './hooks'
@@ -39,45 +39,31 @@ import { useGoToStep } from './walkthroughStep'
 
 /**
  * The agent's answer to one of the user's items. The agent wrote it, so it is neutral: never the color of the user's own work.
- * `onDismiss` puts the item and its answer in the archive. `bare` leaves out the status line, for a row that shows the status itself.
+ * `onDismiss` puts the item and its answer in the archive.
  */
-export function AgentAnswer({
-  board,
-  answer,
-  onDismiss,
-  bare = false,
-}: {
-  board: Board
-  answer: Response
-  onDismiss?: (() => void) | undefined
-  bare?: boolean
-}) {
+export function AgentAnswer({ board, answer, onDismiss }: { board: Board; answer: Response; onDismiss?: (() => void) | undefined }) {
   return (
     <div className={styles.answer}>
       {/* Plain words say who wrote it, so it never rests on color: the agent's answer is the grey word. */}
       <span className={styles.who} data-from="agent">
-        Agent<span className="sr-only">{bare ? ':' : `, ${STATE_WORD[answer.status].toLowerCase()}:`} </span>
+        Agent<span className="sr-only">{`, ${STATE_WORD[answer.status].toLowerCase()}:`} </span>
       </span>
       <div className={styles.messageBody}>
         {answer.text !== '' && <Markdown source={answer.text} className={clsx(view.prose, styles.answerText)} />}
-        {(!bare || (answer.status === 'adopted' && answer.changed.length > 0)) && (
-          <p className={clsx(styles.meta, styles.answerMeta)}>
-            {!bare && (
-              <span aria-hidden="true">
-                <StatusWord state={answer.status} />
-              </span>
-            )}
-            {answer.status === 'adopted' && answer.changed.length > 0 && (
-              <span className={styles.changed}>
-                Changed:{' '}
-                <Joined
-                  items={answer.changed}
-                  render={(id) => <PartLink id={id} name={partName(board, id) ?? board.relationships.find((r) => r.id === id)?.label} />}
-                />
-              </span>
-            )}
-          </p>
-        )}
+        <p className={clsx(styles.meta, styles.answerMeta)}>
+          <span aria-hidden="true">
+            <StatusWord state={answer.status} />
+          </span>
+          {answer.status === 'adopted' && answer.changed.length > 0 && (
+            <span className={styles.changed}>
+              Changed:{' '}
+              <Joined
+                items={answer.changed}
+                render={(id) => <PartLink id={id} name={partName(board, id) ?? board.relationships.find((r) => r.id === id)?.label} />}
+              />
+            </span>
+          )}
+        </p>
         {onDismiss && (
           <div className={styles.answerActions}>
             <button type="button" className={clsx(buttons.button, buttons.link, buttons.small, styles.textAction)} onClick={onDismiss}>
@@ -108,17 +94,12 @@ export function YouLine({ entry, id, whole = false, ...rest }: { entry: UserItem
 }
 
 /** The answer to an item still on the map, with Dismiss. Nothing when the agent has not answered it. */
-export function ItemAnswer({ board, id, bare = false }: { board: Board; id: string; bare?: boolean }) {
+export function ItemAnswer({ board, id }: { board: Board; id: string }) {
   const dispatch = useAppDispatch()
   const answer = useAppStore((s) => answerFor(s.layer, id))
   if (!answer) return null
   return (
-    <AgentAnswer
-      board={board}
-      answer={answer}
-      bare={bare}
-      onDismiss={() => dispatch({ type: 'itemsArchived', answers: [{ id, response: answer }], now: new Date() })}
-    />
+    <AgentAnswer board={board} answer={answer} onDismiss={() => dispatch({ type: 'itemsArchived', answers: [{ id, response: answer }], now: new Date() })} />
   )
 }
 
@@ -188,12 +169,9 @@ export function StatusLine({
       </p>
       <div className={styles.stateActions}>
         <Picker
-          label="Attach to"
-          trigger="Attach to"
-          placeholder="Search parts and connections"
-          items={targetItems(board, { steps: note.target.type === 'step' })}
-          onPick={(value) => {
-            const target = pickedTarget(board, value)
+          board={board}
+          from={note.target}
+          onPick={(target) => {
             if (target) dispatch({ type: 'noteRelinked', id: note.id, target, now: new Date() })
             onSettled?.()
           }}
@@ -590,7 +568,7 @@ export function Composer({ target, onFocusChange }: { target: Target; onFocusCha
           <div className={styles.composerFoot}>
             {/* A click on a choice, even the one that is on, hands the focus back to the field, so Cmd or Ctrl with Enter adds. A key press keeps it. */}
             <div className={styles.kind} onClick={(event) => event.detail > 0 && field.current?.focus()}>
-              <Segmented kind="choice" size="sm" label="Kind" value={kind} options={KINDS} onChange={(value) => change({ kind: value, text })} />
+              <Segmented label="Kind" value={kind} options={KINDS} onChange={(value) => change({ kind: value, text })} />
             </div>
             {text.length >= LAYER_LIMITS.noteText - 200 && (
               <span className={styles.counter} role="status">

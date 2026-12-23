@@ -268,7 +268,7 @@ export function bridgeFolder(server: BridgeServer, path: string, first: Opened):
       root = next.root
       folder ??= next.folder
     })
-  const send = (endpoint: string, file: FileName, message: string, init?: RequestInit) => attempt(() => call(endpoint, file, init), message)
+  const send = (endpoint: string, file: FileName, message: string) => attempt(() => call(endpoint, file), message)
 
   /**
    * The answer of a server that checks, made here for one that may be too old to check: undefined when the file is the expected

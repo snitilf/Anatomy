@@ -9,7 +9,7 @@
  * A press lays a second layer over the fill that is there, and only that layer eases.
  * Hover only follows a pointer that moved: while a list scrolls under a still one, no row lights up.
  * The leading glyph slot is 12px and the row's gap is 8px, so a row's text starts `--row-lead` in from its padding edge.
- * The user's own rows keep a blue bar (`yours`). A second target in a row is a text link, never a second fill.
+ * A second target in a row is a text link, never a second fill.
  */
 
 .row {
@@ -124,14 +124,4 @@
   color: var(--fg-3);
   font-size: var(--text-sm);
   white-space: nowrap;
-}
-
-.yours::after {
-  content: '';
-  position: absolute;
-  inset-block: var(--space-1);
-  left: 0;
-  width: 2px;
-  border-radius: 1px;
-  background: var(--yours);
 }

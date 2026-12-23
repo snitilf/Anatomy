@@ -38,11 +38,9 @@ describe('BrandMark', () => {
     expect(svg).toHaveAttribute('focusable', 'false')
   })
 
-  it('is 16 px unless asked otherwise, so its edges land on whole pixels', () => {
-    const { rerender } = render(<BrandMark />)
+  it('is 16 px, so its edges land on whole pixels', () => {
+    render(<BrandMark />)
     expect(screen.getByTestId('brand-mark')).toHaveAttribute('width', '16')
     expect(screen.getByTestId('brand-mark')).toHaveAttribute('height', '16')
-    rerender(<BrandMark size={32} />)
-    expect(screen.getByTestId('brand-mark')).toHaveAttribute('width', '32')
   })
 })
