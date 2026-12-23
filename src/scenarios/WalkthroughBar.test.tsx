@@ -304,7 +304,7 @@ describe('Escape on the map', () => {
 })
 
 describe('the focus that starts a walkthrough', () => {
-  it('shows no ring after the pointer, and shows it after a key', async () => {
+  it('shows no ring after the pointer or after Enter, and shows it to someone who moves the focus with Tab', async () => {
     await renderRefund()
     const focus = vi.spyOn(HTMLElement.prototype, 'focus')
     const next = () => within(bar()).getByRole('button', { name: 'Next' })
@@ -317,6 +317,12 @@ describe('the focus that starts a walkthrough', () => {
     const again = startOf(walk.title)
     fireEvent.keyDown(again, { key: 'Enter' })
     fireEvent.click(again)
+    expect(asked()).toEqual({ preventScroll: true, focusVisible: false })
+    fireEvent.keyDown(next(), { key: 'Escape' })
+    fireEvent.keyDown(document.body, { key: 'Tab' })
+    const third = startOf(walk.title)
+    fireEvent.keyDown(third, { key: 'Enter' })
+    fireEvent.click(third)
     expect(asked()).toEqual({ preventScroll: true, focusVisible: true })
     focus.mockRestore()
   })
