@@ -17,7 +17,12 @@ export function OverviewPage() {
   const ui = useUiApi()
   const view = useUi((u) => u.overviewView)
   const about = useUi((u) => u.overviewAbout)
+  const asked = useUi((u) => u.overviewAsked)
   const column = useRef<HTMLDivElement>(null)
+  // A view that was chosen starts at its top, and the view the reader comes back to is where they left it.
+  useLayoutEffect(() => {
+    if (column.current) column.current.scrollTop = ui.store.getState().overviewScroll
+  }, [asked, ui])
   // A link elsewhere asked for one entry of this view: it scrolls there and focuses its name, once.
   useEffect(() => {
     if (about === undefined) return
@@ -88,7 +93,7 @@ export function OverviewPage() {
             </button>
           ))}
         </nav>
-        <div ref={column} className={styles.view} data-overview-column="">
+        <div ref={column} className={styles.view} data-overview-column="" onScroll={(e) => ui.store.setState({ overviewScroll: e.currentTarget.scrollTop })}>
           <BoardProblem className={styles.problem} />
           {view === 'goal' && <GoalView board={board} />}
           {view === 'scope' && <ScopeView board={board} />}

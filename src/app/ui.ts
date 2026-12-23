@@ -34,6 +34,10 @@ export interface UiState {
   overviewView: OverviewView
   /** A part or a connection that the Open items or the References view brings into view once, then forgets. */
   overviewAbout?: string | undefined
+  /** How far down the Overview the reader is. The page writes it as it scrolls, and opens there again. */
+  overviewScroll: number
+  /** Counts the times a place of the Overview was asked for, so a page that shows already goes there. */
+  overviewAsked: number
   /** The walkthrough that is open in Start here, in the panel and on the Overview. Not kept. The first one until the user picks, null for none. */
   walkOpen?: string | null | undefined
   tab: 'details' | 'review'
@@ -138,8 +142,11 @@ export interface UiApi {
   setTab(tab: UiState['tab']): void
   /** Only the state. The address is written by the shell. */
   setViewState(view: View): void
-  /** Shows a view of the Overview, and the Overview itself when it is not in front. `about` is a part or connection that the view scrolls to. */
-  showOverview(view: OverviewView, about?: string): void
+  /**
+   * Shows a view of the Overview, and the Overview itself when it is not in front. The view starts at its top, or at `scroll`,
+   * such as the place the reader left. `about` is a part or connection that the view scrolls to.
+   */
+  showOverview(view: OverviewView, about?: string, scroll?: number): void
   /** The first view of the Overview, for a board that was just opened. */
   resetOverview(): void
   /** The `about` of the view was used. */
@@ -165,6 +172,8 @@ export function createUi(): UiApi {
     groups: typeof window === 'undefined' ? {} : readGroups(),
     view: typeof window === 'undefined' ? 'map' : viewFromHash(window.location.hash),
     overviewView: 'goal',
+    overviewScroll: 0,
+    overviewAsked: 0,
     tab: 'details',
     menuOpen: false,
     sendOpen: false,
@@ -211,11 +220,11 @@ export function createUi(): UiApi {
       // The Overview starts with the sidebar closed, docked or drawer. The Map gets its own stored choice back.
       store.setState(view === 'overview' ? { view, overviewSidebar: false, drawer: false, drawerInstant: true } : { view })
     },
-    showOverview: (overviewView, about) => {
-      store.setState({ overviewView, overviewAbout: about })
+    showOverview: (overviewView, about, scroll = 0) => {
+      store.setState((s) => ({ overviewView, overviewAbout: about, overviewScroll: scroll, overviewAsked: s.overviewAsked + 1 }))
       showView(api, entryBoard(window.history.state), 'overview')
     },
-    resetOverview: () => store.setState({ overviewView: 'goal', overviewAbout: undefined }),
+    resetOverview: () => store.setState((s) => ({ overviewView: 'goal', overviewAbout: undefined, overviewScroll: 0, overviewAsked: s.overviewAsked + 1 })),
     takeAbout: () => {
       const about = store.getState().overviewAbout
       if (about !== undefined) store.setState({ overviewAbout: undefined })
