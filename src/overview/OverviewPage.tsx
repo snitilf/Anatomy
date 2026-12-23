@@ -1,5 +1,8 @@
 import { clsx } from 'clsx'
 import { useEffect, useLayoutEffect, useRef } from 'react'
+import { EASE_OUT } from '../app/curves'
+import { lastInputWasKeyboard } from '../app/inputMode'
+import { DUR } from '../app/motion'
 import { BoardProblem } from '../app/RevisionBanner'
 import rowStyles from '../app/rows.module.css'
 import { useAppStore } from '../app/store'
@@ -19,6 +22,14 @@ export function OverviewPage() {
   const about = useUi((u) => u.overviewAbout)
   const asked = useUi((u) => u.overviewAsked)
   const page = useRef<HTMLDivElement>(null)
+  const column = useRef<HTMLDivElement>(null)
+  // A section that is chosen fades in, as a page does; a key has no wait. The first one comes with the page's own fade.
+  const shown = useRef(view)
+  useLayoutEffect(() => {
+    if (shown.current === view) return
+    shown.current = view
+    if (!lastInputWasKeyboard()) column.current?.animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: DUR.base, easing: EASE_OUT })
+  }, [view])
   // A view that was chosen starts at its top, and the view the reader comes back to is where they left it.
   useLayoutEffect(() => {
     if (page.current) page.current.scrollTop = ui.store.getState().overviewScroll
@@ -76,7 +87,7 @@ export function OverviewPage() {
             </button>
           ))}
         </nav>
-        <div className={styles.view} data-overview-column="">
+        <div ref={column} className={styles.view} data-overview-column="">
           <BoardProblem className={styles.problem} />
           {view === 'goal' && <GoalView board={board} />}
           {view === 'scope' && <ScopeView board={board} />}
