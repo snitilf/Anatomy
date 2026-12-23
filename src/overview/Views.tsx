@@ -159,12 +159,10 @@ export function OpenView({ board }: { board: Board }) {
             {g.items.map((item) => (
               <li key={item.id} data-item-kind={item.kind} dir="auto">
                 {item.kind !== 'question' && (
-                  <>
-                    <span className={styles.kind}>
-                      <Term meaning={ITEM_MEANING[item.kind]}>{ITEM_LABEL[item.kind]}</Term>
-                      {': '}
-                    </span>
-                  </>
+                  <span className={styles.kind}>
+                    <Term meaning={ITEM_MEANING[item.kind]}>{ITEM_LABEL[item.kind]}</Term>
+                    {': '}
+                  </span>
                 )}
                 {plainText(item.text)}
               </li>

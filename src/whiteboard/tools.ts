@@ -2,12 +2,11 @@
 export type Tool = 'select' | 'hand' | 'pen' | 'circle'
 
 /** Tools that draw: the map stops panning and dragging under them, and a surface over the map takes the pointer. */
-export const DRAWING_TOOLS: ReadonlySet<Tool> = new Set(['pen', 'circle'])
 
 /** Tools that go back to Select after one use. The pen stays until Escape or V. */
 export const ONE_USE_TOOLS: ReadonlySet<Tool> = new Set(['circle'])
 
-export const isDrawing = (tool: Tool) => DRAWING_TOOLS.has(tool)
+export const isDrawing = (tool: Tool) => tool === 'pen' || tool === 'circle'
 
 /**
  * What the map allows under a tool. Hand pans from anywhere, drawing tools leave the pointer to the draw surface.
