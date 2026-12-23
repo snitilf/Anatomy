@@ -137,22 +137,28 @@
 }
 
 /*
- * A connection a walkthrough step follows always names itself too, even where its label had no free place. A label that
- * came back under the pointer stays while the pointer is on it.
+ * A lit label names itself too, even where the layout had no free place for it (litLabels.ts). A label that came under the
+ * pointer stays while the pointer is on it.
  */
-.pill[data-hidden][data-hover],
+/* The place of a lit label has room for its words at this width, so a word too long for it breaks. */
+.pill[data-lit='at'] {
+  overflow-wrap: anywhere;
+}
+
 .pill[data-hidden]:hover,
-.pill[data-hidden][data-selected],
-.pill[data-hidden][data-highlighted] {
+.pill[data-hidden][data-lit='at'] {
+  width: calc(var(--label-width, 150px) * var(--label-scale, 1));
+  max-width: none;
   z-index: 2;
   opacity: 1;
   pointer-events: all;
 }
 
 /*
- * A label with no room at this zoom is left out, and comes back when its line or a card at one of its ends is hovered or
- * selected (see Canvas.module.css). It may then lie over a card, so it is lifted above the cards, as a held-back label is.
+ * A lit label may be given a place where an unlit one stands, and a label with no room at this zoom comes back under the
+ * pointer (see Canvas.module.css): both are lifted above the rest, as a held-back label is.
  */
+.pill[data-lit='at'],
 .pill[data-no-room],
 .revision[data-no-room] {
   z-index: 2;

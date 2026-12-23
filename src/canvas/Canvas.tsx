@@ -34,6 +34,8 @@ import type { Mark } from '../layer/model'
 import { DrawSurface, type Drawn } from '../whiteboard/DrawSurface'
 import { markBounds, type Scene } from '../whiteboard/geometry'
 import { InkLayer } from '../whiteboard/InkLayer'
+import { LitContext, LitStore, type Pointed } from './litLabels'
+import { LitPlacer } from './LitPlacer'
 import { Toolbar } from '../whiteboard/Toolbar'
 import { isDrawing, mapProps, ONE_USE_TOOLS } from '../whiteboard/tools'
 import { heldIds as heldOf, IDLE, isBusy, isHolding, next, reusesLines, type Event, type Interaction } from './interaction'
@@ -315,8 +317,7 @@ function hoverRule(id: string, far: boolean): string {
 [data-hover-scope] [data-bundle] { opacity: var(--spot-line); }`
   return `${stepBackRules(`[data-ends~="${id}"]`)}
 [data-hover-scope] [data-ends~="${id}"] { opacity: 1; --line-ink: var(--fg-2); }
-[data-hover-scope][data-labels="quiet"] [data-label][data-ends~="${id}"],
-[data-hover-scope] [data-no-room][data-ends~="${id}"] { visibility: visible !important; }`
+[data-hover-scope][data-labels="quiet"] [data-label][data-ends~="${id}"] { visibility: visible !important; }`
 }
 
 /** More connections than this, or more than this many per card, and labels give way below the full-label zoom. */
@@ -397,8 +398,8 @@ export function Canvas() {
   const startMoveRef = useRef<() => void>(() => {})
   const guides = useRef<GuideLines>(null)
   const hoverStyle = useRef<HTMLStyleElement>(null)
-  /** A label left out at this zoom comes back while its line, or a card at one of its ends, has keyboard focus. One rule, no render. */
-  const focusStyle = useRef<HTMLStyleElement>(null)
+  /** Where the labels of the lit lines go. */
+  const [litStore] = useState(() => new LitStore())
   /** Cards that a drop just pushed aside. They glide to their new place. */
   const [pushed, setPushed] = useState<ReadonlySet<string> | undefined>(undefined)
   const showPushed = useCallback((ids: readonly string[]) => {
@@ -426,6 +427,18 @@ export function Canvas() {
   useLayoutEffect(() => {
     farRef.current = far
   })
+  // The card under the pointer is lit when the pointer moves. A map that zooms, glides or pans under a still pointer keeps
+  // its light where it was, so it does not run over one card after another.
+  const light = useCallback(
+    (id: string | undefined) => {
+      const card = id === undefined || id.startsWith('group:') ? undefined : id
+      const style = hoverStyle.current
+      const rule = card === undefined ? '' : hoverRule(CSS.escape(card), farRef.current)
+      if (style && style.textContent !== rule) style.textContent = rule
+      litStore.point({ card })
+    },
+    [litStore],
+  )
   const pressedAt = useRef({ x: 0, y: 0 })
   /** The card that takes focus once a group picked from the far view is in view, so a keyboard user is not dropped to the page. */
   const focusAfterPick = useRef<string | undefined>(undefined)
@@ -433,7 +446,7 @@ export function Canvas() {
   const focusInFar = useRef(false)
   useEffect(() => {
     // The hover rule was written for the other view. It is cleared when the view changes.
-    if (hoverStyle.current) hoverStyle.current.textContent = ''
+    light(undefined)
     // A count or a name that had focus goes with the far view. Focus goes to a card, not to the page.
     if (!far && focusInFar.current && !focusAfterPick.current && (!document.activeElement || document.activeElement === document.body)) {
       const sel = viewRef.current?.board ? store.getState().selection : undefined
@@ -451,7 +464,7 @@ export function Canvas() {
       if (card && document.activeElement !== card && tries++ < 20) window.requestAnimationFrame(focus)
     }
     window.requestAnimationFrame(focus)
-  }, [far, store])
+  }, [far, store, light])
   const takePicked = useCallback(() => {
     const id = pickedOnMap.current
     pickedOnMap.current = undefined
@@ -1178,10 +1191,10 @@ export function Canvas() {
         reach: SNAP_PX / viewport.zoom,
         ...(group ? { group } : {}),
       }
-      if (hoverStyle.current) hoverStyle.current.textContent = ''
+      light(undefined)
       setView((v) => (v ? { ...v, interaction: next(v.interaction, { type: 'pickUp', ids, kind }), dropped: undefined } : v))
     },
-    [camera, cancelHold],
+    [camera, cancelHold, light],
   )
 
   /** Lets go of the cards in hand. Returns the hold, unless Escape cancelled it. */
@@ -1461,14 +1474,7 @@ export function Canvas() {
     },
   })
 
-  // The card under the pointer is lit when the pointer moves. A map that zooms, glides or pans under a still pointer keeps
-  // its light where it was, so it does not run over one card after another.
   const pointerAt = useRef<Point>(undefined)
-  const light = useCallback((id: string | undefined) => {
-    const style = hoverStyle.current
-    const rule = id === undefined || id.startsWith('group:') ? '' : hoverRule(CSS.escape(id), farRef.current)
-    if (style && style.textContent !== rule) style.textContent = rule
-  }, [])
   const onMouseMove = useCallback(
     ({ clientX, clientY, buttons, target }: ReactMouseEvent) => {
       const at = pointerAt.current
@@ -1547,10 +1553,10 @@ export function Canvas() {
       data-spot={spotlit || undefined}
       onFocusCapture={(e) => {
         focusInFar.current = e.target instanceof Element && e.target.closest('[data-unit], [data-far-label]') !== null
-        if (focusStyle.current) focusStyle.current.textContent = focusedLabelRule(e.target)
+        litStore.point(focusedLines(e.target))
       }}
       onBlurCapture={(e) => {
-        if (focusStyle.current) focusStyle.current.textContent = ''
+        litStore.point(focusedLines(undefined))
         // Focus that leaves the part in move mode puts it back, as Escape does.
         if (moving.current && e.target instanceof Element && e.target.closest('.react-flow__node-card')?.getAttribute('data-id') === moving.current.id)
           endMove('putBack')
@@ -1566,96 +1572,98 @@ export function Canvas() {
       data-hover-scope=""
     >
       <style ref={hoverStyle} />
-      <style ref={focusStyle} />
       {bundleLift && <style>{bundleLift}</style>}
       <CameraContext.Provider value={camera}>
-        <ReactFlow
-          key={board.id}
-          onMoveStart={onMoveStart}
-          onMoveEnd={onMoveEnd}
-          nodes={graph.nodes}
-          edges={graph.edges}
-          nodeTypes={nodeTypes}
-          edgeTypes={edgeTypes}
-          onNodesChange={onNodesChange}
-          onEdgesChange={onEdgesChange}
-          onNodeDragStart={onDragStart}
-          onNodeDragStop={onDragStop}
-          onNodeClick={onNodeClick}
-          autoPanOnNodeDrag={false}
-          panOnScroll={false}
-          zoomOnScroll
-          zoomOnPinch
-          onPaneClick={onPaneClick}
-          panOnDrag={props.panOnDrag}
-          // With the Hand, a press that travels this far is still a click, and past it a drag pans, also one that starts on a
-          // label or a drawing: the class that keeps the map still under them is not the one the map looks for.
-          paneDragThreshold={activeTool === 'hand' ? HAND_SLOP : 0}
-          noPanClassName={activeTool === 'hand' ? 'hand-pans-all' : 'nopan'}
-          nodesDraggable={props.nodesDraggable}
-          elementsSelectable={props.elementsSelectable}
-          minZoom={limits.minZoom}
-          maxZoom={MAX_ZOOM}
-          translateExtent={panExtent}
-          nodesConnectable={false}
-          edgesFocusable={props.edgesFocusable && !far}
-          nodesFocusable={props.nodesFocusable && !far}
-          deleteKeyCode={null}
-          selectionKeyCode={null}
-          multiSelectionKeyCode={null}
-          zoomOnDoubleClick={false}
-          // A picked line stays in its place among the others. Version 13 lifts it over them unless told not to.
-          elevateEdgesOnSelect={false}
-          // The map has one dark look. Version 13 follows the system setting unless told which one.
-          forceColorMode="dark"
-          ariaLabelConfig={ARIA_LABELS}
-          proOptions={{ hideAttribution: true }}
-          aria-label="Map of the board"
-          // Where focus rests after Escape clears the selection: the map itself, named for a screen reader.
-          tabIndex={-1}
-          data-map-focus=""
-        >
-          <FlowHandle onFlow={setFlow} />
-          <MapKeys board={board} rects={placesNow} far={far} />
-          <Background variant={BackgroundVariant.Dots} gap={24} size={1} />
-          <KeepSelectionInView takePicked={takePicked} rectOf={rectOf} held={held !== undefined} />
-          <StepFocus scenario={step?.scenario.id} index={step?.index} card={step?.focusParts[0]} />
-          <Camera playing={step && walkthrough} room={mapSize} focus={step?.focusParts ?? []} dragging={held !== undefined} rectOf={rectOf} />
-          <StepOffScreen parts={stepRects} room={mapSize} />
-          <KeepInLimits limits={limits} opening={stillOpening} />
-          <LabelMode crowded={crowded} onChange={setQuiet} />
-          <DetailMode onChange={setDetail} />
-          {far && (
-            <FarLayer
-              groups={farGroups}
-              bundles={bundles}
-              tiles={farTiles}
-              lit={farLit}
-              selected={selection?.type === 'bundle' ? selection.id : undefined}
-              selectedEnds={selectedEnds}
-              words={describeBundle}
-              onPick={pickGroup}
-              onOpen={openBundle}
-            />
-          )}
-          <SnapGuides ref={guides} />
-          <InkLayer
-            marks={marks ?? []}
-            selected={selection?.type === 'mark' ? selection.id : undefined}
-            interactive={activeTool === 'select' || activeTool === 'hand'}
-            movable={activeTool === 'select'}
-            onSelect={onInkSelect}
-            onMoved={onInkMoved}
-          ></InkLayer>
-          {isDrawing(activeTool) && <DrawSurface tool={activeTool} onDrawn={onDrawn} />}
-          {!step && <Toolbar />}
-          <SpaceHand />
-          <ZoomBar />
-          <HiddenDetail detail={detail} quiet={quiet} heldBack={heldBackLabels} noRoomAt={noRoomAt} />
-          <WheelZoom />
-          <LabelScale detail={detail} />
-          <MapHint mapWidth={mapSize.width} onChange={measureMap} />
-        </ReactFlow>
+        <LitContext.Provider value={litStore}>
+          <ReactFlow
+            key={board.id}
+            onMoveStart={onMoveStart}
+            onMoveEnd={onMoveEnd}
+            nodes={graph.nodes}
+            edges={graph.edges}
+            nodeTypes={nodeTypes}
+            edgeTypes={edgeTypes}
+            onNodesChange={onNodesChange}
+            onEdgesChange={onEdgesChange}
+            onNodeDragStart={onDragStart}
+            onNodeDragStop={onDragStop}
+            onNodeClick={onNodeClick}
+            autoPanOnNodeDrag={false}
+            panOnScroll={false}
+            zoomOnScroll
+            zoomOnPinch
+            onPaneClick={onPaneClick}
+            panOnDrag={props.panOnDrag}
+            // With the Hand, a press that travels this far is still a click, and past it a drag pans, also one that starts on a
+            // label or a drawing: the class that keeps the map still under them is not the one the map looks for.
+            paneDragThreshold={activeTool === 'hand' ? HAND_SLOP : 0}
+            noPanClassName={activeTool === 'hand' ? 'hand-pans-all' : 'nopan'}
+            nodesDraggable={props.nodesDraggable}
+            elementsSelectable={props.elementsSelectable}
+            minZoom={limits.minZoom}
+            maxZoom={MAX_ZOOM}
+            translateExtent={panExtent}
+            nodesConnectable={false}
+            edgesFocusable={props.edgesFocusable && !far}
+            nodesFocusable={props.nodesFocusable && !far}
+            deleteKeyCode={null}
+            selectionKeyCode={null}
+            multiSelectionKeyCode={null}
+            zoomOnDoubleClick={false}
+            // A picked line stays in its place among the others. Version 13 lifts it over them unless told not to.
+            elevateEdgesOnSelect={false}
+            // The map has one dark look. Version 13 follows the system setting unless told which one.
+            forceColorMode="dark"
+            ariaLabelConfig={ARIA_LABELS}
+            proOptions={{ hideAttribution: true }}
+            aria-label="Map of the board"
+            // Where focus rests after Escape clears the selection: the map itself, named for a screen reader.
+            tabIndex={-1}
+            data-map-focus=""
+          >
+            <FlowHandle onFlow={setFlow} />
+            <MapKeys board={board} rects={placesNow} far={far} />
+            <Background variant={BackgroundVariant.Dots} gap={24} size={1} />
+            <KeepSelectionInView takePicked={takePicked} rectOf={rectOf} held={held !== undefined} />
+            <StepFocus scenario={step?.scenario.id} index={step?.index} card={step?.focusParts[0]} />
+            <Camera playing={step && walkthrough} room={mapSize} focus={step?.focusParts ?? []} dragging={held !== undefined} rectOf={rectOf} />
+            <StepOffScreen parts={stepRects} room={mapSize} />
+            <KeepInLimits limits={limits} opening={stillOpening} />
+            <LabelMode crowded={crowded} onChange={setQuiet} />
+            <DetailMode onChange={setDetail} />
+            {far && (
+              <FarLayer
+                groups={farGroups}
+                bundles={bundles}
+                tiles={farTiles}
+                lit={farLit}
+                selected={selection?.type === 'bundle' ? selection.id : undefined}
+                selectedEnds={selectedEnds}
+                words={describeBundle}
+                onPick={pickGroup}
+                onOpen={openBundle}
+              />
+            )}
+            <SnapGuides ref={guides} />
+            <InkLayer
+              marks={marks ?? []}
+              selected={selection?.type === 'mark' ? selection.id : undefined}
+              interactive={activeTool === 'select' || activeTool === 'hand'}
+              movable={activeTool === 'select'}
+              onSelect={onInkSelect}
+              onMoved={onInkMoved}
+            ></InkLayer>
+            {isDrawing(activeTool) && <DrawSurface tool={activeTool} onDrawn={onDrawn} />}
+            {!step && <Toolbar />}
+            <SpaceHand />
+            <ZoomBar />
+            <HiddenDetail detail={detail} quiet={quiet} heldBack={heldBackLabels} noRoomAt={noRoomAt} />
+            <WheelZoom />
+            <LabelScale detail={detail} />
+            {geometryNow && rectsNow && <LitPlacer store={litStore} edges={graph.edges} geometry={geometryNow} rects={rectsNow} far={far} />}
+            <MapHint mapWidth={mapSize.width} onChange={measureMap} />
+          </ReactFlow>
+        </LitContext.Provider>
       </CameraContext.Provider>
       <div className={styles.live} role="status" aria-live="polite">
         {said}
@@ -1723,12 +1731,11 @@ function FlowHandle({ onFlow }: { onFlow: (flow: ReactFlowInstance) => void }) {
   return null
 }
 
-/** The rule that brings back the labels left out at this zoom of a focused card or connection, or none. See `stepsWithoutRoom`. */
-function focusedLabelRule(target: EventTarget): string {
-  if (!(target instanceof Element)) return ''
-  const card = target.closest('.react-flow__node[data-id]')?.getAttribute('data-id')
-  if (card) return `[data-hover-scope] [data-no-room][data-ends~="${CSS.escape(card)}"] { visibility: visible !important; }`
-  const line = target.closest('.react-flow__edge[data-id]')?.getAttribute('data-id')
-  if (line) return `[data-hover-scope] [data-no-room][data-edge="${CSS.escape(line)}"] { visibility: visible !important; }`
-  return ''
+/** The card or the connection that has focus, for the labels that light for it. */
+function focusedLines(target: EventTarget | undefined): Pointed {
+  const host = target instanceof Element ? target : undefined
+  return {
+    focusCard: host?.closest('.react-flow__node[data-id]')?.getAttribute('data-id') ?? undefined,
+    focusLine: host?.closest('.react-flow__edge[data-id]')?.getAttribute('data-id') ?? undefined,
+  }
 }

@@ -1,6 +1,6 @@
 import { clsx } from 'clsx'
 import { Question } from '../icons/icons'
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import { BaseEdge, EdgeLabelRenderer, useReactFlowStoreApi, useViewportStore, type Edge, type EdgeProps } from '@xyflow/react'
 import { useAppDispatch } from '../app/store'
 import type { Point } from '../layout/geometry'
@@ -12,6 +12,7 @@ import { labelStep, nextFar } from './far'
 import { LINE_INK, LINE_WIDTH, PLANNED_DASH, SELECTED_WIDTH } from './kinds'
 import { LabelCutout } from './LabelCutout'
 import { paintedRect } from './labelPlacement'
+import { LitContext } from './litLabels'
 import { RevisionMark } from '../status/RevisionMark'
 import styles from './RelationshipEdge.module.css'
 
@@ -52,6 +53,14 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
   const dispatch = useAppDispatch()
   const { viewportStore } = useReactFlowStoreApi()
   const [hover, setHover] = useState(false)
+  const store = useContext(LitContext)
+  useLayoutEffect(() => {
+    if (!hover) return
+    store.point({ line: id })
+    return () => store.point({ line: undefined })
+  }, [hover, store, id])
+  // A lit label has the place that the lit labels share out, at the scale it is drawn at.
+  const lit = useSyncExternalStore(store.subscribe, () => store.get(id))
   const line = useRef<SVGGElement>(null)
   const label = useRef<HTMLDivElement>(null)
   const highlighted = data?.highlighted === true
@@ -148,18 +157,22 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
   }, [highlighted, viewportStore])
   // Only a line with a mark follows the label scale, so no other line renders again as the map zooms.
   const step = useViewportStore((s) => (data?.revision ? labelStep(s.transform[2]) : 0))
-  // Whether the label is on the map: not held back and with room at this scale, or brought out by the pointer or the selection.
-  const labelOut =
-    data !== undefined && (selected || hover || highlighted || (!data.labelHidden && (data.active || !data.noRoom.split(' ').includes(String(step)))))
+  // Where the label is: the layout's place, or the one it was given as a lit label. `undefined` while it is not on the map:
+  // held back or with no room at this scale, or lit and with no free place.
+  const spot = useMemo(() => {
+    if (lit) return lit.spot ?? undefined
+    if (!data || data.labelHidden || data.noRoom.split(' ').includes(String(step))) return undefined
+    return { x: data.labelX, y: data.labelY, width: data.labelWidth, lines: data.labelLines }
+  }, [lit, data, step])
   const bead = useMemo(() => {
     if (!data?.revision || data.moving) return undefined
-    const spot = { x: data.labelX, y: data.labelY, width: data.labelWidth, lines: data.labelLines }
-    const label = labelOut ? paintedRect(spot, step / 10) : undefined
+    const label = spot ? paintedRect(spot, step / 10) : undefined
     return beadPlace(data.path, { label, cards: data.cards ?? [], scale: step / 10 })
-  }, [data, labelOut, step])
+  }, [data, spot, step])
   // The word grows away from the label.
-  const opensLeft = bead !== undefined && data !== undefined && labelOut && bead.x < data.labelX
+  const opensLeft = bead !== undefined && spot !== undefined && bead.x < spot.x
   if (!data) return null
+  const at = lit?.spot
   const unknown = data.kind === 'unknown'
   const text = unknown ? `Meaning unknown: ${data.label}` : data.label
   const ends = `${source} ${target}`
@@ -208,12 +221,13 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
           data-hidden={data.labelHidden || undefined}
           data-hover={hover || undefined}
           data-no-room={data.noRoom || undefined}
+          data-lit={lit ? (at ? 'at' : 'none') : undefined}
           data-kind={data.kind}
           data-revision={data.revision}
           style={
             {
-              transform: `translate(-50%, -50%) translate(${data.labelX}px, ${data.labelY}px)`,
-              ...(data.labelHidden ? {} : { '--label-width': `${data.labelWidth}px` }),
+              transform: `translate(-50%, -50%) translate(${at?.x ?? data.labelX}px, ${at?.y ?? data.labelY}px)`,
+              ...(at || !data.labelHidden ? { '--label-width': `${at?.width ?? data.labelWidth}px` } : {}),
             } as CSSProperties
           }
           title={text}
@@ -222,7 +236,7 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
           onPointerLeave={() => setHover(false)}
           onClick={() => dispatch({ type: 'select', selection: { type: 'relationship', id: data.relationshipId } })}
         >
-          <LabelCutout tint={data.tint}>
+          <LabelCutout tint={at ? lit.tint : data.tint}>
             {unknown && <Question className={styles.unknown} size={12} />}
             {data.shown || data.label}
           </LabelCutout>
@@ -239,6 +253,7 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
             data-edge={id}
             data-ends={ends}
             data-no-room={data.noRoom || undefined}
+            data-lit={lit ? 'at' : undefined}
             data-selected={selected || undefined}
             data-active={data.active || undefined}
             data-highlighted={data.highlighted || undefined}
