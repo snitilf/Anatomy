@@ -8,3 +8,10 @@ export function press(element: Element) {
   fireEvent.mouseUp(element, { button: 0 })
   fireEvent.click(element, { button: 0 })
 }
+
+/** A mouse event that a card can be dragged by: d3-drag reads `view` from it, and jsdom only accepts its own window there, so it is set afterwards. */
+export function mouse(type: string, x: number, y: number) {
+  const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0 })
+  Object.defineProperty(event, 'view', { value: window })
+  return event
+}

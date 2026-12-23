@@ -7,6 +7,7 @@ import { refundBoard } from '../layer/testBoards'
 import { Shellless } from '../test/Shellless'
 import { Canvas } from './Canvas'
 import { CameraSlotContext, createCameraSlot } from './cameraContext'
+import { mouse } from '../test/press'
 
 const MAP = { top: 0, left: 0, width: 1000, height: 700 }
 
@@ -80,11 +81,6 @@ describe('a notice that comes after the first fit', () => {
       /** The reader holds a card: the press, and the moves that pick it up. */
       hold: () => {
         const node = container.querySelector(`.react-flow__node[data-id="${refundBoard().components[0]!.id}"]`)!
-        const mouse = (type: string, x: number, y: number) => {
-          const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0 })
-          Object.defineProperty(event, 'view', { value: window })
-          return event
-        }
         act(() => void fireEvent(node, mouse('mousedown', 100, 100)))
         act(() => void fireEvent(window, mouse('mousemove', 110, 104)))
         act(() => void fireEvent(window, mouse('mousemove', 160, 140)))
