@@ -22,7 +22,7 @@ import buttons from './buttons.module.css'
 import { copyText } from './clipboard'
 import { Dialogs } from './Dialogs'
 import { EmptyState } from './EmptyState'
-import { lastInputWasKeyboard } from './inputMode'
+import { ringsShow } from './inputMode'
 import { ChunkBoundary } from './ChunkBoundary'
 import { boardCode, loadedBoardCode } from './boardCode'
 import { canvasScript, commandMenuScript, shortcutsScript, useOnDemand } from './onDemand'
@@ -150,8 +150,6 @@ function ShellBody() {
   })
   const { writeFolderFile } = useWorkspace()
   const playOrigin = useRef<HTMLElement | null>(null)
-  /** Whether the walkthrough was started with a key, which decides whether closing it shows the focus ring. */
-  const playedByKey = useRef(false)
   /** The board whose first walkthrough plays once it opens. */
   const pendingPlay = useRef<string | undefined>(undefined)
   // The card or connection that last had focus, so Tab can go back to it.
@@ -235,8 +233,7 @@ function ShellBody() {
     if (hasBoard && (!active || active === document.body || active.closest('[inert]'))) boardCode().boardFocus.focusInstead()
   }, [place, hasBoard])
 
-  // After the player closes, focus goes back to the Play button, or to the map if that button is gone. The ring
-  // shows only to someone who started it with a key: Escape alone does not make a pointer user a keyboard user.
+  // After the player closes, focus goes back to the Play button, or to the map if that button is gone.
   useEffect(() => {
     if (walkthrough || !wasPlaying.current) return
     wasPlaying.current = false
@@ -244,7 +241,7 @@ function ShellBody() {
     // A Play button in the drawer is out of reach once the drawer has closed. Then the map itself and not a card on it:
     // the map pans to a focused card, which would cut the glide back to the whole board.
     const target = origin?.isConnected && !origin.closest('[inert]') ? origin : (boardCode().boardFocus.mapItself() ?? sidebarHeading())
-    target?.focus({ focusVisible: playedByKey.current, preventScroll: true })
+    target?.focus({ focusVisible: ringsShow(), preventScroll: true })
   }, [walkthrough, sidebarHeading])
 
   const shell = useMemo<ShellActions>(
@@ -259,7 +256,6 @@ function ShellBody() {
         if (!next) {
           const active = document.activeElement
           playOrigin.current = active instanceof HTMLElement && active !== document.body ? active : null
-          playedByKey.current = lastInputWasKeyboard()
         }
         // A walkthrough plays on the map, so one started from the sidebar beside the Overview brings the map up.
         showView(uiApi, store.getState().board?.id, 'map')
@@ -269,7 +265,6 @@ function ShellBody() {
         pendingPlay.current = id
         // Nothing on the start screen outlives the board, so Close gives focus to the map.
         playOrigin.current = null
-        playedByKey.current = lastInputWasKeyboard()
       },
       keepFocus: (target) => requestAnimationFrame(() => focusIfLost(target() ?? null)),
       copyPrompt: () => {

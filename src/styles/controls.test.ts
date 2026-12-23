@@ -145,6 +145,16 @@ describe('the buttons at rest', () => {
   })
 })
 
+describe('the focus ring', () => {
+  it('is drawn only by a rule on :focus-visible, so the gate of the build holds every ring (scripts/lib/ringGate.ts)', () => {
+    const declarations = cssFiles.flatMap((file) => parse(file, readFileSync(file, 'utf8')))
+    const drawn = declarations.filter((d) => /var\(--(?:focus|ring)\)/.test(d.value) && !d.property.startsWith('--') && d.selector !== '::selection')
+    expect(drawn.length).toBeGreaterThan(10)
+    const loose = drawn.filter((d) => !d.selector.includes(':focus-visible'))
+    expect(loose.map((d) => `${d.path}:${d.line} ${d.selector} { ${d.property}: ${d.value} }`)).toEqual([])
+  })
+})
+
 describe('surfaces that open at once', () => {
   const read = (file: string) => strip(readFileSync(resolve(process.cwd(), file), 'utf8'))
 

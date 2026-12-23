@@ -4,6 +4,7 @@ import { anatomyBridge } from './scripts/lib/bridge.ts'
 import { anatomyCli } from './scripts/lib/cliBundle.ts'
 import { contentSecurityPolicy } from './scripts/lib/csp.ts'
 import { iconLicense } from './scripts/lib/iconLicense.ts'
+import { ringGate } from './scripts/lib/ringGate.ts'
 
 /** The notices of everything the build ships that someone else wrote. */
 const NOTICES = 'THIRD-PARTY-NOTICES.md'
@@ -37,6 +38,8 @@ export default defineConfig({
   base: './',
   // anatomyCli bundles the `anatomy` tool that the app writes into a project as `.anatomy/anatomy.mjs`.
   plugins: [react(), anatomyCli(), contentSecurityPolicy(), anatomyBridge(), iconLicense(NOTICES)],
+  // No rule on `:focus-visible` draws unless the user moved the focus with a key (see scripts/lib/ringGate.ts).
+  css: { postcss: { plugins: [ringGate] } },
   // `cors: false` turns off the CORS middleware of Vite. By default it answers a preflight and sends `Access-Control-Allow-Origin` to any
   // localhost origin, and the bridge must never send an `Access-Control-*` header (see scripts/release/bridge.mjs).
   server: { host: '127.0.0.1', strictPort: true, cors: false },

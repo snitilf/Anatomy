@@ -78,8 +78,15 @@ kbd {
   color: inherit;
 }
 
-:focus-visible {
+/*
+ * The focus ring. Every rule on `:focus-visible` shows only while the user moves the focus with keys (the build gates it,
+ * see scripts/lib/ringGate.ts), so the browser's own outline is off for every focus.
+ */
+:where(:focus) {
   outline: none;
+}
+
+:focus-visible {
   box-shadow: var(--ring);
 }
 

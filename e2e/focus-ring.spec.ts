@@ -83,8 +83,8 @@ async function pickCard(page: Page) {
   await expect(card(page)).toHaveClass(/selected/)
 }
 
-/** `onlyKeys`: the surface has no control that Tab would ring. */
-const SURFACES: readonly { name: string; open: (page: Page) => Promise<unknown>; onlyKeys?: true }[] = [
+/** `onlyKeys`: the surface has no control that Tab would ring. `line`: Tab goes to a line, which shows its ring by lighting. */
+const SURFACES: readonly { name: string; open: (page: Page) => Promise<unknown>; onlyKeys?: true; line?: true }[] = [
   {
     name: 'map',
     open: async (page) => {
@@ -95,6 +95,7 @@ const SURFACES: readonly { name: string; open: (page: Page) => Promise<unknown>;
   { name: 'part', open: pickCard },
   {
     name: 'line',
+    line: true,
     open: async (page) => {
       const at = await onLine(page)
       await page.mouse.click(at.x, at.y)
@@ -209,7 +210,8 @@ for (const surface of SURFACES) {
       await settled(page)
       await page.keyboard.press('Tab')
       await settled(page)
-      expect(await rings(page)).not.toEqual([])
+      if (surface.line) await expect(page.locator('.react-flow__edge:focus path.react-flow__edge-path')).toHaveCSS('stroke-width', '2px')
+      else expect(await rings(page)).not.toEqual([])
     })
 }
 
