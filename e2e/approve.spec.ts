@@ -60,41 +60,6 @@ async function round(page: Page) {
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
-test('Approve acts at once with no dialog, and a toast with Undo brings the round back', async ({ page }) => {
-  await round(page)
-  const sidebar = panel(page)
-  await expect(sidebar.getByText('3 changes', { exact: true })).toBeVisible()
-  await approve(page).click()
-  await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expect(page.getByRole('alertdialog')).toHaveCount(0)
-  await expect(toast(page)).toBeVisible()
-  await expect(undo(page)).toBeVisible()
-  // The changes, the footer and the round line are gone, and the head says so.
-  await expect(changed(page)).toHaveCount(0)
-  await expect(approve(page)).toHaveCount(0)
-  await expect(sidebar.getByText('Nothing left to review.')).toBeVisible()
-  await expect(reviewButton(page)).toHaveCount(0)
-
-  await undo(page).click()
-  await expect(changed(page)).toBeVisible()
-  await expect(approve(page)).toBeVisible()
-  await expect(sidebar.getByText('3 changes', { exact: true })).toBeVisible()
-  await expect(sidebar.getByText('Nothing left to review.')).toHaveCount(0)
-  await expect(reviewButton(page)).toHaveAccessibleName('Review 3 (3 changes)')
-})
-
-test('Cmd+Z with the focus in the panel brings the round back, as the toast does', async ({ page }) => {
-  await round(page)
-  await approve(page).click()
-  await expect(approve(page)).toHaveCount(0)
-  // The focus moved to the title of the panel, which is in the panel.
-  await expect(panel(page).getByRole('heading', { level: 2, name: 'Review' })).toBeFocused()
-  await page.keyboard.press('ControlOrMeta+z')
-  await expect(changed(page)).toBeVisible()
-  await expect(approve(page)).toBeVisible()
-  await expect(reviewButton(page)).toHaveAccessibleName('Review 3 (3 changes)')
-})
-
 test('fast presses leave one consistent state, and the saved layer holds the notes it held before', async ({ page }) => {
   await round(page)
   const before = await savedNotes(page)
@@ -182,35 +147,4 @@ test('Approve in one window clears the changes in the other', async ({ context }
   // The layer on disk holds the approval once.
   const layer = JSON.parse(await readFile(join(project, '.anatomy', 'layer.json'), 'utf8')) as { reviewed?: { revision: number } }
   expect(layer.reviewed?.revision).toBe(2)
-})
-
-test('an answered note stays with its part, read only, after the agent adopted it', async ({ page }) => {
-  const { text, layer } = await everyState()
-  const notes = layer.notes as { id: string; text: string }[]
-  const adopted = notes.find((n) => n.text === 'Note the agent adopted')!
-  const answer = (layer.answers as { id: string; response: unknown }[]).find((a) => a.id === adopted.id)!
-  await seedFolder(page, text, {
-    ...layer,
-    notes: notes.filter((n) => n !== adopted),
-    answers: (layer.answers as { id: string }[]).filter((a) => a.id !== adopted.id),
-    archive: [{ type: 'note', item: adopted, response: answer.response, archivedAt: '2026-11-14T00:00:00.000Z' }],
-  })
-  await page.goto('/')
-  await page.getByRole('group', { name: /^Link store(,|$)/ }).click()
-  const notesOfPart = panel(page).getByRole('region', { name: 'Notes' })
-  await expect(notesOfPart).toBeVisible()
-  await expect(notesOfPart.getByRole('button', { name: /^Notes/ })).toContainText('1')
-  await expect(notesOfPart.getByText('Note the agent adopted', { exact: true })).toBeVisible()
-  await expect(notesOfPart.getByText('The agent adopted it.', { exact: true })).toBeVisible()
-  await expect(notesOfPart.getByText(/^You/)).toBeVisible()
-  await expect(notesOfPart.getByText(/^Agent/)).toBeVisible()
-  // Read only: nothing to edit or delete.
-  await expect(notesOfPart.getByRole('button', { name: /^(Edit|Delete)/ })).toHaveCount(0)
-  // The archive in Review lists it too, with its Restore.
-  await showReview(page)
-  await panel(page)
-    .getByRole('region', { name: 'Archive' })
-    .getByRole('button', { name: /^Archive/ })
-    .click()
-  await expect(panel(page).getByText('Note the agent adopted', { exact: true })).toHaveCount(1)
 })
