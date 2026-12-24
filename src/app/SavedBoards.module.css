@@ -51,15 +51,10 @@
 /* Delete is a step below Open: the third color of ink at rest, and the danger color when the pointer or the keyboard
  * reaches it. Scoped to the row, so it wins over the quiet button's ink whatever order the styles load in. */
 .item .delete {
+  --lit-ink: var(--danger);
   color: var(--fg-3);
 }
 
 .item .delete:not(:disabled, [aria-disabled='true']):focus-visible {
   color: var(--danger);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .item .delete:not(:disabled, [aria-disabled='true']):hover {
-    color: var(--danger);
-  }
 }

@@ -46,8 +46,9 @@
   inset: min(0px, calc((var(--control-md) - var(--hit)) / 2));
 }
 
+/* A tool in use, and a control whose popover is open, keep their fill under the pointer: a hover never makes one look let go. */
 @media (hover: hover) and (pointer: fine) {
-  .control:hover:not(:disabled) {
+  .control:not(:disabled, [aria-pressed='true'], [data-popup-open]):hover {
     background: var(--hover);
     color: var(--fg);
   }

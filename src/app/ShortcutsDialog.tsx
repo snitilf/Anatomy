@@ -5,11 +5,13 @@ import { useCommands } from '../commands/context'
 import { formatKeys, isMac } from '../commands/keys'
 import { COMMANDS } from '../commands/list'
 import type { Command } from '../commands/types'
+import { closeOnBackdrop } from './backdrop'
 import buttons from './buttons.module.css'
 import { GESTURES } from './gestures'
 import { handBack, keepTab } from './dialogFocus'
 import { Kbd } from './Kbd'
 import styles from './ShortcutsDialog.module.css'
+import { Tip } from './Tip'
 
 /** The sheet's sections, in order. A command lands in the section its group names, unless `sectionOf` says otherwise. */
 const SECTIONS = ['General', 'Go to', 'Map', 'Selection', 'Tools', 'Walkthrough', 'Review', 'Overview'] as const
@@ -120,9 +122,7 @@ export function ShortcutsDialog({ open, onClose }: ShortcutsDialogProps) {
         if (closedByProp.current) closedByProp.current = false
         else onClose()
       }}
-      onClick={(event) => {
-        if (event.target === dialog.current) onClose()
-      }}
+      {...closeOnBackdrop(onClose)}
     >
       <div className={styles.head}>
         <h2 id="shortcuts-title" className={styles.title}>
@@ -147,9 +147,11 @@ export function ShortcutsDialog({ open, onClose }: ShortcutsDialogProps) {
             }}
           />
         </label>
-        <button type="button" className={clsx(buttons.button, buttons.quiet, buttons.icon)} onClick={onClose} aria-label="Close">
-          <X size={14} />
-        </button>
+        <Tip label="Close" keys="Esc" container={dialog}>
+          <button type="button" className={clsx(buttons.button, buttons.quiet, buttons.icon)} onClick={onClose} aria-label="Close">
+            <X size={14} />
+          </button>
+        </Tip>
       </div>
       {/* The list scrolls, so the keyboard needs a way in to scroll it. */}
       <div

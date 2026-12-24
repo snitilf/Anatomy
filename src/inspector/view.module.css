@@ -531,7 +531,8 @@
   margin-top: var(--space-3);
 }
 
-.danger {
+.danger.danger {
+  --lit-ink: var(--danger);
   margin-right: calc(var(--space-2) * -1);
   color: var(--danger);
 }
@@ -541,9 +542,8 @@
     text-decoration-color: var(--fg);
   }
 
-  .danger:hover {
+  .danger.danger:not(:disabled):hover {
     background: var(--danger-tint);
-    color: var(--danger);
   }
 }
 

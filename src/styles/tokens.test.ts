@@ -111,7 +111,20 @@ describe('the surfaces', () => {
   it('keeps every surface, line and text one cool gray, or white or black at an alpha', () => {
     const names = [
       ...grounds,
-      ...['--hover', '--active', '--border', '--border-strong', '--card-edge', '--line', '--scrim', '--area', '--area-lift'],
+      ...[
+        '--hover',
+        '--active',
+        '--hover-raised',
+        '--active-raised',
+        '--tint-raised',
+        '--border',
+        '--border-strong',
+        '--card-edge',
+        '--line',
+        '--scrim',
+        '--area',
+        '--area-lift',
+      ],
       ...['--fg', '--fg-2', '--fg-3', '--icon'],
       ...['--accent', '--accent-fill', '--accent-text', '--accent-tint', '--on-accent', '--thumb', '--thumb-on', '--thumb-grab', '--removed'],
     ]
@@ -194,6 +207,15 @@ describe('accent', () => {
       expect(contrastRatio(composite(selected, g), composite(hover, g)), ground).toBeGreaterThanOrEqual(1.065)
       expect(contrastRatio(composite(selected, g), g), ground).toBeGreaterThanOrEqual(1.13)
     }
+  })
+
+  it('keeps the fills of a raised surface as clear as those of the panel, and the chosen one at least twice the hovered one', () => {
+    const raised = parseColor(token('--raised'))
+    const step = (fill: string, ground: Rgba) => contrastRatio(composite(parseColor(token(fill)), ground), ground)
+    expect(step('--hover-raised', raised)).toBeGreaterThanOrEqual(1.1)
+    expect(parseColor(token('--tint-raised')).a / parseColor(token('--hover-raised')).a).toBeGreaterThanOrEqual(2)
+    expect(step('--active-raised', raised)).toBeGreaterThan(step('--hover-raised', raised))
+    expect(step('--tint-raised', raised)).toBeGreaterThan(step('--active-raised', raised))
   })
 
   it('keeps the signal colors in one lightness family, so they read as one set', () => {
@@ -346,6 +368,11 @@ describe('contrast matrix', () => {
         }),
       ),
     )
+  })
+
+  it('passes 4.5:1 for every text token on the fills of a raised surface', () => {
+    const raised = parseColor(token('--raised'))
+    expectReadable((['--hover-raised', '--active-raised', '--tint-raised'] as const).flatMap((fill) => on(textTokens, fill, over(fill, raised))))
   })
 
   it('passes 4.5:1 for every text token on a tint that sits on a hovered or a pressed surface', () => {
@@ -574,15 +601,14 @@ describe('grounds, wells, fields, and tracks', () => {
   })
 
   it('marks the current item of a menu or tool bar with a fill that stays apart from the hover fill', () => {
-    // The arrow-key row, the picked item, the highlighted menu item, and the tool in use. A pointer hover is --hover; these stay.
+    // The view that shows, the row the keys are on, and the tool in use. A pointer hover is --hover; these stay.
     const current = [
-      paintedWith(
-        'src/app/rows.module.css',
-        ".row:is([aria-current]:not([aria-current='false']), [data-picked='true'], [data-selected='true'])::before {",
-        'background',
-      ),
+      paintedWith('src/app/rows.module.css', ".row[aria-current]:not([aria-current='false'])::before {", 'background'),
+      paintedWith('src/app/rows.module.css', ".row:is([data-highlighted], [data-selected='true']):not(:hover)::before {", 'background'),
       paintedWith('src/whiteboard/Toolbar.module.css', ".button[aria-pressed='true'] {", 'background'),
     ]
+    // Under the pointer the same row has the hover of every row, so a pointer says one thing in every list.
+    expect(paintedWith('src/app/rows.module.css', ".row:is([data-highlighted], [data-selected='true'])::before {", 'background')).toBe('--hover')
     const failures: string[] = []
     const raised = parseColor(token('--raised'))
     for (const fill of current) {
@@ -598,7 +624,7 @@ describe('grounds, wells, fields, and tracks', () => {
     const selected = [
       ['src/app/TopBar.module.css', '.bar .tab[aria-current]:not(:disabled) {'],
       ['src/app/Segmented.module.css', ".segment[aria-checked='true'] {"],
-      ['src/app/rows.module.css', ".row:is([aria-current]:not([aria-current='false']), [data-picked='true'], [data-selected='true'])::before {"],
+      ['src/app/rows.module.css', ".row[aria-current]:not([aria-current='false'])::before {"],
       ['src/whiteboard/Toolbar.module.css', ".button[aria-pressed='true'] {"],
     ] as const
     for (const [path, selector] of selected) {

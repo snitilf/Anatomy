@@ -238,7 +238,7 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  :where(:root:not([data-scrolled-under])) .link:hover {
+  .link:hover {
     text-decoration-color: var(--fg);
   }
 }

@@ -233,7 +233,6 @@
 
 .bar .iconButton {
   --size: var(--control-lg);
-  color: var(--fg-2);
 }
 
 .bar .iconButton[aria-pressed='true'] {
@@ -290,7 +289,7 @@
   display: none;
 }
 
-/* 4: the labels of the places go, both, so nothing moves when another one is lit. They stay for the accessible name. */
+/* 4: the labels of the places go, both, so nothing moves when another one is lit. The button keeps its name. */
 .bar[data-tight='labels'] .tab {
   --pad: 0;
   width: var(--control-lg);

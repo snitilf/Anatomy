@@ -31,7 +31,7 @@ function Row({ row, names }: { row: ConnectionRow; names: (id: string) => string
       {name === undefined ? (
         <span className={styles.name}>{row.part}</span>
       ) : (
-        <button type="button" className={styles.part} ref={nameRef} onClick={() => choose({ type: 'component', id: row.part })}>
+        <button type="button" className={styles.part} data-reach="" ref={nameRef} onClick={() => choose({ type: 'component', id: row.part })}>
           <span className={styles.name} data-cut>
             {name}
           </span>

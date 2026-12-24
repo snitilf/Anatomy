@@ -7,6 +7,8 @@ import styles from './Tip.module.css'
 
 /**
  * A short hint for a control, with its shortcut. The control keeps its own accessible name.
+ * It says only what the eye cannot see: a label or a shortcut that stands on the control is left out, and with nothing left
+ * to say no tooltip opens.
  * The first tooltip waits 450 ms (set on the provider); the next ones open at once while one is open.
  * A tooltip opens and closes in one frame, with no transition (D209).
  */
@@ -28,6 +30,8 @@ export function Tip({
   children: ReactElement
 }) {
   const [open, setOpen] = useState(false)
+  /** The lines of words that stand on the control. */
+  const [seen, setSeen] = useState<(string | null)[]>([])
   if (holdWhile && open) setOpen(false)
   // Escape closes the tooltip and goes on to what is under it, so one press does both, whoever else takes the key.
   useEffect(() => {
@@ -48,6 +52,9 @@ export function Tip({
         // Focus that the app moved, such as back to a button whose menu closed, is no question about the button.
         if (next && details.reason === 'trigger-focus' && !focusWasMoved()) return
         if (next && holdWhile) return
+        const words = next && details.trigger ? wordsOn(details.trigger) : seen
+        if (words.includes(label) && (!keys || words.includes(keys))) return
+        setSeen(words)
         setOpen(next)
       }}
     >
@@ -55,14 +62,20 @@ export function Tip({
       <Tooltip.Portal container={container}>
         <Tooltip.Positioner className={styles.positioner} side={side} sideOffset={8} collisionPadding={8}>
           <Tooltip.Popup className={styles.tip} role="tooltip">
-            {label}
-            {keys && <Kbd className={styles.keys}>{keys}</Kbd>}
+            {!seen.includes(label) && label}
+            {keys && !seen.includes(keys) && <Kbd className={styles.keys}>{keys}</Kbd>}
           </Tooltip.Popup>
         </Tooltip.Positioner>
       </Tooltip.Portal>
     </Tooltip.Root>
   )
 }
+
+/** The words drawn on a control, each as it stands in the page. A word kept for a screen reader alone is a pixel wide, and is not one. */
+const wordsOn = (control: Element) =>
+  [control as HTMLElement, ...control.querySelectorAll<HTMLElement>('*')]
+    .filter((el) => el.offsetWidth > 1 && (el.parentElement?.offsetWidth ?? 0) > 1)
+    .flatMap((el) => [...el.childNodes].map((node) => (node.nodeType === Node.TEXT_NODE ? node.textContent : '')))
 
 /**
  * The control under a tooltip, with every prop the tooltip gives it but the open state. A tooltip that shows must never

@@ -74,6 +74,24 @@ describe('the one row', () => {
 })
 
 describe('the pointer', () => {
+  it('is asked for in one way before a hover shows: a pointer that can hover, and a fine one', () => {
+    const asked = cssFiles.flatMap((file) =>
+      [...strip(readFileSync(file, 'utf8')).matchAll(/@media \(hover: hover\)[^{]*/g)].map((m) => `${file} ${m[0].trim()}`),
+    )
+    expect(asked.length).toBeGreaterThan(5)
+    expect(asked.filter((text) => !text.endsWith('@media (hover: hover) and (pointer: fine)'))).toEqual([])
+  })
+
+  it('never makes a thing larger, heavier or somewhere else, nor gives it a shadow', () => {
+    const found = cssFiles
+      .flatMap((file) => parse(file, readFileSync(file, 'utf8')))
+      // The thumb of a scrollbar grows inside its own track, as the system's does.
+      .filter((d) => d.selector.split(/,(?![^(]*\))/).some((part) => /:hover[^\s>+~]*$/.test(part.trim()) && !/:active|scrollbar-thumb/.test(part)))
+      .filter((d) => /^(?:width|height|inset|top|left|right|bottom|margin|padding|gap|font|scale|translate|transform|box-shadow|border-width)/.test(d.property))
+      .map((d) => `${d.path}:${d.line} ${d.selector} { ${d.property}: ${d.value} }`)
+    expect(found).toEqual([])
+  })
+
   it('shows an open hand only where the map itself moves: the Hand tool', () => {
     const hands = cssFiles
       .map((file) => ({ file, css: strip(readFileSync(file, 'utf8')) }))

@@ -394,8 +394,8 @@
   }
 }
 
-/* Touch has no hover, so the tools stay visible. */
-@media (hover: none) {
+/* A finger has no hover, so the tools stay visible, also on a laptop with a touch screen. */
+@media (hover: none), (any-pointer: coarse) {
   .tools {
     opacity: 1;
   }

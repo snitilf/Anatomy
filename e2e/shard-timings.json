@@ -35,6 +35,7 @@
  "e2e/group-drag.spec.ts": 5.04,
  "e2e/harden.spec.ts": 2.97,
  "e2e/home-page.spec.ts": 7.27,
+ "e2e/hover.spec.ts": 8,
  "e2e/identity.spec.ts": 1.48,
  "e2e/interaction.spec.ts": 3.26,
  "e2e/journey.spec.ts": 8.2,

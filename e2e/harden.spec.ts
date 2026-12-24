@@ -58,7 +58,7 @@ for (const width of [1440, 640]) {
         .locator('+ dd')
         .getByRole('button')
       await expect(from).toBeVisible()
-      await expect(from).toHaveAttribute('title', /^Go to Authentication_/)
+      await expect(from).toHaveAttribute('data-full', /^Go to Authentication_/)
       expect(await pastRight(page, '[data-testid="inspector"]')).toEqual([])
       // On the map the selected label stays within two lines and a capped width.
       const pill = (await page.locator('[data-label][data-selected]').boundingBox())!
@@ -203,7 +203,7 @@ test('the Send tooltip appears on deliberate keyboard refocus after closing', as
   await page.keyboard.press('Tab')
   await page.keyboard.press('Shift+Tab')
   await expect(trigger).toBeFocused()
-  await expect(page.getByRole('tooltip').filter({ hasText: 'Send to agent' })).toBeVisible()
+  await expect(page.getByRole('tooltip').filter({ hasText: '↵' })).toBeVisible()
 })
 
 test('a whiteboard tool shows its name and key on hover and on keyboard focus', async ({ page }) => {

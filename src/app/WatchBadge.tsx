@@ -6,8 +6,8 @@ import { useWatched } from './watched'
 /** The watched file on one line: a long folder name gives way at its end, and `/.anatomy/board.json` always shows whole. */
 export function WatchedPath({ folder, lead }: { folder: string; lead?: string }) {
   return (
-    <span className={styles.path} title={`${folder}/.anatomy/board.json`}>
-      <span className={styles.name}>
+    <span className={styles.path} data-full={`${folder}/.anatomy/board.json`}>
+      <span className={styles.name} data-cut="">
         {lead}
         {folder}
       </span>

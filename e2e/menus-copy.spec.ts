@@ -150,7 +150,7 @@ test('a recent title keeps one line, with Open and Delete beside it on the row',
   const recent = menu.locator(RECENT)
   const title = recent.getByText('Anatomy: how a board becomes a map', { exact: true })
   expectSame((await box(title)).height, await leading(title), 'the title is one line')
-  await expect(title, 'a name that is not cut has no title').not.toHaveAttribute('title')
+  expect(await ellipsized(title), 'the name is shown whole').toBe(false)
   expectSame(
     (await box(recent.getByRole('button', { name: /^Open / }))).top,
     (await box(recent.getByRole('button', { name: /^Delete / }))).top,
@@ -167,7 +167,8 @@ test('a title at the format limit caps the menu at 560 px, cut with an ellipsis 
   const row = menu.locator(RECENT).getByText(title, { exact: true })
   expectSame((await box(row)).height, await leading(row), 'the longest title is one line')
   expect(await ellipsized(row), 'the longest title is cut short').toBe(true)
-  await expect(row).toHaveAttribute('title', title)
+  await row.hover()
+  await expect(page.getByRole('tooltip')).toHaveText(title)
 })
 
 test('at a middle width the menu does not leave the window', async ({ page }) => {
@@ -296,9 +297,9 @@ test('a connection result is titled by the connection, with its ends at the righ
       await fontsReady(page)
       expect(await option.textContent(), `${board.name}: no punctuation collision`).not.toContain('?:')
       // The ends sit at the right of the row, where every figure of the row system ends. Whole, their text ends there;
-      // cut short, the ellipsis does, at the end of their box. The full words are on the pointer's tooltip.
+      // cut short, the ellipsis does, at the end of their box. The full words are in the tooltip of a name that is cut.
       const meta = option.getByText(ends, { exact: true })
-      await expect(meta).toHaveAttribute('title', ends)
+      await expect(meta).toHaveAttribute('data-full', ends)
       const right = (await ellipsized(meta)) ? (await box(meta)).right : (await textBox(meta)).right
       expectNear(right, (await box(option)).right - 12, `${size.name}: ${board.name}: the connection's ends`)
 

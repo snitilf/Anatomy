@@ -348,7 +348,8 @@ test.describe('with a fine pointer', () => {
     const done = bar.getByRole('button', { name: 'Done' })
     await expect(done).toBeVisible()
     await expect(done).toBeFocused()
-    expect((await done.boundingBox())!.height).toBe(24)
+    // Enter shows its press for a moment, so the size is read once it is over.
+    await expect.poll(async () => (await done.boundingBox())!.height).toBe(24)
     await stepAtRest(page)
     await expectSizes(page)
     await page.keyboard.press('Enter')

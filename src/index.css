@@ -139,6 +139,13 @@ kbd {
   white-space: nowrap;
 }
 
+/* A menu, a popover and a dialog are raised, so what is lit in them takes the fills of a raised surface. */
+:is(dialog, [role='menu'], [role='dialog']) {
+  --hover: var(--hover-raised);
+  --active: var(--active-raised);
+  --accent-tint: var(--tint-raised);
+}
+
 /*
  * Menus and popovers grow out of their button and leave faster than they come. Base UI marks the first frame and the way out.
  * --press is a little less than full size, and it is 1 with less motion, so nothing scales then.
@@ -178,9 +185,16 @@ kbd {
   }
 }
 
-/* The way back that a toast offers, such as Undo, is a word that acts: a press steps its ink back. */
+/* The way back that a toast offers, such as Undo, is a word that acts: the pointer underlines it, and a press steps its ink back. */
 body [data-sonner-toast] [data-button] {
   transition: opacity var(--dur-quick) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  body [data-sonner-toast] [data-button]:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 
 body [data-sonner-toast] [data-button]:active:is(:hover, :where([data-input='key']) :focus-visible) {

@@ -8,6 +8,7 @@ import { AppToaster } from './AppToaster'
 import { bridgeToken } from '../workspace/bridge'
 import guideText from '../../docs/authoring-guide.md?raw'
 import schemaText from '../../schema/board.v1.schema.json?raw'
+import { closeOnBackdrop } from './backdrop'
 import buttons from './buttons.module.css'
 import { handBack, keepTab } from './dialogFocus'
 import styles from './HowToDialog.module.css'
@@ -94,16 +95,14 @@ export function HowToDialog({ open, onClose }: { open: boolean; onClose: () => v
         setFailed(false)
         onClose()
       }}
-      onClick={(event) => {
-        if (event.target === dialog.current) onClose()
-      }}
+      {...closeOnBackdrop(onClose)}
     >
       <div className={styles.body}>
         <div className={styles.head}>
           <h2 id="howto-title" className={styles.title}>
             How to make a board
           </h2>
-          <Tip label="Close" container={dialog}>
+          <Tip label="Close" keys="Esc" container={dialog}>
             <button type="button" className={clsx(buttons.button, buttons.quiet, buttons.icon)} onClick={onClose} aria-label="Close">
               <X size={14} />
             </button>

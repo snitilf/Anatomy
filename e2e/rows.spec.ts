@@ -21,7 +21,7 @@ interface Kind {
   size: 'content' | 'nav' | 'both'
   /** The list has a chosen row of its own once it is open. */
   chosen?: boolean
-  /** The pointer moves the choice (cmdk): hover and chosen are one fill. */
+  /** The pointer moves the choice (cmdk): under the pointer the row has the hover of every row, and away from it the mark of the keys. */
   shared?: boolean
   /** Rows to point at (the first ones; the loop is the same for each). */
   limit?: number
@@ -338,7 +338,7 @@ for (const kind of KINDS) {
       const ground = await groundOf(row)
       const own = chosen[0]!.fill
       const other = (await seen(scope)).find((r) => !r.chosen)
-      // Where the pointer moves the choice (cmdk), the pointed row is the chosen one and there is nothing to compare.
+      // Where the pointer moves the choice (cmdk), the pointed row is the chosen one, and it is compared with itself below.
       if (other && kind.shared !== true) {
         const rowOther = page.locator(`[data-t-row="${other.i}"]`)
         await pointAt(page, rowOther)
@@ -349,7 +349,12 @@ for (const kind of KINDS) {
       await pointAt(page, row)
       await nextFrame(page)
       await nextFrame(page)
-      expect((await seen(scope)).find((r) => r.i === chosen[0]!.i)!.fill, 'chosen with the pointer on it looks like chosen').toBe(own)
+      const both = (await seen(scope)).find((r) => r.i === chosen[0]!.i)!.fill
+      if (kind.shared === true) {
+        // The mark of the keys is their only sign, so it is stronger than the hover that the same row has under the pointer.
+        expect(clear(both), 'the row under the pointer is lit').toBe(false)
+        expect(strength(own, ground), 'the mark of the keys is stronger than hover').toBeGreaterThan(strength(both, ground))
+      } else expect(both, 'chosen with the pointer on it looks like chosen').toBe(own)
     }
   })
 }
@@ -377,7 +382,13 @@ test('a very long saved board title stays on one line in the Open menu, on the t
     const name = [...root.querySelectorAll<HTMLElement>('span')].find((el) => el.textContent === title && el.children.length === 0)!
     const icon = root.querySelector<HTMLElement>('button svg')!.closest('button')!
     const text = [...icon.querySelectorAll('*'), icon].find((el) => [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim()))!
-    return { height: name.getBoundingClientRect().height, cut: name.scrollWidth > name.clientWidth, tooltip: name.title, name: left(name), icon: left(text) }
+    return {
+      height: name.getBoundingClientRect().height,
+      cut: name.scrollWidth > name.clientWidth,
+      tooltip: name.dataset['full'],
+      name: left(name),
+      icon: left(text),
+    }
   }, board.title)
   expect(edges.height, 'the title is one line').toBeLessThanOrEqual(24)
   expect(edges.cut, 'the title is cut short').toBe(true)

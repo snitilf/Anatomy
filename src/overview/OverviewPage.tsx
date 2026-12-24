@@ -87,7 +87,8 @@ export function OverviewPage() {
               onClick={() => ui.showOverview(id)}
             >
               <span>{label}</span>
-              {counts[id] !== undefined && <span className={rowStyles.meta}>{counts[id]}</span>}
+              {/* As in every list, a number says how much is there, and nothing there has no number. */}
+              {!!counts[id] && <span className={rowStyles.meta}>{counts[id]}</span>}
             </button>
           ))}
         </nav>

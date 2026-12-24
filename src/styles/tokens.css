@@ -50,6 +50,10 @@
   --raised: oklch(0.262 0.004 270);
   --hover: oklch(1 0 0 / 0.035);
   --active: oklch(1 0 0 / 0.06);
+  /* The same on a raised surface, a menu or a dialog, where less of a fill would not be seen: under the pointer, held, and chosen. */
+  --hover-raised: oklch(1 0 0 / 0.06);
+  --active-raised: oklch(1 0 0 / 0.09);
+  --tint-raised: oklch(1 0 0 / 0.12);
   /* The hairlines are a share of white, so each one is a step above the ground it is painted on. */
   --border: oklch(1 0 0 / 0.07);
   --border-strong: oklch(1 0 0 / 0.12);

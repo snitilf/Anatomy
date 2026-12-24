@@ -53,9 +53,11 @@
 .what {
   position: relative;
   z-index: 1;
-  /* The name is what you click and keeps its width; the label is what gives way first, down to 64px. */
-  flex: 1 1 0;
+  /* The name is what you click and keeps its width; the label is what gives way first, down to 64px. It is as wide as its
+     words, so the room between the two belongs to the row. */
+  flex: 0 1000 auto;
   min-width: 64px;
+  margin-left: auto;
   padding: 0;
   border: 0;
   background: none;

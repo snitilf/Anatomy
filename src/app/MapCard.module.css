@@ -27,15 +27,13 @@ button.card {
   cursor: pointer;
   transition:
     background-color var(--dur-quick) var(--ease-out),
-    border-color var(--dur-quick) var(--ease-out),
-    box-shadow var(--dur-quick) var(--ease-out);
+    border-color var(--dur-quick) var(--ease-out);
 }
 
-/* A folder that is not there, or may not be read, has no map to light up. */
-@media (hover: hover) {
-  button.card:not([data-lost]):hover {
-    border-color: var(--border-strong);
-    box-shadow: var(--shadow-float);
+/* Hover is the edge alone, as on a card of the map. A folder that may not be read still opens its question, so it lights too. */
+@media (hover: hover) and (pointer: fine) {
+  button.card:hover {
+    border-color: var(--card-edge);
   }
 }
 
@@ -177,15 +175,10 @@ button.card:active:is(:hover, :where([data-input='key']) :focus-visible) {
 
 /* Delete is a step below: the third color of ink at rest, and the danger color when the pointer or the keyboard reaches it. */
 .item .delete {
+  --lit-ink: var(--danger);
   color: var(--fg-3);
 }
 
 .item .delete:not(:disabled, [aria-disabled='true']):focus-visible {
   color: var(--danger);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .item .delete:not(:disabled, [aria-disabled='true']):hover {
-    color: var(--danger);
-  }
 }

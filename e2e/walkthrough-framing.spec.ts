@@ -458,7 +458,7 @@ async function expectOneLine(line: Locator, folder: string) {
       fileRight: r.right,
       right: box.right,
       clipped,
-      title: el.querySelector('[title]')?.getAttribute('title') ?? null,
+      title: el.querySelector('[data-full]')?.getAttribute('data-full') ?? null,
     }
   })
   expect(look.height).toBe(16)
@@ -538,10 +538,10 @@ test.describe('the watched folder', () => {
     ]) {
       await page.setViewportSize(size)
       const look = await line.evaluate((el) => {
-        const file = el.querySelector('[title] > :last-child')!.getBoundingClientRect()
+        const file = el.querySelector('[data-full] > :last-child')!.getBoundingClientRect()
         const box = el.getBoundingClientRect()
         const one = Number.parseFloat(getComputedStyle(el).lineHeight)
-        return { lines: box.height / one, past: file.right - box.right, file: file.width, title: el.querySelector('[title]')!.getAttribute('title') }
+        return { lines: box.height / one, past: file.right - box.right, file: file.width, title: el.querySelector('[data-full]')!.getAttribute('data-full') }
       })
       // The path gives way in its middle: the file at its end shows whole, and the whole of it is there for a resting pointer.
       expect(look.lines, `${size.width}px`).toBe(1)
