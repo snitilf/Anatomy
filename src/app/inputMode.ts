@@ -37,7 +37,8 @@ export function lastInputWasKeyboard(): boolean {
       const at = document.activeElement
       if (event.key !== 'Enter' || !at?.matches('button')) return
       at.setAttribute('data-entered', '')
-      setTimeout(() => at.removeAttribute('data-entered'), 150)
+      // From the frame that draws the press: after a long one the moment would be over before anything shows.
+      requestAnimationFrame(() => setTimeout(() => at.removeAttribute('data-entered'), 150))
     })
     on('focusin', () => {
       if (focusWasMoved()) rings(true)

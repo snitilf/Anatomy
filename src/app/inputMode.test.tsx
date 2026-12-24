@@ -67,7 +67,10 @@ describe('Enter on a button', () => {
     button.focus()
     key('Enter')
     expect(button).toHaveAttribute('data-entered')
-    vi.advanceTimersByTime(200)
+    // The moment counts from the frame that draws the press, so a slow frame does not swallow it.
+    vi.advanceTimersByTime(155)
+    expect(button).toHaveAttribute('data-entered')
+    vi.advanceTimersByTime(45)
     expect(button).not.toHaveAttribute('data-entered')
     button.remove()
     vi.useRealTimers()

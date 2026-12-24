@@ -27,9 +27,18 @@ test('a button that was clicked shows its press for Enter and Space, and no ring
   await page.mouse.move(400, 500)
   await expect.poll(() => ground(button)).toBe(NONE)
   for (const key of ['Space', 'Enter']) {
+    // Noted from inside the page, frame by frame: Enter shows its press for a moment only, which a look from outside can miss.
+    await button.evaluate((node, none) => {
+      delete node.dataset['pressSeen']
+      const look = () => {
+        const { backgroundColor, boxShadow } = getComputedStyle(node)
+        if (backgroundColor === none) requestAnimationFrame(look)
+        else node.dataset['pressSeen'] = boxShadow
+      }
+      requestAnimationFrame(look)
+    }, NONE)
     await page.keyboard.down(key)
-    expect(await ground(button), `${key} is held`).not.toBe(NONE)
-    expect(await button.evaluate((node) => getComputedStyle(node).boxShadow), 'no ring').toBe('none')
+    await expect(button, `${key} shows a press, and no ring`).toHaveAttribute('data-press-seen', 'none')
     await page.keyboard.up(key)
     await expect.poll(() => ground(button), `${key} is let go`).toBe(NONE)
   }
