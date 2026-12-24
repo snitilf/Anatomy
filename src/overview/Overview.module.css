@@ -150,16 +150,6 @@
   margin: var(--space-6) 0 0;
 }
 
-.signal {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-right: var(--space-2);
-  border-radius: 50%;
-  background: var(--attention);
-  vertical-align: 0.05em;
-}
-
 /* The way in, and beside it where it leads. */
 .start {
   display: flex;

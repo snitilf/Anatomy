@@ -11,10 +11,10 @@ import { WatchedPath } from '../app/WatchBadge'
 import type { Board, BoardItem } from '../board/schema'
 import { CameraSlotContext } from '../canvas/cameraContext'
 import { previewFeedback, unsentCount } from '../feedback/build'
-import { CaretRight } from '../icons/icons'
 import { shortDate } from '../inspector/names'
 import { plural, roundCounts } from '../layer/round'
 import { plainText } from '../text/markdown'
+import { StartButton } from '../scenarios/StartButton'
 import { startEntries } from '../scenarios/startEntries'
 import { useOverviewActions, type OverviewActions } from './actions'
 import styles from './Overview.module.css'
@@ -68,10 +68,7 @@ export function GoalView({ board }: { board: Board }) {
       </p>
       {links.length > 0 && (
         <p className={styles.waiting} data-waiting="">
-          <span className={styles.name}>
-            <span className={styles.signal} aria-hidden="true" />
-            Waiting for you
-          </span>
+          <span className={styles.name}>Waiting for you</span>
           {links.map((l) => (
             <button key={l.key} type="button" className={styles.link} data-waiting-for={l.key} onClick={l.run}>
               {l.text}
@@ -205,18 +202,13 @@ export function WalksView({ board }: { board: Board }) {
                 <p className={styles.note} dir="auto">
                   {w.says}
                 </p>
-                <button
-                  type="button"
-                  className={clsx(buttons.button, buttons.outline)}
-                  aria-label={`Start ${w.title}`}
+                <StartButton
+                  title={w.title}
                   onClick={() => {
                     ui.setWalkOpen(w.id)
                     actions.play(w.id)
                   }}
-                >
-                  Start
-                  <CaretRight size={14} />
-                </button>
+                />
               </div>
             </li>
           ))}

@@ -1,7 +1,5 @@
 import { clsx } from 'clsx'
-import { CaretRight } from '../icons/icons'
 import { useState } from 'react'
-import buttons from '../app/buttons.module.css'
 import { CappedList, Fold } from '../app/Fold'
 import rowStyles from '../app/rows.module.css'
 import { useAppStore } from '../app/store'
@@ -9,6 +7,7 @@ import { useUi, useUiApi } from '../app/ui'
 import type { Board } from '../board/schema'
 import { plural } from '../layer/round'
 import styles from './WalkList.module.css'
+import { StartButton } from './StartButton'
 import { startEntries, type StartEntry } from './startEntries'
 
 export interface WalkListProps {
@@ -62,16 +61,7 @@ export function WalkList({ board, onPlay, limit }: WalkListProps) {
           <div className={styles.body}>
             {entry.says && <p className={styles.says}>{entry.says}</p>}
             {/* Hidden and not removed while it plays: closing the walkthrough gives the focus back to this very button. */}
-            <button
-              type="button"
-              hidden={playing?.id === entry.id}
-              className={clsx(buttons.button, buttons.large, buttons.outline)}
-              aria-label={`Start ${entry.title}`}
-              onClick={() => start(entry)}
-            >
-              Start
-              <CaretRight size={14} />
-            </button>
+            <StartButton large hidden={playing?.id === entry.id} title={entry.title} onClick={() => start(entry)} />
           </div>
         </Fold>
       </li>
