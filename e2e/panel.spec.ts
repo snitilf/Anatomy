@@ -431,29 +431,28 @@ test('Show all stands as far below the last row as the rows stand from each othe
   expectNear(more.top - last.bottom, last.top - before.bottom, 'the room over Show all')
 })
 
-test('an answered note says its state on a line of its own, and what changed on the next', async ({ page }) => {
-  const { board, text, layer } = await everyState()
-  const answer = layer.answers.find((a) => a.id === 'note-state03')!
-  for (const parts of [1, 6]) {
-    answer.response.changed = board.components.slice(0, parts).map((c) => c.id)
-    await page.goto('/favicon.svg')
-    await page.evaluate(() => localStorage.clear())
+for (const parts of [1, 6])
+  test(`an answered note says its state on a line of its own, and what changed on the next, with ${parts} changed`, async ({ page }) => {
+    const { board, text, layer } = await everyState()
+    layer.answers.find((a) => a.id === 'note-state03')!.response.changed = board.components.slice(0, parts).map((c) => c.id)
     await page.setViewportSize({ width: 1440, height: 900 })
-    await seedFolder(page, text, structuredClone(layer))
+    await seedFolder(page, text, layer)
     await page.goto('/')
     await settleMap(page)
     await card(page, 'link-store').click()
     await arrived(page)
     const line = panel(page).getByText('Changed:')
-    const state = panel(page).locator('p svg[data-state="adopted"]').locator('..')
-    const [above, under] = [await box(state), await box(line)]
-    expect(under.top, `${parts} parts`).toBeGreaterThanOrEqual(above.bottom - 0.5)
-    expectNear(under.left, above.left, `${parts} parts: the left edge`)
+    await expect(line.getByRole('button')).toHaveCount(parts)
+    const [above, under] = [await box(panel(page).locator('p svg[data-state="adopted"]').locator('..')), await box(line)]
+    expect(under.top).toBeGreaterThanOrEqual(above.bottom - 0.5)
+    expectNear(under.left, above.left, 'the left edge')
     // The names go on after "Changed:" as text does, and what does not fit wraps to its left edge.
     const word = await textBox(line)
-    const names = await line.getByRole('button').evaluateAll((all) => all.flatMap((el) => [...el.getClientRects()].map(({ left, top }) => ({ left, top }))))
-    expectNear(names[0]!.top, word.top, `${parts} parts: the first name is on the line of "Changed:"`)
-    expect(names[0]!.left, `${parts} parts: the first name is after "Changed:"`).toBeGreaterThan(word.left + 40)
-    if (parts > 1) expectNear(Math.min(...names.map((n) => n.left)), word.left, `${parts} parts: the next line`)
-  }
-})
+    const names = await line
+      .getByRole('button')
+      .locator('span')
+      .evaluateAll((all) => all.flatMap((el) => [...el.getClientRects()].map(({ left, top }) => ({ left, top }))))
+    expectNear(names[0]!.top, word.top, 'the first name is on the line of "Changed:"')
+    expect(names[0]!.left, 'the first name is after "Changed:"').toBeGreaterThan(word.left + 40)
+    if (parts > 1) expectNear(Math.min(...names.map((n) => n.left)), word.left, 'the next line')
+  })

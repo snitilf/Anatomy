@@ -97,6 +97,11 @@
   line-height: var(--leading-sm);
 }
 
+/* The names go on after the word "Changed", and wrap as text does. */
+.changed {
+  display: block;
+}
+
 .on {
   padding: 0;
   border: 0;
