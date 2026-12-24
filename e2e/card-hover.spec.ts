@@ -1,20 +1,8 @@
 /// <reference lib="dom" />
-import type { Page } from '@playwright/test'
-import { cardCenter, open } from './helpers.ts'
+import { cardCenter, open, tokenColor } from './helpers.ts'
 import { expect, test } from './test.ts'
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
-
-/** A token resolved to the color the browser paints. */
-const ink = (page: Page, token: string) =>
-  page.evaluate((name) => {
-    const probe = document.createElement('i')
-    probe.style.color = `var(${name})`
-    document.body.append(probe)
-    const color = getComputedStyle(probe).color
-    probe.remove()
-    return color
-  }, token)
 
 test.describe(`the edge of a card under the pointer`, () => {
   test('takes the ink of the far tile hover edge, and goes back at rest', async ({ page }) => {
@@ -26,8 +14,8 @@ test.describe(`the edge of a card under the pointer`, () => {
     const rest = await card.evaluate((el) => getComputedStyle(el).borderTopColor)
     const at = (await cardCenter(page, 'policy-check'))!
     await page.mouse.move(at.x, at.y)
-    await expect(card).toHaveCSS('border-top-color', await ink(page, '--fg-3'))
-    expect(rest).not.toBe(await ink(page, '--fg-3'))
+    await expect(card).toHaveCSS('border-top-color', await tokenColor(page, '--fg-3'))
+    expect(rest).not.toBe(await tokenColor(page, '--fg-3'))
     await expect(card).toHaveCSS('border-top-width', '1px')
     await page.mouse.move(0, 0)
     await expect(card).toHaveCSS('border-top-color', rest)
@@ -42,6 +30,6 @@ test.describe(`the edge of a card under the pointer`, () => {
     const card = page.locator('.react-flow__node[data-id="policy-check"] [data-card]')
     await expect(card).toHaveAttribute('data-selected', 'true')
     await page.mouse.move(at.x + 1, at.y + 1)
-    await expect(card).toHaveCSS('border-top-color', await ink(page, '--accent'))
+    await expect(card).toHaveCSS('border-top-color', await tokenColor(page, '--accent'))
   })
 })

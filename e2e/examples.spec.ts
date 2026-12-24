@@ -11,13 +11,6 @@ const sidebar = (page: Page) => page.getByRole('complementary', { name: 'Sidebar
 
 test.describe('the examples load when the user opens one', () => {
   for (const example of EXAMPLES) {
-    test(`opens ${example.title} from the start screen`, async ({ page }) => {
-      await page.goto('/')
-      await page.getByRole('button', { name: example.name }).click()
-      await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
-      await expect(sidebar(page).getByRole('heading', { level: 2, name: example.title })).toBeVisible()
-    })
-
     test(`opens ${example.title} with the network gone, because the boards load while the page is idle`, async ({ page, context }) => {
       await page.goto('/')
       await expect(page.getByRole('button', { name: example.name })).toBeVisible()

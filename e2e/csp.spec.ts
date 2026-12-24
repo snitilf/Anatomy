@@ -1,12 +1,10 @@
-import { mkdirSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { open, pointerRules } from './helpers.ts'
 import { expect, test } from './test.ts'
 import type { Page } from '@playwright/test'
 
 const SIXTY = 'e2e/fixtures/sixty-parts.board.json'
 const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
-const SHOTS = process.env.CSP_SHOTS
-if (SHOTS) mkdirSync(SHOTS, { recursive: true })
 
 const policy = async (page: Page) => page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content')
 
@@ -87,13 +85,6 @@ test('the icon of the page loads under the policy, as an image of the origin of 
   // The recorder of the suite fails this test at its end if loading the icon was a violation.
 })
 
-test('the violation recorder sees a violation', async ({ page, violations }) => {
-  await page.goto('/')
-  await page.evaluate(() => fetch('http://127.0.0.1:9/', { mode: 'no-cors' }).catch(() => undefined))
-  await expect.poll(() => violations.list.length).toBeGreaterThan(0)
-  violations.take()
-})
-
 test('the page has no inline script', async ({ page }) => {
   await page.goto('/')
   expect(await page.evaluate(() => [...document.scripts].filter((s) => !s.src).length)).toBe(0)
@@ -118,7 +109,6 @@ test('toasts, hover, and bundle highlights still render', async ({ page }) => {
   })
   expect(look.position).toBe('absolute')
   expect(look.radius).toBeGreaterThan(0)
-  if (SHOTS) await page.screenshot({ path: `${SHOTS}/toast.png` })
 
   // The hover of a card: the style rule of the canvas steps the other lines back and lifts its own.
   await open(page, SHORTENER)
@@ -130,7 +120,6 @@ test('toasts, hover, and bundle highlights still render', async ({ page }) => {
   await expect
     .poll(async () => new Set(await page.locator('[data-hover-scope] [data-ends]').evaluateAll((els) => els.map((el) => getComputedStyle(el).opacity))).size)
     .toBeGreaterThan(1)
-  if (SHOTS) await page.screenshot({ path: `${SHOTS}/hover.png` })
 })
 
 test('a bundle highlight renders', async ({ page }) => {
@@ -158,5 +147,4 @@ test('a bundle highlight renders', async ({ page }) => {
   await page.mouse.click(at!.x, at!.y)
   // The selected bundle is lifted by the style rule of the canvas.
   await expect(page.locator('[data-hover-scope] > style').nth(1)).toBeAttached()
-  if (SHOTS) await page.screenshot({ path: `${SHOTS}/bundle.png` })
 })

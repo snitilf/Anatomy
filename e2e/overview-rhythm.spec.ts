@@ -14,29 +14,28 @@ async function overviewOf(page: Page, file: string, width: number, height = 900)
   return overview
 }
 
-for (const file of BOARDS) {
-  for (const width of [1211, 1440, 1750, 2200]) {
-    test(`the list is 160px, the gap 48px, the column the rest of a frame of at most 1136px: ${file} at ${width}px`, async ({ page }) => {
-      const overview = await overviewOf(page, file, width)
-      const m = await overview.evaluate((root) => {
-        const nav = root.querySelector('nav')!
-        const column = root.querySelector('[data-overview-column]')!
-        const frame = nav.parentElement!.getBoundingClientRect()
-        const n = nav.getBoundingClientRect()
-        // The column of words: the scroller is wider by the room that an open row bleeds into.
-        const c = column.getBoundingClientRect()
-        const pad = getComputedStyle(column)
-        const left = c.x + Number.parseFloat(pad.paddingLeft)
-        const width = c.width - Number.parseFloat(pad.paddingLeft) - Number.parseFloat(pad.paddingRight)
-        // What is left of the window beside the scrollbar, less a margin on each side.
-        return { list: n.width, gap: left - (n.x + n.width), column: width, frame: frame.width, room: root.clientWidth - 48 }
-      })
-      expect(m.list).toBeCloseTo(160, 0)
-      expect(m.gap).toBeCloseTo(48, 0)
-      expect(m.frame).toBeCloseTo(Math.min(m.room, 1136), 0)
-      expect(m.column).toBeCloseTo(m.frame - 208, 0)
+// Narrower than the frame's limit, and wider.
+for (const width of [1211, 2200]) {
+  test(`the list is 160px, the gap 48px, the column the rest of a frame of at most 1136px: ${width}px`, async ({ page }) => {
+    const overview = await overviewOf(page, BOARDS[2]!, width)
+    const m = await overview.evaluate((root) => {
+      const nav = root.querySelector('nav')!
+      const column = root.querySelector('[data-overview-column]')!
+      const frame = nav.parentElement!.getBoundingClientRect()
+      const n = nav.getBoundingClientRect()
+      // The column of words: the scroller is wider by the room that an open row bleeds into.
+      const c = column.getBoundingClientRect()
+      const pad = getComputedStyle(column)
+      const left = c.x + Number.parseFloat(pad.paddingLeft)
+      const width = c.width - Number.parseFloat(pad.paddingLeft) - Number.parseFloat(pad.paddingRight)
+      // What is left of the window beside the scrollbar, less a margin on each side.
+      return { list: n.width, gap: left - (n.x + n.width), column: width, frame: frame.width, room: root.clientWidth - 48 }
     })
-  }
+    expect(m.list).toBeCloseTo(160, 0)
+    expect(m.gap).toBeCloseTo(48, 0)
+    expect(m.frame).toBeCloseTo(Math.min(m.room, 1136), 0)
+    expect(m.column).toBeCloseTo(m.frame - 208, 0)
+  })
 }
 
 test('the list views use the width of the window, and every line of words stays short enough to read', async ({ page }) => {

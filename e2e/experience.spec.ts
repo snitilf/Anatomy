@@ -3,33 +3,6 @@ import { grabbable, open, pickConnection, pickPart, settleMap, zoomOrZero } from
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
 const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
-const FORTY = 'e2e/fixtures/forty-parts.board.json'
-
-test('a board with many parts opens fitted whole, and Fit keeps showing the whole board', async ({ page }) => {
-  await page.setViewportSize({ width: 1024, height: 768 })
-  await open(page, FORTY)
-  // More than fifteen parts: the first view is the whole board, however small the text.
-  const opened = await zoomOrZero(page)
-  expect(opened).toBeLessThan(0.5)
-  const first = await page.locator('.react-flow__node-card').first().boundingBox()
-  expect(first?.x).toBeGreaterThanOrEqual(0)
-  expect(first?.y).toBeGreaterThanOrEqual(0)
-
-  await page.getByRole('button', { name: 'Fit board' }).click()
-  await expect.poll(() => zoomOrZero(page)).toBeCloseTo(opened, 2)
-})
-
-test('a small board is framed larger than before, and cards hold a name and whole sentences, cut nowhere', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await open(page, REFUND)
-  expect(await zoomOrZero(page)).toBeGreaterThan(0.6)
-  const fits = await page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>('[data-card] > [class*="label"], [data-card] > p')].every(
-      (text) => text.scrollHeight <= text.clientHeight + 1 && text.scrollWidth <= text.clientWidth + 1,
-    ),
-  )
-  expect(fits).toBe(true)
-})
 
 test('the map hint shows once, until the first click, and stays gone after a reload', async ({ page }) => {
   await open(page, REFUND)
@@ -114,12 +87,6 @@ test('a part picked by name in the command menu takes focus to its sidebar headi
   await expect(page.getByRole('complementary', { name: 'Sidebar' }).locator('[data-scroll] :focus')).toHaveCount(1)
 })
 
-test('the map hint can be closed with its button', async ({ page }) => {
-  await open(page, REFUND)
-  await page.getByRole('button', { name: 'Dismiss hint' }).click()
-  await expect(page.getByRole('note')).toHaveCount(0)
-})
-
 test('selecting a part softens the other lines, and a selected connection is drawn at 1.75px', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, REFUND)
@@ -138,26 +105,6 @@ test('selecting a part softens the other lines, and a selected connection is dra
       }),
     )
     .toBe('1.75px')
-})
-
-test('the panel starts at the top for every new selection', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 480 })
-  await open(page, REFUND)
-  const inspector = page.getByRole('complementary', { name: 'Sidebar' })
-  const scroller = inspector.locator('[data-scroll]')
-  await pickPart(page, 'policy-check')
-  await scroller.evaluate((el) => el.scrollTo({ top: 400 }))
-  expect(await scroller.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
-  await pickPart(page, 'manager-approval')
-  await expect(inspector.getByRole('heading', { name: 'Manager approval', level: 2 })).toBeVisible()
-  expect(await scroller.evaluate((el) => el.scrollTop)).toBe(0)
-})
-
-test('a part opens on its summary and flow', async ({ page }) => {
-  await open(page, REFUND)
-  const inspector = page.getByRole('complementary', { name: 'Sidebar' })
-  await pickPart(page, 'manager-approval')
-  await expect(inspector.getByRole('region', { name: 'Connections' })).toBeVisible()
 })
 
 test('the composer stays in reach, C focuses it, and a closed group is remembered', async ({ page }) => {

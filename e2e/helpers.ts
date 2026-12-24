@@ -24,6 +24,17 @@ export const DESKTOP_SIZES = [
   { width: 1211, height: 800 },
 ]
 
+/** The color that a token paints on this page, read from a probe, so it compares with a computed color or background. */
+export const tokenColor = (page: Page, token: string) =>
+  page.evaluate((name) => {
+    const probe = document.createElement('i')
+    probe.style.color = `var(${name})`
+    document.body.append(probe)
+    const color = getComputedStyle(probe).color
+    probe.remove()
+    return color
+  }, token)
+
 /** The stand-in repository folder, as the e2e build writes it (see src/workspace/testFolder.ts). */
 const FOLDER_KEY = 'anatomy:test-folder'
 

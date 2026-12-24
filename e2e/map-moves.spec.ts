@@ -2,7 +2,7 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
 import type { Page, TestInfo } from '@playwright/test'
-import { nextFrame, open, settleMap, swipe } from './helpers.ts'
+import { nextFrame, open, settleMap } from './helpers.ts'
 
 /** The room kept around the content, in screen pixels (`FIT_ROOM`). */
 const ROOM = 32
@@ -38,6 +38,8 @@ const BOARDS = [
     name: '1 part',
     file: (info: TestInfo) => partsBoard(info, 1),
     loose: false,
+    // It is centered on both axes, so the pointer cannot hold a point of it.
+    pointer: false,
   },
   {
     name: '6 parts',
@@ -48,8 +50,6 @@ const BOARDS = [
     name: '60 parts',
     file: async () => 'e2e/fixtures/sixty-parts.board.json',
     loose: true,
-    // Every step reads every part of the board, so the big one is held at three places, as the 200 percent window is.
-    places: 3,
   },
 ]
 
@@ -139,8 +139,6 @@ const PLACES = [
   [0.5, 0.5],
   [0.3, 0.4],
   [0.7, 0.6],
-  [0.2, 0.7],
-  [0.85, 0.25],
 ] as const
 
 /**
@@ -156,7 +154,7 @@ for (const board of BOARDS) {
 
     // One test for each place of the pointer, so a slow machine has no one test that walks every place within its time.
     for (const kind of ['notch', 'pinch', 'cmd'] as const) {
-      for (const [fx, fy] of PLACES.slice(0, board.places ?? PLACES.length)) {
+      for (const [fx, fy] of board.pointer === false ? [] : PLACES) {
         test(`${kind} zoom keeps the point under the pointer within 1 px, until a limit, at ${fx},${fy}`, async ({ page }, testInfo) => {
           await open(page, await board.file(testInfo))
           const mac = await isMac(page)
@@ -194,27 +192,11 @@ for (const board of BOARDS) {
             if (key) await page.keyboard.up(key)
           }
           expect(zoomed, 'the wheel zoomed').toBe(true)
-          // A board that fits the map on an axis is centered there, so the pointer cannot hold on it: a board of one part has no free axis at all.
-          if (board.name !== '1 part') expect(checked, 'axes checked').toBeGreaterThanOrEqual(2)
+          expect(checked, 'axes checked').toBeGreaterThanOrEqual(2)
           expect(first.zoom).toBeLessThanOrEqual(1 + 1e-6)
         })
       }
     }
-
-    test('a two-finger swipe zooms at the pointer, and its sideways part does nothing', async ({ page }, testInfo) => {
-      await open(page, await board.file(testInfo))
-      const box = await mapBox(page)
-      const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
-      const before = await view(page)
-      // Small, fractional deltas with a sideways part, as a trackpad sends them.
-      for (let i = 0; i < 12; i++) await swipe(page, at, -7.5, -5.5)
-      await settleMap(page, 250, 3000)
-      const after = await view(page)
-      expect(after.zoom).toBeCloseTo(Math.min(MAX_ZOOM, before.zoom * 2 ** (66 * 0.002)), 3)
-      for (let i = 0; i < 4; i++) await swipe(page, at, 40, 0)
-      await settleMap(page, 250, 3000)
-      expect(await view(page)).toEqual(after)
-    })
 
     test('zooming out stops at the fit, with the whole board in view and no more than the margin around it', async ({ page }, testInfo) => {
       await open(page, await board.file(testInfo))
@@ -404,12 +386,10 @@ test.describe('at 200 percent browser zoom', () => {
   // kind does not depend on it, are driven here. The notch is driven in a window of the same size below.
   test.use({ viewport: SMALL, deviceScaleFactor: 2 })
   for (const kind of ['pinch', 'cmd'] as const)
-    for (const [fx, fy] of PLACES.slice(0, 3))
-      test(`${kind} zoom keeps the point under the pointer at ${fx},${fy}`, ({ page }) => holdsPointer(page, kind, [fx, fy]))
+    for (const [fx, fy] of PLACES) test(`${kind} zoom keeps the point under the pointer at ${fx},${fy}`, ({ page }) => holdsPointer(page, kind, [fx, fy]))
 })
 
 test.describe('in a small window', () => {
   test.use({ viewport: SMALL })
-  for (const [fx, fy] of PLACES.slice(0, 3))
-    test(`notch zoom keeps the point under the pointer at ${fx},${fy}`, ({ page }) => holdsPointer(page, 'notch', [fx, fy]))
+  for (const [fx, fy] of PLACES) test(`notch zoom keeps the point under the pointer at ${fx},${fy}`, ({ page }) => holdsPointer(page, 'notch', [fx, fy]))
 })

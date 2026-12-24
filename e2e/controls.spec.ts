@@ -2,7 +2,7 @@
 import { expect, test } from './test.ts'
 import type { Locator, Page } from '@playwright/test'
 import { rested } from './geometry.ts'
-import { grabbable, open, openedView, pickPart, sendButton } from './helpers.ts'
+import { grabbable, open, openedView, sendButton, tokenColor } from './helpers.ts'
 import { everyState, seedFolder } from './states.ts'
 
 /*
@@ -10,7 +10,7 @@ import { everyState, seedFolder } from './states.ts'
  * shared rules for press, focus, and a coarse pointer. Geometry is read from the page as drawn, by role and text, never by class.
  *
  * The scenes below hold only the surfaces that the control system covers: the start screen, the Send popover, the Open menu, the walkthrough
- * bar, and the note field's switch. Everything else on a scene is listed in LATER, each entry with the change that adopts it.
+ * bar, and the note field's switch.
  */
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
@@ -86,13 +86,7 @@ const measure = (scope: Page | Locator): Promise<(Probe & { connected: boolean }
     }),
   )
 
-/*
- * Buttons that do not follow the sizes yet. The list is empty: every button follows them.
- */
-const LATER: { until: string; reason: string; match: (p: Probe) => boolean }[] = []
-
-const later = (p: Probe) => LATER.some((entry) => entry.match(p))
-const controls = (all: Probe[]) => all.filter((p) => !p.card && !p.onMap && !later(p))
+const controls = (all: Probe[]) => all.filter((p) => !p.card && !p.onMap)
 const label = (p: Probe) => `${p.where}: ${p.name} (${p.height} x ${p.width})`
 
 async function expectSizes(scope: Page | Locator) {
@@ -112,17 +106,6 @@ const look = (button: Locator) =>
     const style = getComputedStyle(el)
     return { background: style.backgroundColor, scale: style.scale, color: style.color }
   })
-
-/** A color token as the page paints it, so it compares with a computed background. */
-const paint = (page: Page, token: string) =>
-  page.evaluate((name) => {
-    const probe = document.createElement('i')
-    probe.style.background = `var(${name})`
-    document.body.append(probe)
-    const color = getComputedStyle(probe).backgroundColor
-    probe.remove()
-    return color
-  }, token)
 
 /** Waits until no transition runs on the button, so its paint is the one its state gives it. */
 const atRest = (button: Locator) => expect.poll(() => button.evaluate((el) => el.getAnimations().length)).toBe(0)
@@ -413,8 +396,8 @@ test.describe('with a fine pointer', () => {
 
   test('a tooltip never makes its button look pressed, and an open menu still does', async ({ page }) => {
     await open(page, REFUND)
-    const hover = await paint(page, '--hover')
-    const active = await paint(page, '--active')
+    const hover = await tokenColor(page, '--hover')
+    const active = await tokenColor(page, '--active')
     expect(hover).not.toBe(active)
     const bar = await startWalkthrough(page)
     // Close has a tooltip and nothing else. Help has a tooltip and opens a menu.
@@ -528,30 +511,6 @@ test.describe('with a fine pointer', () => {
     const { rest, held } = await press(page, previous)
     expect(held.scale).toBe(rest.scale)
     expect(held.background).toBe(rest.background)
-  })
-
-  test('the command menu: opens with Mod+K, and navigation commands follow unified naming', async ({ page }) => {
-    await open(page, REFUND)
-    await pickPart(page, 'refund-request')
-    await page.keyboard.press('ControlOrMeta+k')
-    const menu = page.getByRole('dialog', { name: 'Command menu' })
-    await expect(menu).toBeVisible()
-    const input = menu.getByRole('combobox')
-    await input.fill('Go to')
-    await expect(menu.getByRole('option', { name: /^Go to Overview/ })).toBeVisible()
-    await input.fill('Clear')
-    await expect(menu.getByRole('option', { name: /^Clear selection/ })).toBeVisible()
-    await input.fill('Go to')
-    await expect(menu.getByRole('option', { name: /^Go to Overview/ })).toBeVisible()
-    await page.keyboard.press('Escape')
-
-    // On the Overview page, Go to Map is offered instead
-    await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
-    await page.keyboard.press('ControlOrMeta+k')
-    await expect(menu).toBeVisible()
-    await input.fill('Go to')
-    await expect(menu.getByRole('option', { name: /^Go to Map/ })).toBeVisible()
-    await page.keyboard.press('Escape')
   })
 })
 

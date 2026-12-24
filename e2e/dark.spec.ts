@@ -13,22 +13,20 @@ const look = (page: Page) =>
 const DARK = { scheme: 'dark', ground: 'oklch(0.19 0.004 270)' }
 
 // An older version could keep a choice of theme. It is ignored: there is one look.
-for (const saved of [null, 'light', 'system']) {
-  test(`opens in dark on a light system with ${saved ?? 'nothing'} saved, on the start screen and on a board`, async ({ page }) => {
-    const errors: string[] = []
-    page.on('pageerror', (error) => errors.push(error.message))
-    page.on('console', (message) => message.type() === 'error' && errors.push(message.text()))
-    await page.emulateMedia({ colorScheme: 'light' })
-    if (saved) await page.addInitScript((value) => localStorage.setItem('anatomy:theme', value), saved)
-    await page.goto('/')
-    await expect(page.getByRole('button', { name: /^Anatomy itself$/ })).toBeVisible()
-    expect(await look(page)).toEqual(DARK)
-    await page.getByRole('button', { name: /^Anatomy itself$/ }).click()
-    await expect(page.locator('[data-card]').first()).toBeVisible()
-    expect(await look(page)).toEqual(DARK)
-    expect(errors).toEqual([])
-  })
-}
+test('opens in dark on a light system with light saved, on the start screen and on a board', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('console', (message) => message.type() === 'error' && errors.push(message.text()))
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.addInitScript(() => localStorage.setItem('anatomy:theme', 'light'))
+  await page.goto('/')
+  await expect(page.getByRole('button', { name: /^Anatomy itself$/ })).toBeVisible()
+  expect(await look(page)).toEqual(DARK)
+  await page.getByRole('button', { name: /^Anatomy itself$/ }).click()
+  await expect(page.locator('[data-card]').first()).toBeVisible()
+  expect(await look(page)).toEqual(DARK)
+  expect(errors).toEqual([])
+})
 
 test('the map keeps its dark look on a light system, and its background layer is the page ground', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' })

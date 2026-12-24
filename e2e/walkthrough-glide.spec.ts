@@ -1,7 +1,20 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { focusOf, nextFrame, open, openStandInFolder, pickPart, play, raw, type RawBoard, settleMap, viewport, writeStandInFile } from './helpers.ts'
+import {
+  focusOf,
+  nextFrame,
+  open,
+  openStandInFolder,
+  pickPart,
+  play,
+  raw,
+  type RawBoard,
+  settleMap,
+  viewport,
+  writeStandInFile,
+  tokenColor,
+} from './helpers.ts'
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
 const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
@@ -736,23 +749,13 @@ test.describe('with reduced motion', () => {
 })
 
 test.describe('a tile in the far view', () => {
-  /** The computed color a token paints, as the browser reports it. */
-  const paint = (page: Page, token: string) =>
-    page.evaluate((name) => {
-      const probe = document.createElement('div')
-      probe.style.background = `var(${name})`
-      document.body.append(probe)
-      const color = getComputedStyle(probe).backgroundColor
-      probe.remove()
-      return color
-    }, token)
   const tile = (page: Page, state: 'highlighted' | 'selected') => page.locator(`.react-flow__node-card [data-card][data-${state}]`)
 
   test('is filled ink on a step of a walkthrough, when selected, and when both, and no other tile is', async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 576 })
     await open(page, HUB)
     await expect(page.locator('[data-far]')).toHaveCount(1)
-    const ink = await paint(page, '--accent')
+    const ink = await tokenColor(page, '--accent')
 
     const bar = await play(page, 'Fix a failing test')
     await settled(page)

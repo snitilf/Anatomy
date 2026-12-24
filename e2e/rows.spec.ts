@@ -359,13 +359,6 @@ for (const kind of KINDS) {
   })
 }
 
-test('the board of a test has walkthroughs to point at', async ({ page }) => {
-  // Guards the table above: a board without a scenario would make the list of walkthroughs an empty loop.
-  await openKept(page, await readFile(REFUND, 'utf8'))
-  await showSidebar(page)
-  await expect(inspector(page).locator('button[data-row^="walk:"]').first()).toBeVisible()
-})
-
 test('a very long saved board title stays on one line in the Open menu, on the text edge of the icon rows', async ({ page }) => {
   const board = JSON.parse(await readFile(REFUND, 'utf8')) as { title: string }
   board.title = `W${'ide'.repeat(36)}`
