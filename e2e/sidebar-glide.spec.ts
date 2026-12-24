@@ -137,6 +137,23 @@ test('the map and the sidebar move together on a slow machine', async ({ page })
   for (const what of ['closing', 'opening']) expectOneMovement(await film(page, toggle(page)), what)
 })
 
+test('the map and the sidebar move together when the panel goes while a frame is drawn', async ({ page }) => {
+  await open(page, REFUND)
+  // As on a busy machine: the page changes while a frame is being drawn, so the new size of the map is reported in that frame.
+  const inFrame = () =>
+    page.getByRole('button', { name: /^(Show|Hide) sidebar$/ }).evaluate(
+      (button: HTMLElement) =>
+        new Promise<void>((done) =>
+          requestAnimationFrame(() => {
+            button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+            button.click()
+            done()
+          }),
+        ),
+    )
+  for (const what of ['closing', 'opening']) expectOneMovement(await film(page, inFrame), what)
+})
+
 test('a sidebar that turns round on its way takes the map back with it', async ({ page }) => {
   await open(page, REFUND)
   const before = await look(page)
