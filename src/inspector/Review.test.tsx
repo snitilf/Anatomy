@@ -83,19 +83,19 @@ describe('the groups of the answers', () => {
   it('counts the answers that wait, and puts what was adopted in a group of its own under them', () => {
     answered()
     const answers = section('Answers')!
-    const adopted = section('Adopted')!
+    const adopted = section('Done')!
     expect(within(answers).getByRole('button', { name: /^Answers/ })).toHaveTextContent('2')
-    expect(within(adopted).getByRole('button', { name: /^Adopted/ })).toHaveTextContent('1')
+    expect(within(adopted).getByRole('button', { name: /^Done/ })).toHaveTextContent('1')
     expect(within(answers).queryByText('Why note-bbbbbb?')).toBeNull()
-    expect(within(adopted).getByRole('button', { name: 'Restore' })).toBeInTheDocument()
+    expect(within(adopted).getByRole('button', { name: 'Restore question' })).toBeInTheDocument()
     expect(answers.compareDocumentPosition(adopted) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('drops Answers once the last one is settled, and keeps Adopted', () => {
+  it('drops Answers once the last one is settled, and keeps Done', () => {
     answered()
     for (let i = 0; i < 2; i++) fireEvent.click(within(section('Answers')!).getAllByRole('button', { name: 'Keep' })[0]!)
     expect(section('Answers')).toBeNull()
-    expect(section('Adopted')).not.toBeNull()
+    expect(section('Done')).not.toBeNull()
   })
 })
 

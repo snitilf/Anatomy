@@ -102,7 +102,7 @@ describe('one item, one place', () => {
     return { board: next, layer }
   }
 
-  it('counts an answered note whose part changed once, as an answer, and not as possibly outdated', () => {
+  it('counts an answered note whose part changed once, as an answer, and not as maybe outdated', () => {
     const { board, layer } = outdatedAnswer(anatomyBoard())
     const counts = roundCounts(board, layer, undefined)
     expect(counts.answers).toBe(1)
@@ -131,7 +131,7 @@ describe('one item, one place', () => {
     expect(groups.needsRelinking).toEqual([])
   })
 
-  it('lists an outdated note under Possibly outdated again once its answer is kept', () => {
+  it('lists an outdated note under Maybe outdated again once its answer is kept', () => {
     const { board, layer } = outdatedAnswer(anatomyBoard())
     const kept = { ...layer, kept: ['note-quest0'] }
     const counts = roundCounts(board, kept, undefined)
@@ -140,7 +140,7 @@ describe('one item, one place', () => {
     expect(reviewGroups(board, kept).outdated.map((n) => n.id)).toEqual(['note-quest0'])
   })
 
-  it('lists a note whose part left the board under Needs relinking again once its answer is kept', () => {
+  it('lists a note whose part left the board under Detached again once its answer is kept', () => {
     const board = anatomyBoard()
     const part = board.components[0]!
     let layer = addNote(emptyLayer(board.id), board, { kind: 'note', text: 'Keep this part.', target: { type: 'component', id: part.id } }, t0, 'note-gone00')

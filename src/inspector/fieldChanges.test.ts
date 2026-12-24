@@ -45,7 +45,7 @@ describe('fieldChanges', () => {
     next.scope.excludes = ['Something else']
     const changes = fieldChanges(board, next, { type: 'board' })
     expect(changes.map((c) => c.field)).toEqual(['goal', 'scope'])
-    expect(changes[1]!.after).toContain('Excludes: Something else')
+    expect(changes[1]!.after).toContain('Left out: Something else')
   })
 
   it('has nothing for a part that did not change, or one missing from either revision', () => {

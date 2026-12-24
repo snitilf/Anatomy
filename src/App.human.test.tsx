@@ -274,7 +274,7 @@ describe('saving', () => {
     const alert = await screen.findByRole('alert', {}, { timeout: 15_000 })
     expect(within(alert).getByText('Not saved')).toBeInTheDocument()
     expect(within(alert).getByText(/out of storage space/)).toBeInTheDocument()
-    expect(within(alert).getByRole('button', { name: 'Download a copy' })).toBeInTheDocument()
+    expect(within(alert).getByRole('button', { name: 'Download' })).toBeInTheDocument()
     expect(screen.queryByText('Saved')).not.toBeInTheDocument()
     expect(panel().getByText('Still here')).toBeInTheDocument()
     expect(new StorageError('quota', 'x').kind).toBe('quota')
@@ -289,7 +289,7 @@ describe('saving', () => {
     fireEvent.click(open.getByRole('button', { name: `Delete ${refund.title}` }))
     const dialog = await screen.findByRole('dialog', { name: `Delete ${refund.title}?` })
     expect(within(dialog).getByText(/notes from this browser/)).toBeInTheDocument()
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete board' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
     expect(await screen.findByRole('heading', { name: 'See your project as a map.' })).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByText('Saved')).not.toBeInTheDocument())
   })
@@ -314,23 +314,23 @@ describe('a new version of a board you already have', () => {
     expect(panel().getByRole('heading', { name: refund.title })).toBeInTheDocument()
     fireEvent.click(within(screen.getByRole('status', { name: 'Revision update' })).getByRole('button', { name: 'Review' }))
 
-    const changes = await panel().findByRole('region', { name: 'Changed in revision 2' })
+    const changes = await panel().findByRole('region', { name: 'Changes' })
     expect(within(changes).getByRole('button', { name: part('payout-preview').label })).toBeInTheDocument()
     expect(within(changes).getByText(part('spending-limit').label)).toBeInTheDocument()
 
-    const outdatedGroup = panel().getByRole('region', { name: 'Possibly outdated' })
+    const outdatedGroup = panel().getByRole('region', { name: 'Maybe outdated' })
     const outdated = within(outdatedGroup).getByText('Check the wording').closest('li')!
-    expect(within(outdated).getByText(/Payout preview changed after you wrote this: summary\./)).toBeInTheDocument()
-    const relinking = panel().getByRole('region', { name: 'Needs relinking' })
+    expect(within(outdated).getByText(/Payout preview changed: summary\./)).toBeInTheDocument()
+    const relinking = panel().getByRole('region', { name: 'Detached' })
     const homeless = within(relinking).getByText('Where does the date come from?').closest('li')!
     expect(within(homeless).getByText(/was removed\./)).toBeInTheDocument()
 
     fireEvent.click(within(outdated).getByRole('button', { name: 'Still true' }))
-    expect(panel().queryByRole('region', { name: 'Possibly outdated' })).not.toBeInTheDocument()
+    expect(panel().queryByRole('region', { name: 'Maybe outdated' })).not.toBeInTheDocument()
 
     press(within(homeless).getByRole('button', { name: 'Attach to' }))
     await pick(/^Policy check/)
-    expect(panel().queryByRole('region', { name: 'Needs relinking' })).not.toBeInTheDocument()
+    expect(panel().queryByRole('region', { name: 'Detached' })).not.toBeInTheDocument()
 
     fireEvent.click(panel().getByRole('button', { name: /^Approve/ }))
     // With nothing left to review, the Review switch leaves the header and the details show.
@@ -349,7 +349,7 @@ describe('a new version of a board you already have', () => {
     await write(modifiedRefund())
     fireEvent.click(await screen.findByRole('button', { name: /^Review/, pressed: false }))
     fireEvent.click(await panel().findByRole('button', { name: /^Approve/ }))
-    const relinking = panel().getByRole('region', { name: 'Needs relinking' })
+    const relinking = panel().getByRole('region', { name: 'Detached' })
     expect(within(relinking).getByText('Orphan')).toBeInTheDocument()
   })
 })

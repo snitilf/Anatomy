@@ -1,8 +1,6 @@
 import type { IconComponent } from '../icons/Icon'
 import type { Selection } from '../app/state'
 import type { Board } from '../board/schema'
-import { SKIP_REASON_TEXT } from '../feedback/summary'
-import type { SkipReason } from '../feedback/types'
 import { MARK_WORDS, markTitle } from '../layer/markWords'
 import type { Layer, StepTarget } from '../layer/model'
 import { itemState, STATE_WORD, type ItemState } from '../status/state'
@@ -16,16 +14,13 @@ export interface YoursRow {
   text: string
   where: string
   state: ItemState
-  /** Why a send leaves the item out, for the tooltip of its glyph. Set only when the state is `skipped`. */
-  reason?: string
   select: Selection
   /** The walkthrough step a note is on, which a press plays. */
   step?: StepTarget
 }
 
 /** Everything the user made, newest last, as one list. A mark that a send leaves out comes after the others. */
-export function yoursRows(board: Board, layer: Layer, skipped: ReadonlyMap<string, SkipReason>): YoursRow[] {
-  const leftOut = new Set(skipped.keys())
+export function yoursRows(board: Board, layer: Layer, leftOut: ReadonlySet<string>): YoursRow[] {
   const rows: YoursRow[] = []
   for (const n of layer.notes) {
     rows.push({
@@ -41,7 +36,6 @@ export function yoursRows(board: Board, layer: Layer, skipped: ReadonlyMap<strin
   const out: YoursRow[] = []
   for (const m of layer.marks) {
     const state = itemState(board, layer, { type: 'mark', item: m }, leftOut)
-    const reason = skipped.get(m.id)
     const row: YoursRow = {
       key: m.id,
       icon: itemIcon({ type: 'mark', item: m }),
@@ -50,7 +44,6 @@ export function yoursRows(board: Board, layer: Layer, skipped: ReadonlyMap<strin
       state,
       select: { type: 'mark', id: m.id },
     }
-    if (state === 'skipped' && reason) row.reason = SKIP_REASON_TEXT[reason]
     ;(state === 'skipped' ? out : rows).push(row)
   }
   return [...rows, ...out]

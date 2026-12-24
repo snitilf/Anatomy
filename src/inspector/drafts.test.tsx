@@ -145,13 +145,13 @@ describe('a new note that is not added', () => {
     expect(screen.getByRole('textbox', { name: 'Add a question' })).toHaveValue('why')
   })
 
-  it('shows in Review, marked Draft, and can be deleted and brought back', async () => {
+  it('shows in Review, under Drafts, and can be deleted and brought back', async () => {
     sidebar()
     type('Add a note', 'half a thought')
     fireEvent.click(screen.getByRole('button', { name: /^Review/ }))
     const drafts = await screen.findByRole('region', { name: 'Drafts' })
     expect(within(drafts).getByText('half a thought')).toBeVisible()
-    expect(within(drafts).getByText('Draft · The whole board')).toBeVisible()
+    expect(within(drafts).getByText('The whole board')).toBeVisible()
     fireEvent.click(within(drafts).getByRole('button', { name: 'Delete' }))
     expect(words()).toEqual([])
     expect(screen.queryByRole('tab', { name: /^Review/ })).toBeNull()

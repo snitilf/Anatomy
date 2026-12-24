@@ -32,7 +32,7 @@ export function Picker({ board, from, onPick }: { board: Board; from: Target; on
               <pickerListScript.Component
                 label="Attach to"
                 items={targetItems(board, { steps: from.type === 'step' })}
-                placeholder="Search parts and connections"
+                placeholder="Search"
                 onPick={(value) => {
                   setOpen(false)
                   onPick(pickedTarget(board, value))

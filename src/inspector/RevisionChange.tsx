@@ -27,7 +27,7 @@ export function RevisionChange({ target }: { target: Target }) {
   return (
     // The whole group waits for the comparison, so its heading never shows with nothing under it.
     <Suspense fallback={null}>
-      <Group name="revision-change" title={`Changed in revision ${board.revision}`} label={`Changed in revision ${board.revision}, before and after`}>
+      <Group name="revision-change" title="Changes" label={`Changes in revision ${board.revision}, before and after`}>
         <Fields fields={fields} />
       </Group>
     </Suspense>

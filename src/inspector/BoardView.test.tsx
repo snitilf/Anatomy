@@ -70,7 +70,7 @@ describe('the first view of the panel', () => {
   it('draws no Waiting section and no line about it when nothing waits', () => {
     mount(refundBoard())
     expect(section('Waiting for you')).toBeNull()
-    expect(section('With the agent')).toBeNull()
+    expect(section('Waiting for agent')).toBeNull()
     expect(screen.queryByText(/Nothing is waiting/)).toBeNull()
   })
 
@@ -90,7 +90,7 @@ describe('the first view of the panel', () => {
     expect(row).toHaveTextContent(/You\s*· Not sent · /)
   })
 
-  it('lists what is sent and has no answer under With the agent, and takes it away once it is answered', () => {
+  it('lists what is sent and has no answer under Waiting for agent, and takes it away once it is answered', () => {
     const board = refundBoard()
     const store = mount(board)
     addPartNote(store, 'note-cccccc', 'Why this part?')
@@ -98,12 +98,12 @@ describe('the first view of the panel', () => {
     const { sent: record } = buildFeedback(board, store.store.getState().layer!, { id: 'feedback-aaaaaa', now })
     act(() => store.dispatch({ type: 'feedbackSent', sent: record }))
     expect(section('Waiting for you')).toBeNull()
-    const sent = within(section('With the agent')!)
+    const sent = within(section('Waiting for agent')!)
     // The note on the whole board is in Notes under it, and not here too.
     const rows = sent.getAllByRole('listitem')
     expect(rows).toHaveLength(1)
-    expect(rows[0]).toHaveTextContent(/Why this part\?You · Sent · /)
-    expect(sent.getByRole('button', { name: /^With the agent/ })).toHaveTextContent('1')
+    expect(rows[0]).toHaveTextContent(/Why this part\?You · /)
+    expect(sent.getByRole('button', { name: /^Waiting for agent/ })).toHaveTextContent('1')
     fireEvent.click(sent.getByRole('button', { name: /Why this part/ }))
     expect(store.store.getState().selection).toEqual({ type: 'component', id: board.components[0]!.id })
     const answered = {
@@ -112,7 +112,7 @@ describe('the first view of the panel', () => {
       responses: { respondsTo: 'feedback-aaaaaa', items: [{ feedbackId: 'note-cccccc', status: 'answered' as const, text: 'Because.', changed: [] }] },
     }
     act(() => store.dispatch({ type: 'boardOpened', board: answered, warnings: [], previous: board, now }))
-    expect(section('With the agent')).toBeNull()
+    expect(section('Waiting for agent')).toBeNull()
   })
 
   it('leaves a note on the whole board to Notes, which says it is not sent', () => {
@@ -136,7 +136,7 @@ describe('the first view of the panel', () => {
     const rows = within(within(section('Waiting for you')!).getByRole('list')).getAllByRole('button')
     expect(rows).toHaveLength(1)
     expect(rows[0]).toHaveTextContent('1 answer, 1 change')
-    expect(rows[0]).toHaveTextContent('Agent · in Review')
+    expect(rows[0]).toHaveTextContent('Agent')
     expect(ui.store.getState().tab).toBe('details')
     fireEvent.click(rows[0]!)
     expect(ui.store.getState().tab).toBe('review')

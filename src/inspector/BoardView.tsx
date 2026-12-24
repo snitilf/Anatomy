@@ -35,7 +35,7 @@ function WaitingRow({
 }: {
   who: string
   mine?: boolean
-  line: string
+  line?: string
   onClick: () => void
   spot?: object
   children: ReactNode
@@ -55,17 +55,17 @@ function WaitingRow({
   )
 }
 
-/** A row for each of the user's own items, which goes to where the item is. `state` is the word beside "You". */
+/** A row for each of the user's own items, which goes to where the item is. `state` is a word beside "You", when the title of the list does not say it. */
 function useYoursRow() {
   const { choose } = usePanel()
   const goToStep = useGoToStep()
-  return (row: YoursRow, state: string) => (
+  return (row: YoursRow, state?: string) => (
     <WaitingRow
       key={row.key}
       who="You"
       mine
       // A drawing with no words is named by its kind, which its line would only say again.
-      line={row.where === row.text ? ` · ${state}` : ` · ${state} · ${row.where}`}
+      line={[state, row.where === row.text ? undefined : row.where].map((word) => (word === undefined ? '' : ` · ${word}`)).join('')}
       spot={spotProps(spotOf(row.select))}
       onClick={() => (row.step ? goToStep(row.step, choose) : choose(row.select))}
     >
@@ -86,16 +86,16 @@ function Waiting({ board, layer }: { board: Board; layer: Layer }) {
   const yoursRow = useYoursRow()
   const line = useMemo(() => roundLine(roundCounts(board, layer, changes)), [board, layer, changes])
   const yours = useMemo(() => {
-    const skipped = new Map(previewFeedback(board, layer, camera.get()?.scene()).skipped.map((s) => [s.id, s.reason]))
+    const leftOut = new Set(previewFeedback(board, layer, camera.get()?.scene()).skipped.map((s) => s.id))
     const onBoard = new Set(layer.notes.filter((n) => n.target.type === 'board').map((n) => n.id))
-    return yoursRows(board, layer, skipped).filter((r) => !onBoard.has(r.key))
+    return yoursRows(board, layer, leftOut).filter((r) => !onBoard.has(r.key))
   }, [board, layer, camera])
   const unsent = yours.filter((r) => r.state === 'unsent')
   const sent = yours.filter((r) => r.state === 'sent')
   const rows: ReactNode[] = []
   if (line !== undefined)
     rows.push(
-      <WaitingRow key="review" who="Agent" line=" · in Review" onClick={() => ui.setTab('review')}>
+      <WaitingRow key="review" who="Agent" onClick={() => ui.setTab('review')}>
         <span className={clsx(styles.rowTitle, styles.twoLines)}>{line}</span>
       </WaitingRow>,
     )
@@ -109,8 +109,8 @@ function Waiting({ board, layer }: { board: Board; layer: Layer }) {
         </Group>
       )}
       {sent.length > 0 && (
-        <Group name="sent" title="With the agent" count={sent.length}>
-          <CappedList limit={YOURS_SHOWN} listProps={{ className: styles.rows }} rows={sent.map((r) => yoursRow(r, 'Sent'))} />
+        <Group name="sent" title="Waiting for agent" count={sent.length}>
+          <CappedList limit={YOURS_SHOWN} listProps={{ className: styles.rows }} rows={sent.map((r) => yoursRow(r))} />
         </Group>
       )}
     </>

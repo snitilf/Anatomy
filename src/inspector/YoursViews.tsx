@@ -118,7 +118,7 @@ function NoteField({
             rows={3}
             aria-label="Note"
             name="note"
-            placeholder="What should the agent do with this?"
+            placeholder="Add a note"
             value={draft}
             maxLength={LAYER_LIMITS.noteText}
             onBlur={save}
@@ -155,7 +155,7 @@ function Answer({ board, id }: { board: Board; id: string }) {
   const answer = useAppStore((s) => answerFor(s.layer, id))
   if (!answer) return null
   return (
-    <Group name="answer" title="Agent's answer">
+    <Group name="answer" title="Answer">
       <div className={styles.flush}>
         <ItemAnswer board={board} id={id} />
       </div>

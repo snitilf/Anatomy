@@ -131,7 +131,7 @@ export function WalkthroughBar() {
             onClick={() => context().shell.playWalkthrough(following.id, { next: true })}
           >
             <Play size={12} />
-            <span className={styles.followingText}>Play next: {following.title}</span>
+            <span className={styles.followingText}>Next: {following.title}</span>
           </button>
         ) : (
           <p className={styles.title}>{step.scenario.title}</p>
@@ -145,7 +145,7 @@ export function WalkthroughBar() {
           </span>
         </p>
         {/* The key cap is the button: it shows the key that does the same. */}
-        <Tip label="Close walkthrough" side="top">
+        <Tip label="Close" side="top">
           <button
             type="button"
             className={clsx(buttons.button, buttons.quiet, buttons.small, styles.esc)}
