@@ -3,21 +3,22 @@
  * does not, because keys repeat and an animation would lag behind them. It marks the root (`data-input="key"`), where
  * tokens.css sets every time to nothing; a script that moves something asks `lastInputWasKeyboard`.
  *
+ * It also decides whether the focus ring shows (`data-rings` on the root): after Tab, or an arrow key, Home or End that
+ * moved the focus, until the next press of the pointer.
+ *
  * It also marks the page while a list scrolls under a pointer that has not moved (`data-scrolled-under` on the root), so a
  * hover fill does not jump from row to row. A real movement of the pointer takes the mark off.
  */
 let lastInput: 'keyboard' | 'pointer' = 'pointer'
 let listening = false
-/** The same, but blind to the keys that say nothing about how a person works: Escape, and a modifier on its own. */
-let hand: 'keyboard' | 'pointer' = 'pointer'
 /** The last key, or nothing after a press of the pointer. */
 let lastKey = ''
-const NEUTRAL = new Set(['Escape', 'Shift', 'Control', 'Alt', 'Meta'])
 
 export function lastInputWasKeyboard(): boolean {
   if (!listening && typeof window !== 'undefined') {
     listening = true
     const root = document.documentElement
+    const rings = (show: boolean) => root.toggleAttribute('data-rings', show)
     window.addEventListener(
       'keydown',
       (event) => {
@@ -27,15 +28,18 @@ export function lastInputWasKeyboard(): boolean {
         lastInput = 'keyboard'
         root.setAttribute('data-input', 'key')
         lastKey = event.key
-        if (!NEUTRAL.has(event.key)) hand = 'keyboard'
+        // Tab asks for the ring as it goes down. An arrow, Home or End asks only once it has moved the focus, below.
+        if (event.key === 'Tab' && !event.ctrlKey && !event.metaKey && !event.altKey) rings(true)
       },
       true,
     )
+    window.addEventListener('focusin', () => focusWasMoved() && rings(true), true)
     window.addEventListener(
       'pointerdown',
       () => {
-        lastInput = hand = 'pointer'
+        lastInput = 'pointer'
         root.removeAttribute('data-input')
+        rings(false)
         lastKey = ''
       },
       true,
@@ -54,10 +58,13 @@ export function lastInputWasKeyboard(): boolean {
   return lastInput === 'keyboard'
 }
 
-/** Whether the person is on the keyboard, which decides whether a focus that was moved for them shows its ring. */
-export function onKeyboard(): boolean {
+/**
+ * Whether the focus ring shows: the user moved the focus with a key and has not pressed the pointer since. A focus that the
+ * app moves passes this on as `focusVisible`, so no other key, Escape and Enter included, brings a ring up or takes one away.
+ */
+export function ringsShow(): boolean {
   lastInputWasKeyboard()
-  return hand === 'keyboard'
+  return document.documentElement.hasAttribute('data-rings')
 }
 
 /** Whether the person moved the focus with a key, and not the app, which gives it back or puts it on a first control. */

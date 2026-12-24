@@ -74,7 +74,7 @@ function withGhosts(placed: PlacedRevision, from: Layer, removed: readonly strin
   return Object.keys(ghosts).length === 0 ? placed : { ...placed, layer: { ...placed.layer, placed: { ...ghosts, ...placed.layer.placed } } }
 }
 
-function selectionExists(board: Board, layer: Layer | undefined, selection: Selection | undefined): boolean {
+export function selectionExists(board: Board, layer: Layer | undefined, selection: Selection | undefined): boolean {
   if (!selection) return false
   switch (selection.type) {
     case 'board':

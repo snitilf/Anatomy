@@ -295,3 +295,69 @@ test('a layer of an earlier version opens with its drawings in place and the res
   await expect(page.locator('[data-mark]')).toHaveCount(1)
   await expect(said).toHaveCount(0)
 })
+
+const stored = async (page: Page) => (await storedLayer(page))?.marks.map((m) => m.note ?? '')
+
+test('Save keeps the note of a circle and closes its view, and so does Command or Control with Enter', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openFolder(page, 'e2e/fixtures/url-shortener.board.json')
+  const map = await boxOf(page, '.react-flow')
+  const sidebar = page.getByRole('complementary')
+  const title = sidebar.getByRole('heading', { level: 2 })
+  const note = sidebar.getByRole('textbox', { name: 'Note', exact: true })
+  const save = sidebar.getByRole('button', { name: 'Save' })
+  const board = await title.textContent()
+
+  await page.keyboard.press('o')
+  await dragLine(page, { x: map.x + 60, y: map.y + map.height - 200 }, { x: map.x + 220, y: map.y + map.height - 100 })
+  // A circle with no words can be saved too, which closes it.
+  await expect(title).toHaveText('Circle')
+  await save.click()
+  await expect(title).toHaveText(board!)
+  await expect(page.locator('[data-mark]')).toHaveCount(1)
+
+  const reopen = async () => {
+    await page.keyboard.press('v')
+    await page.mouse.click(map.x + 140, map.y + map.height - 200)
+    await expect(title).toHaveText('Circle')
+  }
+  await reopen()
+  await note.fill('saved by the button')
+  await save.click()
+  await expect(title).toHaveText(board!)
+  await expect.poll(() => stored(page)).toEqual(['saved by the button'])
+
+  await reopen()
+  await note.fill('saved by the keys')
+  await note.press('ControlOrMeta+Enter')
+  await expect(title).toHaveText(board!)
+  await expect.poll(() => stored(page)).toEqual(['saved by the keys'])
+
+  // Delete is at the other end of the row from Save.
+  await reopen()
+  const [left, right] = await Promise.all([save.boundingBox(), sidebar.getByRole('button', { name: 'Delete' }).boundingBox()])
+  expect(left!.y).toBe(right!.y)
+  expect(right!.x - (left!.x + left!.width)).toBeGreaterThan(64)
+
+  // Nothing is lost because Save was not pressed: the cross, Escape and a press elsewhere keep the words too.
+  for (const [words, leave] of [
+    ['kept by the cross', () => sidebar.getByRole('button', { name: 'Close', exact: true }).click()],
+    ['kept by Escape', async () => (await page.keyboard.press('Escape'), await page.keyboard.press('Escape'))],
+    ['kept by a press elsewhere', () => page.mouse.click(map.x + map.width - 40, map.y + map.height - 40)],
+  ] as const) {
+    await reopen()
+    await note.fill(words)
+    await leave()
+    await expect(title).toHaveText(board!)
+    await expect.poll(() => stored(page)).toEqual([words])
+  }
+
+  // And Back, from a circle that was opened after a part.
+  await page.locator('.react-flow__node-card[data-id="web-form"]').click()
+  await expect(title).toHaveText('Web form')
+  await reopen()
+  await note.fill('kept by Back')
+  await sidebar.getByRole('button', { name: 'Back to Web form' }).click()
+  await expect(title).toHaveText('Web form')
+  await expect.poll(() => stored(page)).toEqual(['kept by Back'])
+})

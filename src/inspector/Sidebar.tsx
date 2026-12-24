@@ -1,5 +1,6 @@
 import { clsx } from 'clsx'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { useStore } from 'zustand'
 import { useShallow } from 'zustand/react/shallow'
 import { takeQuiet } from '../app/drawerFocus'
 import { takeInHand } from '../app/inHand'
@@ -16,6 +17,7 @@ import { findItem } from '../layer/edits'
 import type { Layer, StepTarget, Target } from '../layer/model'
 import { currentTargetOf } from '../layer/steps'
 import type { Board } from '../board/schema'
+import { BackRow } from './BackRow'
 import { BundleView } from './BundleView'
 import { ConnectionView } from './ConnectionView'
 import { BoardView } from './BoardView'
@@ -25,6 +27,7 @@ import { picture } from './picture'
 import { Composer } from './notes'
 import { ViewSwap } from './ViewSwap'
 import { useSpotlightReset } from './spotlight'
+import { endTrail, trailStore, watchTrail } from './trail'
 import styles from './Sidebar.module.css'
 import { usePlayingStepTarget } from './walkthroughStep'
 import { MarkView } from './YoursViews'
@@ -131,6 +134,8 @@ function Body() {
     if (lastKey.current === key) return
     lastKey.current = key
     setRecentNoteId(undefined)
+    // A page that Back puts back brings its own tab with it.
+    if (trailStore(ui).getState().restoring) return
     if (fromReview.current) fromReview.current = false
     // A cleared selection leaves Review in front: closing it is a step of its own.
     else if (key !== 'board') ui.setTab('details')
@@ -160,17 +165,32 @@ function Body() {
     setAnnounced(text ? `${KIND_WORD[selection?.type ?? 'board']}, ${text}` : '')
   }, [key, selection?.type])
 
-  const canBack = !reviewing && selection !== undefined && selection.type !== 'board'
-  const back = useMemo(
+  // The title of the page that Back put back takes the focus, and is said.
+  const arrive = useCallback(() => {
+    const heading = headingRef.current
+    heading?.focus({ preventScroll: true })
+    setAnnounced(`${KIND_WORD[store.getState().selection?.type ?? 'board']}, ${heading?.textContent}`)
+  }, [store])
+
+  const canClose = !reviewing && selection !== undefined && selection.type !== 'board'
+  const close = useMemo(
     () =>
       reviewing
         ? { label: 'Close review', go: () => closeReview(ui, store.getState().selection) }
-        : canBack
-          ? { label: 'Back to board', go: () => choose({ type: 'board' }) }
+        : canClose
+          ? {
+              label: 'Close',
+              go: () => {
+                endTrail(ui)
+                choose({ type: 'board' })
+              },
+            }
           : undefined,
-    [reviewing, canBack, ui, store, choose],
+    [reviewing, canClose, ui, store, choose],
   )
-  const panel = useMemo(() => ({ choose, headingRef, scrollRef, recentNoteId, noteAdded, back }), [choose, recentNoteId, noteAdded, back])
+  const panel = useMemo(() => ({ choose, headingRef, scrollRef, recentNoteId, noteAdded, close }), [choose, recentNoteId, noteAdded, close])
+  // A page that Back returns to arrives from the left.
+  const restoring = useStore(trailStore(ui), (s) => s.restoring)
   const content = <Suspense fallback={null}>{reviewing ? <Review /> : <Details />}</Suspense>
   // A new revision ends the walkthrough. While the user writes on a step, the field stays on that step.
   const playing = usePlayingStepTarget()
@@ -179,7 +199,8 @@ function Body() {
   const target = composerTarget(board, layer, selection, step)
   return (
     <PanelContext.Provider value={panel}>
-      <ViewSwap viewKey={reviewing ? 'review' : key} depth={reviewing || key !== 'board' ? 1 : 0} scrollRef={scrollRef}>
+      <BackRow scrollRef={scrollRef} onArrive={arrive} />
+      <ViewSwap viewKey={reviewing ? 'review' : key} depth={restoring ? -1 : reviewing || key !== 'board' ? 1 : 0} scrollRef={scrollRef}>
         {content}
       </ViewSwap>
       {reviewing ? (
@@ -369,6 +390,12 @@ export function Sidebar() {
   const instant = useUi((u) => u.drawerInstant)
   const mid = useMid()
   const panel = useSlideIn(open, mid)
+  // The trail is kept while the board is, also with the panel shut.
+  const store = useAppStoreApi()
+  const ui = useUiApi()
+  useEffect(() => watchTrail(store, ui), [store, ui])
+  // A page that comes back is there at once, folds and all.
+  const restoring = useStore(trailStore(ui), (s) => s.restoring) || undefined
   if (mid)
     return (
       <aside
@@ -379,6 +406,7 @@ export function Sidebar() {
         data-drawer=""
         data-open={drawer || undefined}
         data-instant={instant || undefined}
+        data-restoring={restoring}
         inert={!drawer}
       >
         <ResizeHandle />
@@ -388,7 +416,7 @@ export function Sidebar() {
     )
   if (!open) return null
   return (
-    <aside ref={panel} id="sidebar" className={styles.panel} aria-label="Sidebar" data-testid="inspector">
+    <aside ref={panel} id="sidebar" className={styles.panel} aria-label="Sidebar" data-testid="inspector" data-restoring={restoring}>
       <ResizeHandle />
       <Body />
       <SlidesOut />

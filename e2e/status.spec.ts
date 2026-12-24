@@ -93,7 +93,7 @@ test('a mark that Send leaves out reads Left out, and the sidebar, Send and Over
   await sidebar.getByRole('textbox', { name: 'Note' }).fill('A sketch of a cache')
   await sidebar.getByRole('textbox', { name: 'Note' }).blur()
   await expect(send).toHaveAccessibleName('Send to agent, 3 new')
-  await sidebar.getByRole('button', { name: 'Back to board' }).click()
+  await sidebar.getByRole('button', { name: 'Close', exact: true }).click()
   await expect(waiting.getByRole('listitem')).toHaveCount(3)
   await expect(waiting.getByRole('button', { name: /A sketch of a cache/ })).toContainText('Not sent')
   await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()

@@ -313,8 +313,8 @@ for (const kind of KINDS) {
       ).toEqual([])
     }
 
-    // A row with the keyboard on it draws one ring: an outline, and no shadow, on the row or on its stretched target.
-    await page.keyboard.press('Shift')
+    // A row that an arrow brought the keyboard to draws one ring: an outline, and no shadow, on the row or on its stretched target.
+    await page.keyboard.press('ArrowDown')
     const rings = await rows.first().evaluate((el) => {
       const target = el.matches(':is(button, a, input, [tabindex])') ? el : el.querySelector<HTMLElement>('button, a, [tabindex]')
       if (!target) return null

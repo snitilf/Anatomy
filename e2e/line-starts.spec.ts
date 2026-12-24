@@ -53,8 +53,11 @@ function cut(text: string, max: number): string {
   return out === '' ? RICH : out
 }
 
-/** The board with long connection names, and a layer with a round and a thin circle that cuts across the most connections. */
-async function seeded(file: string) {
+/**
+ * The board with long connection names, and a layer with a round and a thin circle that cuts across the most connections.
+ * `changed` is what the adopted answer says it changed.
+ */
+async function seeded(file: string, changed = (board: Raw) => board.relationships.slice(0, 5).map((r) => r.id)) {
   const board = JSON.parse(await readFile(file, 'utf8')) as Raw
   board.relationships.forEach((r, i) => (r.label = `${r.label} through the shared store of record ${i + 1}`.slice(0, 60)))
   const rich = [...board.components].sort((a, b) => marks(b.explanation) - marks(a.explanation)).slice(0, 3)
@@ -67,7 +70,7 @@ async function seeded(file: string) {
       feedbackId: id,
       status: states[i],
       text: cut(rich[i]!.explanation!, 560),
-      changed: i === 0 ? board.relationships.slice(0, 5).map((r) => r.id) : [],
+      changed: i === 0 ? changed(board) : [],
     })),
   }
   const notes = ids.map((id, i) => ({
@@ -130,7 +133,7 @@ async function seeded(file: string) {
       items: notes.map((n) => ({ id: n.id, fingerprint: fingerprintValue(n) })),
     },
   }
-  return { text: JSON.stringify(board), layer, part: rich[1]!.id }
+  return { text: JSON.stringify(board), layer, part: rich[1]!.id, adopted: rich[0]!.id }
 }
 
 /** Every line of text in the sidebar that starts with a mark of the word before it, found by measuring each character. */
@@ -239,3 +242,24 @@ for (const size of SIZES) {
     }
   })
 }
+
+/* What an answer changed stands beside "Adopted" when it fits there, and else takes a line of its own under it, whole. */
+for (const [how, changed, beside] of [
+  ['one short name stays on the line', (board: Raw) => [board.components[0]!.id], true],
+  ['long names take their own line', undefined, false],
+] as const)
+  test(`after Adopted, ${how}`, async ({ page }) => {
+    const { text, layer, adopted } = await seeded('src/examples/anatomy.board.json', changed)
+    await seedFolder(page, text, layer)
+    await page.goto('/')
+    await expect(page.locator('[data-detail]')).toBeAttached()
+    await pickPart(page, adopted)
+    const meta = page.getByTestId('inspector').locator('p', { hasText: 'Changed:' })
+    const at = await meta.evaluate((line) => {
+      const [status, names] = [...line.children].map((el) => el.getBoundingClientRect())
+      return { beside: names!.top < status!.bottom, indent: Math.round(names!.left - status!.left), lines: Math.round(names!.height / status!.height) }
+    })
+    expect(at.beside).toBe(beside)
+    if (beside) expect(at.lines).toBe(1)
+    else expect(at.indent, 'it starts at the left edge of Adopted').toBe(0)
+  })

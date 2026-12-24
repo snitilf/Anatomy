@@ -91,28 +91,29 @@ const markColors = (mark: Locator) =>
     }
   })
 
-test.describe('the mark beside the word Anatomy', () => {
-  test(`sits on the line of the word, left of it`, async ({ page }) => {
+test.describe('the mark of Anatomy', () => {
+  test(`stands alone, named Anatomy, on one edge of the bar in every state`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto('/')
+    const banner = page.getByRole('banner')
     const mark = page.getByTestId('brand-mark')
-    const word = page.getByRole('banner').getByText('Anatomy', { exact: true })
-    await expect(mark).toBeVisible()
+    await expect(banner.getByRole('img', { name: 'Anatomy', exact: true })).toBeVisible()
+    await expect(banner.getByText('Anatomy', { exact: true })).toHaveCount(0)
+    await expect(page).toHaveTitle(/Anatomy/)
     const m = (await mark.boundingBox())!
-    const w = (await word.boundingBox())!
     // 16 px on whole pixels: at 18 or 20 px the flat top and the baseline of the drawing fall between pixels.
     expect(m.width).toBe(16)
     expect(m.height).toBe(16)
     expect(m.x).toBe(Math.round(m.x))
     expect(m.y).toBe(Math.round(m.y))
-    // Left of the word, 4 px from it (the drawing keeps 2 px of air, so the stem ends 6 px from the word), centred on the line.
-    expect(w.x - (m.x + m.width)).toBeCloseTo(4, 0)
-    expect(Math.abs(m.y + m.height / 2 - (w.y + w.height / 2))).toBeLessThanOrEqual(1)
     // One flat ink, the text color: never a second part.
     const colors = await markColors(mark)
     expect(colors.shapes).toEqual([{ tag: 'path', fill: colors.fg, stroke: 'none' }])
-    // A picture beside a word: the screen reader says "Anatomy" once.
-    await expect(mark).toHaveAttribute('aria-hidden', 'true')
+    // With a board open, the mark in the name of the board stands where it stood.
+    await page.getByRole('button', { name: /^Anatomy itself$/ }).click()
+    await expect(page.getByRole('navigation', { name: 'Places' })).toBeVisible()
+    const onBoard = (await banner.getByTestId('brand-mark').boundingBox())!
+    expect([onBoard.x, onBoard.y]).toEqual([m.x, m.y])
   })
 
   test('is 16 px in the text color inside the Open menu trigger', async ({ page }) => {

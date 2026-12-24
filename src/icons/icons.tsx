@@ -26,6 +26,7 @@ import {
   downloadSimple,
   eye,
   fileText,
+  folder,
   frameCorners,
   hand,
   house,
@@ -80,6 +81,7 @@ export const Dot: IconComponent = (props) => <Icon d={dot} {...props} />
 export const DownloadSimple: IconComponent = (props) => <Icon d={downloadSimple} {...props} />
 export const Eye: IconComponent = (props) => <Icon d={eye} {...props} />
 export const FileText: IconComponent = (props) => <Icon d={fileText} {...props} />
+export const Folder: IconComponent = (props) => <Icon d={folder} {...props} />
 export const FrameCorners: IconComponent = (props) => <Icon d={frameCorners} {...props} />
 export const Hand: IconComponent = (props) => <Icon d={hand} {...props} />
 export const House: IconComponent = (props) => <Icon d={house} {...props} />

@@ -30,11 +30,11 @@
   width: min(1600px, 100%);
 }
 
-/* The title, and at its right how to add a map. Every other line has a row of its own, right under the title. */
+/* The title, and at its right how to add a map, on one baseline. Every other line has a row of its own, right under the title. */
 .head {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
   gap: var(--space-3) var(--space-4);
   min-width: 0;
@@ -57,7 +57,7 @@
   order: -1;
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: baseline;
   gap: var(--space-2);
   margin: 0;
   color: var(--fg-2);

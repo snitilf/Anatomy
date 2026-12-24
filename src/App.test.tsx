@@ -41,12 +41,10 @@ describe('App', () => {
   it('says how to open a project and shows the examples when no board is open', async () => {
     render(<App />)
     const banner = within(document.querySelector('header')!)
-    expect(banner.getByText('Anatomy')).toBeInTheDocument()
+    // The mark stands alone: no word beside it, and its name is said.
+    expect(banner.getByRole('img', { name: 'Anatomy' })).toContainElement(screen.getByTestId('brand-mark'))
+    expect(banner.queryByText('Anatomy')).not.toBeInTheDocument()
     expect(banner.queryByRole('heading')).not.toBeInTheDocument()
-    // A small mark sits beside the word. It is a picture, so it has no name of its own.
-    const mark = screen.getByTestId('brand-mark')
-    expect(mark).toHaveAttribute('aria-hidden', 'true')
-    expect(mark.nextElementSibling).toBe(banner.getByText('Anatomy'))
     const main = within(screen.getByRole('main'))
     expect(await main.findByRole('heading', { level: 1, name: 'See your project as a map.' })).toBeInTheDocument()
     // jsdom has no bridge, as the public demo has none, so the start screen says to install the command.

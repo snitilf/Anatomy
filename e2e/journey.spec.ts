@@ -36,7 +36,7 @@ test('open, inspect, walk through, learn, take a note, reload, export, and put t
   await expect(inspector.getByText('Triggers', { exact: true })).toBeVisible()
 
   // Play a walkthrough.
-  await inspector.getByRole('button', { name: 'Back to board' }).click()
+  await inspector.getByRole('button', { name: 'Close', exact: true }).click()
   await (await walkStart(inspector, 'Approve and pay')).click()
   const player = page.getByRole('region', { name: 'Walkthrough: Approve and pay' })
   await expect(player.getByText('Step 1 of 5')).toBeVisible()

@@ -27,17 +27,7 @@
 
 .brand {
   display: flex;
-  align-items: center;
-  gap: var(--space-1);
   padding: 0 var(--space-2);
-}
-
-.wordmark {
-  margin: 0;
-  font-size: var(--text-md);
-  line-height: var(--leading-md);
-  font-weight: var(--weight-medium);
-  color: var(--fg);
 }
 
 /* ------------------------------------------------------------------ The name of the board: the mark, the name, a small chevron. */

@@ -31,7 +31,7 @@ describe('BrandMark', () => {
     expect(d).toEqual([BLADE])
   })
 
-  it('is a picture beside the word, so it has no name of its own', () => {
+  it('is a picture with no name of its own, so what holds it names it', () => {
     render(<BrandMark />)
     const svg = screen.getByTestId('brand-mark')
     expect(svg).toHaveAttribute('aria-hidden', 'true')

@@ -11,10 +11,5 @@ export function AddMap() {
   const { stopped } = useWorkspace()
   const command = <code className={styles.path}>anatomy</code>
   if (bridgeToken() === undefined) return <p className={styles.add}>To add one, install Anatomy on your computer, then run {command} in its folder.</p>
-  if (stopped) return <p className={styles.add}>To add one, run {command} in its folder.</p>
-  return (
-    <p className={styles.add}>
-      To add one, run <CommandField /> in its folder.
-    </p>
-  )
+  return <p className={styles.add}>To add one, run {stopped ? command : <CommandField />} in its folder.</p>
 }

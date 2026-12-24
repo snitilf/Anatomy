@@ -1,3 +1,4 @@
+import { endTrail } from '../inspector/trail'
 import { focusByHand, focusIfNone, leaveDrawer, mapItself, panelHeading } from './drawerFocus'
 import type { Selection } from './state'
 import type { Dispatch } from './store'
@@ -13,6 +14,7 @@ const somethingPicked = (s: Selection | undefined) => s !== undefined && s.type 
 export function clearSelection(dispatch: Dispatch, ui: UiApi) {
   const { drawerByUser, tab } = ui.store.getState()
   const inPanel = Boolean(document.activeElement?.closest('[aria-label="Sidebar"]'))
+  endTrail(ui)
   dispatch({ type: 'select', selection: { type: 'board' } })
   if (onMid() && !drawerByUser && tab !== 'review') ui.setSidebarOpen(false)
   // After React has drawn the click or key, still before the screen shows it: the heading that takes the focus is the one of the new view.
@@ -25,6 +27,7 @@ export function clearSelection(dispatch: Dispatch, ui: UiApi) {
 /** Back from Review to the details. A drawer that opened for Review goes with it, unless it has a selection to show. */
 export function closeReview(ui: UiApi, selection: Selection | undefined) {
   const { drawer, drawerByUser } = ui.store.getState()
+  endTrail(ui)
   ui.setTab('details')
   if (!onMid() || !drawer || drawerByUser || somethingPicked(selection)) return
   leaveDrawer()

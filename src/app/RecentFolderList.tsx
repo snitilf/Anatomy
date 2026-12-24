@@ -1,5 +1,6 @@
 import { clsx } from 'clsx'
 import { useId } from 'react'
+import { Folder } from '../icons/icons'
 import { plain, plainPath } from '../workspace/plain'
 import { goneMessage, unreadableMessage } from '../workspace/recent'
 import { openedAgo } from './openedAgo'
@@ -25,6 +26,7 @@ export function RecentFolderList({ onChosen }: { onChosen?: () => void }) {
         const when = openedAgo(row.openedAt)
         return (
           <li key={row.key} className={clsx(rows.row, rows.nav, styles.item)}>
+            <Folder className={clsx(rows.icon, styles.glyph)} size={14} />
             <span className={styles.info}>
               <FolderName name={plain(row.name)} />
               {row.gone || row.unreadable ? (

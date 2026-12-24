@@ -224,8 +224,12 @@
   --dur-flash: 600ms;
 }
 
-/* What a key starts is there on the next frame, since keys repeat. app/inputMode.ts marks the root until the pointer is used again. */
-:root[data-input='key'] {
+/*
+ * What a key starts is there on the next frame, since keys repeat. app/inputMode.ts marks the root until the pointer is used again.
+ * So is a page of the panel that Back puts back (`data-restoring`).
+ */
+:root[data-input='key'],
+[data-restoring] {
   --dur-press: 0s;
   --dur-quick: 0s;
   --dur-base: 0s;

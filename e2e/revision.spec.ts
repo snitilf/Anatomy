@@ -230,9 +230,12 @@ test('the bead of a revision opens to its word on hover, keyboard focus and sele
   await expect(open).toBeVisible()
   await away()
 
-  // A key on the focused part makes its ring a keyboard ring, however the focus got there.
+  // A key that does not move the focus brings nothing up. Tab brings the ring, and the word with it.
   await changed.focus()
   await page.keyboard.press('F2')
+  await expect(word(changed)).toBeHidden()
+  await page.keyboard.press('Tab')
+  await changed.focus()
   await expect(open).toBeVisible()
   await changed.blur()
   await away()

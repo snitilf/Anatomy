@@ -81,6 +81,9 @@
 
 .filter:focus-within {
   background: var(--raised);
+}
+
+.filter:has(:focus-visible) {
   border-color: var(--focus);
   box-shadow: var(--ring);
 }

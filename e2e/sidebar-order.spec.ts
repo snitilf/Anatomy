@@ -129,16 +129,16 @@ test.describe('the Review button and the way back', () => {
     await expect(sidebar.getByRole('region', { name: 'Answers' })).toHaveCount(0)
   })
 
-  test('with a part selected at 1440 px, the X, named Back to board, clears the selection', async ({ page }) => {
+  test('with a part selected at 1440 px, the X, named Close, clears the selection', async ({ page }) => {
     await openExample(page, EXAMPLES[0])
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
     await pickPart(page, 'permission-check')
     await expect(sidebar.getByRole('heading', { level: 2, name: 'Permission check' })).toBeVisible()
-    const back = sidebar.getByRole('button', { name: 'Back to board', exact: true })
-    await expect(back).toBeVisible()
-    await back.click()
+    const close = sidebar.getByRole('button', { name: 'Close', exact: true })
+    await expect(close).toBeVisible()
+    await close.click()
     await expect(sidebar.getByRole('region', { name: 'Walkthroughs' })).toBeVisible()
-    await expect(back).toHaveCount(0)
+    await expect(close).toHaveCount(0)
   })
 
   test('the sidebar board view has a Walkthroughs section with the walkthroughs of the Claude Code example', async ({ page }) => {

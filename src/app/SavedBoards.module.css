@@ -6,16 +6,20 @@
   gap: 0;
 }
 
-/* A row holds buttons, so it is not a target itself: no pointer hand, and its buttons at the end. The rows sit among rows
- * with icons in the Open menu, so every title in the menu starts on one edge, with or without an icon. */
+/* A row holds buttons, so it is not a target itself: no pointer hand, and its buttons at the end. Its glyph stands in the
+ * column of the other rows of the Open menu, on the line of its name. */
 .item {
-  justify-content: space-between;
-  padding-left: calc(var(--space-3) + var(--row-lead));
   cursor: default;
+}
+
+.glyph {
+  align-self: flex-start;
+  margin-block: calc((var(--leading-md) - var(--glyph)) / 2);
 }
 
 .info {
   display: grid;
+  flex: 1;
   min-width: 0;
 }
 

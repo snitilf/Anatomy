@@ -76,9 +76,8 @@ export function TopBar() {
         {code && hasBoard ? (
           <code.BoardStart title={title} />
         ) : (
-          <div className={styles.brand}>
+          <div className={styles.brand} role="img" aria-label="Anatomy">
             <BrandMark />
-            <span className={styles.wordmark}>Anatomy</span>
           </div>
         )}
       </div>

@@ -1,4 +1,4 @@
-import { onKeyboard } from './inputMode'
+import { ringsShow } from './inputMode'
 import { onMid } from './useMid'
 
 /** The control the user opened the drawer with, so closing it can give focus back there. */
@@ -49,9 +49,9 @@ export function mapItself(): HTMLElement | null {
 
 export const panelHeading = () => document.querySelector<HTMLElement>('[aria-label="Sidebar"]:not([inert]) h2[tabindex="-1"]')
 
-/** Moves focus without moving anything else. The ring shows only to a person on the keyboard. */
+/** Moves focus without moving anything else. The ring shows only to a person who moves the focus with keys. */
 export function focusByHand(target: HTMLElement | null | undefined) {
-  target?.focus({ preventScroll: true, focusVisible: onKeyboard() })
+  target?.focus({ preventScroll: true, focusVisible: ringsShow() })
 }
 
 /** What was closed or put down gave focus back to nothing: it goes to a place that is there, and the next key works from it. */

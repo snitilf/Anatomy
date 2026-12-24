@@ -55,7 +55,7 @@ export function AgentAnswer({ board, answer, onDismiss }: { board: Board; answer
             <StatusWord state={answer.status} />
           </span>
           {answer.status === 'adopted' && answer.changed.length > 0 && (
-            <span className={styles.changed}>
+            <span>
               Changed:{' '}
               <Joined
                 items={answer.changed}
