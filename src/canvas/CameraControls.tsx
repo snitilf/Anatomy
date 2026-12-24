@@ -501,6 +501,9 @@ export function KeepInLimits({ limits, opening }: { limits: Limits; opening: () 
     // A fitted view in a new room, or while the board is still opening, is fitted again. A view fitted before a card
     // moved is not: it is pulled back inside the limits like any other.
     if (camera.refit(opening()) === 'framed') return
+    // While the sidebar slides in, the limits are still those of the wide map, and the view is on its way to the narrow one.
+    // The map takes its new size as the sidebar lands.
+    if (comingSidebar() > 0) return
     // A glide in flight is judged where it is going, so new limits in the same commit, such as the walkthrough bar
     // coming or going, never cut short a glide that lands inside them.
     const now = camera.heading() ?? flow.getViewport()

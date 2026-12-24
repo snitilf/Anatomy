@@ -19,8 +19,12 @@ const at = async (button: Locator) => {
   return [x, y, width, height].map((n) => Math.round(n)).join()
 }
 
-/** Where the box is drawn and the view of the map, as one painted frame shows them: x and the bottom edge, and x, y and zoom. */
-type Frame = readonly [boxX: number, boxBottom: number, x: number, y: number, zoom: number]
+/**
+ * Where the box is drawn, its left and bottom edge, and the point of the board at the corner of the map, as one painted
+ * frame shows them. On a straight glide that point goes straight also when the zoom changes, and the board on the screen
+ * does not.
+ */
+type Frame = readonly [boxX: number, boxBottom: number, x: number, y: number]
 
 /** Every frame that is painted while `act` runs and until the map rests. */
 async function film(page: Page, act: () => Promise<void>): Promise<Frame[]> {
@@ -33,7 +37,7 @@ async function film(page: Page, act: () => Promise<void>): Promise<Frame[]> {
       // Its bottom edge: the top one also follows the length of the words.
       const { x, bottom } = document.querySelector('[data-covers-map]')!.getBoundingClientRect()
       const view = new DOMMatrix(getComputedStyle(document.querySelector('.react-flow__viewport')!).transform)
-      frames.push([x, bottom, view.e, view.f, view.a])
+      frames.push([x, bottom, -view.e / view.a, -view.f / view.a])
       started()
       requestAnimationFrame(later)
     }
@@ -85,8 +89,15 @@ test('the box goes with the map and the side panel when the panel closes and ope
   await settleMap(page, 300)
   // The glide is short, and a busy machine may draw no frame of it. Every round must agree, and one must show it on its way.
   let between = 0
-  for (let round = 0; round < 5 && between === 0; round++)
-    for (const name of ['Hide sidebar', 'Show sidebar']) between += expectTogether(await film(page, () => page.getByRole('button', { name }).click()))
+  for (let round = 0; round < 5 && between === 0; round++) {
+    const [closing, opening] = [
+      await film(page, () => page.getByRole('button', { name: 'Hide sidebar' }).click()),
+      await film(page, () => page.getByRole('button', { name: 'Show sidebar' }).click()),
+    ]
+    between += expectTogether(closing) + expectTogether(opening)
+    // The step has its own view for the room there is, so the same room shows the same view.
+    for (const [i, value] of opening.at(-1)!.entries()) expect(value, `what ${i} of the frame says`).toBeCloseTo(closing[0]![i]!, 0)
+  }
   expect(between, 'it glides').toBeGreaterThan(0)
 })
 
