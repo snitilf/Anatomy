@@ -11,12 +11,6 @@
  * Text size is the computed font size times the zoom of the map, read from the React Flow viewport transform.
  * It is never measured from rendered pixel heights, so the result is the same on macOS and on the Linux runner.
  * The map carries `data-detail="full|title|far"` and the line that says what is hidden is `[data-testid="hidden-detail"]`.
- *
- * How to remove a cell from the expected failures:
- * a cell named in `EXPECTED_FAILURES` runs with `test.fail()`, so it must fail, and Playwright reports it as an error the
- * moment it passes. When a change makes a cell pass, delete its line from the list in the same change. Never add a cell
- * to the list to make a run green: the list only shrinks.
- * To see every cell's real result and the reason it fails, run with `FIRST_VIEW_IGNORE_EXPECTED=1`, which turns the list off.
  */
 import { readFileSync } from 'node:fs'
 import { expect, test } from './test.ts'
@@ -59,14 +53,6 @@ const WINDOWS = [
 
 type Check = 'in view' | 'readable' | 'says what it hides'
 
-const cell = (board: string, window: string, check: Check) => `${board} @ ${window}: ${check}`
-
-/**
- * The cells that fail today, each with the change that makes it pass.
- * Every other cell passes today and must keep passing.
- */
-const EXPECTED_FAILURES: Record<string, string> = {}
-
 /** The checks that apply to a board on a window. On a drawer window a small board is held to "says what it hides" too. */
 function checksFor(parts: number, window: string): Check[] {
   const checks: Check[] = ['in view']
@@ -74,8 +60,6 @@ function checksFor(parts: number, window: string): Check[] {
   if (parts > READABLE_PARTS || DRAWER.has(window)) checks.push('says what it hides')
   return checks
 }
-
-const ALL_CELLS = BOARDS.flatMap((b) => WINDOWS.flatMap((w) => checksFor(b.raw.components.length, w.name).map((c) => cell(b.name, w.name, c))))
 
 /** Waits until the map has stopped moving: the viewport and the cards are the same over a quiet window of frames. */
 const settled = (page: Page) => settleMap(page, 200)
@@ -245,19 +229,11 @@ function readFirstView(page: Page, raw: RawBoard): Promise<FirstView> {
 
 test.describe.configure({ mode: 'parallel' })
 
-test('every expected failure names a cell of the matrix', () => {
-  const unknown = Object.keys(EXPECTED_FAILURES).filter((key) => !ALL_CELLS.includes(key))
-  expect(unknown).toEqual([])
-})
-
 for (const board of BOARDS) {
   const parts = board.raw.components.length
   for (const window of WINDOWS) {
     for (const check of checksFor(parts, window.name)) {
-      const name = cell(board.name, window.name, check)
-      test(name, async ({ page }) => {
-        const until = process.env.FIRST_VIEW_IGNORE_EXPECTED ? undefined : EXPECTED_FAILURES[name]
-        test.fail(until !== undefined, `expected to fail until ${until}`)
+      test(`${board.name} @ ${window.name}: ${check}`, async ({ page }) => {
         await page.setViewportSize({ width: window.width, height: window.height })
         await open(page, board.file)
         await settled(page)
