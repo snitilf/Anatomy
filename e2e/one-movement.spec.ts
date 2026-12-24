@@ -1,0 +1,120 @@
+/// <reference lib="dom" />
+import type { Page } from '@playwright/test'
+import { MAP_BOARDS } from './helpers.ts'
+import { expect, test } from './test.ts'
+import { click, openStand, rest, standOf, STATES, WAYS, type Stand } from './ways.ts'
+
+/** The longest that a way from the Overview to the map may move, from the frame that shows the map. */
+const MOVES_MS = 400
+
+/** What one frame shows, read after it was painted. */
+interface Frame {
+  at: number
+  view: string
+  camera: string
+  /** What is lit on the map, what the panel is about, and the words in the box of the walkthrough. */
+  shows: string
+  /** When the last animation that runs now ends. */
+  until: number
+}
+
+/** Films every frame of what `act` does, until nothing has moved for a while. The first frame is the one before it. */
+async function film(page: Page, act: () => Promise<unknown>): Promise<Frame[]> {
+  await page.evaluate(() => {
+    const frames: unknown[] = []
+    const { port1, port2 } = new MessageChannel()
+    const text = (selector: string) => document.querySelector<HTMLElement>(selector)?.innerText ?? ''
+    const ids = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)].map((el) => el.dataset.id ?? el.dataset.mark).sort()
+    // A message is read after the frame that asked for it is painted, so this is what the reader sees and nothing before it.
+    port1.onmessage = () => {
+      const ends = document.getAnimations().map((a) => Number(a.effect?.getComputedTiming().endTime ?? 0) + Number(a.startTime ?? 0))
+      frames.push({
+        at: performance.now(),
+        view: document.querySelector('main')?.dataset.view ?? '',
+        camera: document.querySelector<HTMLElement>('.react-flow__viewport')?.style.transform ?? '',
+        shows: JSON.stringify([
+          ids('.react-flow__node-card.selected, .react-flow__node-card [data-selected], .react-flow__edge.selected, [data-mark][data-selected]'),
+          ids('.react-flow [data-highlighted]'),
+          text('aside[data-testid="inspector"]:not([inert]) h2'),
+          text('main [data-covers-map]'),
+        ]),
+        until: Math.max(0, ...ends.filter(Number.isFinite)),
+      })
+      if ((window as unknown as { filming: boolean }).filming) requestAnimationFrame(() => port2.postMessage(0))
+    }
+    Object.assign(window, { filming: true, frames })
+    requestAnimationFrame(() => port2.postMessage(0))
+  })
+  await rest(page)
+  await act()
+  await page.waitForTimeout(700)
+  return page.evaluate(() => {
+    const made = window as unknown as { filming: boolean; frames: Frame[] }
+    made.filming = false
+    return made.frames
+  })
+}
+
+/** The frames that show the map, after the Overview. */
+const arrival = (frames: Frame[]) => frames.slice(frames.findIndex((f) => f.view === 'overview')).filter((f) => f.view === 'map')
+
+const distinct = <T>(values: T[]) => values.filter((v, i) => i === 0 || v !== values[i - 1])
+
+/** Every way of the table that starts on the Overview and ends on the map, and the last press of it alone is filmed. */
+const LAST: Record<string, (page: Page, stand: Stand) => Promise<unknown>> = {
+  'a part on the Overview': (page, s) => click(page, `[data-about-link="${s.a}"]`),
+  'an open item on the Overview': (page) => click(page, '[data-testid="overview"] [data-about-link]'),
+  'the first walkthrough on the Overview': (page) => click(page, '[data-testid="overview"] button', 'Start the first'),
+  'Start on the Overview': (page) => click(page, '[data-walk]:nth-child(2) button'),
+  'the link to Review on the Overview': (page) => click(page, '[data-waiting-for="answers"]'),
+  'a part in the search': (page, s) => click(page, '[role="option"]', s.names[s.a]!),
+  'the buttons of the Overview and the Map': (page) => click(page, 'nav[aria-label="Places"] button', 'Map'),
+  'Back in the browser': (page) => page.evaluate(() => window.history.back()),
+}
+/** The page of the Overview that each way starts on. */
+const PAGE: Record<string, string> = { 'an open item on the Overview': '4', 'Start on the Overview': '3' }
+
+test.use({ trace: 'off' })
+
+test.describe('from the Overview to the map is one movement', () => {
+  test('every way here is a way of the table', () => {
+    expect(WAYS.map((w) => w.name)).toEqual(expect.arrayContaining(Object.keys(LAST)))
+  })
+  for (const file of MAP_BOARDS)
+    for (const from of ['the Overview, over a part', 'the Overview, over a step', 'the Overview, over a part over a step'])
+      test(`${file.replace(/^.*\/|\.board\.json$/g, '')}, from ${from}`, async ({ page }) => {
+        await page.setViewportSize({ width: 1440, height: 900 })
+        const stand = await standOf(file)
+        await openStand(page, stand)
+        const wrong: string[] = []
+        for (const [name, press] of Object.entries(LAST)) {
+          await page.reload()
+          await page.locator('.react-flow[data-opened]').waitFor({ state: 'attached' })
+          await page.locator('[data-review-button]').waitFor()
+          if ((await page.evaluate(() => document.querySelector('main')?.dataset.view)) !== 'map') await click(page, 'nav[aria-label="Places"] button', 'Map')
+          await rest(page)
+          await STATES.find((s) => s.name === from)!.enter(page, stand)
+          await page.keyboard.press(PAGE[name] ?? '1')
+          if (name === 'a part in the search') {
+            await page.keyboard.press('ControlOrMeta+k')
+            await page.getByRole('dialog', { name: 'Command menu' }).getByRole('combobox').fill(stand.names[stand.a]!)
+          }
+          await page.waitForTimeout(400)
+          const frames = arrival(await film(page, () => press(page, stand)))
+          if (frames.length === 0) {
+            wrong.push(`${name}: the map never came`)
+            continue
+          }
+          const start = frames[0]!.at
+          const cameras = distinct(frames.map((f) => f.camera))
+          const shows = distinct(frames.map((f) => f.shows))
+          const moved = frames.findLast((f, i) => i > 0 && (f.camera !== frames[i - 1]!.camera || f.shows !== frames[i - 1]!.shows))
+          const ends = Math.round(Math.max(moved?.at ?? 0, ...frames.map((f) => f.until)) - start)
+          if (cameras.length > 1)
+            wrong.push(`${name}: the map moved after it showed, ${cameras.length - 1} times, until ${Math.round((moved?.at ?? start) - start)} ms`)
+          if (shows.length > 1) wrong.push(`${name}: what is lit changed after the map showed: ${shows.join(' then ')}`)
+          if (ends >= MOVES_MS) wrong.push(`${name}: it ends after ${ends} ms`)
+        }
+        expect(wrong).toEqual([])
+      })
+})
