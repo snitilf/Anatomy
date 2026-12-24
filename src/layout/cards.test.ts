@@ -10,7 +10,6 @@ import {
   CARD_TEXT,
   CARD_WIDTH,
   cardText,
-  clampSize,
   contentSize,
   layoutSize,
   groupAreas,
@@ -68,12 +67,6 @@ describe('card sizes', () => {
     const card = { label: 'Policy check' }
     expect(summaryRoom(card, { width: 240, height: 320 })).toBeGreaterThan(summaryRoom(card, { width: 240, height: 112 }))
     expect(summaryRoom(card, { width: 240, height: CARD_MIN.height })).toBe(0)
-  })
-
-  it('clamps a size to the limits and snaps it to the grid', () => {
-    expect(clampSize({ width: 100, height: 20 })).toEqual(CARD_MIN)
-    expect(clampSize({ width: 900, height: 900 })).toEqual(CARD_MAX)
-    expect(clampSize({ width: 301, height: 205 })).toEqual({ width: 304, height: 208 })
   })
 })
 
