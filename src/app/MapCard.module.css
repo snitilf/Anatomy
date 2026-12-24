@@ -48,25 +48,6 @@ button.card:active:is(:hover, :where([data-input='key']) :focus-visible) {
   transition-duration: var(--dur-press);
 }
 
-/* The only card of a list is as wide as the wall: its picture stands beside its words, so it is no poster. */
-@media (width >= 700px) {
-  :is([data-wall='one'], [data-wall='few']) .item:only-child > .card {
-    flex-direction: row;
-  }
-
-  :is([data-wall='one'], [data-wall='few']) .item:only-child .preview {
-    flex: none;
-    width: 60%;
-    border-right: 1px solid var(--border);
-    border-bottom: 0;
-  }
-
-  :is([data-wall='one'], [data-wall='few']) .item:only-child .body {
-    justify-content: center;
-    padding-inline: var(--space-6);
-  }
-}
-
 /* The picture has its shape before it is there. It lies over the area, so its own size never moves the card. */
 .preview {
   position: relative;
@@ -82,6 +63,11 @@ button.card:active:is(:hover, :where([data-input='key']) :focus-visible) {
   border-bottom: 1px solid var(--border);
   background: var(--bg);
   overflow: hidden;
+}
+
+/* The only card of a list is as wide as the wall. Its picture is lower for its width, so the examples stay in sight. */
+:is([data-wall='one'], [data-wall='few']) .item:only-child .preview {
+  aspect-ratio: 8 / 3;
 }
 
 .preview > .map {
