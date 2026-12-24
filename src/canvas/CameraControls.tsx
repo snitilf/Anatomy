@@ -19,6 +19,7 @@ import {
   shiftBesideDrawer,
   stepFrame,
   viewportFor,
+  type Edges,
 } from './camera'
 import { GLIDE_MS, prefersStillness, SIDEBAR_MOVES, useCamera, type SidebarMove } from './cameraContext'
 import { lastInputWasKeyboard } from '../app/inputMode'
@@ -43,19 +44,8 @@ const RESIZE_MS = 150
 const sameSize = (a: { width: number; height: number } | undefined, b: { width: number; height: number }) =>
   a !== undefined && Math.round(a.width) === Math.round(b.width) && Math.round(a.height) === Math.round(b.height)
 
-/**
- * The curve of a glide of the map that takes another animation along: at every frame of the map the other is as far on its
- * way, on one clock. Left to itself the browser starts it only once it has drawn a frame, and after a long one the map is
- * far ahead.
- */
-function withSlide(slide: Animation, duration: number) {
-  slide.currentTime = 0
-  return (time: number) => {
-    // A glide that another replaces still runs once more, and a time would bring a cancelled animation back to life.
-    if (slide.playState !== 'idle') slide.currentTime = time * duration
-    return easeOut(time)
-  }
-}
+/** The walkthrough bar, while one plays. */
+const barOf = (map: Element | null) => map?.closest('main')?.querySelector<HTMLElement>('[data-covers-map]')
 
 /** The size of the map, as it will be once a sidebar that slides in over it has landed. */
 function landedSize(map: Element) {
@@ -265,26 +255,75 @@ export function Camera({
   useEffect(() => viewportStore.subscribe((state, prev) => state.transform !== prev.transform && ended()), [viewportStore, ended])
 
   const lit = useContext(LitContext)
-  /** The walkthrough bar on its way to a place. */
-  const slide = useRef<Animation | undefined>(undefined)
   /**
-   * Puts the walkthrough bar in its place for this step, seen as the camera will frame it with the bar there. The bar glides
-   * to it from where it is drawn now, on its way to another place too. Returns that glide, for the camera to take along.
+   * Makes the move of the map that `run` asks for, and takes other animations along: at every frame of the map each is as
+   * far on its way, on one clock. Left to itself the browser starts them only once it has drawn a frame, and after a long
+   * one the map is far ahead. A glide that is cut short leaves them to finish by themselves.
    */
+  const glideWith = useCallback(
+    (others: readonly (Animation | undefined)[], duration: number, run: () => void) => {
+      const slides = others.filter((slide) => slide !== undefined)
+      for (const slide of slides) slide.currentTime = 0
+      // A glide that another replaces still runs once more, and a time would bring a cancelled animation back to life.
+      const put = (time: number) => slides.forEach((slide) => slide.playState !== 'idle' && (slide.currentTime = time))
+      const start = performance.now()
+      camera.glide(
+        duration,
+        (time) => {
+          put(time * duration)
+          return easeOut(time)
+        },
+        run,
+      )
+      // The map takes its last step without asking for the curve, and that can be its first when a frame is that long.
+      const stop = viewportStore.subscribe(() => {
+        if (performance.now() - start < duration) return
+        stop()
+        put(duration)
+      })
+    },
+    [camera, viewportStore],
+  )
+
+  /** The walkthrough bar on its way to where it is laid out, and where that was before the change that is under way. */
+  const slide = useRef<Animation | undefined>(undefined)
+  const laid = useRef<Edges | undefined>(undefined)
+  useEffect(() => {
+    laid.current = map ? overlays(map.parentElement ?? map)[0] : undefined
+  })
+  /** Glides the bar to where it is laid out now from where it is drawn, on its way to another place too. Returns that glide. */
+  const glideBar = useCallback(
+    (duration: number): Animation | undefined => {
+      const bar = barOf(map)
+      const now = map && overlays(map.parentElement ?? map)[0]
+      if (!bar || !now) return undefined
+      const was = laid.current ?? now
+      const [dx = 0, dy = 0] = getComputedStyle(bar)
+        .translate.split(' ')
+        .map((way) => parseFloat(way) || 0)
+      slide.current?.cancel()
+      slide.current = undefined
+      laid.current = now
+      const [x, y] = [was.left - now.left + dx, was.bottom - now.bottom + dy]
+      if (duration === 0 || Math.hypot(x, y) < 1 || typeof bar.animate !== 'function') return undefined
+      slide.current = bar.animate([{ translate: `${x}px ${y}px` }, { translate: '0 0' }], { duration, easing: EASE_OUT })
+      return slide.current
+    },
+    [map],
+  )
+
+  /** Puts the walkthrough bar in its place for this step, seen as the camera will frame it with the bar there. */
   const placeBar = useCallback(
-    (rects: readonly Rect[], duration: number): Animation | undefined => {
-      const bar = map?.closest('main')?.querySelector<HTMLElement>('[data-covers-map]')
+    (rects: readonly Rect[]) => {
+      const bar = barOf(map)
       const world = lit.world
       const walked = latest.current.shownStep
-      if (!map || !bar || !world || !walked) return undefined
+      if (!map || !bar || !world || !walked) return
       const under = underStep(
         world,
         [...walked.lit].map(rectOf).filter((r): r is Rect => r !== undefined),
         (id) => lit.get(id)?.spot,
       )
-      const from = bar.getBoundingClientRect()
-      slide.current?.cancel()
-      slide.current = undefined
       const was = PLACES.find((p) => p === bar.dataset.place) ?? 'bottom'
       // The first step starts from home, so a walkthrough opens on the same view every time it is played.
       const current = walked.index === 0 ? 'bottom' : was
@@ -297,11 +336,6 @@ export function Camera({
         covers[place] = coverOf(box, view, under)
       }
       bar.dataset.place = choosePlace(current, covers)
-      const to = bar.getBoundingClientRect()
-      const [x, y] = [from.x - to.x, from.y - to.y]
-      if (duration === 0 || Math.hypot(x, y) < 1 || typeof bar.animate !== 'function') return undefined
-      slide.current = bar.animate([{ translate: `${x}px ${y}px` }, { translate: '0 0' }], { duration, easing: EASE_OUT })
-      return slide.current
     },
     [camera, map, lit, rectOf],
   )
@@ -313,7 +347,9 @@ export function Camera({
       // Only a step frames its parts. The first frame fits the whole board, even when a walkthrough already plays.
       const rects = step && walking ? (walked?.focusParts ?? []).map(rectOf).filter((r): r is Rect => r !== undefined) : []
       // The bar takes its place once for each step, before the step is framed. A reframe keeps it where it is.
-      const bar = step && walking && newStep ? placeBar(rects, duration) : undefined
+      const moved = step && walking !== undefined && newStep
+      if (moved) placeBar(rects)
+      const bar = moved ? glideBar(duration) : undefined
       // A step that names no parts is the whole board: the overview, in the far view if need be.
       const framing = stepFrame(rects, camera.size()) ?? { readable: true, fromNear: step }
       // A frame the camera is at already, or already heading for, is no move at all.
@@ -325,13 +361,12 @@ export function Camera({
         if (!going) settle(false)
         return
       }
-      // The bar goes with the map, on one clock. A glide that is cut short leaves the bar to finish by itself.
-      if (bar) camera.glide(duration, withSlide(bar, duration), () => (stepView.current = camera.frame(framing)))
+      if (bar) glideWith([bar], duration, () => (stepView.current = camera.frame(framing)))
       else stepView.current = camera.frame(framing, duration)
       settle(duration > 0, duration)
       framed.current = map ? landedSize(map) : undefined
     },
-    [camera, map, rectOf, flow, settle, placeBar],
+    [camera, map, rectOf, flow, settle, placeBar, glideBar, glideWith],
   )
 
   /** Frames the step again in the room as it is now, unless the reader has moved the view. Returns whether it did. */
@@ -399,12 +434,12 @@ export function Camera({
       if (!started.current || busy.current || ui.store.getState().view !== 'map') return
       // The map sets off now and waits for no frame. A fitted view is fitted again as soon as the map reports its new size,
       // and by then the glide must be on its way, or there is nothing left to glide.
-      // The glide takes the panel along. A glide that is cut short leaves the panel to finish by itself.
-      camera.glide(duration, slide ? withSlide(slide, duration) : easeOut, keepMiddle)
+      // The middle of the map moves, so the walkthrough bar goes along with the panel.
+      glideWith([slide, glideBar(duration)], duration, keepMiddle)
     }
     main.addEventListener(SIDEBAR_MOVES, move)
     return () => main.removeEventListener(SIDEBAR_MOVES, move)
-  }, [map, camera, ui, keepMiddle])
+  }, [map, ui, keepMiddle, glideBar, glideWith])
 
   useEffect(() => {
     if (!started.current) return

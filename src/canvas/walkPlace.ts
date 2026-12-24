@@ -1,7 +1,7 @@
 /**
- * Where the walkthrough box goes: of six places in the map, the one where it hides least of what the step is about. It is
- * worked out from numbers, once for each step: the box in each place, and what would be under it in the view that the
- * camera takes with the box there.
+ * Where the walkthrough box goes: it stays in the place it has, and when it would hide something of the step there, it takes
+ * the one of six places in the map where it hides least. It is worked out from numbers, once for each step: the box in each
+ * place, and what would be under it in the view that the camera takes with the box there.
  */
 import type { Point, Rect } from '../layout/geometry'
 import { paintedRect, type LabelSpot } from './labelPlacement'

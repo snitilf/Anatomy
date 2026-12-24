@@ -8,6 +8,7 @@ import { expect, test } from './test.ts'
 
 const WALKED = MAP_BOARDS.filter((file) => raw(file).scenarios.length > 0)
 const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
+const REFUND = 'e2e/fixtures/refund-approval.board.json'
 const HUB = 'e2e/fixtures/agent-loop-hub.board.json'
 
 /** The main button: Next, and Done on the last step. */
@@ -17,6 +18,70 @@ const at = async (button: Locator) => {
   const { x, y, width, height } = (await button.boundingBox())!
   return [x, y, width, height].map((n) => Math.round(n)).join()
 }
+
+/** Where the box is drawn and the view of the map, as one painted frame shows them: x and the bottom edge, and x, y and zoom. */
+type Frame = readonly [boxX: number, boxBottom: number, x: number, y: number, zoom: number]
+
+/** Every frame that is painted while `act` runs and until the map rests. */
+async function film(page: Page, act: () => Promise<void>): Promise<Frame[]> {
+  await page.evaluate(() => {
+    const frames: Frame[] = []
+    ;(window as unknown as { frames: Frame[] }).frames = frames
+    let started: () => void
+    const first = new Promise<void>((resolve) => (started = resolve))
+    const read = () => {
+      // Its bottom edge: the top one also follows the length of the words.
+      const { x, bottom } = document.querySelector('[data-covers-map]')!.getBoundingClientRect()
+      const view = new DOMMatrix(getComputedStyle(document.querySelector('.react-flow__viewport')!).transform)
+      frames.push([x, bottom, view.e, view.f, view.a])
+      started()
+      requestAnimationFrame(later)
+    }
+    // Read once the frame's own callbacks have run, so what is read is what is painted.
+    const later = () => setTimeout(read, 0)
+    requestAnimationFrame(later)
+    return first
+  })
+  await act()
+  await expect(page.locator('.react-flow')).toHaveAttribute('data-camera', 'settled')
+  await settleMap(page, 400)
+  return page.evaluate(() => (window as unknown as { frames: Frame[] }).frames)
+}
+
+/** In every frame, all that moves far enough to tell is as far on its way: the box across and down, and the map across and down. */
+function expectTogether(frames: readonly Frame[], glides = true) {
+  const [first, last] = [frames[0]!, frames.at(-1)!]
+  const far = ([0, 1, 2, 3] as const).filter((i) => Math.abs(last[i] - first[i]) > 40)
+  expect(
+    far.some((i) => i < 2),
+    'the box moves',
+  ).toBe(true)
+  expect(
+    far.some((i) => i > 1),
+    'the map moves',
+  ).toBe(true)
+  const ways = frames.map((frame) => far.map((i) => (frame[i] - first[i]) / (last[i] - first[i])))
+  for (const [n, way] of ways.entries())
+    expect(Math.max(...way) - Math.min(...way), `frame ${n}: ${way.map((w) => w.toFixed(2)).join(', ')}`).toBeLessThan(0.02)
+  if (glides) expect(ways.filter(([way]) => way! > 0.02 && way! < 0.98).length, 'it glides').toBeGreaterThan(1)
+}
+
+/** Presses a button, and then keeps the page from drawing for longer than any glide takes. */
+const busyClick = (button: Element) => {
+  ;(button as HTMLElement).click()
+  const from = performance.now()
+  while (performance.now() - from < 450);
+}
+
+test('the box goes with the map and the side panel when the panel closes and opens', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, REFUND)
+  await play(page, raw(REFUND).scenarios[0]!.title)
+  await page.keyboard.press('ArrowRight')
+  await expect(page.locator('.react-flow')).toHaveAttribute('data-camera', 'settled')
+  await settleMap(page, 300)
+  for (const name of ['Hide sidebar', 'Show sidebar']) expectTogether(await film(page, () => page.getByRole('button', { name }).click()))
+})
 
 for (const size of DESKTOP_SIZES)
   test.describe(`at ${size.width}x${size.height}`, () => {
@@ -92,37 +157,14 @@ test.describe('in a small window', () => {
   for (const [how, press] of [
     ['the pointer', (bar: Locator) => main(bar).click()],
     ['a key', (bar: Locator) => bar.page().keyboard.press('ArrowRight')],
+    // The first frame after the press comes when the glide should be over.
+    ['a press that keeps the page busy', (bar: Locator) => main(bar).evaluate(busyClick)],
   ] as const)
     test(`a box that moves goes with the map, frame by frame, after ${how}`, async ({ page }) => {
       const bar = await beforeMove(page)
-      await page.evaluate(() => {
-        const film: number[][] = []
-        ;(window as unknown as { film: number[][] }).film = film
-        const read = () => {
-          // Its bottom edge: the top one also follows the length of the words.
-          const { x, bottom } = document.querySelector('[data-covers-map]')!.getBoundingClientRect()
-          const view = new DOMMatrix(getComputedStyle(document.querySelector('.react-flow__viewport')!).transform)
-          film.push([x, bottom, view.e, view.f, view.a])
-          requestAnimationFrame(later)
-        }
-        // Read once the frame's own callbacks have run, so what is read is what is painted.
-        const later = () => setTimeout(read, 0)
-        requestAnimationFrame(later)
-      })
-      await press(bar)
+      const frames = await film(page, () => press(bar))
       await expect(bar).toHaveAttribute('data-place', /^top/)
-      await expect(page.locator('.react-flow')).toHaveAttribute('data-camera', 'settled')
-      await settleMap(page, 300)
-      const film = await page.evaluate(() => (window as unknown as { film: number[][] }).film)
-      const [first, last] = [film[0]!, film.at(-1)!]
-      const done = (frame: number[], i: number) => (frame[i]! - first[i]!) / (last[i]! - first[i]!)
-      // What moves far enough to tell how far on its way it is: the box down the map, and the map itself.
-      const moved = [0, 2, 3].filter((i) => Math.abs(last[i]! - first[i]!) > 40)
-      expect(Math.abs(last[1]! - first[1]!)).toBeGreaterThan(40)
-      expect(moved).toContain(3)
-      for (const [n, frame] of film.entries())
-        for (const i of moved) expect(Math.abs(done(frame, i) - done(frame, 1)), `frame ${n}: the box and the map are as far on their way`).toBeLessThan(0.02)
-      expect(film.filter((frame) => done(frame, 1) > 0.02 && done(frame, 1) < 0.98).length, 'it glides').toBeGreaterThan(1)
+      expectTogether(frames, how !== 'a press that keeps the page busy')
     })
 
   test('a box that is sent back on its way turns round where it is', async ({ page }) => {

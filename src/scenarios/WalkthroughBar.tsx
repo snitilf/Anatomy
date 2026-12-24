@@ -34,8 +34,8 @@ function IconStep({ view, label, disabled }: { view: CommandView; label: string;
 }
 
 /**
- * The walkthrough, one step at a time, as a compact bar over the map: at the bottom, unless the camera puts it where it
- * hides less of the step (`walkPlace.ts`).
+ * The walkthrough, one step at a time, as a compact bar over the map: at the bottom, until it would
+ * hide something of a step there and the camera puts it in another place (`walkPlace.ts`).
  * The controls are its bottom row and its bottom edge stays, so Next stays under the pointer when the caption changes length.
  * On the last step, the place of the title offers the board's next walkthrough, so the bar keeps its height.
  * The bar says it covers the map (`data-covers-map`), so the camera keeps the parts of a step above it.
