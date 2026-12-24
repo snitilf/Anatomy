@@ -16,7 +16,7 @@ const SEEN = { timeout: 15_000 }
 
 const panel = (page: Page) => page.getByRole('complementary')
 const approve = (page: Page) => panel(page).getByRole('button', { name: 'Approve 3 changes' })
-const changed = (page: Page) => panel(page).getByRole('region', { name: 'Changed in revision 2' })
+const changed = (page: Page) => panel(page).getByRole('region', { name: 'Changes' })
 const toast = (page: Page) => page.getByText('3 changes approved', { exact: true })
 const undo = (page: Page) => page.locator('button[data-action]', { hasText: 'Undo' })
 

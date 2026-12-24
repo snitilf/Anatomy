@@ -1,7 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
 import { fitBoard, nextFrame, open, quiet, settleMap, showSidebar, viewport } from './helpers.ts'
-import { openStates } from './states.ts'
+import { openStates, seedFolder } from './states.ts'
 import type { Locator, Page, TestInfo } from '@playwright/test'
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
@@ -238,7 +238,7 @@ for (const [width, height] of [
     await page.keyboard.press('ControlOrMeta+k')
     const menu = page.getByRole('dialog', { name: 'Command menu' })
     await menu.getByRole('combobox').fill('Play')
-    await menu.getByRole('option', { name: /^Play/ }).first().click()
+    await menu.getByRole('option').first().click()
     const bar = page.getByRole('region', { name: /^Walkthrough: / })
     await expect(bar).toBeVisible()
     await nextFrame(page)
@@ -471,24 +471,19 @@ test('a section opens at its top, and the Overview comes back from the map at th
   }
 })
 
-test('a notice never covers the heading of the Overview', async ({ page }, testInfo) => {
-  const board = JSON.parse(await readFile(SHORTENER, 'utf8')) as { components: Record<string, unknown>[] }
-  // An answer that names a part the board does not have is a warning the reader is shown.
-  Object.assign(board, {
-    responses: { respondsTo: 'feedback-notice01', items: [{ feedbackId: 'note-notice01', status: 'answered', text: 'Done.', changed: ['no-such-part'] }] },
-  })
-  const path = testInfo.outputPath('warned.board.json')
-  await writeFile(path, JSON.stringify(board))
+test('a notice never covers the heading of the Overview', async ({ page }) => {
+  // Notes that cannot be read are kept as a copy, and a notice says so.
+  await seedFolder(page, await readFile(SHORTENER, 'utf8'), 'not a layer')
+  await page.goto('/')
   for (const [width, height] of [
     [1211, 800],
     [1440, 900],
   ] as const) {
     await page.setViewportSize({ width, height })
-    await open(page, path)
     const notice = page.locator('[data-notices] [data-notice]').first()
     await expect(notice).toBeVisible()
     await tab(page, 'Overview').click()
-    for (const name of ['Goal', 'On this board', 'Walkthroughs', 'Open items', 'References']) {
+    for (const name of ['Goal', 'Scope', 'Walkthroughs', 'Open items', 'References']) {
       await view(page, name).click()
       const heading = (await page.getByTestId('overview').locator('h1, h2').first().boundingBox())!
       const n = (await notice.boundingBox())!

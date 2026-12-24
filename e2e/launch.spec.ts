@@ -183,7 +183,7 @@ test('notes of a folder behind a link are not written into the folder that the l
   await start()
   // The server is back, and the save is tried again and refused.
   await expect(notice(page)).toHaveCount(0)
-  await expect(page.getByRole('alert').filter({ hasText: 'Not saved. Anatomy could not write to the folder.' })).toBeVisible()
+  await expect(page.getByRole('alert').filter({ hasText: 'Not saved. Could not write to the folder.' })).toBeVisible()
   await expect(page.getByRole('complementary').getByText('BRAVO while stopped').first()).toBeVisible()
   expect(await layerOf(second)).toBe('')
   // The notes are written as soon as the link names the first folder again.

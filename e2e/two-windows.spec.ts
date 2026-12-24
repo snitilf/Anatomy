@@ -177,5 +177,5 @@ test('an older layer.json that git puts back keeps the notes of the open page as
   const text = await readFile(join(kept, copy!), 'utf8')
   expect(text).toContain('Written after the commit')
   expect(text).toContain('Written before the commit')
-  await expect(first.getByText(/Another program changed layer\.json\. Your notes from before are kept as kept\/copy\.[0-9a-f]{16}\.json\./)).toBeVisible(SEEN)
+  await expect(first.getByText(/Another program changed layer\.json\. Your earlier notes are kept as kept\/copy\.[0-9a-f]{16}\.json\./)).toBeVisible(SEEN)
 })

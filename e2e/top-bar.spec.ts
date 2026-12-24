@@ -205,7 +205,7 @@ test('the keys agree with the bar: G O and G M move the lit place, ] moves the s
   // Each action of the bar is a command, found by the words of its button.
   for (const [typed, option] of [
     ['Overview', /Go to Overview/],
-    ['sidebar', /Show or hide sidebar/],
+    ['sidebar', /^Sidebar/],
     ['shortcuts', /Keyboard shortcuts/],
     ['Send', /Send to agent/],
   ] as const) {

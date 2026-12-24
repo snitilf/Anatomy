@@ -243,12 +243,12 @@ for (const size of SIZES) {
   })
 }
 
-/* What an answer changed stands beside "Adopted" when it fits there, and else takes a line of its own under it, whole. */
+/* What an answer changed stands beside "Done" when it fits there, and else takes a line of its own under it, whole. */
 for (const [how, changed, beside] of [
   ['one short name stays on the line', (board: Raw) => [board.components[0]!.id], true],
   ['long names take their own line', undefined, false],
 ] as const)
-  test(`after Adopted, ${how}`, async ({ page }) => {
+  test(`after Done, ${how}`, async ({ page }) => {
     const { text, layer, adopted } = await seeded('src/examples/anatomy.board.json', changed)
     await seedFolder(page, text, layer)
     await page.goto('/')
@@ -261,5 +261,5 @@ for (const [how, changed, beside] of [
     })
     expect(at.beside).toBe(beside)
     if (beside) expect(at.lines).toBe(1)
-    else expect(at.indent, 'it starts at the left edge of Adopted').toBe(0)
+    else expect(at.indent, 'it starts at the left edge of Done').toBe(0)
   })

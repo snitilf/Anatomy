@@ -18,7 +18,7 @@ const RELINK_ANSWER = 'Attach it to the store, where every short link and the ad
 
 /**
  * The every-state board, with two overlaps the review must not show twice: the declined note's part changed after it
- * was written (so it is answered and possibly outdated), and the note whose part left the board has an answer too.
+ * was written (so it is answered and maybe outdated), and the note whose part left the board has an answer too.
  * The answered question is a 44-character question, which fits on one line at the panel's default width.
  */
 async function openReview(page: Page, size = { width: 1440, height: 900 }) {
@@ -54,15 +54,15 @@ test('an item whose answer waits is listed once, under Answers, with its outdate
   // The declined note and its answer appear once in the whole panel, and the outdated line sits in its Answers item.
   await expect(sidebar.getByText(DECLINED, { exact: true })).toHaveCount(1)
   await expect(sidebar.getByText('The agent declined it.', { exact: true })).toHaveCount(1)
-  await expect(itemOf(sidebar, DECLINED)).toContainText('changed after you wrote this')
+  await expect(itemOf(sidebar, DECLINED)).toContainText(/ changed(:|\.)/)
   await expect(itemOf(sidebar, DECLINED).getByRole('button', { name: 'Still true' })).toBeVisible()
   // The same for the note whose part left the board: once, under Answers, with the way to attach it there.
   await expect(sidebar.getByText(RELINK_TEXT, { exact: true })).toHaveCount(1)
   await expect(itemOf(sidebar, RELINK_TEXT)).toContainText('was removed')
   await expect(itemOf(sidebar, RELINK_TEXT).getByRole('button', { name: 'Attach to' })).toBeVisible()
   // The other groups keep only what is theirs: the outdated note with no answer.
-  await expect(sidebar.getByRole('region', { name: 'Possibly outdated' }).locator('li')).toHaveCount(1)
-  await expect(sidebar.getByRole('region', { name: 'Needs relinking' })).toHaveCount(0)
+  await expect(sidebar.getByRole('region', { name: 'Maybe outdated' }).locator('li')).toHaveCount(1)
+  await expect(sidebar.getByRole('region', { name: 'Detached' })).toHaveCount(0)
   // And the Review tab counts each decision once: four answers and one outdated note.
   await expect(reviewButton(page)).toHaveAccessibleName('Review 5 (4 answers, 1 note to check)')
 })
@@ -150,14 +150,14 @@ for (const size of [
     const question = itemOf(sidebar, LONG_QUESTION).getByText(LONG_QUESTION, { exact: true })
     expect((await box(question)).height, 'the question takes one line').toBeLessThanOrEqual(21)
 
-    // A note in Possibly outdated keeps the same two edges: its words and its state line one lead in from the panel's edge.
-    const outdated = sidebar.getByRole('region', { name: 'Possibly outdated' })
+    // A note in Maybe outdated keeps the same two edges: its words and its state line one lead in from the panel's edge.
+    const outdated = sidebar.getByRole('region', { name: 'Maybe outdated' })
     expectEdge(await textLeft(outdated.getByText('Note on a part that changed', { exact: true })), wordsEdge, `${size.name}: the outdated note's words`)
     expectEdge(
       (
         await box(
           outdated
-            .locator('p', { hasText: /changed after you wrote this/ })
+            .locator('p', { hasText: / changed(:|\.)/ })
             .locator('svg')
             .first(),
         )
@@ -174,7 +174,7 @@ test('the Review headings make an outline with no skipped level, and a count is 
   expect(levels[0], 'the panel starts with an h2').toBe(2)
   for (let i = 1; i < levels.length; i++) expect(levels[i]! - levels[i - 1]!, `heading ${i + 1} after heading ${i}`).toBeLessThanOrEqual(1)
   await expect(sidebar.getByRole('heading', { level: 2, name: 'Review', exact: true })).toBeVisible()
-  await expect(sidebar.getByRole('heading', { level: 3, name: 'Possibly outdated', exact: true })).toBeVisible()
+  await expect(sidebar.getByRole('heading', { level: 3, name: 'Maybe outdated', exact: true })).toBeVisible()
   await expect(sidebar.getByRole('heading', { level: 3, name: 'Answers', exact: true })).toBeVisible()
   // The group shows how many answers wait.
   await expect(sidebar.getByRole('region', { name: 'Answers' }).getByRole('button', { name: /^Answers/ })).toContainText('4')
@@ -308,7 +308,7 @@ async function openRevisedReview(page: Page) {
 
   const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
   await showReview(page)
-  await expect(sidebar.getByRole('region', { name: `Changed in revision ${next.revision}` })).toBeVisible({ timeout: 15_000 })
+  await expect(sidebar.getByRole('region', { name: 'Changes' })).toBeVisible({ timeout: 15_000 })
   await expect(answers(sidebar)).toBeVisible()
   await fontsReady(page)
   return sidebar
@@ -349,7 +349,7 @@ test('the headings of what changed are h4s named by their words alone, each over
   expect(levels[0], 'the panel starts with an h2').toBe(2)
   expect(levels, 'the outline has h4s').toContain(4)
   for (let i = 1; i < levels.length; i++) expect(levels[i]! - levels[i - 1]!, `heading ${i + 1} after heading ${i}`).toBeLessThanOrEqual(1)
-  const changes = sidebar.getByRole('region', { name: /^Changed in revision/ })
+  const changes = sidebar.getByRole('region', { name: 'Changes' })
   // New: the added part. Changed: the part whose words changed. Removed: the part and its one connection.
   for (const [name, count] of [
     ['New', 1],

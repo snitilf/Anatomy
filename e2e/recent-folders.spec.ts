@@ -80,7 +80,7 @@ const recentList = (page: Page) => main(page).getByRole('region', { name: 'Your 
 /** The start screen of a board that is open. */
 async function toStart(page: Page) {
   await page.locator('[data-board-menu]').click()
-  await page.getByRole('dialog', { name: 'Open' }).getByRole('button', { name: 'Start screen' }).click()
+  await page.getByRole('dialog', { name: 'Open' }).getByRole('button', { name: 'Home' }).click()
   await expect(main(page).getByRole('heading', { level: 1 })).toBeVisible()
 }
 

@@ -33,7 +33,7 @@ test('a changed part shows its words before and after in the details, until the 
 
   await page.getByRole('group', { name: new RegExp(`^${part.label}(,|$)`) }).click()
   const panel = page.getByRole('complementary')
-  const change = panel.getByRole('region', { name: 'Changed in revision 2, before and after' })
+  const change = panel.getByRole('region', { name: 'Changes in revision 2, before and after' })
   const summary = change.getByRole('group', { name: 'Summary' })
   await expect(summary).toContainText('Before')
   await expect(summary).toContainText(was)
@@ -43,7 +43,7 @@ test('a changed part shows its words before and after in the details, until the 
 
   // The board's own change shows at the top of the board view.
   await panel.getByRole('button', { name: 'Board' }).click()
-  const goal = panel.getByRole('region', { name: 'Changed in revision 2, before and after' }).getByRole('group', { name: 'Goal' })
+  const goal = panel.getByRole('region', { name: 'Changes in revision 2, before and after' }).getByRole('group', { name: 'Goal' })
   await expect(goal.locator('ins')).toContainText('and count the visits')
 
   // Approve changes clears it.
@@ -51,7 +51,7 @@ test('a changed part shows its words before and after in the details, until the 
   const menu = page.getByRole('dialog', { name: 'Command menu' })
   await menu.getByRole('combobox').fill('Approve changes')
   await page.keyboard.press('Enter')
-  await expect(panel.getByRole('region', { name: 'Changed in revision 2, before and after' })).toHaveCount(0)
+  await expect(panel.getByRole('region', { name: 'Changes in revision 2, before and after' })).toHaveCount(0)
   await expect(banner(page)).toHaveCount(0)
 })
 
@@ -69,7 +69,7 @@ for (const size of [
     delete broken.goal
     broken.revision = 2
     await writeStandInFile(page, 'board.json', JSON.stringify(broken))
-    await expect(problem(page)).toContainText('board.json has 1 problem, so revision 1 stays open.', { timeout: 15_000 })
+    await expect(problem(page)).toContainText('Not opened: board.json has 1 problem.', { timeout: 15_000 })
     // It is part of the page, so it scrolls with the page, and its box is clear of the title and the goal.
     await expect(overview.getByRole('status', { name: 'Board file problem' })).toBeVisible()
     const note = (await problem(page).boundingBox())!

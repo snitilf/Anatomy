@@ -11,7 +11,7 @@ const REFUND = 'e2e/fixtures/refund-approval.board.json'
 test.describe('the Source row', () => {
   for (const [label, words] of [
     ['request and policy', 'Agent explanation'],
-    ['decision and version', 'Proposal, not decided'],
+    ['decision and version', 'Agent proposal'],
   ] as const) {
     test(`a connection whose source says "${words}" shows its Source row`, async ({ page }) => {
       await page.setViewportSize({ width: 1440, height: 900 })
@@ -187,7 +187,7 @@ test.describe('the panel scroll across revisions', () => {
     next.revision = board.revision + 1
     next.components = next.components.map((c) => (c.id === 'redirect-handler' ? { ...c, summary: `${c.summary} It answers in one hop.` } : c))
     await writeStandInFile(page, 'board.json', JSON.stringify(next, null, 2))
-    const changed = page.getByRole('complementary', { name: 'Sidebar' }).getByRole('region', { name: `Changed in revision ${next.revision}` })
+    const changed = page.getByRole('complementary', { name: 'Sidebar' }).getByRole('region', { name: 'Changes' })
     await expect(page.getByRole('status', { name: 'Revision update' }).or(changed).first()).toBeVisible({ timeout: 15_000 })
   }
 

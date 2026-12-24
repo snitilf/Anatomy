@@ -42,7 +42,7 @@ test('the list views use the width of the window, and every line of words stays 
   // A name column beside a column of text, and nothing wider than the measure of prose.
   for (const width of [1440, 2200]) {
     const overview = await overviewOf(page, BOARDS[2]!, width)
-    for (const name of ['On this board', 'Open items', 'References']) {
+    for (const name of ['Scope', 'Open items', 'References']) {
       await overview.getByRole('navigation', { name: 'Overview' }).getByRole('button', { name }).click()
       const m = await overview.evaluate((root) => {
         const column = root.querySelector<HTMLElement>('[data-overview-column]')!
@@ -126,7 +126,7 @@ const rowPlaces = (overview: Locator) =>
     })
   })
 
-const PAGES = ['Goal', 'On this board', 'Walkthroughs', 'Open items', 'References']
+const PAGES = ['Goal', 'Scope', 'Walkthroughs', 'Open items', 'References']
 
 for (const file of BOARDS) {
   test(`every page stands on one grid: the words of a row start at one left edge, and its hairline spans the column: ${file}`, async ({ page }) => {

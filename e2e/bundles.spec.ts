@@ -254,7 +254,7 @@ test.describe('bundles in the far view', () => {
     await page.mouse.click(at.x, at.y)
     await page.keyboard.press('ControlOrMeta+k')
     const menu = page.getByRole('dialog', { name: 'Command menu' })
-    await expect(menu.getByRole('option').first()).toHaveText(/^Zoom to bundle/)
+    await expect(menu.getByRole('option').first()).toHaveText(/^Zoom to selection/)
     await menu.getByRole('option').first().click()
     await expect(menu).toBeHidden()
     await expect(page.locator('[data-unit][data-on]')).toHaveCount(1)

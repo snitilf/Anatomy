@@ -98,7 +98,7 @@ test('toasts, hover, and bundle highlights still render', async ({ page }) => {
   const menu = page.getByRole('dialog', { name: 'Command menu' })
   await menu.getByRole('combobox').fill('Tidy layout')
   await page.keyboard.press('Enter')
-  const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'The layout is already tidy' })
+  const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'Already tidy' })
   await expect(toast).toBeVisible()
   await expect(toast).toHaveAttribute('data-mounted', 'true')
   await toast.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))

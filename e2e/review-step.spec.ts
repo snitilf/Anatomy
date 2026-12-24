@@ -226,7 +226,7 @@ test('Dismiss takes the item and its answer off the map, into the archive, and b
   const archive = review(page).getByRole('region', { name: 'Archive' })
   await archive.getByRole('button', { name: /Archive 1/ }).click()
   await expect(archive).toContainText(first.text)
-  await archive.getByRole('button', { name: 'Restore' }).click()
+  await archive.getByRole('button', { name: 'Restore question' }).click()
   await expect(group.locator('li')).toHaveCount(2)
   await expect(group.getByText(first.answer)).toBeVisible()
 })
@@ -403,7 +403,7 @@ test('Keep and Dismiss hand the focus to the next card, and J goes on from there
   // The card in front names its part and shows its whole question, with nothing to open.
   const words = cardOf('Link store').getByText(long, { exact: true })
   await expect(words).toHaveText(long)
-  await expect(cardOf('Link store').getByRole('button', { name: /^See \d+ more/ })).toHaveCount(0)
+  await expect(cardOf('Link store').getByRole('button', { name: 'Show more' })).toHaveCount(0)
   expect(await words.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
   // Each action says which question it settles.
   for (const name of ['Keep', 'Dismiss', 'Reply']) await expect(cardOf('Link store').getByRole('button', { name })).toHaveAccessibleDescription(long)

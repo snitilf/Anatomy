@@ -6,7 +6,7 @@ const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
 
 test('the map hint shows once, until the first click, and stays gone after a reload', async ({ page }) => {
   await open(page, REFUND)
-  const hint = page.getByRole('note').filter({ hasText: 'Drag a card to move it' })
+  const hint = page.getByRole('note').filter({ hasText: 'Drag a part to move it' })
   await expect(hint).toBeVisible()
   await page.locator('.react-flow__pane').click({ position: { x: 5, y: 5 } })
   await expect(hint).toBeHidden()
@@ -20,7 +20,7 @@ test('the map hint is not shown on a narrow map and is not used up there', async
   await open(page, REFUND)
   await expect(page.getByRole('note')).toHaveCount(0)
   await page.setViewportSize({ width: 1280, height: 720 })
-  await expect(page.getByRole('note').filter({ hasText: 'Drag a card to move it' })).toBeVisible()
+  await expect(page.getByRole('note').filter({ hasText: 'Drag a part to move it' })).toBeVisible()
 })
 
 test('Ctrl and wheel changes the zoom by at most about 20 per cent per event', async ({ page }) => {

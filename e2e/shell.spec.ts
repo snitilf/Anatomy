@@ -49,7 +49,7 @@ test('the Help menu and Cmd+/ open the shortcut sheet, and the search narrows it
   await expect(sheet.getByText('Zoom in')).toBeVisible()
   await expect(sheet.getByText('Undo')).toHaveCount(0)
   await page.keyboard.type('zzz')
-  await expect(sheet.getByText('No shortcut matches "zoomzzz".')).toBeVisible()
+  await expect(sheet.getByText('No match.')).toBeVisible()
   await sheet.getByRole('button', { name: 'Close' }).click()
   await expect(sheet).toBeHidden()
   await expect(button).toBeFocused()
@@ -92,7 +92,7 @@ test('the shortcut sheet fits a 1024 by 768 window and scrolls to its last secti
   const scroll = sheet.locator('[class*="scroll"]')
   expect(await scroll.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
   await sheet.getByRole('heading', { name: 'Mouse and trackpad' }).scrollIntoViewIfNeeded()
-  await expect(sheet.getByText('Click a card')).toBeInViewport()
+  await expect(sheet.getByText('Click it')).toBeInViewport()
 })
 
 test('] hides the sidebar, the map takes the room and keeps its middle, and ] brings it back', async ({ page }) => {
@@ -297,7 +297,7 @@ test('Help keeps its place when a note is added, Search and Send move left by ex
   expect(await xs()).toEqual(counted)
 })
 
-test('the mark stays visible with a board open, opens the Open menu, and Start screen returns with focus on its first action', async ({ page }) => {
+test('the mark stays visible with a board open, opens the Open menu, and Home returns with focus on its first action', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, REFUND)
   const bar = page.getByRole('banner')
@@ -306,7 +306,7 @@ test('the mark stays visible with a board open, opens the Open menu, and Start s
   await mark.click()
   const menu = page.getByRole('dialog', { name: 'Open' })
   await expect(menu).toBeVisible()
-  await menu.getByRole('button', { name: 'Start screen' }).click()
+  await menu.getByRole('button', { name: 'Home' }).click()
   // The board is kept in this browser, so its row under Recent is the first thing to do there.
   const first = page.getByRole('main').getByRole('button', { name: /^Open Refund approval/ })
   await expect(first).toBeVisible()
@@ -316,7 +316,7 @@ test('the mark stays visible with a board open, opens the Open menu, and Start s
   await open(page, REFUND)
   await page.keyboard.press('ControlOrMeta+k')
   const cmd = page.getByRole('dialog', { name: 'Command menu' })
-  await cmd.getByRole('combobox').fill('Start screen')
+  await cmd.getByRole('combobox').fill('Home')
   await page.keyboard.press('Enter')
   await expect(first).toBeVisible()
   await expect(first).toBeFocused()

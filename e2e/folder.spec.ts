@@ -74,7 +74,7 @@ test('Copy prompt says so when the agent files could not be written', async ({ p
   }, KEY)
   await button.click()
   const toast = page.locator('[data-sonner-toast]')
-  await expect(toast).toContainText('Prompt copied. Anatomy could not add the agent files to .anatomy/.')
+  await expect(toast).toContainText('Prompt copied. Could not add the agent files to .anatomy/.')
   await expect(toast).not.toContainText('added to')
 })
 
@@ -131,7 +131,7 @@ test.describe('notes are never replaced unseen', () => {
 
     await put(page, 'board.json', await boardText('second-board', 'Second board', 2))
     await expect(inspector(page).getByRole('heading', { name: 'Second board' })).toBeVisible({ timeout: 15_000 })
-    await expect(page.getByText('The notes of the board that was here before are kept. They come back when that board does.')).toBeVisible()
+    await expect(page.getByText('Your notes on the earlier board are kept, and return with it.')).toBeVisible()
     await addNote(page, 'On the second board')
     await expect.poll(() => notesIn(page, 'layer.json')).toEqual(['On the second board'])
     expect(await notesIn(page, 'kept/parked.first-board.json')).toEqual(['On the first board'])
@@ -169,7 +169,7 @@ test.describe('notes are never replaced unseen', () => {
     await expect.poll(() => notesIn(page, 'layer.json')).toEqual(['Mine', 'Mine too'])
     const copies = Object.entries(await filesOf(page)).filter(([name]) => name.startsWith('kept/copy.'))
     expect(copies.map(([, file]) => file.text).sort()).toEqual(['{ first problem', '{ second problem'])
-    for (const [name] of copies) await expect(page.getByText(`it was kept as ${name} and a new one starts.`)).toBeVisible()
+    for (const [name] of copies) await expect(page.getByText(`It is kept as ${name}.`)).toBeVisible()
   })
 
   test('an open editor does not write over the words of another window', async ({ page, context }) => {
@@ -252,9 +252,9 @@ test.describe('notes are never replaced unseen', () => {
     await openOther()
     await expect(dialog).toBeVisible()
     const download = page.waitForEvent('download')
-    await dialog.getByRole('button', { name: 'Download a copy' }).click()
+    await dialog.getByRole('button', { name: 'Download' }).click()
     expect((await download).suggestedFilename()).toMatch(/^anatomy-first-board-/)
-    await dialog.getByRole('button', { name: 'Leave without saving' }).click()
+    await dialog.getByRole('button', { name: 'Leave' }).click()
     await expect(inspector(page).getByRole('heading', { name: /how a board becomes a map/ })).toBeVisible()
     expect(await notesIn(page, 'layer.json')).toEqual(['Saved'])
   })

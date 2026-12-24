@@ -22,7 +22,7 @@ function dice(seed: number) {
   }
 }
 
-// Every key the app answers to, but not the ones that end the board, such as Start screen, or open a picker of the system.
+// Every key the app answers to, but not the ones that end the board, such as Home, or open a picker of the system.
 const KEYS =
   'Escape Enter Space Tab Tab Shift+Tab ArrowRight ArrowLeft ArrowUp ArrowDown v h p o c m j k ] / ? 1 2 3 g+o g+m ControlOrMeta+k ControlOrMeta+Enter ControlOrMeta+z ControlOrMeta+Shift+z Alt+ArrowRight Alt+ArrowLeft Shift+Digit1 + - Backspace'.split(
     ' ',

@@ -149,7 +149,7 @@ for (const size of SIZES) {
       expect(await overflow(page), 'nothing runs past the right edge of the panel').toEqual({ wide: [], sideways: [] })
       if ('long' in c && c.long) {
         // The question an answer waits on is shown whole, with nothing to open, and it still fits the panel.
-        await expect(sidebar.getByRole('button', { name: /^See \d+ more lines?$/ })).toHaveCount(0)
+        await expect(sidebar.getByRole('button', { name: 'Show more' })).toHaveCount(0)
         const words = sidebar.locator('p[id]').first()
         await expect(words).toBeVisible()
         expect((await words.boundingBox())!.height, 'all of its lines are shown').toBeGreaterThan(100)

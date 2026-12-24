@@ -310,7 +310,7 @@ test('Tidy layout lays the board out again from the keyboard, and undo puts ever
   const tidy = await places(page)
   // A second tidy has nothing to do.
   await command(page, 'Tidy layout')
-  await expect(page.getByText('The layout is already tidy')).toBeVisible()
+  await expect(page.getByText('Already tidy')).toBeVisible()
   expect(await places(page)).toEqual(tidy)
   await page.locator('.react-flow__pane').click({ position: { x: 20, y: 20 } })
   await page.keyboard.press('ControlOrMeta+z')
@@ -345,7 +345,7 @@ test('a new part with no room in its group tidies the layout, says so, and Undo 
   const path = testInfo.outputPath('no-room.board.json')
   await writeFile(path, JSON.stringify(next))
   await writeStandInFile(page, 'board.json', await readFile(path, 'utf8'))
-  const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'Layout tidied to make room for new parts' })
+  const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'Layout tidied for new parts' })
   await expect(toast).toBeVisible()
   await expect(part(page, 'Stop check')).toBeVisible()
   // The banner and the toast say different things in different places: one toast, and the two never overlap.

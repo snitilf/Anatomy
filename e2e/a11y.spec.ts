@@ -184,15 +184,15 @@ test('a step from the arrow keys on the map moves focus to its card, which says 
 })
 
 test.describe('focus in the panels after an action takes its row away', () => {
-  test('Still true in Possibly outdated, with no row left, goes to the panel heading', async ({ page }) => {
+  test('Still true in Maybe outdated, with no row left, goes to the panel heading', async ({ page }) => {
     const sidebar = await openStates(page)
     await showReview(page)
-    await sidebar.getByRole('region', { name: 'Possibly outdated' }).getByRole('button', { name: 'Still true' }).click()
-    await expect(sidebar.getByRole('region', { name: 'Possibly outdated' })).toHaveCount(0)
+    await sidebar.getByRole('region', { name: 'Maybe outdated' }).getByRole('button', { name: 'Still true' }).click()
+    await expect(sidebar.getByRole('region', { name: 'Maybe outdated' })).toHaveCount(0)
     await expect(sidebar.getByRole('heading', { level: 2, name: 'Review' })).toBeFocused()
   })
 
-  test('Delete in Needs relinking goes to the next row, then to the panel heading when the group is gone', async ({ page }) => {
+  test('Delete in Detached goes to the next row, then to the panel heading when the group is gone', async ({ page }) => {
     await page.setViewportSize(WINDOWS[0])
     const { text, layer } = await everyState()
     const lost = { ...(layer.notes.at(-1) as Record<string, unknown>), id: 'note-lost0001', text: 'A second note with no part' }
@@ -202,7 +202,7 @@ test.describe('focus in the panels after an action takes its row away', () => {
     await showSidebar(page)
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
     await showReview(page)
-    const group = sidebar.getByRole('region', { name: 'Needs relinking' })
+    const group = sidebar.getByRole('region', { name: 'Detached' })
     await expect(group.locator('li')).toHaveCount(2)
     await group.locator('li').first().getByRole('button', { name: 'Delete', exact: true }).click()
     await expect(group.locator('li')).toHaveCount(1)

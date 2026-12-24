@@ -161,7 +161,7 @@ test('the Open menu rows keep one lead, with every row icon drawn at the size of
   // The popover scales in, so measure once it stands still.
   await menu.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)).then(() => undefined))
   await fontsReady(page)
-  // The rows that lead with an icon: the examples, and Start screen.
+  // The rows that lead with an icon: the examples, and Home.
   const rows = menu.locator('button:has(> svg:first-child)')
   const count = await rows.count()
   expect(count, 'Open menu rows with an icon').toBeGreaterThan(3)

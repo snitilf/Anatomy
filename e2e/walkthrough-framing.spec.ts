@@ -269,10 +269,10 @@ test.describe('the next walkthrough', () => {
     const [first, second] = board.scenarios
     await open(page, REFUND)
     const bar = await play(page, first!.title)
-    await expect(bar.getByRole('button', { name: /^Play next/ })).toHaveCount(0)
+    await expect(bar.getByRole('button', { name: /^Next: / })).toHaveCount(0)
     for (let i = 1; i < first!.steps.length; i++) await page.keyboard.press('ArrowRight')
     await expect(bar.getByText(`Step ${first!.steps.length} of ${first!.steps.length}`)).toBeVisible()
-    const offer = bar.getByRole('button', { name: `Play next: ${second!.title}` })
+    const offer = bar.getByRole('button', { name: `Next: ${second!.title}` })
     await expect(offer).toBeVisible()
     // Done keeps the focus Next had. The offer is three stops back, before Esc and Previous.
     await expect(bar.getByRole('button', { name: 'Done' })).toBeFocused()
@@ -299,10 +299,10 @@ test.describe('the next walkthrough', () => {
       await open(page, REFUND)
       const bar = await play(page, first!.title)
       for (let i = 1; i < first!.steps.length; i++) await page.keyboard.press('ArrowRight')
-      const offer = bar.getByRole('button', { name: `Play next: ${second!.title}` })
+      const offer = bar.getByRole('button', { name: `Next: ${second!.title}` })
       await expect(offer).toBeVisible()
       await expect(bar.getByRole('button', { name: 'Done' })).toBeFocused()
-      const label = offer.getByText(`Play next: ${second!.title}`, { exact: true })
+      const label = offer.getByText(`Next: ${second!.title}`, { exact: true })
       const fit = await label.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }))
       expect(fit.scroll, 'the label is not cut').toBeLessThanOrEqual(fit.client)
       // Esc, Previous, and Done keep the right edge of the bar, Done last.
@@ -324,7 +324,7 @@ test.describe('the next walkthrough', () => {
     const bar = await play(page, last.title)
     for (let i = 1; i < last.steps.length; i++) await page.keyboard.press('ArrowRight')
     await expect(bar.getByRole('button', { name: 'Done' })).toBeVisible()
-    await expect(bar.getByRole('button', { name: /^Play next/ })).toHaveCount(0)
+    await expect(bar.getByRole('button', { name: /^Next: / })).toHaveCount(0)
   })
 })
 
@@ -521,7 +521,7 @@ test.describe('the watched folder', () => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await openStandInFolder(page, REFUND)
     await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
-    await page.getByTestId('overview').getByRole('button', { name: 'On this board' }).click()
+    await page.getByTestId('overview').getByRole('button', { name: 'Scope' }).click()
     await expect(page.getByTestId('overview').locator('p').getByText('project/.anatomy/board.json', { exact: true })).toBeVisible()
   })
 
@@ -530,7 +530,7 @@ test.describe('the watched folder', () => {
     await standInFolder(page, readFileSync(REFUND, 'utf8'), LONG)
     await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
     await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
-    await page.getByTestId('overview').getByRole('button', { name: 'On this board' }).click()
+    await page.getByTestId('overview').getByRole('button', { name: 'Scope' }).click()
     const line = page.getByTestId('overview').locator('p', { hasText: 'Revision' })
     for (const size of [
       { width: 1211, height: 800 },
@@ -567,24 +567,23 @@ test.describe('How to make a board', () => {
       const box = (node: Element | null | undefined) => node?.getBoundingClientRect()
       const head = el.querySelector('h2')!.parentElement!
       const steps = el.querySelector('ol')!
-      const label = el.querySelector('label')!
       const field = el.querySelector('textarea')!
       const copy = [...el.querySelectorAll('button')].find((b) => b.textContent?.includes('Copy prompt'))!.parentElement!
-      const download = [...el.querySelectorAll('button')].find((b) => b.textContent?.includes('Download'))?.parentElement
-      const order = [head, steps, download, label].filter((n): n is HTMLElement => !!n)
+      const download = [...el.querySelectorAll('button')].find((b) => b.textContent?.includes('Guide'))?.parentElement
+      const order = [head, steps, download, field].filter((n): n is HTMLElement => !!n)
       const between = order.slice(1).map((n, i) => Math.round(box(n)!.top - box(order[i])!.bottom))
-      return { between, label: Math.round(box(field)!.top - box(label)!.bottom), field: Math.round(box(copy)!.top - box(field)!.bottom) }
+      return { between, field: Math.round(box(copy)!.top - box(field)!.bottom) }
     })
 
-  test('keeps 16 between blocks, 8 from the label to the field, and 12 from the field to its action', async ({ page }) => {
+  test('keeps 16 between blocks, and 12 from the field to its action', async ({ page }) => {
     await page.goto('/')
     await page.getByRole('button', { name: 'Help' }).click()
     await page.getByRole('menuitem', { name: 'How to make a board' }).click()
     const dialog = page.getByRole('dialog', { name: 'How to make a board' })
     await expect(dialog).toBeVisible()
     // With no folder open, the last step ends on the command, as the start screen does.
-    await expect(dialog.getByRole('listitem').last()).toContainText('Run anatomy there to open the map.')
-    expect(await gaps(dialog)).toEqual({ between: [16, 16, 16], label: 8, field: 12 })
+    await expect(dialog.getByRole('listitem').last()).toContainText('Run anatomy in your project to open the map.')
+    expect(await gaps(dialog)).toEqual({ between: [16, 16, 16], field: 12 })
   })
 
   test('with a folder open it teaches the folder loop with the same gaps', async ({ page }) => {
@@ -598,6 +597,6 @@ test.describe('How to make a board', () => {
     await expect(dialog).toBeVisible()
     await expect(dialog.getByRole('textbox', { name: 'Prompt for your agent' })).toHaveValue(/^Read \.anatomy\/README\.md/)
     await expect(dialog.getByRole('button', { name: /^Download/ })).toHaveCount(0)
-    expect(await gaps(dialog)).toEqual({ between: [16, 16], label: 8, field: 12 })
+    expect(await gaps(dialog)).toEqual({ between: [16, 16], field: 12 })
   })
 })
