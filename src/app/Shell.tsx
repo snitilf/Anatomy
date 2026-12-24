@@ -25,7 +25,7 @@ import { EmptyState } from './EmptyState'
 import { ringsShow } from './inputMode'
 import { ChunkBoundary } from './ChunkBoundary'
 import { boardCode, loadedBoardCode } from './boardCode'
-import { canvasScript, commandMenuScript, shortcutsScript, useOnDemand } from './onDemand'
+import { canvasScript, commandMenuScript, shortcutsScript, useOnDemand, type OnDemand } from './onDemand'
 import { Notices } from './Notices'
 import { useOverviewPage } from './overviewPage'
 import styles from './Shell.module.css'
@@ -39,11 +39,11 @@ import { entryBoard, rememberedView, rememberView, viewFromHash, writeHash } fro
 import { showView } from './viewActions'
 import { useWorkspace } from './workspaceContext'
 
-/** Stands where the map would be when its script cannot load, for example because the local server stopped. */
-function MapFailed() {
+/** Stands where the map or the page would be when its script cannot load, for example because the local server stopped. */
+function Failed({ what = 'map', className }: { what?: 'map' | 'page'; className?: string | undefined }) {
   return (
-    <p className={styles.mapFailed} role="alert">
-      The map could not load.
+    <p className={clsx(styles.mapFailed, className)} role="alert">
+      {`The ${what} could not load.`}
     </p>
   )
 }
@@ -52,10 +52,11 @@ function MapFailed() {
 function MapPane() {
   const [failed, setFailed] = useState(false)
   const ready = useOnDemand(canvasScript, !failed, () => setFailed(true))
-  if (failed) return <MapFailed />
+  if (failed) return <Failed />
   return ready ? <canvasScript.Component /> : null
 }
 
+const CutTip = lazy(() => import('./CutTip'))
 /** The dialog and the text it offers to download load the first time the user opens it. */
 const HowToDialog = lazy(() => import('./HowToDialog').then((m) => ({ default: m.HowToDialog })))
 
@@ -71,6 +72,9 @@ export function Shell() {
         <TipProvider>
           <ShellBody />
         </TipProvider>
+        <Suspense>
+          <CutTip />
+        </Suspense>
       </CameraSlotContext.Provider>
     </UiContext.Provider>
   )
@@ -108,6 +112,23 @@ function useViewSync(boardId: string | undefined) {
   }, [boardId, ui])
 }
 
+/** Whether something was open at least once, so what it needs is loaded then and stays. */
+function useSeen(open: boolean) {
+  const [seen, setSeen] = useState(false)
+  if (open && !seen) setSeen(true)
+  return [seen, setSeen] as const
+}
+
+/** Whether the script of a popup can render. It loads when the browser is idle, or the first time the user opens the popup. */
+function useOnceOpen<T extends object>(script: OnDemand<T>, open: boolean, name: string, close: () => void): boolean {
+  const [seen, setSeen] = useSeen(open)
+  return useOnDemand(script, seen, () => {
+    toast.error(`The ${name} could not load.`)
+    close()
+    setSeen(false)
+  })
+}
+
 function ShellBody() {
   const hasBoard = useAppStore((s) => s.board !== undefined)
   // A board is never in the state before the board code has loaded.
@@ -129,25 +150,16 @@ function ShellBody() {
   const drawer = useUi((u) => u.drawer)
   const mid = useMid()
   const howTo = useUi((u) => u.howToOpen)
-  const [howToSeen, setHowToSeen] = useState(false)
-  if (howTo && !howToSeen) setHowToSeen(true)
-  const menuOpen = useUi((u) => u.menuOpen)
-  const [menuSeen, setMenuSeen] = useState(false)
-  if (menuOpen && !menuSeen) setMenuSeen(true)
-  // The command menu and the search library under it load when the browser is idle, or the first time the user opens the menu.
-  const menuReady = useOnDemand(commandMenuScript, menuSeen, () => {
-    toast.error('The command menu could not load.')
-    uiApi.setMenuOpen(false)
-    setMenuSeen(false)
-  })
+  const [howToSeen, setHowToSeen] = useSeen(howTo)
+  const menuReady = useOnceOpen(
+    commandMenuScript,
+    useUi((u) => u.menuOpen),
+    'command menu',
+    () => uiApi.setMenuOpen(false),
+  )
   const shortcuts = useUi((u) => u.shortcutsOpen)
-  const [shortcutsSeen, setShortcutsSeen] = useState(false)
-  if (shortcuts && !shortcutsSeen) setShortcutsSeen(true)
-  const shortcutsReady = useOnDemand(shortcutsScript, shortcutsSeen, () => {
-    toast.error('The shortcut sheet could not load.')
-    uiApi.setShortcutsOpen(false)
-    setShortcutsSeen(false)
-  })
+  const closeShortcuts = useCallback(() => uiApi.setShortcutsOpen(false), [uiApi])
+  const shortcutsReady = useOnceOpen(shortcutsScript, shortcuts, 'shortcut sheet', closeShortcuts)
   const { writeFolderFile } = useWorkspace()
   const playOrigin = useRef<HTMLElement | null>(null)
   /** The board whose first walkthrough plays once it opens. */
@@ -293,7 +305,6 @@ function ShellBody() {
   }
 
   const closeHowTo = useCallback(() => uiApi.setHowToOpen(false), [uiApi])
-  const closeShortcuts = useCallback(() => uiApi.setShortcutsOpen(false), [uiApi])
 
   return (
     <CommandsProvider shell={shell}>
@@ -324,23 +335,13 @@ function ShellBody() {
             {hasBoard ? (
               <>
                 <div className={styles.canvas} inert={overview}>
-                  <ChunkBoundary fallback={<MapFailed />}>
+                  <ChunkBoundary fallback={<Failed />}>
                     <MapPane />
                   </ChunkBoundary>
                   {code && walkthrough && <code.WalkthroughBar />}
                 </div>
                 {/* The page comes before the sidebar, so the tab order follows what the eye sees: the page at the left, then the sidebar. */}
-                {overview && (
-                  <div className={styles.pageSlot}>
-                    {OverviewPage ? (
-                      <OverviewPage />
-                    ) : (
-                      <p className={`${styles.mapFailed} ${styles.pageFailed}`} role="alert">
-                        The page could not load.
-                      </p>
-                    )}
-                  </div>
-                )}
+                {overview && <div className={styles.pageSlot}>{OverviewPage ? <OverviewPage /> : <Failed what="page" className={styles.pageFailed} />}</div>}
                 {code && <code.Sidebar />}
               </>
             ) : (

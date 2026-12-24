@@ -15,11 +15,11 @@ import { Tip } from './Tip'
 export function HelpButton({ className }: { className?: string | undefined }) {
   const loaded = useSyncExternalStore(helpMenuScript.subscribe, helpMenuScript.loaded)
   const [pressed, setPressed] = useState(false)
-  const [hovered, setHovered] = useState(false)
-  const [focused, setFocused] = useState(false)
+  /** The pointer or the focus is on the button. */
+  const [held, setHeld] = useState(false)
   // Once the menu has taken over it stays: the button it replaced can no longer say that the pointer left.
   const [menu, setMenu] = useState(false)
-  if (!menu && loaded && (pressed || (!hovered && !focused))) setMenu(true)
+  if (!menu && loaded && (pressed || !held)) setMenu(true)
   if (menu) return <helpMenuScript.Component className={className} openAtMount={pressed} />
   return (
     <Tip label="Help">
@@ -29,10 +29,10 @@ export function HelpButton({ className }: { className?: string | undefined }) {
         aria-label="Help"
         aria-haspopup="menu"
         aria-expanded={false}
-        onPointerEnter={() => setHovered(true)}
-        onPointerLeave={() => setHovered(false)}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
+        onPointerEnter={() => setHeld(true)}
+        onPointerLeave={(event) => setHeld(event.currentTarget.matches(':focus'))}
+        onFocus={() => setHeld(true)}
+        onBlur={(event) => setHeld(event.currentTarget.matches(':hover'))}
         onClick={() => {
           setPressed(true)
           void helpMenuScript.load().then((ok) => {

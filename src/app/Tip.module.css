@@ -13,7 +13,9 @@
   color: var(--fg);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
-  white-space: nowrap;
+  /* A whole name may be long: it wraps, and never leaves the window. */
+  max-width: min(400px, calc(100vw - 16px));
+  overflow-wrap: anywhere;
   pointer-events: none;
 }
 

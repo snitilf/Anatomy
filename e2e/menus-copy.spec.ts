@@ -150,7 +150,9 @@ test('a recent title keeps one line, with Open and Delete beside it on the row',
   const recent = menu.locator(RECENT)
   const title = recent.getByText('Anatomy: how a board becomes a map', { exact: true })
   expectSame((await box(title)).height, await leading(title), 'the title is one line')
-  await expect(title, 'a name that is not cut has no title').not.toHaveAttribute('title')
+  await title.hover()
+  await page.waitForTimeout(700)
+  await expect(page.getByRole('tooltip'), 'a name that is not cut has no tooltip').toHaveCount(0)
   expectSame(
     (await box(recent.getByRole('button', { name: /^Open / }))).top,
     (await box(recent.getByRole('button', { name: /^Delete / }))).top,
@@ -167,7 +169,8 @@ test('a title at the format limit caps the menu at 560 px, cut with an ellipsis 
   const row = menu.locator(RECENT).getByText(title, { exact: true })
   expectSame((await box(row)).height, await leading(row), 'the longest title is one line')
   expect(await ellipsized(row), 'the longest title is cut short').toBe(true)
-  await expect(row).toHaveAttribute('title', title)
+  await row.hover()
+  await expect(page.getByRole('tooltip')).toHaveText(title)
 })
 
 test('at a middle width the menu does not leave the window', async ({ page }) => {
