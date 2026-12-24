@@ -1,7 +1,7 @@
 /**
- * Where the walkthrough box goes: of six places in the map, the one where it hides least of what the step is about. It is
- * worked out from numbers, once for each step: the box in each place, and what would be under it in the view that the
- * camera takes with the box there.
+ * Where the walkthrough box goes: it stays in the place it has, and when it would hide something of the step there, it takes
+ * the one of six places in the map where it hides least. It is worked out from numbers, once for each step: the box in each
+ * place, and what would be under it in the view that the camera takes with the box there.
  */
 import type { Point, Rect } from '../layout/geometry'
 import { paintedRect, type LabelSpot } from './labelPlacement'
@@ -36,9 +36,6 @@ export interface Cover {
 const LINE = 8
 const STEP_WEIGHT = 50
 const LINE_WEIGHT = 0.1
-/** Another place is clearly better when it hides under half as much, and less by this share of the box. */
-const WORTH_A_MOVE = 0.05
-
 const shared = (a: Rect, b: Rect) =>
   Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y))
 
@@ -58,14 +55,12 @@ export function coverOf(box: Rect, view: { x: number; y: number; zoom: number },
 
 /**
  * The place for a step, given what each would hide. The box stays where it is, so Next stays under the pointer, unless it
- * would hide something of the step there, or another place is clearly better.
+ * would hide something of the step there. What the step dims is no reason to move: it only says which other place is best.
  */
-export function choosePlace(current: Place, covers: Readonly<Record<Place, Cover>>, area: number): Place {
+export function choosePlace(current: Place, covers: Readonly<Record<Place, Cover>>): Place {
+  if (covers[current].step === 0) return current
   // The present place wins a tie, then the places in their order.
-  const best = [current, ...PLACES].reduce((found, place) => (covers[place].total < covers[found].total ? place : found))
-  const now = covers[current]
-  if (now.step > 0) return best
-  return covers[best].total * 2 < now.total && now.total - covers[best].total > area * WORTH_A_MOVE ? best : current
+  return [current, ...PLACES].reduce((found, place) => (covers[place].total < covers[found].total ? place : found))
 }
 
 /**

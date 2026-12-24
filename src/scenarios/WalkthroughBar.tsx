@@ -1,6 +1,6 @@
 import { clsx } from 'clsx'
 import { CaretRight, Play } from '../icons/icons'
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import buttons from '../app/buttons.module.css'
 import { focusByHand } from '../app/drawerFocus'
@@ -34,9 +34,9 @@ function IconStep({ view, label, disabled }: { view: CommandView; label: string;
 }
 
 /**
- * The walkthrough, one step at a time, as a compact bar over the map: at the bottom, unless the camera puts it where it
- * hides less of the step (`walkPlace.ts`).
- * The controls are its bottom row, so Next stays under the pointer when the caption changes length.
+ * The walkthrough, one step at a time, as a compact bar over the map: at the bottom, until it would
+ * hide something of a step there and the camera puts it in another place (`walkPlace.ts`).
+ * The controls are its bottom row and its bottom edge stays, so Next stays under the pointer when the caption changes length.
  * On the last step, the place of the title offers the board's next walkthrough, so the bar keeps its height.
  * The bar says it covers the map (`data-covers-map`), so the camera keeps the parts of a step above it.
  * Playing moves the highlight on the map. It runs nothing.
@@ -66,8 +66,22 @@ export function WalkthroughBar() {
     }
   }, [])
 
-  // Toasts sit above the bar while it plays: it tells the toaster how much of the bottom it holds.
   const bar = useRef<HTMLElement>(null)
+  // Along the top, the bar hangs as low as its tallest step reaches, so Next has one place there too. How tall that is
+  // depends on the width of the bar, and the camera reads where the bar stands right after this.
+  const words = useRef<HTMLParagraphElement>(null)
+  const longest = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const [el, now, all] = [bar.current, words.current, longest.current]
+    if (!running || !el || !now || !all) return
+    const measure = () => el.style.setProperty('--tallest', `${el.offsetHeight - now.offsetHeight + all.offsetHeight}px`)
+    measure()
+    const watch = new ResizeObserver(measure)
+    watch.observe(all)
+    return () => watch.disconnect()
+  }, [running, step?.scenario.id])
+
+  // Toasts sit above the bar while it plays: it tells the toaster how much of the bottom it holds.
   useEffect(() => {
     const el = bar.current
     if (!running || !el) return
@@ -100,9 +114,15 @@ export function WalkthroughBar() {
   const following = last ? board.scenarios[board.scenarios.findIndex((s) => s.id === step.scenario.id) + 1] : undefined
   return (
     <section ref={bar} className={styles.bar} aria-label={`Walkthrough: ${step.scenario.title}`} data-covers-map="">
-      <p className={styles.caption} aria-live="polite" aria-atomic="true">
+      <p ref={words} className={styles.caption} aria-live="polite" aria-atomic="true">
         {step.caption}
       </p>
+      {/* Every caption of the walkthrough on top of each other, never seen: as tall as the longest. */}
+      <div ref={longest} className={styles.longest} aria-hidden="true">
+        {step.scenario.steps.map(({ caption }, i) => (
+          <p key={i} className={styles.caption} data-words={caption} />
+        ))}
+      </div>
       <div className={styles.controls}>
         {following ? (
           <button
