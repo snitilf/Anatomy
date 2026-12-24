@@ -3,13 +3,22 @@
  * One style rule in the page, so the map does not render again.
  */
 let sheet: HTMLStyleElement | undefined
+/** What the last spot that the pointer settled on made step back, and the timer until the next one does. */
+let rest = ''
+let timer = 0
+
+/**
+ * How long the pointer stays on one thing, in ms, before the rest of the map steps back for it. What is lit changes at once,
+ * so a pointer that crosses many cards or rows lights each of them and leaves the rest of the map alone.
+ */
+export const SETTLE = 100
 
 /** The rules that let every line and label outside `keep` (an attribute selector) step back. */
 export function stepBackRules(keep: string): string {
   // Lines fade by opacity. A label keeps its cutout, so only its words step back, by color, the same way as a faded label.
   // A line already stepped back by a selection stays where the spotlight put it.
   return `[data-hover-scope] g[data-ends]:not(${keep}):not([data-faded]) { opacity: var(--fade-line); }
-[data-hover-scope] [data-label][data-ends]:not(${keep}):not(:hover):not([data-selected]) { color: color-mix(in srgb, var(--fg-2) var(--faded-label), transparent); }`
+[data-hover-scope] [data-label][data-ends]:not(${keep}):not([data-pointed]):not([data-selected]) { color: color-mix(in srgb, var(--fg-2) var(--faded-label), transparent); }`
 }
 
 /** What a row in the sidebar points at on the map: parts by id, and lines by their edge id. */
@@ -40,12 +49,10 @@ function groupRules(groups: readonly string[]): string {
 }
 
 function edgeRules(ids: readonly string[]): string {
-  const keep = ids.map((id) => `[data-edge="${CSS.escape(id)}"]`).join(',')
   const far = '[data-hover-scope][data-far]'
   const quiet = '[data-hover-scope][data-labels="quiet"]'
-  return `${stepBackRules(keep)}
-${each(ids, '[data-hover-scope]', 'g')} { opacity: 1; }
-${each(ids, '[data-hover-scope]', 'g', ' .react-flow__edge-path')} { stroke: var(--lit, var(--fg)) !important; stroke-width: 1.75px !important; }
+  return `${each(ids, '[data-hover-scope]', 'g')} { opacity: 1; }
+${each(ids, '[data-hover-scope]', 'g', ' .react-flow__edge-path')} { stroke: var(--lit, var(--fg)) !important; }
 ${each(ids, far, 'g')} { opacity: 1 !important; }
 ${each(ids, far, 'g', ' .react-flow__edge-path')} { stroke-dasharray: none !important; stroke-width: calc(2px * var(--label-scale, 1)) !important; }
 ${each(ids, '[data-hover-scope]', '[data-label]')} { color: var(--fg); }
@@ -66,7 +73,13 @@ export function spotlight(spot: Spot | undefined) {
   const parts = spot?.parts ?? []
   const edges = spot?.edges ?? []
   const groups = spot?.groups ?? []
-  sheet.textContent = [parts.length > 0 ? partRules(parts) : '', groups.length > 0 ? groupRules(groups) : '', edges.length > 0 ? edgeRules(edges) : '']
+  const lit = [parts.length > 0 ? partRules(parts) : '', groups.length > 0 ? groupRules(groups) : '', edges.length > 0 ? edgeRules(edges) : '']
     .filter(Boolean)
     .join('\n')
+  sheet.textContent = `${rest}\n${lit}`
+  window.clearTimeout(timer)
+  timer = window.setTimeout(() => {
+    rest = edges.length > 0 ? stepBackRules(edges.map((id) => `[data-edge="${CSS.escape(id)}"]`).join()) : ''
+    if (sheet) sheet.textContent = `${rest}\n${lit}`
+  }, SETTLE)
 }

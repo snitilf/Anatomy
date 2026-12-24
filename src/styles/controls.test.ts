@@ -92,6 +92,28 @@ describe('the pointer', () => {
     expect(found).toEqual([])
   })
 
+  const MAP = /^src\/(?:canvas|whiteboard|status)\//
+  const onMap = () => cssFiles.filter((file) => MAP.test(file)).flatMap((file) => parse(file, readFileSync(file, 'utf8')))
+
+  it('lights the map from one place: what is pointed at is marked, and no style of the map asks for a hover itself', () => {
+    const found = onMap().filter((d) => d.selector.replaceAll(":active:is(:hover, :where([data-input='key']) :focus-visible)", '').includes(':hover'))
+    expect(found.map((d) => `${d.path}:${d.line} ${d.selector}`)).toEqual([])
+  })
+
+  it('gives what it points at on the map another color or edge, and never another width, size, weight or place', () => {
+    // The name tag of a far tile (`.tip`) is a thing of its own that comes up beside the tile.
+    const lit = onMap().filter((d) => /\[data-(?:pointed|joined)\]/.test(d.selector.replace(/:not\([^()]*\)/g, '')) && !d.selector.includes('.tip'))
+    expect(lit.length).toBeGreaterThan(20)
+    const found = lit.filter((d) =>
+      /^(?:width|height|inset|top|left|right|bottom|margin|padding|gap|font|scale|translate|transform|stroke-width|border-width)/.test(d.property),
+    )
+    expect(found.map((d) => `${d.path}:${d.line} ${d.selector} { ${d.property}: ${d.value} }`)).toEqual([])
+    // It comes and goes in one frame, so a pointer that crosses the map leaves no trail. The fill of a press and the width of
+    // a chosen bundle may still ease on the same thing.
+    const eased = lit.filter((d) => /^(?:transition|animation)/.test(d.property) && !['none', 'background-color', 'stroke-width'].includes(d.value))
+    expect(eased.map((d) => `${d.path}:${d.line} ${d.selector} { ${d.property}: ${d.value} }`)).toEqual([])
+  })
+
   it('shows an open hand only where the map itself moves: the Hand tool', () => {
     const hands = cssFiles
       .map((file) => ({ file, css: strip(readFileSync(file, 'utf8')) }))

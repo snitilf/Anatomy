@@ -56,14 +56,16 @@ describe('the tag of a bundle under the pointer', () => {
     pointer('pointermove', unit, { clientX: 10, clientY: 10, buttons: 1 })
     expect(tag).not.toHaveAttribute('data-show')
     pointer('pointermove', unit, { clientX: 12, clientY: 10 })
-    expect(tag).toHaveAttribute('data-show')
+    // It comes once the pointer has settled, so a pointer that only passes shows none.
+    expect(tag).not.toHaveAttribute('data-show')
+    await waitFor(() => expect(tag).toHaveAttribute('data-show'))
     // The pointer leaves the layer: the tag goes, and a move that is none does not bring it back.
     pointer('pointerout', unit, { clientX: 12, clientY: 10 })
     expect(tag).not.toHaveAttribute('data-show')
     pointer('pointermove', unit, { clientX: 12, clientY: 10 })
     expect(tag).not.toHaveAttribute('data-show')
     pointer('pointermove', unit, { clientX: 14, clientY: 10 })
-    expect(tag).toHaveAttribute('data-show')
+    await waitFor(() => expect(tag).toHaveAttribute('data-show'))
     pointer('pointermove', layer, { clientX: 16, clientY: 10 })
     expect(tag).not.toHaveAttribute('data-show')
   })

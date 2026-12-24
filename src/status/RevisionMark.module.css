@@ -49,8 +49,12 @@
   padding-inline: calc((var(--space-1) + 2px) * var(--mark-scale, 1)) 0;
 }
 
-/* The one place that says when it opens: its holder is hovered, focused with the keyboard, or selected. */
-:global([data-bead-host]:is(:hover, :focus-visible, .selected, [data-selected], [data-hover])) .word {
+/*
+ * The one place that says when it opens: its holder is under the pointer, focused with the keyboard, or selected. A removed
+ * part takes no pointer and no focus, so its word is always open.
+ */
+:global([data-bead-host]:is([data-pointed], :focus-visible, .selected, [data-selected])) .word,
+:global(.react-flow__node-ghost) .word {
   display: block;
 }
 
