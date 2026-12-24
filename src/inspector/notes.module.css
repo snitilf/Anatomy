@@ -97,12 +97,6 @@
   line-height: var(--leading-sm);
 }
 
-/* The state has a line of its own, and what changed starts under it on the same edge, however many parts it names. */
-.answerMeta {
-  display: grid;
-  justify-items: start;
-}
-
 .on {
   padding: 0;
   border: 0;

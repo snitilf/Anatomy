@@ -18,7 +18,7 @@ import { newId } from '../layer/edits'
 import { markTitle } from '../layer/markWords'
 import { LAYER_LIMITS, type UserItem, type Note, type NoteStatus, type Response, type StepTarget, type Target } from '../layer/model'
 import { pendingAnswers, plural } from '../layer/round'
-import { noteStatus } from '../layer/status'
+import { noteStatus, wasSent } from '../layer/status'
 import { isDraft, isNewDraft, useDrafts, useEditing, useFieldDraft } from '../app/drafts'
 import { noteWhere, sameTarget, targetName } from '../notes/targets'
 import { deletedMessage } from '../notes/deletedName'
@@ -51,18 +51,18 @@ export function AgentAnswer({ board, answer, onDismiss }: { board: Board; answer
       </span>
       <div className={styles.messageBody}>
         {answer.text !== '' && <Markdown source={answer.text} className={clsx(view.prose, styles.answerText)} />}
-        <div className={clsx(styles.meta, styles.answerMeta)}>
-          <span aria-hidden="true">
+        <div>
+          <p className={styles.meta} aria-hidden="true">
             <StatusWord state={answer.status} />
-          </span>
+          </p>
           {answer.status === 'adopted' && answer.changed.length > 0 && (
-            <span>
+            <p className={styles.meta}>
               Changed:{' '}
               <Joined
                 items={answer.changed}
                 render={(id) => <PartLink id={id} name={partName(board, id) ?? board.relationships.find((r) => r.id === id)?.label} />}
               />
-            </span>
+            </p>
           )}
         </div>
         {onDismiss && (
@@ -602,12 +602,13 @@ export function Composer({ target, onFocusChange }: { target: Target; onFocusCha
 /** What a closed list of notes has that is new: the answers that wait for the user, and the notes that wait to be sent. */
 function NewInNotes({ notes }: { notes: readonly Note[] }) {
   const { answers, unsent } = useAppStore(
-    useShallow(({ board, layer }) => {
-      if (!board || !layer) return { answers: 0, unsent: 0 }
+    useShallow(({ layer }) => {
+      if (!layer) return { answers: 0, unsent: 0 }
       const pending = new Set(pendingAnswers(layer).map((e) => e.item.id))
+      const answered = new Set(layer.answers.map((a) => a.id))
       return {
         answers: notes.filter((n) => pending.has(n.id)).length,
-        unsent: notes.filter((n) => noteState(board, layer, n) === 'unsent').length,
+        unsent: notes.filter((n) => !answered.has(n.id) && !wasSent(layer, n)).length,
       }
     }),
   )

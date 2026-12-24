@@ -9,5 +9,5 @@ export function shortTitle(title: string): string {
   if (all.length <= LONGEST) return title
   const room = all.slice(0, LONGEST - 1).join('')
   const words = all[LONGEST - 1]?.trim() === '' ? room : room.replace(/\s+\S*$/, '')
-  return `${words.replace(/[\s,.:;(–—-]+$/, '') || room}…`
+  return `${words.replace(/[\s,.:;(\u2013\u2014-]+$/, '') || room}…`
 }
