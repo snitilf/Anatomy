@@ -163,3 +163,17 @@ test('Delete keeps its color under the pointer', async ({ page }) => {
   await expect.poll(() => ground(button)).not.toBe(quietGround)
   expect(await ink(button)).toBe(rest)
 })
+
+test('a press that starts in a dialog and is let go outside it does not close the dialog', async ({ page }) => {
+  await open(page, SHORTENER)
+  await page.keyboard.press('?')
+  const dialog = page.getByRole('dialog')
+  const close = dialog.getByRole('button', { name: 'Close' })
+  await close.hover()
+  await page.mouse.down()
+  await page.mouse.move(20, 450, { steps: 4 })
+  await page.mouse.up()
+  await expect(dialog).toBeVisible()
+  await page.mouse.click(20, 450)
+  await expect(dialog).toBeHidden()
+})
