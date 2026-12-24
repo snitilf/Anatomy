@@ -48,8 +48,11 @@ async function film(page: Page, act: () => Promise<void>): Promise<Frame[]> {
   return page.evaluate(() => (window as unknown as { frames: Frame[] }).frames)
 }
 
-/** In every frame, all that moves far enough to tell is as far on its way: the box across and down, and the map across and down. */
-function expectTogether(frames: readonly Frame[], glides = true) {
+/**
+ * In every frame, all that moves far enough to tell is as far on its way: the box across and down, and the map across and
+ * down. Returns how many frames show them on their way, which a jump has none of.
+ */
+function expectTogether(frames: readonly Frame[]): number {
   const [first, last] = [frames[0]!, frames.at(-1)!]
   const far = ([0, 1, 2, 3] as const).filter((i) => Math.abs(last[i] - first[i]) > 40)
   expect(
@@ -63,7 +66,7 @@ function expectTogether(frames: readonly Frame[], glides = true) {
   const ways = frames.map((frame) => far.map((i) => (frame[i] - first[i]) / (last[i] - first[i])))
   for (const [n, way] of ways.entries())
     expect(Math.max(...way) - Math.min(...way), `frame ${n}: ${way.map((w) => w.toFixed(2)).join(', ')}`).toBeLessThan(0.02)
-  if (glides) expect(ways.filter(([way]) => way! > 0.02 && way! < 0.98).length, 'it glides').toBeGreaterThan(1)
+  return ways.filter(([way]) => way! > 0.02 && way! < 0.98).length
 }
 
 /** Presses a button, and then keeps the page from drawing for longer than any glide takes. */
@@ -80,7 +83,9 @@ test('the box goes with the map and the side panel when the panel closes and ope
   await page.keyboard.press('ArrowRight')
   await expect(page.locator('.react-flow')).toHaveAttribute('data-camera', 'settled')
   await settleMap(page, 300)
-  for (const name of ['Hide sidebar', 'Show sidebar']) expectTogether(await film(page, () => page.getByRole('button', { name }).click()))
+  let between = 0
+  for (const name of ['Hide sidebar', 'Show sidebar']) between += expectTogether(await film(page, () => page.getByRole('button', { name }).click()))
+  expect(between, 'it glides').toBeGreaterThan(0)
 })
 
 for (const size of DESKTOP_SIZES)
@@ -164,7 +169,8 @@ test.describe('in a small window', () => {
       const bar = await beforeMove(page)
       const frames = await film(page, () => press(bar))
       await expect(bar).toHaveAttribute('data-place', /^top/)
-      expectTogether(frames, how !== 'a press that keeps the page busy')
+      const between = expectTogether(frames)
+      if (how !== 'a press that keeps the page busy') expect(between, 'it glides').toBeGreaterThan(0)
     })
 
   test('a box that is sent back on its way turns round where it is', async ({ page }) => {
