@@ -452,7 +452,7 @@ export const STATES: readonly State[] = [
   },
   {
     name: 'shortcuts, with words',
-    does: { Escape: ['layers: -; focus: the map'], ArrowRight: [], Tab: ['focus: button Close'] },
+    does: { Escape: ['layers: -; focus: the map'], ArrowRight: [], Tab: ['layers: dialog Keyboard shortcuts | tooltip CloseEsc; focus: button Close'] },
     enter: async (page) => {
       await page.keyboard.press('?')
       await page.getByRole('searchbox', { name: 'Find a shortcut' }).fill('zoom')
@@ -803,7 +803,7 @@ export const STATES: readonly State[] = [
       Enter: ['panel: details'],
       Space: ['panel: details'],
       ArrowRight: [],
-      Tab: [`layers: tooltip Send to agent${cap.mod}↵; focus: button Send to agent, 3 new`],
+      Tab: [`layers: tooltip ${cap.mod}↵; focus: button Send to agent, 3 new`],
     },
     enter: showReview,
   },
@@ -831,7 +831,7 @@ export const STATES: readonly State[] = [
       Enter: ['panel: details'],
       Space: ['panel: details'],
       ArrowRight: [],
-      Tab: [`layers: tooltip Send to agent${cap.mod}↵; focus: button Send to agent, 3 new`],
+      Tab: [`layers: tooltip ${cap.mod}↵; focus: button Send to agent, 3 new`],
     },
     enter: async (page) => {
       await pickCard(page)

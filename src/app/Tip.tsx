@@ -74,7 +74,7 @@ export function Tip({
 /** The words drawn on a control, each as it stands in the page. A word kept for a screen reader alone is a pixel wide, and is not one. */
 const wordsOn = (control: Element) =>
   [control as HTMLElement, ...control.querySelectorAll<HTMLElement>('*')]
-    .filter((el) => el.offsetWidth > 1)
+    .filter((el) => el.offsetWidth > 1 && (el.parentElement?.offsetWidth ?? 0) > 1)
     .flatMap((el) => [...el.childNodes].map((node) => (node.nodeType === Node.TEXT_NODE ? node.textContent : '')))
 
 /**

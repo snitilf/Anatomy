@@ -297,7 +297,11 @@
 }
 
 .bar[data-tight='labels'] .tab .label {
-  display: none;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 /* At 1000px and below a failed save does not fit in the row. Its notice hangs under the bar, at the right, on top of the page. */
