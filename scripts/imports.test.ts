@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest'
  * The few places where a pure module does reach up are named in `exceptions`, file by file, with the reason.
  * They can only go away: an exception that no longer happens fails the test.
  *
- * Test code is free: `*.test.ts(x)`, `src/test/`, and the helpers in `TEST_HELPERS`, which only test code may import.
+ * Test code is free: `*.test.ts(x)`, and the helpers in `src/test/`, which only test code may import.
  */
 type Folder =
   | '.'
