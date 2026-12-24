@@ -36,6 +36,16 @@ const SHARDS = 14
 /** The version of `@playwright/test` that the weights were checked with. `PWTEST_SHARD_WEIGHTS` is an internal variable of Playwright. */
 const SHARD_WEIGHTS_CHECKED_WITH = '1.66.1'
 
+const usesOf = (workflow: string) => [...workflow.matchAll(/^\s*-?\s*uses:\s*(\S.*)$/gm)].map((m) => (m[1] ?? '').trim())
+
+/** More than `more` actions come from outside the repository, and each is pinned by a full commit hash. Returns their lines. */
+function expectPinned(workflow: string, more: number): string[] {
+  const uses = usesOf(workflow).filter((line) => !line.startsWith('./'))
+  expect(uses.length).toBeGreaterThan(more)
+  for (const line of uses) expect(line).toMatch(/@[0-9a-f]{40}\s+#/)
+  return uses
+}
+
 describe('the CI workflow', () => {
   it('has the jobs that the required checks and the shards need', () => {
     expect([...jobs.keys()].sort()).toEqual(['check', 'e2e', 'e2e-browsers', 'e2e-shard', 'mark', 'performance', 'static', 'unit'])
@@ -147,9 +157,7 @@ describe('the CI workflow', () => {
   })
 
   it('pins every action by a full commit hash', () => {
-    const uses = [...ci.matchAll(/^\s*-?\s*uses:\s*(\S.*)$/gm)].map((m) => (m[1] ?? '').trim())
-    expect(uses.length).toBeGreaterThan(5)
-    for (const line of uses) expect(line).toMatch(/@[0-9a-f]{40}\s+#/)
+    expectPinned(ci, 5)
   })
 
   it('runs WebKit and Firefox as one job each, and names exactly the projects of the browser config', () => {
@@ -232,9 +240,7 @@ describe('the workflow for main', () => {
   })
 
   it('pins every action by a full commit hash', () => {
-    const uses = [...main.matchAll(/^\s*-?\s*uses:\s*(\S.*)$/gm)].map((m) => (m[1] ?? '').trim()).filter((line) => !line.startsWith('./'))
-    expect(uses.length).toBeGreaterThan(0)
-    for (const line of uses) expect(line).toMatch(/@[0-9a-f]{40}\s+#/)
+    expectPinned(main, 0)
   })
 
   it('has no concurrency group, because the group of ci.yml is the same one and would cancel the run', () => {
@@ -258,9 +264,7 @@ describe('the CodeQL workflow', () => {
   })
 
   it('pins every action by a full commit hash', () => {
-    const uses = [...codeql.matchAll(/^\s*-?\s*uses:\s*(\S.*)$/gm)].map((m) => (m[1] ?? '').trim())
-    expect(uses.length).toBeGreaterThan(2)
-    for (const line of uses) expect(line).toMatch(/@[0-9a-f]{40}\s+#/)
+    expectPinned(codeql, 2)
   })
 })
 
@@ -285,12 +289,7 @@ describe('the platforms workflow', () => {
 
   it('may only read, and pins every action by a full commit hash that ci.yml pins too', () => {
     expect(platforms).toMatch(/^permissions:\n {2}contents: read\n\n/m)
-    const usesOf = (workflow: string) => [...workflow.matchAll(/^\s*-?\s*uses:\s*(\S.*)$/gm)].map((m) => (m[1] ?? '').trim())
-    expect(usesOf(platforms).length).toBeGreaterThan(1)
-    for (const line of usesOf(platforms)) {
-      expect(line).toMatch(/@[0-9a-f]{40}\s+#/)
-      expect(usesOf(ci)).toContain(line)
-    }
+    for (const line of expectPinned(platforms, 1)) expect(usesOf(ci)).toContain(line)
   })
 })
 
@@ -320,12 +319,7 @@ describe('the pull request text workflow', () => {
   })
 
   it('pins every action by a full commit hash that ci.yml pins too', () => {
-    const usesOf = (workflow: string) => [...workflow.matchAll(/^\s*-?\s*uses:\s*(\S.*)$/gm)].map((m) => (m[1] ?? '').trim())
-    expect(usesOf(prText).length).toBeGreaterThan(1)
-    for (const line of usesOf(prText)) {
-      expect(line).toMatch(/@[0-9a-f]{40}\s+#/)
-      expect(usesOf(ci)).toContain(line)
-    }
+    for (const line of expectPinned(prText, 1)) expect(usesOf(ci)).toContain(line)
   })
 })
 

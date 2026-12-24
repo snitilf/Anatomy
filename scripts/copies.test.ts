@@ -38,8 +38,11 @@ const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'anatomy-copies-')))
 let counter = 0
 const fresh = (name = 'home') => join(scratch, `${name}-${counter++}`)
 const running = new Set<ReturnType<typeof spawn>>()
+/** Puts back what a test replaced, also when it failed or timed out. */
 afterEach(() => {
+  for (const step of [fsPromises.open, fsPromises.rename, fsPromises.unlink]) vi.mocked(step).mockReset()
   vi.restoreAllMocks()
+  vi.useRealTimers()
 })
 afterAll(() => {
   for (const child of running) child.kill('SIGKILL')
@@ -216,12 +219,7 @@ describe('a copy of a layer', () => {
       if (String(to) === s.latest) steps.push('rename')
       return rename(from, to)
     })
-    try {
-      await s.keep(layer())
-    } finally {
-      vi.mocked(fsPromises.open).mockImplementation(open)
-      vi.mocked(fsPromises.rename).mockImplementation(rename)
-    }
+    await s.keep(layer())
     expect(steps).toEqual(['sync', 'rename'])
   })
 
@@ -240,12 +238,7 @@ describe('a copy of a layer', () => {
       if (String(to) === s.latest) steps.push('rename')
       return rename(from, to)
     })
-    try {
-      await s.keep(layer())
-    } finally {
-      vi.mocked(fsPromises.open).mockImplementation(open)
-      vi.mocked(fsPromises.rename).mockImplementation(rename)
-    }
+    await s.keep(layer())
     expect(steps).toEqual(['rename', 'sync'])
   })
 
@@ -786,11 +779,7 @@ describe('the copy that goes', () => {
       if (path === stuck) throw Object.assign(new Error('EPERM'), { code: 'EPERM' })
       return unlink(path)
     })
-    try {
-      await keepAll(s, texts.slice(31))
-    } finally {
-      vi.mocked(fsPromises.unlink).mockImplementation(unlink)
-    }
+    await keepAll(s, texts.slice(31))
     expect(existsSync(stuck)).toBe(true)
     expect(s.dated()).toHaveLength(31)
   })
@@ -845,20 +834,16 @@ describe('the thinning', () => {
       vi.spyOn(handle, 'close').mockImplementation(async () => (isOpen--, await close()))
       return handle
     })
-    try {
-      s.at.now += 20 * MINUTE
-      vi.mocked(fsPromises.open).mockClear()
-      await s.keep(text(31))
-      expect(opened()).toHaveLength(1 + 32)
-      expect(new Set(opened()).size).toBe(32)
-      expect(most).toBe(1)
-      s.at.now += 20 * MINUTE
-      vi.mocked(fsPromises.open).mockClear()
-      await s.keep(text(32))
-      expect(opened()).toHaveLength(1 + 2)
-    } finally {
-      vi.mocked(fsPromises.open).mockImplementation(open)
-    }
+    s.at.now += 20 * MINUTE
+    vi.mocked(fsPromises.open).mockClear()
+    await s.keep(text(31))
+    expect(opened()).toHaveLength(1 + 32)
+    expect(new Set(opened()).size).toBe(32)
+    expect(most).toBe(1)
+    s.at.now += 20 * MINUTE
+    vi.mocked(fsPromises.open).mockClear()
+    await s.keep(text(32))
+    expect(opened()).toHaveLength(1 + 2)
   })
 
   it('reads a copy again when it changed, and forgets the copies of another folder', async () => {
@@ -893,28 +878,24 @@ describe('the thinning', () => {
       }
       return open(...args)
     })
-    try {
-      // Text 30 becomes the 31st dated copy. The promise of the save is done while the thinning reads its first copy.
-      await s.store.keep(s.root, Buffer.from(text(31)))
-      await vi.waitFor(() => expect(reached).toHaveLength(1))
-      expect(readFileSync(s.latest, 'utf8')).toBe(text(31))
-      s.at.now += 20 * MINUTE
-      const next = s.store.keep(s.root, Buffer.from(text(32)))
-      hold = false
-      vi.mocked(fsPromises.open).mockClear()
-      free()
-      await next
-      // It ended after that one copy. Only then, the save read the latest one.
-      expect(opened()[0]).toBe(s.latest)
-      // The oldest first: the newest ones change with each copy, so it would never come to the end.
-      expect(reached[0]).toBe(join(s.dir, oldest!))
-      expect(s.dated()).toHaveLength(32)
-      await s.store.read('nothing', '')
-      expect(s.dated()).toHaveLength(30)
-      expect(opened().filter((name) => name === reached[0])).toEqual([])
-    } finally {
-      vi.mocked(fsPromises.open).mockImplementation(open)
-    }
+    // Text 30 becomes the 31st dated copy. The promise of the save is done while the thinning reads its first copy.
+    await s.store.keep(s.root, Buffer.from(text(31)))
+    await vi.waitFor(() => expect(reached).toHaveLength(1))
+    expect(readFileSync(s.latest, 'utf8')).toBe(text(31))
+    s.at.now += 20 * MINUTE
+    const next = s.store.keep(s.root, Buffer.from(text(32)))
+    hold = false
+    vi.mocked(fsPromises.open).mockClear()
+    free()
+    await next
+    // It ended after that one copy. Only then, the save read the latest one.
+    expect(opened()[0]).toBe(s.latest)
+    // The oldest first: the newest ones change with each copy, so it would never come to the end.
+    expect(reached[0]).toBe(join(s.dir, oldest!))
+    expect(s.dated()).toHaveLength(32)
+    await s.store.read('nothing', '')
+    expect(s.dated()).toHaveLength(30)
+    expect(opened().filter((name) => name === reached[0])).toEqual([])
   })
 
   it('does not end for the next copy when there are more than 60', async () => {
@@ -927,13 +908,10 @@ describe('the thinning', () => {
       if (/\.\d{6}\./.test(String(args[0]))) asked ??= s.store.keep(s.root, Buffer.from(text(34))).then(() => expect(s.dated()).toHaveLength(31))
       return open(...args)
     })
-    try {
-      await s.store.read('nothing', '')
-      expect(asked).toBeDefined()
-      await asked
-    } finally {
-      vi.mocked(fsPromises.open).mockImplementation(open)
-    }
+    await s.store.read('nothing', '')
+    expect(asked).toBeDefined()
+    await asked
+    vi.mocked(fsPromises.open).mockImplementation(open)
     await s.store.read('nothing', '')
     expect(s.dated()).toHaveLength(30)
   })
@@ -961,11 +939,8 @@ describe('the thinning', () => {
         }
         return open(...args)
       })
-      try {
-        await s.keep(text(31))
-      } finally {
-        vi.mocked(fsPromises.open).mockImplementation(open)
-      }
+      await s.keep(text(31))
+      vi.mocked(fsPromises.open).mockImplementation(open)
       expect(before).toBeDefined()
       expect(s.dated()).toEqual(before)
       s.at.now += 20 * MINUTE
@@ -984,11 +959,7 @@ describe('the thinning', () => {
       await unlink(path)
       return unlink(path)
     })
-    try {
-      await s.keep(text(31))
-    } finally {
-      vi.mocked(fsPromises.unlink).mockImplementation(unlink)
-    }
+    await s.keep(text(31))
     expect(asked).toHaveLength(1)
   })
 
@@ -1226,11 +1197,8 @@ describe('a copy that fails', () => {
     s.at.now += MINUTE
     const rename = vi.mocked(fsPromises.rename).getMockImplementation()!
     vi.mocked(fsPromises.rename).mockRejectedValue(Object.assign(new Error('ENOSPC: no space left on device'), { code: 'ENOSPC' }))
-    try {
-      for (let n = 0; n < 3; n++) await s.keep(layer())
-    } finally {
-      vi.mocked(fsPromises.rename).mockImplementation(rename)
-    }
+    for (let n = 0; n < 3; n++) await s.keep(layer())
+    vi.mocked(fsPromises.rename).mockImplementation(rename)
     expect(s.texts()).toEqual([one])
     expect(s.names()).toEqual([`${s.key}.folder.json`, `${s.key}.latest.json`])
     expect(s.said).toHaveLength(1)
@@ -1249,11 +1217,7 @@ describe('a copy that fails', () => {
       if (String(args[0]).endsWith('.tmp')) vi.spyOn(handle, 'writeFile').mockRejectedValue(new Error('ENOSPC'))
       return handle
     })
-    try {
-      await s.keep(layer())
-    } finally {
-      vi.mocked(fsPromises.open).mockImplementation(open)
-    }
+    await s.keep(layer())
     expect(s.names()).toEqual([`${s.key}.folder.json`, `${s.key}.latest.json`])
     expect(s.texts()).toEqual([one])
   })
@@ -1267,11 +1231,7 @@ describe('a copy that fails', () => {
       if (/\.\d{6}\./.test(String(to))) throw Object.assign(new Error('EPERM'), { code: 'EPERM' })
       return rename(from, to)
     })
-    try {
-      await s.keep(layer())
-    } finally {
-      vi.mocked(fsPromises.rename).mockImplementation(rename)
-    }
+    await s.keep(layer())
     expect(s.texts()).toEqual([one])
   })
 
@@ -1402,11 +1362,7 @@ describe('what is not a copy of this user', () => {
       if (String(args[0]).endsWith('.tmp')) throw new Error('ENOSPC')
       return open(...args)
     })
-    try {
-      await s.keep(layer())
-    } finally {
-      vi.mocked(fsPromises.open).mockImplementation(open)
-    }
+    await s.keep(layer())
     expect(s.names()).toEqual([`${s.key}.folder.json`, `${s.key}.latest.json`])
   })
 
@@ -1428,13 +1384,10 @@ describe('what is not a copy of this user', () => {
       if (String(args[0]) === s.latest) chmodSync(s.latest, 0o622)
       return open(...args)
     })
-    try {
-      expect(await s.store.read(BOARD, copy!.id)).toBeUndefined()
-      chmodSync(s.latest, 0o600)
-      expect(await s.store.list(s.root, BOARD)).toEqual([])
-    } finally {
-      vi.mocked(fsPromises.open).mockImplementation(open)
-    }
+    expect(await s.store.read(BOARD, copy!.id)).toBeUndefined()
+    chmodSync(s.latest, 0o600)
+    expect(await s.store.list(s.root, BOARD)).toEqual([])
+    vi.mocked(fsPromises.open).mockImplementation(open)
     chmodSync(s.latest, 0o600)
     expect(await s.store.read(BOARD, copy!.id)).toBe(NOTED)
   })
@@ -1737,17 +1690,13 @@ describe('the list', () => {
     // The limit of the caller runs on a clock that the test moves, so how fast the machine is decides nothing. The read that comes
     // after the list has a limit of its own, and the list that was held ends first, however long that takes.
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-    try {
-      const late = expect(store.list(s.root, BOARD)).rejects.toThrow('busy')
-      await started
-      await vi.advanceTimersByTimeAsync(50)
-      await late
-      free()
-      vi.mocked(fsPromises.open).mockImplementation(open)
-      await store.read(BOARD, '0'.repeat(32))
-    } finally {
-      vi.useRealTimers()
-    }
+    const late = expect(store.list(s.root, BOARD)).rejects.toThrow('busy')
+    await started
+    await vi.advanceTimersByTimeAsync(50)
+    await late
+    free()
+    vi.mocked(fsPromises.open).mockImplementation(open)
+    await store.read(BOARD, '0'.repeat(32))
     expect(vi.mocked(fsPromises.open)).toHaveBeenCalledTimes(1)
   })
 

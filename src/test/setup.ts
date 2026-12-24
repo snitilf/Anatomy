@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup, configure } from '@testing-library/react'
-import { afterEach, beforeAll } from 'vitest'
+import { afterEach, beforeAll, vi } from 'vitest'
 import { loadBoardCode } from '../app/boardCode'
 
 // The code of an open board loads once for the whole file, after the file has set its mocks, so a test opens a board in one step.
@@ -51,6 +51,8 @@ window.matchMedia = (query: string) =>
 
 afterEach(() => {
   cleanup()
+  // A test that fails or times out on a fake clock must not leave it to the next one.
+  vi.useRealTimers()
   // The sidebar's width and collapse are kept per browser. Each test starts from the default.
   localStorage.removeItem('anatomy:sidebar')
 })

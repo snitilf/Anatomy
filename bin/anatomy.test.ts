@@ -45,6 +45,14 @@ afterAll(() => {
   rmSync(root, { recursive: true, force: true })
 })
 
+/** A folder under the root with these files in it. A file with no text is left out. */
+function folder(name: string, files: Record<string, string | undefined> = {}): string {
+  const dir = join(root, name)
+  mkdirSync(dir, { recursive: true })
+  for (const [file, text] of Object.entries(files)) if (text !== undefined) writeFileSync(join(dir, file), text)
+  return dir
+}
+
 /** Runs the bundled tool. A non-zero exit is a result here, not a failure. */
 async function node(args: string[], cwd: string, nodeArgs: string[] = []): Promise<{ code: number; stdout: string; stderr: string }> {
   try {
@@ -58,11 +66,7 @@ async function node(args: string[], cwd: string, nodeArgs: string[] = []): Promi
 
 /** Runs one case in its own folder, with the bundle and in this process, in the same mode. */
 async function both(c: CorpusCase, index: number, args: string[]) {
-  const dir = join(root, `case-${index}`)
-  mkdirSync(dir, { recursive: true })
-  writeFileSync(join(dir, 'board.json'), c.text)
-  if (c.feedback !== undefined) writeFileSync(join(dir, 'feedback.json'), c.feedback)
-  if (c.previous !== undefined) writeFileSync(join(dir, 'board.prev.json'), c.previous)
+  const dir = folder(`case-${index}`, { 'board.json': c.text, 'feedback.json': c.feedback, 'board.prev.json': c.previous })
   const files = new Map([['board.json', c.text]])
   if (c.feedback !== undefined) files.set('feedback.json', c.feedback)
   if (c.previous !== undefined) files.set('board.prev.json', c.previous)
@@ -104,8 +108,7 @@ describe('the bundled tool', () => {
   })
 
   it('prints every topic as the guide splits it, and the field sheet, with no file but itself', async () => {
-    const dir = join(root, 'topics')
-    mkdirSync(dir)
+    const dir = folder('topics')
     for (const topic of splitGuide(readFileSync('docs/authoring-guide.md', 'utf8'))) {
       expect(await node(['topic', topic.name], dir), topic.name).toEqual({ code: 0, stdout: topic.text, stderr: '' })
     }
@@ -157,8 +160,7 @@ describe('the bundled tool', () => {
     for (let i = 0; i < picked.length; i += 8) {
       const batch = await Promise.all(
         picked.slice(i, i + 8).map(async (c, j) => {
-          const dir = join(root, `read-${i + j}`)
-          mkdirSync(dir, { recursive: true })
+          const dir = folder(`read-${i + j}`)
           const feedback = c.feedback ?? '{ "format": "anatomy-feedback" }'
           writeFileSync(join(dir, 'board.json'), c.text)
           writeFileSync(join(dir, 'feedback.json'), feedback)
@@ -201,8 +203,7 @@ describe('the bundled tool', () => {
   })
 
   it('formats in place and leaves no temporary file', async () => {
-    const dir = join(root, 'fmt')
-    mkdirSync(dir)
+    const dir = folder('fmt')
     const base = CORPUS.find((c) => c.name === 'base board')!
     writeFileSync(join(dir, 'board.json'), JSON.stringify(JSON.parse(base.text)))
     const result = await node(['fmt', 'board.json'], dir)
@@ -233,8 +234,7 @@ describe('what the bundled tool runs', () => {
   const board = () => CORPUS.find((c) => c.name === 'feedback partly answered, revision not raised')!
 
   it('never builds code with Function, on a valid board and on an invalid one', async () => {
-    const dir = join(root, 'jit')
-    mkdirSync(dir)
+    const dir = folder('jit')
     const trap = functionTrap(false)
     writeFileSync(join(dir, 'board.json'), board().text)
     writeFileSync(join(dir, 'feedback.json'), board().feedback!)
@@ -246,10 +246,7 @@ describe('what the bundled tool runs', () => {
   })
 
   it('prints the normal output when Function throws', async () => {
-    const dir = join(root, 'no-function')
-    mkdirSync(dir)
-    writeFileSync(join(dir, 'board.json'), board().text)
-    writeFileSync(join(dir, 'feedback.json'), board().feedback!)
+    const dir = folder('no-function', { 'board.json': board().text, 'feedback.json': board().feedback! })
     const normal = await node(['validate', 'board.json'], dir)
     const blocked = await node(['validate', 'board.json'], dir, ['--import', functionTrap(true)])
     expect(blocked.stdout).toBe(normal.stdout)
@@ -263,8 +260,7 @@ describe('files the bundled tool refuses', () => {
     ['a link to /dev/zero', (path: string) => symlinkSync('/dev/zero', path)],
     ['a folder', (path: string) => mkdirSync(path)],
   ])('does not read %s as the board or the feedback', async (_name, make) => {
-    const dir = join(root, `refuse-${_name.replace(/\W+/g, '-')}`)
-    mkdirSync(dir)
+    const dir = folder(`refuse-${_name.replace(/\W+/g, '-')}`)
     make(join(dir, 'board.json'))
     const board = await node(['validate', 'board.json'], dir)
     expect(board.code).toBe(2)
@@ -283,9 +279,7 @@ describe('fmt in the bundled tool', () => {
   const pretty = `${JSON.stringify(baseBoard(), null, 2)}\n`
 
   it('keeps the permissions of the board and leaves no temporary file', async () => {
-    const dir = join(root, 'fmt-mode')
-    mkdirSync(dir)
-    writeFileSync(join(dir, 'board.json'), compact)
+    const dir = folder('fmt-mode', { 'board.json': compact })
     chmodSync(join(dir, 'board.json'), 0o640)
     expect((await node(['fmt', 'board.json'], dir)).code).toBe(0)
     expect(statSync(join(dir, 'board.json')).mode & 0o777).toBe(0o640)
@@ -294,9 +288,7 @@ describe('fmt in the bundled tool', () => {
   })
 
   it('leaves a read-only board alone', async () => {
-    const dir = join(root, 'fmt-read-only')
-    mkdirSync(dir)
-    writeFileSync(join(dir, 'board.json'), compact)
+    const dir = folder('fmt-read-only', { 'board.json': compact })
     chmodSync(join(dir, 'board.json'), 0o444)
     expect(await node(['fmt', 'board.json'], dir)).toEqual({ code: 2, stdout: '', stderr: 'Cannot write board.json: it is read-only.\n' })
     expect(readFileSync(join(dir, 'board.json'), 'utf8')).toBe(compact)
@@ -314,9 +306,7 @@ describe('fmt in the bundled tool', () => {
   })
 
   it('writes through a link to a file whose name starts with two dots', async () => {
-    const dir = join(root, 'fmt-link-dots')
-    mkdirSync(dir)
-    writeFileSync(join(dir, '..e.json'), compact)
+    const dir = folder('fmt-link-dots', { '..e.json': compact })
     symlinkSync('..e.json', join(dir, 'board.json'))
     expect((await node(['fmt', 'board.json'], dir)).code).toBe(0)
     expect(readFileSync(join(dir, '..e.json'), 'utf8')).toBe(pretty)
@@ -336,10 +326,7 @@ describe('fmt in the bundled tool', () => {
   })
 
   it('never follows a link planted where a temporary file could go', async () => {
-    const dir = join(root, 'fmt-planted')
-    mkdirSync(dir)
-    writeFileSync(join(dir, 'board.json'), compact)
-    writeFileSync(join(dir, 'victim.txt'), 'keep me')
+    const dir = folder('fmt-planted', { 'board.json': compact, 'victim.txt': 'keep me' })
     // The names are random, so plant links for the ones a careless writer would use.
     for (const name of ['.board.json.tmp', `.board.json.${process.pid}.tmp`]) symlinkSync('victim.txt', join(dir, name))
     expect((await node(['fmt', 'board.json'], dir)).code).toBe(0)
@@ -348,8 +335,7 @@ describe('fmt in the bundled tool', () => {
   })
 
   it('fixes IDs in place as the source does, without building code with Function', async () => {
-    const dir = join(root, 'fmt-fix')
-    mkdirSync(dir)
+    const dir = folder('fmt-fix')
     const broken = baseBoard()
     broken.components.push({ id: 'Fraud Check', label: 'Fraud check', summary: 'Checks the order.', source: { kind: 'agent-explanation' } })
     broken.relationships.push({
@@ -395,15 +381,10 @@ describe('apply in the bundled tool', () => {
     })
   }
 
-  function folder(name: string, text = pretty): string {
-    const dir = join(root, name)
-    mkdirSync(dir)
-    writeFileSync(join(dir, 'board.json'), text)
-    return dir
-  }
+  const applyFolder = (name: string, text = pretty) => folder(name, { 'board.json': text })
 
   it('writes the new board and board.prev.json, reading the patch from stdin, and leaves no temporary file', async () => {
-    const dir = folder('apply-stdin')
+    const dir = applyFolder('apply-stdin')
     const result = await piped(['apply', '-', '--board', 'board.json'], dir, patch)
     expect(result).toEqual({ code: 0, stdout: 'board.json: applied, revision 3 to 4\n~ components/payment.summary\n', stderr: '' })
     expect(readdirSync(dir).sort()).toEqual(['board.json', 'board.prev.json'])
@@ -413,7 +394,7 @@ describe('apply in the bundled tool', () => {
   })
 
   it('reads patch.json next to the board by default and gives the same output as the source', async () => {
-    const dir = folder('apply-file')
+    const dir = applyFolder('apply-file')
     writeFileSync(join(dir, 'patch.json'), patch)
     const files = new Map([
       ['board.json', pretty],
@@ -425,7 +406,7 @@ describe('apply in the bundled tool', () => {
   })
 
   it('changes nothing when the patch is wrong, and exits with 1', async () => {
-    const dir = folder('apply-wrong')
+    const dir = applyFolder('apply-wrong')
     const result = await piped(['apply', '-', '--board', 'board.json', '--base', '2'], dir, patch)
     expect(result.code).toBe(1)
     expect(result.stdout).toContain('stale-revision')
@@ -434,7 +415,7 @@ describe('apply in the bundled tool', () => {
   })
 
   it('keeps the permissions of the board and writes the old board with the usual ones', async () => {
-    const dir = folder('apply-mode')
+    const dir = applyFolder('apply-mode')
     chmodSync(join(dir, 'board.json'), 0o640)
     expect((await piped(['apply', '-', '--board', 'board.json'], dir, patch)).code).toBe(0)
     expect(statSync(join(dir, 'board.json')).mode & 0o777).toBe(0o640)
@@ -442,14 +423,14 @@ describe('apply in the bundled tool', () => {
   })
 
   it('does not write a dry run', async () => {
-    const dir = folder('apply-dry')
+    const dir = applyFolder('apply-dry')
     const result = await piped(['apply', '-', '--board', 'board.json', '--dry-run'], dir, patch)
     expect(result.stdout).toContain('dry run, nothing written')
     expect(readdirSync(dir)).toEqual(['board.json'])
   })
 
   it('leaves a read-only board alone, and a link to a file outside its folder', async () => {
-    const dir = folder('apply-read-only')
+    const dir = applyFolder('apply-read-only')
     chmodSync(join(dir, 'board.json'), 0o444)
     const locked = await piped(['apply', '-', '--board', 'board.json'], dir, patch)
     expect(locked).toEqual({ code: 2, stdout: '', stderr: 'Cannot write board.json: it is read-only. It is unchanged.\n' })
@@ -466,7 +447,7 @@ describe('apply in the bundled tool', () => {
   })
 
   it('never follows a link planted where board.prev.json goes', async () => {
-    const dir = folder('apply-planted')
+    const dir = applyFolder('apply-planted')
     writeFileSync(join(dir, 'victim.txt'), 'keep me')
     symlinkSync('victim.txt', join(dir, 'board.prev.json'))
     // The link points into the same folder, so the tool writes through it to its target, as for the board.
@@ -483,7 +464,7 @@ describe('apply in the bundled tool', () => {
   })
 
   it('refuses a patch that is a folder, and a patch that never ends is cut at the limit', async () => {
-    const dir = folder('apply-refuse')
+    const dir = applyFolder('apply-refuse')
     mkdirSync(join(dir, 'patch.json'))
     expect((await node(['apply', '--board', 'board.json'], dir)).stderr).toBe('Cannot read patch.json: it is a folder.\n')
     const huge = await piped(['apply', '-', '--board', 'board.json'], dir, `[{"op":"replace","path":"/goal","value":"${'x'.repeat(2_000_000)}"}]`)
@@ -492,7 +473,7 @@ describe('apply in the bundled tool', () => {
   })
 
   it('never builds code with Function while it applies a patch', async () => {
-    const dir = folder('apply-function')
+    const dir = applyFolder('apply-function')
     writeFileSync(join(dir, 'patch.json'), patch)
     const result = await node(['apply', '--board', 'board.json'], dir, ['--import', functionTrap(false)])
     expect(result.stderr).toBe('Function calls: 0\n')
