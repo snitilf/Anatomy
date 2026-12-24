@@ -5,7 +5,7 @@
  */
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { open, openStandInFolder, settleMap, showSidebar, writeStandInFile, type FolderFile } from './helpers.ts'
+import { open, openStandInFolder, settleMap, showSidebar, writeStandInFile, RING_SHOWN, type FolderFile } from './helpers.ts'
 
 const BOARD = 'e2e/fixtures/url-shortener.board.json'
 
@@ -83,13 +83,13 @@ test.describe('Dismiss on a notice', () => {
     await dismiss(revisionBanner(page)).click()
     await expect(revisionBanner(page)).toHaveCount(0)
     await expect(dismiss(problemBanner(page))).toBeFocused()
-    expect(await dismiss(problemBanner(page)).evaluate((el) => el.matches(':focus-visible'))).toBe(false)
+    expect(await dismiss(problemBanner(page)).evaluate((el, ring) => el.matches(ring), RING_SHOWN)).toBe(false)
     // The last notice goes, and the selected card has the focus. Its ring is drawn only for the keyboard.
     await dismiss(problemBanner(page)).click()
     await expect(problemBanner(page)).toHaveCount(0)
     const card = selectedCard(page)
     await expect(card).toBeFocused()
-    expect(await card.evaluate((el) => el.matches(':focus-visible'))).toBe(false)
+    expect(await card.evaluate((el, ring) => el.matches(ring), RING_SHOWN)).toBe(false)
     await page.keyboard.press('Escape')
     await expect(selectedCard(page)).toHaveCount(0)
     await expect(map(page)).toBeFocused()
@@ -111,7 +111,7 @@ test.describe('Dismiss on a notice', () => {
     await page.keyboard.press('Enter')
     await expect(revisionBanner(page)).toHaveCount(0)
     await expect(map(page)).toBeFocused()
-    expect(await map(page).evaluate((el) => el.matches(':focus-visible'))).toBe(true)
+    expect(await map(page).evaluate((el, ring) => el.matches(ring), RING_SHOWN)).toBe(true)
   })
 
   test('on the Overview goes to the page', async ({ page }) => {

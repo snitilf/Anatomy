@@ -8,7 +8,7 @@
 import { readFile } from 'node:fs/promises'
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { nextFrame, open, openKept, pointAt, settle, showReview, showSidebar, tagRows } from './helpers.ts'
+import { nextFrame, open, openKept, pointAt, settle, showReview, showSidebar, tagRows, RING_SHOWN } from './helpers.ts'
 import { everyState, seedFolder } from './states.ts'
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
@@ -315,7 +315,7 @@ for (const kind of KINDS) {
 
     // A row that an arrow brought the keyboard to draws one ring: an outline, and no shadow, on the row or on its stretched target.
     await page.keyboard.press('ArrowDown')
-    const rings = await rows.first().evaluate((el) => {
+    const rings = await rows.first().evaluate((el, shown) => {
       const target = el.matches(':is(button, a, input, [tabindex])') ? el : el.querySelector<HTMLElement>('button, a, [tabindex]')
       if (!target) return null
       ;(target as HTMLElement).focus()
@@ -325,8 +325,8 @@ for (const kind of KINDS) {
       // The ring is on the row, or on the target that is stretched over it (its `::after`).
       const outline = drawn(style) || drawn(getComputedStyle(target, '::after'))
       const shadow = style.boxShadow !== 'none'
-      return { outline, shadow, focusVisible: target.matches(':focus-visible') }
-    })
+      return { outline, shadow, focusVisible: target.matches(shown) }
+    }, RING_SHOWN)
     // Rows that take no focus themselves (the options of a search box) have no ring to count.
     if (rings) expect(rings, 'one ring: an outline and no shadow').toEqual({ outline: true, shadow: false, focusVisible: true })
 

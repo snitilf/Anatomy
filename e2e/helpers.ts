@@ -5,6 +5,9 @@ import { readFile } from 'node:fs/promises'
 
 const STEPS = 60
 
+/** The focused element draws its ring: the gate of the build (scripts/lib/ringGate.ts) is part of every ring rule. */
+export const RING_SHOWN = ':focus-visible:where([data-rings] *)'
+
 /** Every example and fixture board that opens on a map: a board that is not valid opens on its problems instead. */
 export const MAP_BOARDS = [
   ...readdirSync('src/examples')
