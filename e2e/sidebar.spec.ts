@@ -4,10 +4,9 @@ import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './test.ts'
 import { box, expectEdge, expectNear, fontsReady } from './geometry.ts'
 import { open, openStandInFolder, pickPart, quiet, settleMap, showReview, showSidebar, writeStandInFile } from './helpers.ts'
-import { everyState, openStates, seedFolder } from './states.ts'
+import { everyState, seedFolder } from './states.ts'
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
-const STATES = ['Not sent', 'Left out', 'Sent', 'Answered', 'Kept', 'Adopted', 'Declined', 'Possibly outdated', 'Needs relinking']
 
 test.describe('the Source row', () => {
   for (const [label, words] of [
@@ -27,53 +26,6 @@ test.describe('the Source row', () => {
       await expect(row).toContainText(words)
     })
   }
-})
-
-/** The Overview draws the glyphs of the user's items, and its sidebar holds the key to them. */
-async function toOverviewSidebar(page: Page) {
-  await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
-  await expect(page.getByTestId('overview')).toBeVisible()
-  await showSidebar(page)
-}
-
-test.describe('the status key', () => {
-  test('lists the eight states with their glyphs, words, and meanings, and a key press opens and closes it', async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 })
-    await openStates(page)
-    await toOverviewSidebar(page)
-    const trigger = page.getByRole('complementary', { name: 'Sidebar' }).getByRole('button', { name: 'Status key' })
-    await trigger.focus()
-    await page.keyboard.press('Enter')
-    const key = page.getByRole('dialog', { name: 'Status key' })
-    await expect(key).toBeVisible()
-    const rows = key.getByRole('listitem')
-    await expect(rows).toHaveCount(STATES.length)
-    for (const [i, word] of STATES.entries()) {
-      await expect(rows.nth(i)).toContainText(word)
-      await expect(rows.nth(i).locator('svg[data-state]')).toHaveCount(1)
-    }
-    const shapes = await rows.evaluateAll((all) => all.map((r) => r.querySelector('svg')?.innerHTML.replace(/id="[^"]*"|url\(#[^)]*\)/g, '')))
-    expect(new Set(shapes).size).toBe(STATES.length)
-    await page.keyboard.press('Escape')
-    await expect(key).toHaveCount(0)
-    await expect(trigger).toBeFocused()
-  })
-
-  test('with reduced motion the key is fully shown at once and stays inside a small window', async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' })
-    await page.setViewportSize({ width: 640, height: 480 })
-    await openStates(page)
-    await toOverviewSidebar(page)
-    await page.getByTestId('inspector').getByRole('button', { name: 'Status key' }).click()
-    const key = page.getByRole('dialog', { name: 'Status key' })
-    await expect(key).toBeVisible()
-    expect(await key.evaluate((el) => getComputedStyle(el).opacity)).toBe('1')
-    const box = (await key.boundingBox())!
-    expect(box.x).toBeGreaterThanOrEqual(0)
-    expect(box.x + box.width).toBeLessThanOrEqual(640)
-    expect(box.y).toBeGreaterThanOrEqual(0)
-    expect(box.y + box.height).toBeLessThanOrEqual(480)
-  })
 })
 
 /*

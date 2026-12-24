@@ -31,7 +31,6 @@ import {
   hand,
   house,
   info,
-  key,
   keyboard,
   lifebuoy,
   lightbulb,
@@ -86,7 +85,6 @@ export const FrameCorners: IconComponent = (props) => <Icon d={frameCorners} {..
 export const Hand: IconComponent = (props) => <Icon d={hand} {...props} />
 export const House: IconComponent = (props) => <Icon d={house} {...props} />
 export const Info: IconComponent = (props) => <Icon d={info} {...props} />
-export const Key: IconComponent = (props) => <Icon d={key} {...props} />
 export const Keyboard: IconComponent = (props) => <Icon d={keyboard} dense {...props} />
 export const Lifebuoy: IconComponent = (props) => <Icon d={lifebuoy} {...props} />
 export const Lightbulb: IconComponent = (props) => <Icon d={lightbulb} {...props} />

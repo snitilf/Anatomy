@@ -64,7 +64,6 @@ describe('the first view of the panel', () => {
     expect(screen.getByRole('heading', { name: board.title }).closest('.sr-only')).not.toBeNull()
     expect(section('Walkthroughs')).not.toBeNull()
     for (const name of ['Parts', 'Scope', 'Yours', 'Start here']) expect(section(name), name).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Status key' })).toBeNull()
     expect(screen.queryByRole('term')).toBeNull()
   })
 
@@ -208,24 +207,6 @@ describe('the board view beside the Overview', () => {
     act(() => ui.setViewState('overview'))
     expect(section('Notes')).toHaveTextContent('About the board')
     expect(screen.queryByText(EMPTY)).toBeNull()
-  })
-
-  it('keeps the Status key beside the Overview while the user has items, because the Overview shows their glyphs', () => {
-    const board = refundBoard()
-    const store = mount(board)
-    act(() => ui.setViewState('overview'))
-    expect(screen.queryByRole('button', { name: 'Status key' })).toBeNull()
-    act(() =>
-      store.dispatch({
-        type: 'noteAdded',
-        kind: 'note',
-        text: 'About a part',
-        target: { type: 'component', id: board.components[0]!.id },
-        id: 'note-bbbbbb',
-        now,
-      }),
-    )
-    expect(screen.getByRole('button', { name: 'Status key' })).toBeInTheDocument()
   })
 
   it('says what the sidebar shows on the Overview when the board has no notes', () => {
