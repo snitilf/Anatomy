@@ -156,10 +156,10 @@ test('the name of a group lights as something to carry, and its block with it', 
   await open(page, HARNESS)
   const name = page.locator('[data-group-name]').first()
   const block = page.locator(`.react-flow__node[data-id="group:${await name.getAttribute('data-group-name')}"] > div`).first()
-  const rest = await block.evaluate((el) => getComputedStyle(el).boxShadow)
+  const rest = await block.evaluate((el) => getComputedStyle(el).outlineStyle)
   await name.hover()
   await expect(name).toHaveCSS('cursor', 'grab')
-  await expect.poll(() => block.evaluate((el) => getComputedStyle(el).boxShadow)).not.toBe(rest)
+  await expect.poll(() => block.evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe(rest)
   // Another tool carries no group.
   await page.keyboard.press('p')
   await expect(name).not.toHaveCSS('cursor', 'grab')

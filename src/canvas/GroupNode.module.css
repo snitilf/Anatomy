@@ -19,7 +19,8 @@
  * it at once, and the edge comes when the pointer has settled (pointing.ts), so a pointer that passes flashes no block.
  */
 :global(.react-flow__node[data-joined]) .area {
-  box-shadow: inset 0 0 0 1px var(--group-line);
+  outline: 1px solid var(--group-line);
+  outline-offset: calc(-1px - round(nearest, calc(1px * var(--label-scale, 1)), 1px));
 }
 
 .name {
