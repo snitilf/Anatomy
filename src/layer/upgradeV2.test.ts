@@ -3,7 +3,7 @@ import { placeCards } from '../layout/cards'
 import { fingerprintTarget, fingerprintValue } from './fingerprint'
 import { LAYER_LIMITS } from './model'
 import { layerSchema } from './schema'
-import { refundBoard } from './testBoards'
+import { refundBoard } from '../test/testBoards'
 import { provideConnectionLines, readLayer } from './upgrade'
 
 const iso = '2026-01-01T00:00:00.000Z'

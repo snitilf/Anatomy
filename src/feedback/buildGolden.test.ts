@@ -5,7 +5,7 @@ import urlText from '../../e2e/fixtures/url-shortener.board.json?raw'
 import { parseBoard } from '../board/validate'
 import type { Board } from '../board/schema'
 import { buildFeedback, mapSceneOf } from './build'
-import { markedLayer } from './testLayers'
+import { markedLayer } from '../test/testLayers'
 
 const load = (text: string): Board => {
   const r = parseBoard(text)

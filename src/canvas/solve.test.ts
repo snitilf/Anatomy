@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type * as TextMeasure from './textMeasure'
 import { placeCards } from '../layout/cards'
-import { refundBoard } from '../layer/testBoards'
+import { refundBoard } from '../test/testBoards'
 import { solve } from './solve'
 
 const text = vi.hoisted(() => ({ scale: 1 }))

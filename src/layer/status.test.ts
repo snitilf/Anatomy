@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { addNote, confirmNote, relinkNote } from './edits'
 import { emptyLayer } from './model'
 import { noteStatus, summarizeLayer } from './status'
-import { anatomyBoard, clone } from './testBoards'
+import { anatomyBoard, clone } from '../test/testBoards'
 
 const now = new Date('2026-01-01T00:00:00.000Z')
 

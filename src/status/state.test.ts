@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { emptyLayer, type Layer, type Note } from '../layer/model'
 import { fingerprintTarget, fingerprintValue } from '../layer/fingerprint'
-import { clone, refundBoard } from '../layer/testBoards'
+import { clone, refundBoard } from '../test/testBoards'
 import { ITEM_STATES, itemState, noteBadgeLabel, partStates, STATE_WORD, topState } from './state'
 
 const board = refundBoard()

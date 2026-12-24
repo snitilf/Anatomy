@@ -5,7 +5,8 @@ import schemaText from '../../schema/board.v1.schema.json?raw'
 import { runAnatomy, usage } from '../cli/anatomy'
 import { memoryIo } from '../cli/corpus'
 import { TOPICS } from '../cli/topics'
-import { AGENT_PROMPT, agentFiles, agentReadme, keepReadme, README_MARK } from './agentReadme'
+import { AGENT_PROMPT } from './agentPrompts'
+import { agentFiles, agentReadme, keepReadme, README_MARK } from './agentReadme'
 import { HowToDialog } from './HowToDialog'
 
 describe('keeping an existing README', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { refundBoard } from '../layer/testBoards'
+import { refundBoard } from '../test/testBoards'
 import { connectionRows, flowRows } from './flowRows'
 
 describe('the flow block', () => {

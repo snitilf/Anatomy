@@ -5,7 +5,6 @@ import { folderAccess, stayAwake } from './access'
 import { bridgeFolderAccess, bridgeToken, type BridgeEvents } from './bridge'
 
 /** The files Anatomy reads and writes inside the `.anatomy` folder of a repository. */
-export const ANATOMY_DIR = '.anatomy'
 export const FILES = {
   /** Written by the agent. Only read here. */
   board: 'board.json',

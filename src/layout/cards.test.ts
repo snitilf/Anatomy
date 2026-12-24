@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { Board } from '../board/schema'
 import { ruledWidth } from '../canvas/textMeasure'
-import { allBoards, anatomyBoard, clone, everyBoard, refundBoard } from '../layer/testBoards'
-import { autoLayout, layoutStats, resetLayoutStats } from './autoLayout'
+import { allBoards, anatomyBoard, clone, everyBoard, refundBoard } from '../test/testBoards'
+import { autoLayout, layoutStats } from './autoLayout'
 import {
   CARD_MAX,
   CARD_MIN,
@@ -21,6 +21,7 @@ import {
   wrapLines,
 } from './cards'
 import { overlaps, union, type Rect } from './geometry'
+import { zero } from '../test/zero'
 
 const none = { positions: {}, sizes: {} }
 /** The height of a card with a name and two lines, which was the least a card had. */
@@ -176,7 +177,7 @@ describe('autoLayout', () => {
 
   it('does a bounded amount of layout work on the forty part board', () => {
     const forty = withoutPositions(boardWith(40))
-    resetLayoutStats()
+    zero(layoutStats)
     autoLayout(forty, () => ({ ...CARD_SIZE }))
     // Dagre runs once per connected piece and spacing, and the shapes tried for one board share those runs.
     expect(layoutStats.layouts).toBe(1)
@@ -187,7 +188,7 @@ describe('autoLayout', () => {
 
   it('shares dagre runs between shapes on every test board', () => {
     for (const b of allBoards()) {
-      resetLayoutStats()
+      zero(layoutStats)
       autoLayout(withoutPositions(b), () => ({ ...CARD_SIZE }))
       expect(layoutStats.dagreRuns, `${b.components.length} parts`).toBeLessThanOrEqual(b.groups.length + 3)
       expect(layoutStats.wrapShapes, `${b.components.length} parts`).toBeLessThanOrEqual(256)

@@ -12,7 +12,7 @@ import { FIRST_BOARD_PROMPT } from './agentPrompts'
 import { openBoardText } from '../test/openText'
 import { boardMenu } from '../test/boardMenu'
 import { press } from '../test/press'
-import { draftScope, readDrafts } from './drafts'
+import { draftScope, readDrafts } from '../workspace/drafts'
 import { otherBoard } from '../test/otherBoard'
 import {
   MARKED,

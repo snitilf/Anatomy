@@ -5,7 +5,7 @@ import { cachedDrafts, draftScope, dropDraft, isDraft, readDrafts, subscribeDraf
 import { useAppStore } from './store'
 
 // What the panel needs of the drafts, so it does not reach into where they are kept.
-export { draftScope, dropDraft, isDraft, readDrafts, writeDraft, type Draft } from '../workspace/drafts'
+export { dropDraft, isDraft, writeDraft, type Draft } from '../workspace/drafts'
 
 /** The drafts of the open board, and where they are kept. */
 export function useDrafts(): { scope: string; drafts: readonly Draft[] } {

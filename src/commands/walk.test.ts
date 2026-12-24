@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Board } from '../board/schema'
-import { allBoards, clone, refundBoard } from '../layer/testBoards'
+import { allBoards, clone, refundBoard } from '../test/testBoards'
 import { currentTrail, neighbors, noteSelection, rememberStep, walkStep, type Trail } from './walk'
 
 /** A small board by hand: a feeds b and c, b feeds d, c feeds d, and d feeds nothing. */

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { editDistance, freeId, nearest, resetSuggestStats, slugify, suggestStats } from './suggest'
+import { editDistance, freeId, nearest, slugify, suggestStats } from './suggest'
+import { zero } from '../test/zero'
 
 describe('editDistance', () => {
   it('counts inserts, deletes, and replaces', () => {
@@ -29,7 +30,7 @@ describe('nearest', () => {
   })
 
   it('skips huge values and candidates, and stops early on a candidate that is too far off', () => {
-    resetSuggestStats()
+    zero(suggestStats)
     expect(nearest('a'.repeat(201), ['a'.repeat(200)])).toBeUndefined()
     expect(suggestStats.editDistanceCalls).toBe(0)
     expect(nearest('note-1', ['n'.repeat(2_000_000), 'note-2x'])).toBe('note-2x')
@@ -41,15 +42,15 @@ describe('nearest', () => {
     const many = Array.from({ length: 500 }, (_, i) => `${String(i).padStart(4, '0')}-${'x'.repeat(59)}`)
     // The tool asks for at most 25 hints, each against at most 500 candidates. A value of 64 characters allows 21 edits.
     // The row early-exit stops a hopeless comparison at limit + 1 rows, where a full table would be 64 rows.
-    resetSuggestStats()
+    zero(suggestStats)
     expect(editDistance('y'.repeat(59), 'x'.repeat(59), 20)).toBe(21)
     expect(suggestStats.rows).toBeLessThanOrEqual(21)
-    resetSuggestStats()
+    zero(suggestStats)
     for (let i = 0; i < 25; i++) nearest(`${'y'.repeat(59)}-${i}`, many)
     expect(suggestStats.editDistanceCalls).toBe(25 * 500)
     expect(suggestStats.rows).toBeLessThanOrEqual(25 * 500 * 22)
     // Over the caps nothing is compared at all.
-    resetSuggestStats()
+    zero(suggestStats)
     expect(
       nearest(
         'note-1',

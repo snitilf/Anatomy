@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { allBoards, refundBoard } from '../layer/testBoards'
+import { allBoards, refundBoard } from '../test/testBoards'
 import { bundleWords } from '../canvas/bundleWords'
 import { bundleGroups } from '../canvas/bundles'
 import { trailOf } from './crumbs'

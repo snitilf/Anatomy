@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Board } from '../board/schema'
-import { clone, everyBoard, urlShortenerBoard } from '../layer/testBoards'
+import { clone, everyBoard, urlShortenerBoard } from '../test/testBoards'
 import { openGroups, ownCounts, refEntries, viewCounts } from './lists'
 
 const boards = everyBoard()

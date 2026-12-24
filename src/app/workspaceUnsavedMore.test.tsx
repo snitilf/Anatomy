@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import refundRaw from '../../e2e/fixtures/refund-approval.board.json?raw'
 import { emptyLayer, type Layer } from '../layer/model'
-import { refundBoard } from '../layer/testBoards'
+import { refundBoard } from '../test/testBoards'
 import { folderKey } from '../workspace/saveLog'
 import { draftScope, readDrafts } from '../workspace/drafts'
 import { FILES, parkedFile } from '../workspace/folder'

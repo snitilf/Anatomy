@@ -56,8 +56,6 @@ export const IDLE: Interaction = { work: { mode: 'idle' }, held: undefined, stal
 /** A card is in hand and not cancelled: the work underneath waits. */
 export const isHolding = (s: Interaction): boolean => s.held !== undefined && !s.held.cancelled
 
-export const phaseOf = (s: Interaction): 'idle' | 'holding' | 'settling' | 'solving' => (isHolding(s) ? 'holding' : s.work.mode)
-
 /** Something is in motion or unsaved. */
 export const isBusy = (s: Interaction): boolean => isHolding(s) || s.work.mode !== 'idle'
 

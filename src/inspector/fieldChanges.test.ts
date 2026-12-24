@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { allBoards, clone, refundBoard } from '../layer/testBoards'
+import { allBoards, clone, refundBoard } from '../test/testBoards'
 import { fieldChanges } from './fieldChanges'
 
 describe('fieldChanges', () => {

@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { loadBoardCode } from '../app/boardCode'
 import { placeCards } from '../layout/cards'
-import { clone, refundBoard } from '../layer/testBoards'
+import { clone, refundBoard } from '../test/testBoards'
 import { initialState, reducer } from '../app/state'
 import { NO_MARKS, revisionMarkers } from './revisionMarkers'
 

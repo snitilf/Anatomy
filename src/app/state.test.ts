@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { loadBoardCode } from './boardCode'
-import { clone, refundBoard } from '../layer/testBoards'
+import { clone, refundBoard } from '../test/testBoards'
 import { emptyLayer, LAYER_LIMITS, serializeLayer, type Layer, type Mark, type Note } from '../layer/model'
 import { layoutStamp } from '../layer/fingerprint'
 import { mergeLayers as merge } from '../layer/merge'

@@ -3,7 +3,7 @@ import { pointAlong, type Point } from '../layout/geometry'
 import { addMark, addNote, moveCards } from '../layer/edits'
 import { emptyLayer, type Layer, type Mark } from '../layer/model'
 import { must } from '../util/must.ts'
-import { mapSceneOf } from './build'
+import { mapSceneOf } from '../feedback/build'
 
 const at = new Date('2026-05-01T10:00:00.000Z')
 const iso = at.toISOString()

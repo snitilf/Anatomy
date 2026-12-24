@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseBoard } from '../board/validate'
-import { allBoards, hubBoard } from '../layer/testBoards'
+import { allBoards, hubBoard } from '../test/testBoards'
 import type { Rect } from '../layout/geometry'
 import { settleMoves } from '../layout/groups'
 import { boardSources, fileName, GENERATED_BOARDS, generatedBoard } from '../test/boards'
@@ -19,7 +19,6 @@ import {
   shown,
   slopedRuns,
 } from '../test/lineMetrics'
-import { LABEL_REACH } from './labelPlacement'
 import { TRACK } from './routing'
 
 /** What every board must satisfy: the examples and both e2e fixtures, laid out by the app with no saved positions. */
@@ -81,6 +80,9 @@ describe.each(boards)('lines and labels on $title', ({ board, measured }) => {
     expect(aspect).toBeLessThanOrEqual(1.8)
   })
 })
+
+/** The longest a label may be from its own line, edge to line. */
+const LABEL_REACH = 8
 
 describe('a line keeps out of the lane along the border of a group it does not belong to', () => {
   // The lane is 8px inside the border, which is under 5px on a fitted board: a long run there reads as a second outline.

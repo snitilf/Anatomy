@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createStore } from 'zustand/vanilla'
 import { AppStoreContext } from '../app/store'
 import { initialState, reducer } from '../app/state'
-import { refundBoard } from '../layer/testBoards'
+import { refundBoard } from '../test/testBoards'
 import { Canvas } from './Canvas'
 import { Shellless } from '../test/Shellless'
 

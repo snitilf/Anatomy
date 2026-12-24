@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ariaShortcut, capsOf, editsText, formatKeys, isSingleKey, matches, sequenceOf, stepSequence, TOOL_KEYS, typedKey } from './keys'
+import { ariaShortcut, capsOf, editsText, formatKeys, isSingleKey, matches, sequenceOf, stepSequence, typedKey } from './keys'
 import { COMMANDS } from './list'
 
 const press = (key: string, mods: { meta?: boolean; ctrl?: boolean; shift?: boolean; alt?: boolean } = {}, code = '') => ({
@@ -10,6 +10,9 @@ const press = (key: string, mods: { meta?: boolean; ctrl?: boolean; shift?: bool
   shiftKey: mods.shift ?? false,
   altKey: mods.alt ?? false,
 })
+
+/** Single keys the whiteboard tools take: Select, Hand, Pen, and Circle. No other command may use them. */
+const TOOL_KEYS = ['V', 'H', 'P', 'O']
 
 describe('shortcuts', () => {
   it('maps Cmd or Ctrl with Z to undo, with Shift to redo, and Ctrl+Y to redo', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { allBoards } from '../layer/testBoards'
+import { allBoards } from '../test/testBoards'
 import { groupAreas, placeCards } from './cards'
 import { overlaps, union, type Rect } from './geometry'
 import { PUSH_GAP, pushApart } from './push'

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { diffBoards } from './diff'
-import { anatomyBoard, clone, refundBoard } from './testBoards'
+import { anatomyBoard, clone, refundBoard } from '../test/testBoards'
 
 describe('diffBoards', () => {
   it('reports nothing for identical boards', () => {

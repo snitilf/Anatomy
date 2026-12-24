@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Board } from '../board/schema'
 import type { Rect } from '../layout/geometry'
 import { placeCards } from '../layout/cards'
-import { allBoards } from '../layer/testBoards'
+import { allBoards } from '../test/testBoards'
 import { generatedBoard, parsedBoard } from '../test/boards'
 import { nearestInDirection, readingOrder, ROW, tabOrder } from './focusOrder'
 

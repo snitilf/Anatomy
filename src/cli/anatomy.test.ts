@@ -1,9 +1,10 @@
-import { resetSuggestStats, suggestStats } from '../board/suggest'
+import { suggestStats } from '../board/suggest'
 import { describe, expect, it } from 'vitest'
 import { parseBoard } from '../board/validate'
 import { clip, runAnatomy } from './anatomy'
 import { baseBoard, CORPUS, INVALID_CASES, memoryIo, runCase, VALID_CASES } from './corpus'
-import { seeded } from './patchKit'
+import { seeded } from '../test/patchKit'
+import { zero } from '../test/zero'
 
 const examples = import.meta.glob(['../examples/*.board.json', '../../eval/tasks/*/board.json'], { query: '?raw', import: 'default', eager: true }) as Record<
   string,
@@ -208,7 +209,7 @@ describe('speed', () => {
       ['.anatomy/board.json', JSON.stringify(board)],
       ['.anatomy/feedback.json', JSON.stringify(feedback)],
     ])
-    resetSuggestStats()
+    zero(suggestStats)
     const result = runAnatomy(['validate', '--json'], memoryIo(files))
     // At most 25 warnings carry a hint, and 5,000 candidates are over the cap, so nothing is compared.
     expect(suggestStats.nearestCalls).toBeLessThanOrEqual(25)
@@ -223,7 +224,7 @@ describe('speed', () => {
     const board = baseBoard()
     const targets = ids(400, 3)
     board.scenarios[0].steps = Array.from({ length: 50 }, (_, i) => ({ caption: `Step ${i}.`, highlight: targets.slice(0, 30) }))
-    resetSuggestStats()
+    zero(suggestStats)
     const result = runAnatomy(['validate'], memoryIo(new Map([['.anatomy/board.json', JSON.stringify(board)]])))
     // Only the 25 listed problems get a hint, however many references are broken.
     expect(suggestStats.nearestCalls).toBeLessThanOrEqual(25)

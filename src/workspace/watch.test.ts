@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import refundText from '../../e2e/fixtures/refund-approval.board.json?raw'
 import { emptyLayer, serializeLayer, type Layer } from '../layer/model'
-import { refundBoard } from '../layer/testBoards'
+import { refundBoard } from '../test/testBoards'
 import { FILES, versionOfText } from './folder'
 import type { LayerFileState } from './layerFile'
 import { createMemoryFolder } from '../test/memoryFolder'

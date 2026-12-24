@@ -1,5 +1,5 @@
 import { test as base, expect } from '@playwright/test'
-import { recordViolations, type Violation } from '../scripts/lib/violations.ts'
+import { recordViolations, type Violation } from '../scripts/test/violations.ts'
 
 export type { Violation }
 
@@ -13,7 +13,7 @@ export interface Violations {
  * The test of the whole browser suite.
  * Every page of the test records `securitypolicyviolation` events, and the test fails when any is left over at its end.
  * A test that breaks the policy on purpose reads them with `violations.take()`.
- * The recorder and its end-of-test check are in `scripts/lib/violations.ts`, where a unit test drives them with fakes.
+ * The recorder and its end-of-test check are in `scripts/test/violations.ts`, where a unit test drives them with fakes.
  */
 export const test = base.extend<{ violations: Violations }>({
   violations: [

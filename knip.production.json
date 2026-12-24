@@ -1,0 +1,8 @@
+{
+  "$schema": "./node_modules/knip/schema.json",
+  "entry": ["vite.config.ts!", "src/main.tsx!", "bin/anatomy.ts!", "scripts/*.ts!", "scripts/release/*.mjs!"],
+  "project": ["src/**/*.{ts,tsx}!", "bin/**/*.ts!", "scripts/**/*.{ts,mjs}!", "!**/*.test.{ts,tsx}!", "!src/test/**!", "!scripts/test/**!"],
+  "ignoreExportsUsedInFile": true,
+  "vite": false,
+  "vitest": false
+}

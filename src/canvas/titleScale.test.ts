@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { CARD_TEXT, contentSize, nameLineCount, nameWordWidth } from '../layout/cards'
-import { everyBoard } from '../layer/testBoards'
+import { everyBoard } from '../test/testBoards'
 import { FAR_ENTER, TITLE_ENTER, TITLE_EXIT } from './far'
 import { NAME_FLOOR_PX, nameScale, TITLE_LEVEL_PX, TITLE_LINE_HEIGHT, TITLE_PAD, titleScale } from './titleScale'
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { mergeLayers, type MergeResult } from './merge'
 import { layerSchema } from './schema'
 import { emptyLayer, LAYER_LIMITS, userItemsOf, type ArchiveEntry, type Layer, type Note, type UserItem, type UserItemType } from './model'
-import { allBoards, clone, refundBoard } from './testBoards'
+import { allBoards, clone, refundBoard } from '../test/testBoards'
 
 const T0 = '2026-01-01T00:00:00.000Z'
 const T1 = '2026-01-02T00:00:00.000Z'

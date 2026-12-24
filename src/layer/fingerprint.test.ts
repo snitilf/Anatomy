@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fingerprintBoard, fingerprintComponent, fingerprintRelationship, fingerprintTarget } from './fingerprint'
-import { anatomyBoard, clone } from './testBoards'
+import { anatomyBoard, clone } from '../test/testBoards'
 
 describe('fingerprints', () => {
   it('are stable for the same input', () => {
