@@ -1,16 +1,32 @@
 import { useOnViewportChange, useOptionsStore, useReactFlow, useReactFlowStoreApi, useViewportStore, type Viewport } from '@xyflow/react'
-import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useAppStore } from '../app/store'
 import { useUi, useUiApi } from '../app/ui'
 import { onSmall } from '../app/useMid'
 import { hasRememberedView, writeHash } from '../app/view'
 import type { Rect } from '../layout/geometry'
-import { backInLimits, comingSidebar, easeOut, easeOutCubic, freeWidth, partsOffScreen, revealFrame, shiftBesideDrawer, stepFrame, viewportFor } from './camera'
+import {
+  backInLimits,
+  comingSidebar,
+  easeOut,
+  easeOutCubic,
+  freeWidth,
+  noticeRoom,
+  overlays,
+  partsOffScreen,
+  revealFrame,
+  shiftBesideDrawer,
+  stepFrame,
+  viewportFor,
+} from './camera'
 import { GLIDE_MS, prefersStillness, SIDEBAR_MOVES, useCamera } from './cameraContext'
 import { lastInputWasKeyboard } from '../app/inputMode'
 import { boundsOf } from './bundleFrame'
 import { DUR } from '../app/motion'
+import { EASE_OUT } from '../app/curves'
+import { LitContext } from './litLabels'
+import { choosePlace, coverOf, PLACES, underStep, type Cover, type Place } from './walkPlace'
 import { blockRect } from './bundleFrame'
 import { uncoveredArea, type Limits, type MapArea } from './framing'
 import { detailFor, FAR_ENTER, labelScale, labelStep, nextDetail, type DetailLevel } from './far'
@@ -159,7 +175,7 @@ export function KeepSelectionInView({
 export function Camera({
   playing,
   room,
-  focus,
+  step: shownStep,
   dragging,
   rectOf,
 }: {
@@ -167,7 +183,8 @@ export function Camera({
   playing: object | undefined
   /** The room the overlays take at each side of the map. */
   room: { top?: number; bottom?: number; right?: number }
-  focus: readonly string[]
+  /** The step that shows: the parts the camera frames, and all that the step lights. */
+  step: { focusParts: readonly string[]; lit: ReadonlySet<string> } | undefined
   dragging: boolean
   rectOf: (id: string) => Rect | undefined
 }) {
@@ -179,7 +196,7 @@ export function Camera({
   const width = useViewportStore((s) => s.width)
   const height = useViewportStore((s) => s.height)
   const drawer = useUi((u) => u.drawer)
-  const latest = useRef({ playing, focus })
+  const latest = useRef({ playing, shownStep })
   const shown = useRef<object | undefined>(undefined)
   /** Where the step that shows was framed. A view still there is the step's to move again, any other is the reader's. */
   const stepView = useRef<Viewport | undefined>(undefined)
@@ -193,7 +210,7 @@ export function Camera({
   const settleTimer = useRef<number | undefined>(undefined)
 
   useEffect(() => {
-    latest.current = { playing, focus }
+    latest.current = { playing, shownStep }
   })
 
   // A board with a view on record opens on it and nothing can change that, but a map behind the Overview is never given a
@@ -233,12 +250,49 @@ export function Camera({
   const { viewportStore } = useReactFlowStoreApi()
   useEffect(() => viewportStore.subscribe((state, prev) => state.transform !== prev.transform && ended()), [viewportStore, ended])
 
+  const lit = useContext(LitContext)
+  /**
+   * Puts the walkthrough bar in the one of its places that hides least of this step, seen as the camera will frame it with
+   * the bar there. The bar glides to its place, unless a key asked for the step or less motion is asked for.
+   */
+  const placeBar = useCallback(
+    (rects: readonly Rect[]) => {
+      const bar = map?.closest('main')?.querySelector<HTMLElement>('[data-covers-map]')
+      const world = lit.world
+      const walked = latest.current.shownStep
+      if (!map || !bar || !world || !walked) return
+      const under = underStep(
+        world,
+        [...walked.lit].map(rectOf).filter((r): r is Rect => r !== undefined),
+        (id) => lit.get(id)?.spot,
+      )
+      const from = bar.getBoundingClientRect()
+      const current = PLACES.find((p) => p === bar.dataset.place) ?? 'bottom'
+      bar.style.setProperty('--notice-room', `${noticeRoom(map)}px`)
+      const covers = {} as Record<Place, Cover>
+      for (const place of PLACES) {
+        bar.dataset.place = place
+        const view = camera.preview(stepFrame(rects, camera.size()) ?? { readable: true, fromNear: true })
+        const box = { x: bar.offsetLeft, y: bar.offsetTop, width: bar.offsetWidth, height: bar.offsetHeight }
+        covers[place] = coverOf(box, view, under)
+      }
+      const place = choosePlace(current, covers, bar.offsetWidth * bar.offsetHeight)
+      bar.dataset.place = place
+      const to = bar.getBoundingClientRect()
+      if (place === current || lastInputWasKeyboard() || prefersStillness() || typeof bar.animate !== 'function') return
+      bar.animate([{ translate: `${from.x - to.x}px ${from.y - to.y}px` }, { translate: '0 0' }], { duration: DUR.long, easing: EASE_OUT })
+    },
+    [camera, map, lit, rectOf],
+  )
+
   const fit = useCallback(
-    (animate: boolean, step: boolean) => {
-      const { playing: walking, focus: parts } = latest.current
+    (animate: boolean, step: boolean, newStep = false) => {
+      const { playing: walking, shownStep: walked } = latest.current
       const duration = animate && !prefersStillness() ? STEP_MS : 0
       // Only a step frames its parts. The first frame fits the whole board, even when a walkthrough already plays.
-      const rects = step && walking ? parts.map(rectOf).filter((r): r is Rect => r !== undefined) : []
+      const rects = step && walking ? (walked?.focusParts ?? []).map(rectOf).filter((r): r is Rect => r !== undefined) : []
+      // The bar takes its place once for each step, before the step is framed. A reframe keeps it where it is.
+      if (step && walking && newStep) placeBar(rects)
       // A step that names no parts is the whole board: the overview, in the far view if need be.
       const framing = stepFrame(rects, camera.size()) ?? { readable: true, fromNear: step }
       // A frame the camera is at already, or already heading for, is no move at all.
@@ -254,7 +308,7 @@ export function Camera({
       settle(duration > 0, duration)
       framed.current = map ? landedSize(map) : undefined
     },
-    [camera, map, rectOf, flow, settle],
+    [camera, map, rectOf, flow, settle, placeBar],
   )
 
   /** Frames the step again in the room as it is now, unless the reader has moved the view. Returns whether it did. */
@@ -272,7 +326,7 @@ export function Camera({
     fit(false, false)
     // A walkthrough that started with the board, before the map had a size, is framed now, at once: the opening has no glide.
     shown.current = latest.current.playing
-    if (shown.current) fit(false, true)
+    if (shown.current) fit(false, true, true)
     // In a very small window, a board opened for the first time whose whole is in the far view opens on the Overview, which
     // lists everything grouped. A view the reader has chosen before wins, and the Map tab still shows the far view.
     const overview = onSmall() && boardId !== undefined && !shown.current && !hasRememberedView(boardId) && flow.getViewport().zoom < FAR_ENTER
@@ -290,7 +344,7 @@ export function Camera({
     if (!started.current || shown.current === playing) return
     shown.current = playing
     // A walkthrough that ends frames the whole board.
-    fit(true, true)
+    fit(true, true, true)
   }, [playing, fit])
 
   // A notice that comes or goes, a drawer, or a bar that changes height moves the middle of the free room.
@@ -591,14 +645,11 @@ export function StepOffScreen({ parts, room }: { parts: readonly Rect[]; room: M
     if (!map || parts.length === 0 || room.width === 0) return
     // What covers the map now. `room` keeps the room of a closed drawer for the zoom limits, so it only says when to look again.
     const area = camera.size()
-    const origin = map.getBoundingClientRect()
-    const overlays = [...document.querySelectorAll('[data-covers-map]')].map((el) => {
-      const r = el.getBoundingClientRect()
-      return { left: r.left - origin.left, top: r.top - origin.top, right: r.right - origin.left, bottom: r.bottom - origin.top }
-    })
+    // Where the bar is laid out, not where it is drawn on its way to another place. It stands beside the box of the map.
+    const covering = overlays(map.parentElement ?? map)
     const off = () => {
       const [x, y, zoom] = viewportStore.getState().transform
-      return partsOffScreen(parts, camera.heading() ?? { x, y, zoom }, area, overlays)
+      return partsOffScreen(parts, camera.heading() ?? { x, y, zoom }, area, covering)
     }
     const show = () => {
       const framing = revealFrame(parts, off(), camera.size())

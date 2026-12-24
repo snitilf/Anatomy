@@ -55,6 +55,7 @@ import {
   bannerCover,
   revisionBannerBottom,
   overlayBottom,
+  overlayTop,
   fitBounds,
   mayReachFar,
   easeOutCubic,
@@ -541,7 +542,7 @@ export function Canvas() {
     const overlay = overlayBottom(el)
     const bottom = Math.max(floor, overlay)
     const covered = coveredBottom(el)
-    const playing = overlay > 0
+    const playing = overlay > 0 || overlayTop(el) > 0
     // A notice covers the top of the map. A frame keeps clear of it, but a notice moves the view only to uncover a card, a
     // group name or a line label of the map (`refit`).
     const top = coveredTop(el)
@@ -592,9 +593,16 @@ export function Canvas() {
     // An overlay over the map from outside it, such as the walkthrough bar, comes, goes, or changes height with its caption.
     const host = el.parentElement
     const overlays = new ResizeObserver(measureMap)
+    // The walkthrough bar also moves from one place to another.
+    const moves = typeof MutationObserver === 'undefined' ? undefined : new MutationObserver(measureMap)
     const watchOverlays = () => {
       overlays.disconnect()
-      if (host) for (const o of host.querySelectorAll('[data-covers-map]')) overlays.observe(o)
+      moves?.disconnect()
+      if (host)
+        for (const o of host.querySelectorAll('[data-covers-map]')) {
+          overlays.observe(o)
+          moves?.observe(o, { attributeFilter: ['data-place'] })
+        }
       measureMap()
     }
     const arrivals = typeof MutationObserver === 'undefined' || !host ? undefined : new MutationObserver(watchOverlays)
@@ -604,6 +612,7 @@ export function Canvas() {
       observer.disconnect()
       changes?.disconnect()
       overlays.disconnect()
+      moves?.disconnect()
       arrivals?.disconnect()
       leave()
     }
@@ -685,7 +694,7 @@ export function Canvas() {
       const r = el?.getBoundingClientRect()
       if (!el) return { width: 0, height: 0, top: 0 }
       const bottom = coveredBottom(el)
-      const playing = overlayBottom(el) > 0
+      const playing = overlayBottom(el) > 0 || overlayTop(el) > 0
       return {
         width: Math.max(0, (r?.width ?? 0) - comingSidebar()),
         height: r?.height ?? 0,
@@ -1644,7 +1653,7 @@ export function Canvas() {
             <Background variant={BackgroundVariant.Dots} gap={24} size={1} />
             <KeepSelectionInView takePicked={takePicked} rectOf={rectOf} held={held !== undefined} />
             <StepFocus scenario={step?.scenario.id} index={step?.index} card={step?.focusParts[0]} />
-            <Camera playing={step && walkthrough} room={mapSize} focus={step?.focusParts ?? []} dragging={held !== undefined} rectOf={rectOf} />
+            <Camera playing={step && walkthrough} room={mapSize} step={step} dragging={held !== undefined} rectOf={rectOf} />
             <StepOffScreen parts={stepRects} room={mapSize} />
             <KeepInLimits limits={limits} opening={stillOpening} />
             <LabelMode crowded={crowded} onChange={setQuiet} />

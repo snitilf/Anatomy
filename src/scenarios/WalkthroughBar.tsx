@@ -34,7 +34,8 @@ function IconStep({ view, label, disabled }: { view: CommandView; label: string;
 }
 
 /**
- * The walkthrough, one step at a time, as a compact bar over the bottom of the map.
+ * The walkthrough, one step at a time, as a compact bar over the map: at the bottom, unless the camera puts it where it
+ * hides less of the step (`walkPlace.ts`).
  * The controls are its bottom row, so Next stays under the pointer when the caption changes length.
  * On the last step, the place of the title offers the board's next walkthrough, so the bar keeps its height.
  * The bar says it covers the map (`data-covers-map`), so the camera keeps the parts of a step above it.
@@ -72,6 +73,8 @@ export function WalkthroughBar() {
     if (!running || !el) return
     const root = document.documentElement
     const place = () => {
+      // Along the top, the bar leaves the bottom of the window to the toasts.
+      if (el.dataset.place?.startsWith('top')) return void root.style.removeProperty('--toast-floor')
       const edge = el.parentElement?.getBoundingClientRect().bottom ?? window.innerHeight
       const gap = window.innerHeight - edge + (parseFloat(getComputedStyle(el).bottom) || 0)
       root.style.setProperty('--toast-floor', `${Math.ceil(gap + el.offsetHeight + 8)}px`)
@@ -79,9 +82,13 @@ export function WalkthroughBar() {
     place()
     const watch = new ResizeObserver(place)
     watch.observe(el)
+    // The camera puts the bar in another of its places (`data-place`).
+    const moves = typeof MutationObserver === 'undefined' ? undefined : new MutationObserver(place)
+    moves?.observe(el, { attributeFilter: ['data-place'] })
     window.addEventListener('resize', place)
     return () => {
       watch.disconnect()
+      moves?.disconnect()
       window.removeEventListener('resize', place)
       root.style.removeProperty('--toast-floor')
     }

@@ -1,11 +1,13 @@
-/* Bottom center of the map, over it. */
+/* Bottom center of the map, over it, unless a step has more to show from one of the other places (`data-place`). The
+ * places are set by `left`, `top`, and `bottom`, never by a transform, so the camera reads where the box is laid out. */
 .bar {
+  --bar-width: min(560px, calc(100% - var(--cover-right, 0px) - var(--space-8)));
   grid-template-columns: minmax(0, 1fr);
   position: absolute;
   z-index: 15;
-  left: calc((100% - var(--cover-right, 0px)) / 2);
+  left: calc((100% - var(--cover-right, 0px) - var(--bar-width)) / 2);
   bottom: var(--space-4);
-  width: min(560px, calc(100% - var(--cover-right, 0px) - var(--space-8)));
+  width: var(--bar-width);
   box-sizing: border-box;
   display: grid;
   gap: var(--space-2);
@@ -15,7 +17,6 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-float);
-  transform: translateX(-50%);
   transition:
     opacity var(--dur-base) var(--ease-out),
     transform var(--dur-base) var(--ease-out);
@@ -24,7 +25,7 @@
 @starting-style {
   .bar {
     opacity: 0;
-    transform: translateX(-50%) translateY(8px);
+    transform: translateY(8px);
   }
 }
 
@@ -113,4 +114,24 @@
   .bar {
     bottom: calc(var(--space-12) + var(--space-3));
   }
+}
+
+/* The corners, above the zoom bar and the line that says what is hidden. */
+.bar[data-place$='left'],
+.bar[data-place$='right'] {
+  bottom: calc(var(--space-12) + var(--space-3));
+}
+
+.bar[data-place$='left'] {
+  left: var(--float-inset);
+}
+
+.bar[data-place$='right'] {
+  left: calc(100% - var(--cover-right, 0px) - var(--float-inset) - var(--bar-width));
+}
+
+/* Along the top, below the notices. */
+.bar[data-place^='top'] {
+  top: max(var(--float-inset), var(--notice-room, 0px));
+  bottom: auto;
 }

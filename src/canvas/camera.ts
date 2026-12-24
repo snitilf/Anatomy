@@ -193,8 +193,13 @@ export function backInLimits(now: Viewport, limits: Pick<Limits, 'minZoom' | 'ma
   return moves ? next : undefined
 }
 
-/** The room at the top of the map that notices cover. */
+/** The room at the top of the map that is covered: by notices, or by an overlay along the top, such as the walkthrough bar. */
 export function coveredTop(map: HTMLElement): number {
+  return Math.max(noticeRoom(map), overlayTop(map))
+}
+
+/** The room at the top of the map that notices cover. */
+export function noticeRoom(map: Element): number {
   const box = map.getBoundingClientRect()
   let top = 0
   for (const el of document.querySelectorAll('[data-notices] > *')) {
@@ -285,22 +290,37 @@ function toolbarRoom(map: HTMLElement): number {
 export const OVERLAY_ROOM = 16
 
 /**
- * The room at the bottom of the map that an overlay from outside the map covers while it shows, such as the walkthrough
- * bar: from its top to the bottom of the map, and `OVERLAY_ROOM` above it. An overlay says so with `data-covers-map`. Its top
- * is where it is laid out, not where it is drawn while it moves in, so the room is the same during its entrance and after it.
+ * Where each overlay from outside the map, such as the walkthrough bar, is laid out, in the pixels of the map, and whether
+ * it stands along the top. An overlay says that it is one with `data-covers-map`. This is where it is laid out, not where
+ * it is drawn while it moves, so the room it takes is the same during its movement and after it.
  */
-export function overlayBottom(map: HTMLElement): number {
+export function overlays(map: Element): (Edges & { atTop: boolean })[] {
   const box = map.getBoundingClientRect()
-  let bottom = 0
-  // Only an overlay beside the map, where the map watches for one to come, go, or change height.
-  for (const el of (map.parentElement ?? document).querySelectorAll<HTMLElement>('[data-covers-map]')) {
+  // Only an overlay beside the map, where the map watches for one to come, go, or change.
+  return [...(map.parentElement ?? document).querySelectorAll<HTMLElement>('[data-covers-map]')].flatMap((el) => {
     const r = el.getBoundingClientRect()
-    if (r.width === 0 || r.height === 0) continue
+    if (r.width === 0 || r.height === 0) return []
     const host = el.offsetParent
-    const top = host instanceof HTMLElement ? host.getBoundingClientRect().top + host.clientTop + el.offsetTop : r.top
-    if (top < box.bottom) bottom = Math.max(bottom, box.bottom - top + OVERLAY_ROOM)
-  }
-  return bottom
+    const [left, top] =
+      host instanceof HTMLElement
+        ? [
+            host.getBoundingClientRect().left + host.clientLeft + el.offsetLeft - box.left,
+            host.getBoundingClientRect().top + host.clientTop + el.offsetTop - box.top,
+          ]
+        : [r.left - box.left, r.top - box.top]
+    return [{ left, top, right: left + r.width, bottom: top + r.height, atTop: el.dataset.place?.startsWith('top') === true }]
+  })
+}
+
+/** The room at the bottom of the map that an overlay along the bottom covers: from its top down, and `OVERLAY_ROOM` above it. */
+export function overlayBottom(map: Element): number {
+  const height = map.getBoundingClientRect().height
+  return Math.max(0, ...overlays(map).map((o) => (!o.atTop && o.top < height ? height - o.top + OVERLAY_ROOM : 0)))
+}
+
+/** The same at the top: down to the bottom of an overlay along the top, and `OVERLAY_ROOM` below it. */
+export function overlayTop(map: Element): number {
+  return Math.max(0, ...overlays(map).map((o) => (o.atTop ? o.bottom + OVERLAY_ROOM : 0)))
 }
 
 /**

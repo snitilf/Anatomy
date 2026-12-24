@@ -152,7 +152,8 @@ export interface Lit {
  * labels that move.
  */
 export class LitStore {
-  private world: LitWorld | undefined
+  /** The map as the placer last saw it. */
+  world: LitWorld | undefined
   private pointed: Pointed = {}
   private lit = new Map<string, Lit & { runs: readonly Run[] }>()
   private readonly listeners = new Set<() => void>()
