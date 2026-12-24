@@ -55,6 +55,22 @@ export default defineConfig({
     exclude: [...configDefaults.exclude, 'e2e/**'],
     // Tests that solve a sixty part board or drive the whole app are CPU bound. A busy machine must not fail them on the default 5 seconds.
     testTimeout: 30_000,
+    // What a fake clock stands in for. `setImmediate` stays real: the test database (fake-indexeddb) does its work with it. A task of the
+    // database that waits on a fake clock is lost when the real one comes back, and closing that database then asks for ever.
+    fakeTimers: {
+      toFake: [
+        'setTimeout',
+        'clearTimeout',
+        'setInterval',
+        'clearInterval',
+        'requestAnimationFrame',
+        'cancelAnimationFrame',
+        'requestIdleCallback',
+        'cancelIdleCallback',
+        'performance',
+        'Date',
+      ],
+    },
     // Creating a jsdom window costs about a second per file, so only the files that need a DOM get one. Every `.test.tsx` file is a `dom`
     // file. A `.test.ts` file is a `node` file unless its path is in `domTests` below.
     projects: [

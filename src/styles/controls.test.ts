@@ -153,6 +153,13 @@ describe('the focus ring', () => {
     const loose = drawn.filter((d) => !d.selector.includes(':focus-visible'))
     expect(loose.map((d) => `${d.path}:${d.line} ${d.selector} { ${d.property}: ${d.value} }`)).toEqual([])
   })
+
+  // The browser's own `:focus-visible` knows nothing of the gate: a script that follows the ring asks `ringsShow()`.
+  it('is never asked of the browser by a script', () => {
+    const scripts = filesUnder(['src']).filter((path) => /\.tsx?$/.test(path) && !/\.test\.tsx?$/.test(path))
+    expect(scripts.length).toBeGreaterThan(100)
+    expect(scripts.filter((path) => /['"`][^'"`\n]*:focus-visible/.test(readFileSync(path, 'utf8')))).toEqual([])
+  })
 })
 
 describe('surfaces that open at once', () => {

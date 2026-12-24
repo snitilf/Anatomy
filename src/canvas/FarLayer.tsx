@@ -1,5 +1,6 @@
 import { useReactFlowStoreApi, useViewportStore, ViewportPortal } from '@xyflow/react'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties, type FocusEvent, type MouseEvent, type PointerEvent } from 'react'
+import { ringsShow } from '../app/inputMode'
 import { union, type Point, type Rect } from '../layout/geometry'
 import { type BundleWords } from './bundleWords'
 import { middleOf, nearestBundle, visibleArrows, type Bundle } from './bundleRoutes'
@@ -206,7 +207,7 @@ export const FarLayer = memo(function FarLayer({
   const onFocus = (event: FocusEvent<HTMLDivElement>) => {
     const id = unitOf(event.target)?.dataset.unit
     // A press focuses the button too, and the pointer has shown the tag already.
-    if (!id || !(event.target as Element).matches(':focus-visible')) return
+    if (!id || !ringsShow()) return
     const bundle = byId.get(id)
     if (bundle) show(id, placed.get(id) ?? middleOf(bundle.points))
   }

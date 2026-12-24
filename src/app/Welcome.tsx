@@ -1,9 +1,10 @@
-import { lazy, Suspense } from 'react'
+import { Suspense } from 'react'
 import { ChunkBoundary } from './ChunkBoundary'
 import { ExampleCards } from './ExampleCards'
+import { lazyOrNothing } from './orNothing'
 import { useWorkspace } from './workspaceContext'
 
-const Steps = lazy(() => import('./HowToDialog').then((m) => ({ default: m.Steps })))
+const Steps = lazyOrNothing(() => import('./HowToDialog').then((m) => m.Steps))
 
 /** The page with no map yet: an example to open at once, and how to map your own project. */
 export function Welcome() {

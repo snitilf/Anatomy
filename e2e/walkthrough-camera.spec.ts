@@ -5,7 +5,7 @@
 import type { Page } from '@playwright/test'
 import { writeFileSync } from 'node:fs'
 import { expect, test } from './test.ts'
-import { focusOf, open, play, raw, showSidebar, viewport, walkStart } from './helpers.ts'
+import { focusOf, open, play, raw, showSidebar, viewport, walkStart, RING_SHOWN } from './helpers.ts'
 
 const BOARDS = [
   ['claude code harness', 'src/examples/claude-code-harness.board.json'],
@@ -247,7 +247,7 @@ for (const [name, file] of BOARDS) {
 
 test.describe('closing a walkthrough', () => {
   const FILE = 'e2e/fixtures/refund-approval.board.json'
-  const ring = (page: Page) => page.evaluate(() => document.activeElement?.matches(':focus-visible') ?? false)
+  const ring = (page: Page) => page.evaluate((shown) => document.activeElement?.matches(shown) ?? false, RING_SHOWN)
 
   async function openSidebarPlay(page: Page) {
     const walk = raw(FILE).scenarios[0]!
