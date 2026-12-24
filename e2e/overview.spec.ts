@@ -369,14 +369,14 @@ test('the Walkthroughs view lists every walkthrough and plays one', async ({ pag
   await goTo(page, 'Walkthroughs')
   const total = await count(page, 'Walkthroughs')
   expect(total).toBeGreaterThan(0)
-  const rows = page.getByTestId('overview').locator('[data-row^="walk:"]')
-  await expect(rows).toHaveCount(total)
-  if ((await rows.first().getAttribute('aria-expanded')) === 'false') await rows.first().click()
-  await page
-    .getByTestId('overview')
-    .getByRole('button', { name: /^Start / })
-    .first()
-    .click()
+  const walks = page.getByTestId('overview').locator('[data-walk]')
+  await expect(walks).toHaveCount(total)
+  // Each one shows what it is about and its own Start, with nothing to open first.
+  for (const walk of await walks.all()) {
+    await expect(walk.locator('p')).toHaveCount(2)
+    await expect(walk.getByRole('button')).toHaveText('Start')
+  }
+  await walks.last().getByRole('button').click()
   await expect(page.getByRole('region', { name: /^Walkthrough: / })).toBeVisible()
 })
 
@@ -468,28 +468,6 @@ test('a section opens at its top, and the Overview comes back from the map at th
     await back()
     await expect(view(page, 'Open items')).toHaveAttribute('aria-current', 'page')
     await expect.poll(async () => (await entry.boundingBox())!.y).toBeCloseTo(before, 0)
-  }
-})
-
-test('the words of the open walkthrough start where the heading does, and its ground stays beside the list', async ({ page }) => {
-  for (const [width, height] of [
-    [1211, 800],
-    [1440, 900],
-  ] as const) {
-    await page.setViewportSize({ width, height })
-    await open(page, REFUND)
-    await goTo(page, 'Walkthroughs')
-    const overview = page.getByTestId('overview')
-    const row = overview.locator('[data-overview-column] li').first()
-    const toggle = row.locator('button[aria-expanded]')
-    if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click()
-    const heading = (await overview.getByRole('heading', { level: 2 }).boundingBox())!
-    const words = await toggle.evaluate((el) => el.getBoundingClientRect().left + Number.parseFloat(getComputedStyle(el).paddingLeft))
-    expect(Math.abs(words - heading.x)).toBeLessThanOrEqual(0.5)
-    const list = (await overview.getByRole('navigation', { name: 'Overview' }).boundingBox())!
-    const ground = (await row.boundingBox())!
-    expect(ground.x).toBeGreaterThanOrEqual(list.x + list.width)
-    expect(ground.x + ground.width).toBeLessThanOrEqual(width)
   }
 })
 
