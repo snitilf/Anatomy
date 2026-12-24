@@ -236,24 +236,20 @@ describe('what a page opens for its tab', () => {
 
   it('waits with its ticket while the server does not answer, and opens the folder when it is back', async () => {
     vi.useFakeTimers()
-    try {
-      const from = server(['/code/shop'], { [TICKET]: '/code/shop' })
-      from.state.up = false
-      arrive(`#open=${TICKET}`)
-      const access = page(from)
-      const found = launch(access)
-      await vi.advanceTimersByTimeAsync(60_000)
-      expect(access.events.stopped).toHaveBeenCalledOnce()
-      expect(from.state.left.size).toBe(1)
-      from.state.up = true
-      await vi.advanceTimersByTimeAsync(3_000)
-      expect((await found)?.folder?.name).toBe('shop')
-      expect(tab()).toEqual({ bridgePath: '/code/shop' })
-      expect(access.events.back).toHaveBeenCalledOnce()
-      expect(from.calls.map((call) => call.path)).toEqual(['/ticket', '/open'])
-    } finally {
-      vi.useRealTimers()
-    }
+    const from = server(['/code/shop'], { [TICKET]: '/code/shop' })
+    from.state.up = false
+    arrive(`#open=${TICKET}`)
+    const access = page(from)
+    const found = launch(access)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(access.events.stopped).toHaveBeenCalledOnce()
+    expect(from.state.left.size).toBe(1)
+    from.state.up = true
+    await vi.advanceTimersByTimeAsync(3_000)
+    expect((await found)?.folder?.name).toBe('shop')
+    expect(tab()).toEqual({ bridgePath: '/code/shop' })
+    expect(access.events.back).toHaveBeenCalledOnce()
+    expect(from.calls.map((call) => call.path)).toEqual(['/ticket', '/open'])
   })
 
   it.each([
@@ -261,22 +257,18 @@ describe('what a page opens for its tab', () => {
     ['says when it is gone by then', [], '/code/blog'],
   ])('a server that stops between the ticket and the folder: the page waits, and %s', async (_name, left, kept) => {
     vi.useFakeTimers()
-    try {
-      const from = server(['/code/shop'], { [TICKET]: '/code/shop' })
-      sessionStorage.setItem(TAB, JSON.stringify({ bridgePath: '/code/blog' }))
-      arrive(`#open=${TICKET}`)
-      const found = launch(page(stopsAfterTicket(from)))
-      await vi.advanceTimersByTimeAsync(5_000)
-      // The ticket is spent, so a reload must find the folder in the tab.
-      expect(tab()).toEqual({ bridgePath: '/code/shop' })
-      Object.assign(from.state, { up: true, known: new Set(left) })
-      await vi.advanceTimersByTimeAsync(3_000)
-      const { folder, notice } = (await found)!
-      expect(folder?.name ?? notice).toBe(left.length > 0 ? 'shop' : 'Anatomy could not find the folder at /code/shop.')
-      expect(tab()).toEqual({ bridgePath: kept })
-    } finally {
-      vi.useRealTimers()
-    }
+    const from = server(['/code/shop'], { [TICKET]: '/code/shop' })
+    sessionStorage.setItem(TAB, JSON.stringify({ bridgePath: '/code/blog' }))
+    arrive(`#open=${TICKET}`)
+    const found = launch(page(stopsAfterTicket(from)))
+    await vi.advanceTimersByTimeAsync(5_000)
+    // The ticket is spent, so a reload must find the folder in the tab.
+    expect(tab()).toEqual({ bridgePath: '/code/shop' })
+    Object.assign(from.state, { up: true, known: new Set(left) })
+    await vi.advanceTimersByTimeAsync(3_000)
+    const { folder, notice } = (await found)!
+    expect(folder?.name ?? notice).toBe(left.length > 0 ? 'shop' : 'Anatomy could not find the folder at /code/shop.')
+    expect(tab()).toEqual({ bridgePath: kept })
   })
 
   it('keeps the folder of the tab while the server does not answer, and opens no other one in its place', async () => {
@@ -294,22 +286,18 @@ describe('what a page opens for its tab', () => {
 
   it('keeps a folder that the user opened while the page waited, when the one of the ticket is gone', async () => {
     vi.useFakeTimers()
-    try {
-      const from = server([], { [TICKET]: '/code/gone' })
-      arrive(`#open=${TICKET}`)
-      const access = page(stopsAfterTicket(from))
-      const found = launch(access)
-      await vi.advanceTimersByTimeAsync(2_000)
-      void access.remember({ path: '/code/typed' } as Folder)
-      await vi.advanceTimersByTimeAsync(2_000)
-      expect(tab()).toEqual({ bridgePath: '/code/typed' })
-      from.state.up = true
-      await vi.advanceTimersByTimeAsync(2_000)
-      expect((await found)?.notice).toBe('Anatomy could not find the folder at /code/gone.')
-      expect(tab()).toEqual({ bridgePath: '/code/typed' })
-    } finally {
-      vi.useRealTimers()
-    }
+    const from = server([], { [TICKET]: '/code/gone' })
+    arrive(`#open=${TICKET}`)
+    const access = page(stopsAfterTicket(from))
+    const found = launch(access)
+    await vi.advanceTimersByTimeAsync(2_000)
+    void access.remember({ path: '/code/typed' } as Folder)
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(tab()).toEqual({ bridgePath: '/code/typed' })
+    from.state.up = true
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect((await found)?.notice).toBe('Anatomy could not find the folder at /code/gone.')
+    expect(tab()).toEqual({ bridgePath: '/code/typed' })
   })
 
   const MEANWHILE: [string, unknown, (access: FolderAccess, from: ReturnType<typeof server>) => unknown][] = [
@@ -321,28 +309,24 @@ describe('what a page opens for its tab', () => {
     MEANWHILE.flatMap(([name, kept, open]) => [['/code/shop'], []].map((left) => [name, left.length > 0 ? 'opens' : 'is gone', left, kept, open] as const)),
   )('keeps %s that the user opened while the server was stopped, when the folder of the ticket %s', async (_name, _end, left, kept, open) => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-    try {
-      const from = server(['/code/shop', '/code/typed'], { [TICKET]: '/code/shop' })
-      const stopping = stopsAfterTicket(from)
-      sessionStorage.setItem(TAB, JSON.stringify({ bridgePath: '/code/blog' }))
-      arrive(`#open=${TICKET}`)
-      const access = page(stopping)
-      const found = launch(access)
-      await vi.advanceTimersByTimeAsync(2_000)
-      expect(tab()).toEqual({ bridgePath: '/code/shop' })
-      // The server is back for the folder that the user types, and not yet for the one of the ticket.
-      from.state.up = true
-      await open(access, from)
-      from.state.up = false
-      await vi.advanceTimersByTimeAsync(2_000)
-      expect(tab()).toEqual(kept)
-      Object.assign(from.state, { up: true, known: new Set(left) })
-      await vi.advanceTimersByTimeAsync(2_000)
-      expect(await found).toBeDefined()
-      expect(tab()).toEqual(kept)
-    } finally {
-      vi.useRealTimers()
-    }
+    const from = server(['/code/shop', '/code/typed'], { [TICKET]: '/code/shop' })
+    const stopping = stopsAfterTicket(from)
+    sessionStorage.setItem(TAB, JSON.stringify({ bridgePath: '/code/blog' }))
+    arrive(`#open=${TICKET}`)
+    const access = page(stopping)
+    const found = launch(access)
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(tab()).toEqual({ bridgePath: '/code/shop' })
+    // The server is back for the folder that the user types, and not yet for the one of the ticket.
+    from.state.up = true
+    await open(access, from)
+    from.state.up = false
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(tab()).toEqual(kept)
+    Object.assign(from.state, { up: true, known: new Set(left) })
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(await found).toBeDefined()
+    expect(tab()).toEqual(kept)
   })
 
   it('does not take the tab from a board that the user opened before the ticket was claimed', async () => {

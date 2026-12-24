@@ -75,18 +75,14 @@ describe('a layer file that somebody else writes', () => {
     const { folder, store } = await page()
     const write = vi.spyOn(folder, 'write')
     vi.useFakeTimers({ shouldAdvanceTime: true })
-    try {
-      addThere(folder, plus('From the other window', 'note-theirs'))
-      await looked(300)
-      expect(onPage('From the other window')).not.toBeNull()
-      const layer = store.getState().layer
-      await looked(60_000)
-      expect(write).not.toHaveBeenCalled()
-      expect(store.getState().layer).toBe(layer)
-      expect(document.querySelector('[data-save-state="saved"]')).not.toBeNull()
-    } finally {
-      vi.useRealTimers()
-    }
+    addThere(folder, plus('From the other window', 'note-theirs'))
+    await looked(300)
+    expect(onPage('From the other window')).not.toBeNull()
+    const layer = store.getState().layer
+    await looked(60_000)
+    expect(write).not.toHaveBeenCalled()
+    expect(store.getState().layer).toBe(layer)
+    expect(document.querySelector('[data-save-state="saved"]')).not.toBeNull()
   })
 
   describe('when layer.json is deleted under the page', () => {
@@ -109,63 +105,47 @@ describe('a layer file that somebody else writes', () => {
     }
 
     it('says that the notes are not saved, and does not write the file again at once', async () => {
-      try {
-        const { write } = await deleted()
-        await waitFor(() => expect(document.querySelector('[data-save-state="unsaved"]')).not.toBeNull())
-        expect(document.querySelector('[data-save-state="unsaved"]')).toHaveTextContent('Not saved')
-        await looked(60_000)
-        expect(write).not.toHaveBeenCalled()
-      } finally {
-        vi.useRealTimers()
-      }
+      const { write } = await deleted()
+      await waitFor(() => expect(document.querySelector('[data-save-state="unsaved"]')).not.toBeNull())
+      expect(document.querySelector('[data-save-state="unsaved"]')).toHaveTextContent('Not saved')
+      await looked(60_000)
+      expect(write).not.toHaveBeenCalled()
     })
 
     it('saves the notes before another folder opens', async () => {
-      try {
-        const { folder, access } = await deleted()
-        vi.useRealTimers()
-        access.next = second()
-        fireEvent.click(screen.getByRole('button', { name: 'Pick again' }))
-        await panel().findByRole('heading', { name: 'Another board' })
-        expect(mine(folder)).toEqual(['Kept in the page'])
-      } finally {
-        vi.useRealTimers()
-      }
+      const { folder, access } = await deleted()
+      vi.useRealTimers()
+      access.next = second()
+      fireEvent.click(screen.getByRole('button', { name: 'Pick again' }))
+      await panel().findByRole('heading', { name: 'Another board' })
+      expect(mine(folder)).toEqual(['Kept in the page'])
     })
 
     it('is saved again when the file comes back with the notes of the page', async () => {
-      try {
-        const { folder, write, text } = await deleted()
-        await waitFor(() => expect(document.querySelector('[data-save-state="unsaved"]')).not.toBeNull())
-        // `git stash pop` puts back the file that the stash took.
-        put(folder, FILES.layer, text)
-        await looked(300)
-        await looked(300)
-        await saved()
-        expect(write).not.toHaveBeenCalled()
-        expect(onPage('Kept in the page')).not.toBeNull()
-      } finally {
-        vi.useRealTimers()
-      }
+      const { folder, write, text } = await deleted()
+      await waitFor(() => expect(document.querySelector('[data-save-state="unsaved"]')).not.toBeNull())
+      // `git stash pop` puts back the file that the stash took.
+      put(folder, FILES.layer, text)
+      await looked(300)
+      await looked(300)
+      await saved()
+      expect(write).not.toHaveBeenCalled()
+      expect(onPage('Kept in the page')).not.toBeNull()
     })
   })
 
   it('shows the notes of another window in a folder where the page cannot write', async () => {
     const { folder } = await failing()
     vi.useFakeTimers({ shouldAdvanceTime: true })
-    try {
-      addThere(folder, plus('From the other window', 'note-theirs'))
-      await looked(300)
-      await looked(300)
-      expect(onPage('From the other window')).not.toBeNull()
-      expect(onPage('Kept in the page')).not.toBeNull()
-      // The page tries again with both, and still says that its own note is not saved.
-      await looked(2000)
-      expect(await screen.findByRole('alert')).toHaveTextContent('Not saved')
-      expect(onPage('From the other window')).not.toBeNull()
-    } finally {
-      vi.useRealTimers()
-    }
+    addThere(folder, plus('From the other window', 'note-theirs'))
+    await looked(300)
+    await looked(300)
+    expect(onPage('From the other window')).not.toBeNull()
+    expect(onPage('Kept in the page')).not.toBeNull()
+    // The page tries again with both, and still says that its own note is not saved.
+    await looked(2000)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not saved')
+    expect(onPage('From the other window')).not.toBeNull()
   })
 
   it('loses nothing when another window writes while a save runs', async () => {
@@ -203,17 +183,13 @@ describe('a layer file that somebody else writes', () => {
     const layer = store.getState().layer
     const write = vi.spyOn(folder, 'write')
     vi.useFakeTimers({ shouldAdvanceTime: true })
-    try {
-      for (const text of [bad, serializeLayer({ ...emptyLayer('another'), notes: [noteOf('not here', 'note-theirs')] })]) {
-        put(folder, FILES.layer, text)
-        await looked(10_000)
-        expect(store.getState().layer).toBe(layer)
-        expect(folder.files.get(FILES.layer)?.text).toBe(text)
-      }
-      expect(write).not.toHaveBeenCalled()
-    } finally {
-      vi.useRealTimers()
+    for (const text of [bad, serializeLayer({ ...emptyLayer('another'), notes: [noteOf('not here', 'note-theirs')] })]) {
+      put(folder, FILES.layer, text)
+      await looked(10_000)
+      expect(store.getState().layer).toBe(layer)
+      expect(folder.files.get(FILES.layer)?.text).toBe(text)
     }
+    expect(write).not.toHaveBeenCalled()
   })
 
   it('keeps the words in an open editor when the other window writes the same note', async () => {
@@ -571,28 +547,24 @@ describe('a layer file that somebody else writes', () => {
 
     it('keeps the notes of both boards, and they come back', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true })
-      try {
-        const { folder } = await page()
-        await addNote('On the first board')
-        await waitFor(() => expect(mine(folder)).toEqual(['On the first board']))
-        await folder.write(FILES.board, later(otherBoard, 2))
-        await look()
-        await panel().findByRole('heading', { name: 'Another board' })
-        expect(screen.getByText('The notes of the board that was here before are kept. They come back when that board does.')).toBeInTheDocument()
-        await addNote('On the second board')
-        await waitFor(() => expect(mine(folder)).toEqual(['On the second board']))
-        await folder.write(FILES.board, later(refundRaw, 3))
-        await look()
-        await opened()
-        expect(onPage('On the first board')).not.toBeNull()
-        expect(onPage('On the second board')).toBeNull()
-        await folder.write(FILES.board, later(otherBoard, 4))
-        await look()
-        await panel().findByRole('heading', { name: 'Another board' })
-        expect(onPage('On the second board')).not.toBeNull()
-      } finally {
-        vi.useRealTimers()
-      }
+      const { folder } = await page()
+      await addNote('On the first board')
+      await waitFor(() => expect(mine(folder)).toEqual(['On the first board']))
+      await folder.write(FILES.board, later(otherBoard, 2))
+      await look()
+      await panel().findByRole('heading', { name: 'Another board' })
+      expect(screen.getByText('The notes of the board that was here before are kept. They come back when that board does.')).toBeInTheDocument()
+      await addNote('On the second board')
+      await waitFor(() => expect(mine(folder)).toEqual(['On the second board']))
+      await folder.write(FILES.board, later(refundRaw, 3))
+      await look()
+      await opened()
+      expect(onPage('On the first board')).not.toBeNull()
+      expect(onPage('On the second board')).toBeNull()
+      await folder.write(FILES.board, later(otherBoard, 4))
+      await look()
+      await panel().findByRole('heading', { name: 'Another board' })
+      expect(onPage('On the second board')).not.toBeNull()
     })
 
     describe('after the layer of the other board, as a checkout writes them', () => {
@@ -619,108 +591,88 @@ describe('a layer file that somebody else writes', () => {
         ['after it saw the layer', true],
         ['before it looked at the layer', false],
       ])('parks the notes of the board that was open when the page opens the other board %s', async (_, seesLayer) => {
-        try {
-          const folder = await checkout(seesLayer)
-          expect(onPage('On the second board')).not.toBeNull()
-          expect(onPage('On the first board')).toBeNull()
-          expect(parkedNotes(folder)).toEqual(['On the first board'])
-          expect(mine(folder)).toEqual(['On the second board'])
-          // The checkout back brings the notes of the first board back.
-          put(folder, FILES.layer, folder.files.get(parkedFile(NOTHING.boardId))!.text)
-          await folder.write(FILES.board, later(refundRaw, 3))
-          await look()
-          await opened()
-          expect(onPage('On the first board')).not.toBeNull()
-        } finally {
-          vi.useRealTimers()
-        }
+        const folder = await checkout(seesLayer)
+        expect(onPage('On the second board')).not.toBeNull()
+        expect(onPage('On the first board')).toBeNull()
+        expect(parkedNotes(folder)).toEqual(['On the first board'])
+        expect(mine(folder)).toEqual(['On the second board'])
+        // The checkout back brings the notes of the first board back.
+        put(folder, FILES.layer, folder.files.get(parkedFile(NOTHING.boardId))!.text)
+        await folder.write(FILES.board, later(refundRaw, 3))
+        await look()
+        await opened()
+        expect(onPage('On the first board')).not.toBeNull()
       })
     })
 
     it('says that the notes are not saved when layer.json holds the layer of another board, and parks them before another folder opens', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true })
-      try {
-        const { folder, access } = await page()
-        await addNote('On the first board')
-        await waitFor(() => expect(mine(folder)).toEqual(['On the first board']))
-        await saved()
-        put(folder, FILES.layer, serializeLayer({ ...emptyLayer('other-board'), notes: [noteOf('On the second board', 'note-bbbbbb')] }))
-        await look()
-        await waitFor(() => expect(document.querySelector('[data-save-state="unsaved"]')).not.toBeNull())
-        vi.useRealTimers()
-        access.next = createMemoryFolder('second', new Map([[FILES.board, { text: otherBoard, lastModified: 1 }]]))
-        fireEvent.click(screen.getByRole('button', { name: 'Pick again' }))
-        await panel().findByRole('heading', { name: 'Another board' })
-        const parked = JSON.parse(folder.files.get(parkedFile(NOTHING.boardId))?.text ?? '{"notes":[]}') as Layer
-        expect(parked.notes.map((n) => n.text)).toEqual(['On the first board'])
-      } finally {
-        vi.useRealTimers()
-      }
+      const { folder, access } = await page()
+      await addNote('On the first board')
+      await waitFor(() => expect(mine(folder)).toEqual(['On the first board']))
+      await saved()
+      put(folder, FILES.layer, serializeLayer({ ...emptyLayer('other-board'), notes: [noteOf('On the second board', 'note-bbbbbb')] }))
+      await look()
+      await waitFor(() => expect(document.querySelector('[data-save-state="unsaved"]')).not.toBeNull())
+      vi.useRealTimers()
+      access.next = createMemoryFolder('second', new Map([[FILES.board, { text: otherBoard, lastModified: 1 }]]))
+      fireEvent.click(screen.getByRole('button', { name: 'Pick again' }))
+      await panel().findByRole('heading', { name: 'Another board' })
+      const parked = JSON.parse(folder.files.get(parkedFile(NOTHING.boardId))?.text ?? '{"notes":[]}') as Layer
+      expect(parked.notes.map((n) => n.text)).toEqual(['On the first board'])
     })
 
     it('does not open the board again when its own board is back before the notes could be saved', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true })
-      try {
-        const { folder, heal, store } = await failing()
-        await folder.write(FILES.board, later(otherBoard, 2))
-        await look()
-        await folder.write(FILES.board, refundRaw)
-        await look()
-        await heal()
-        await waitFor(() => expect(mine(folder)).toEqual(['Kept in the page']))
-        await saved()
-        // A board that opens again has nothing to undo.
-        expect(store.getState().history.past.length).toBeGreaterThan(0)
-      } finally {
-        vi.useRealTimers()
-      }
+      const { folder, heal, store } = await failing()
+      await folder.write(FILES.board, later(otherBoard, 2))
+      await look()
+      await folder.write(FILES.board, refundRaw)
+      await look()
+      await heal()
+      await waitFor(() => expect(mine(folder)).toEqual(['Kept in the page']))
+      await saved()
+      // A board that opens again has nothing to undo.
+      expect(store.getState().history.past.length).toBeGreaterThan(0)
     })
 
     it('stays with the notes that are not saved, and opens the other board once they are', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true })
-      try {
-        const { folder, heal } = await failing()
-        await folder.write(FILES.board, later(otherBoard, 2))
-        await look()
-        expect(onPage('Kept in the page')).not.toBeNull()
-        await heal()
-        await panel().findByRole('heading', { name: 'Another board' })
-        const parked = folder.files.get(parkedFile(NOTHING.boardId))?.text ?? '{}'
-        expect((JSON.parse(parked) as Layer).notes.map((n) => n.text)).toEqual(['Kept in the page'])
-      } finally {
-        vi.useRealTimers()
-      }
+      const { folder, heal } = await failing()
+      await folder.write(FILES.board, later(otherBoard, 2))
+      await look()
+      expect(onPage('Kept in the page')).not.toBeNull()
+      await heal()
+      await panel().findByRole('heading', { name: 'Another board' })
+      const parked = folder.files.get(parkedFile(NOTHING.boardId))?.text ?? '{}'
+      expect((JSON.parse(parked) as Layer).notes.map((n) => n.text)).toEqual(['Kept in the page'])
     })
 
     it('asks nothing when a note that comes while the waiting board opens cannot be saved', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true })
-      try {
-        const { folder, heal, broken } = await failing()
-        await folder.write(FILES.board, later(otherBoard, 2))
-        await look()
-        const gate = gated()
-        const working = folder.read.bind(folder)
-        const read = vi.spyOn(folder, 'read').mockImplementation(async (name) => {
-          const found = await working(name)
-          if (name === FILES.board) await gate.promise
-          return found
-        })
-        await heal()
-        await waitFor(() => expect(read).toHaveBeenCalledWith(FILES.board))
-        broken.add(FILES.layer)
-        await addNote('late')
-        await screen.findByRole('alert')
-        gate.resolve()
-        await look()
-        expect(question()).toBeNull()
-        expect(onPage('late')).not.toBeNull()
-        await heal()
-        await panel().findByRole('heading', { name: 'Another board' })
-        const parked = folder.files.get(parkedFile(NOTHING.boardId))?.text ?? '{}'
-        expect((JSON.parse(parked) as Layer).notes.map((n) => n.text)).toEqual(['Kept in the page', 'late'])
-      } finally {
-        vi.useRealTimers()
-      }
+      const { folder, heal, broken } = await failing()
+      await folder.write(FILES.board, later(otherBoard, 2))
+      await look()
+      const gate = gated()
+      const working = folder.read.bind(folder)
+      const read = vi.spyOn(folder, 'read').mockImplementation(async (name) => {
+        const found = await working(name)
+        if (name === FILES.board) await gate.promise
+        return found
+      })
+      await heal()
+      await waitFor(() => expect(read).toHaveBeenCalledWith(FILES.board))
+      broken.add(FILES.layer)
+      await addNote('late')
+      await screen.findByRole('alert')
+      gate.resolve()
+      await look()
+      expect(question()).toBeNull()
+      expect(onPage('late')).not.toBeNull()
+      await heal()
+      await panel().findByRole('heading', { name: 'Another board' })
+      const parked = folder.files.get(parkedFile(NOTHING.boardId))?.text ?? '{}'
+      expect((JSON.parse(parked) as Layer).notes.map((n) => n.text)).toEqual(['Kept in the page', 'late'])
     })
   })
 
@@ -810,28 +762,24 @@ describe('a layer file that somebody else writes', () => {
 
     it('is saved when the agent wrote another board into the folder', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true })
-      try {
-        const { folder } = await page()
-        const gate = gated()
-        const working = folder.read.bind(folder)
-        const read = vi.spyOn(folder, 'read').mockImplementation(async (name) => {
-          if (name === FILES.layer) await gate.promise
-          return working(name)
-        })
-        await folder.write(FILES.board, otherBoard.replace('"revision":1', '"revision":2'))
-        await act(() => vi.advanceTimersByTimeAsync(6100))
-        await waitFor(() => expect(read).toHaveBeenCalledWith(FILES.layer))
-        await addNote('late')
-        gate.resolve()
-        await heading()
-        const parked = JSON.parse(folder.files.get(parkedFile(NOTHING.boardId))!.text) as Layer
-        expect(parked.notes.map((n) => n.text)).toEqual(['late'])
-        // And the board that opened is the one that saves in layer.json.
-        await addNote('on the second')
-        await waitFor(() => expect(mine(folder)).toEqual(['on the second']))
-      } finally {
-        vi.useRealTimers()
-      }
+      const { folder } = await page()
+      const gate = gated()
+      const working = folder.read.bind(folder)
+      const read = vi.spyOn(folder, 'read').mockImplementation(async (name) => {
+        if (name === FILES.layer) await gate.promise
+        return working(name)
+      })
+      await folder.write(FILES.board, otherBoard.replace('"revision":1', '"revision":2'))
+      await act(() => vi.advanceTimersByTimeAsync(6100))
+      await waitFor(() => expect(read).toHaveBeenCalledWith(FILES.layer))
+      await addNote('late')
+      gate.resolve()
+      await heading()
+      const parked = JSON.parse(folder.files.get(parkedFile(NOTHING.boardId))!.text) as Layer
+      expect(parked.notes.map((n) => n.text)).toEqual(['late'])
+      // And the board that opened is the one that saves in layer.json.
+      await addNote('on the second')
+      await waitFor(() => expect(mine(folder)).toEqual(['on the second']))
     })
 
     it('is on the page when it was saved while its own folder opens again', async () => {

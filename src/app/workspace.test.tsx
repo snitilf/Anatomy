@@ -39,19 +39,15 @@ beforeEach(resetBrowserStorage)
 describe('folder mode with a file that is too large', () => {
   it('reports a board over the limit without reading it, and opens the board when a valid one is written', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
-    try {
-      const folder = repo({ [FILES.board]: 'x'.repeat(1_200_000) })
-      const read = vi.spyOn(folder, 'read')
-      app(memoryFolderAccess(folder))
-      expect(await screen.findByText('The file is 1,200,000 bytes. The limit is 1,000,000 bytes.')).toBeInTheDocument()
-      await expect(read.mock.results[0]!.value).rejects.toMatchObject({ name: 'FileTooLargeError' })
-      // The folder is still watched: the next board the agent writes opens.
-      await folder.write(FILES.board, refundRaw)
-      await act(() => vi.advanceTimersByTimeAsync(6100))
-      expect(await opened()).toBeInTheDocument()
-    } finally {
-      vi.useRealTimers()
-    }
+    const folder = repo({ [FILES.board]: 'x'.repeat(1_200_000) })
+    const read = vi.spyOn(folder, 'read')
+    app(memoryFolderAccess(folder))
+    expect(await screen.findByText('The file is 1,200,000 bytes. The limit is 1,000,000 bytes.')).toBeInTheDocument()
+    await expect(read.mock.results[0]!.value).rejects.toMatchObject({ name: 'FileTooLargeError' })
+    // The folder is still watched: the next board the agent writes opens.
+    await folder.write(FILES.board, refundRaw)
+    await act(() => vi.advanceTimersByTimeAsync(6100))
+    expect(await opened()).toBeInTheDocument()
   })
 
   it('opens the board of a folder whose layer is far over the limit, keeps that file, and stays unsaved', async () => {
@@ -92,27 +88,23 @@ describe('folder mode with a file that is too large', () => {
 
   it('keeps watching the open folder when the next folder cannot be opened', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
-    try {
-      const first = repo()
-      const second = repo({ [FILES.board]: otherBoard })
-      stopsAtLayer(second)
-      const access = memoryFolderAccess(first)
-      appWithPicker(access)
-      await opened()
-      access.next = second
-      fireEvent.click(screen.getByRole('button', { name: 'Pick again' }))
-      expect(await screen.findByText(/could not read layer\.json in shop/)).toBeInTheDocument()
+    const first = repo()
+    const second = repo({ [FILES.board]: otherBoard })
+    stopsAtLayer(second)
+    const access = memoryFolderAccess(first)
+    appWithPicker(access)
+    await opened()
+    access.next = second
+    fireEvent.click(screen.getByRole('button', { name: 'Pick again' }))
+    expect(await screen.findByText(/could not read layer\.json in shop/)).toBeInTheDocument()
 
-      const next = JSON.parse(refundRaw) as { revision: number; components: { summary: string }[] }
-      next.revision = 2
-      next.components[0]!.summary = 'Says something new.'
-      await first.write(FILES.board, JSON.stringify(next))
-      await act(() => vi.advanceTimersByTimeAsync(6100))
-      fireEvent.click(await screen.findByRole('button', { name: /^Review/, pressed: false }))
-      expect(await panel().findByRole('heading', { name: 'Changed in revision 2' })).toBeInTheDocument()
-    } finally {
-      vi.useRealTimers()
-    }
+    const next = JSON.parse(refundRaw) as { revision: number; components: { summary: string }[] }
+    next.revision = 2
+    next.components[0]!.summary = 'Says something new.'
+    await first.write(FILES.board, JSON.stringify(next))
+    await act(() => vi.advanceTimersByTimeAsync(6100))
+    fireEvent.click(await screen.findByRole('button', { name: /^Review/, pressed: false }))
+    expect(await panel().findByRole('heading', { name: 'Changed in revision 2' })).toBeInTheDocument()
   })
 
   it('never writes the first board layer into the folder it switches to while that layer is being read', async () => {
@@ -304,30 +296,26 @@ describe('folder mode', () => {
 
   it('says when the folder has no board, and opens the board as soon as the agent writes it', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
-    try {
-      const folder = repo({})
-      app(memoryFolderAccess(folder))
-      expect(await screen.findByRole('heading', { name: 'shop has no board yet.' })).toBeInTheDocument()
-      const main = within(screen.getByRole('main'))
-      expect(main.getByText(/The map opens here/)).toHaveTextContent('Copy the prompt for your agent. The map opens here when it writes the board.')
-      expect(main.getByRole('button', { name: 'How to make a board' })).toBeInTheDocument()
-      // Copy prompt writes the format next to the board and copies the prompt that points the agent at it.
-      const writeText = vi.fn().mockResolvedValue(undefined)
-      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
-      fireEvent.click(main.getByRole('button', { name: 'Copy prompt' }))
-      await waitFor(() => expect(folder.files.get(FILES.readme)?.text).toMatch(/^<!-- Written by Anatomy[^]*# Anatomy\n/))
-      // The topics go next to it, in .anatomy/guide, with the JSON Schema.
-      await waitFor(() => expect(folder.files.get('guide/ask.md')?.text).toMatch(/^<!-- Written by Anatomy[^]*## Ask before you write/))
-      expect(JSON.parse(folder.files.get('board.schema.json')!.text)).toMatchObject({ title: 'Anatomy board, version 1' })
-      // It also writes the anatomy tool that the README tells the agent to run.
-      await waitFor(() => expect(folder.files.get(FILES.script)?.text).toMatch(/^\/\/ Written by Anatomy[^]*node:fs/))
-      expect(writeText).toHaveBeenCalledWith('Read .anatomy/README.md, then write .anatomy/board.json that explains: ')
-      await folder.write(FILES.board, refundRaw)
-      await act(() => vi.advanceTimersByTimeAsync(4100))
-      expect(await opened()).toBeInTheDocument()
-    } finally {
-      vi.useRealTimers()
-    }
+    const folder = repo({})
+    app(memoryFolderAccess(folder))
+    expect(await screen.findByRole('heading', { name: 'shop has no board yet.' })).toBeInTheDocument()
+    const main = within(screen.getByRole('main'))
+    expect(main.getByText(/The map opens here/)).toHaveTextContent('Copy the prompt for your agent. The map opens here when it writes the board.')
+    expect(main.getByRole('button', { name: 'How to make a board' })).toBeInTheDocument()
+    // Copy prompt writes the format next to the board and copies the prompt that points the agent at it.
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+    fireEvent.click(main.getByRole('button', { name: 'Copy prompt' }))
+    await waitFor(() => expect(folder.files.get(FILES.readme)?.text).toMatch(/^<!-- Written by Anatomy[^]*# Anatomy\n/))
+    // The topics go next to it, in .anatomy/guide, with the JSON Schema.
+    await waitFor(() => expect(folder.files.get('guide/ask.md')?.text).toMatch(/^<!-- Written by Anatomy[^]*## Ask before you write/))
+    expect(JSON.parse(folder.files.get('board.schema.json')!.text)).toMatchObject({ title: 'Anatomy board, version 1' })
+    // It also writes the anatomy tool that the README tells the agent to run.
+    await waitFor(() => expect(folder.files.get(FILES.script)?.text).toMatch(/^\/\/ Written by Anatomy[^]*node:fs/))
+    expect(writeText).toHaveBeenCalledWith('Read .anatomy/README.md, then write .anatomy/board.json that explains: ')
+    await folder.write(FILES.board, refundRaw)
+    await act(() => vi.advanceTimersByTimeAsync(4100))
+    expect(await opened()).toBeInTheDocument()
   })
 
   it('keeps a topic file the user took over, and refreshes one Anatomy wrote before', async () => {
@@ -346,23 +334,19 @@ describe('folder mode', () => {
 
   it('shows a new revision through the update review and keeps the notes', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
-    try {
-      const folder = repo()
-      app(memoryFolderAccess(folder))
-      await opened()
-      await addNote('Still mine')
-      const next = JSON.parse(refundRaw) as { revision: number; components: { summary: string }[] }
-      next.revision = 2
-      next.components[0]!.summary = 'Says something new.'
-      await folder.write(FILES.board, JSON.stringify(next))
-      await act(() => vi.advanceTimersByTimeAsync(4100))
-      fireEvent.click(await screen.findByRole('button', { name: /^Review/, pressed: false }))
-      expect(await panel().findByRole('heading', { name: 'Changed in revision 2' })).toBeInTheDocument()
-      fireEvent.click(panel().getByRole('button', { name: 'Close review' }))
-      expect(within(panel().getByRole('region', { name: 'Notes' })).getByText('Still mine')).toBeInTheDocument()
-    } finally {
-      vi.useRealTimers()
-    }
+    const folder = repo()
+    app(memoryFolderAccess(folder))
+    await opened()
+    await addNote('Still mine')
+    const next = JSON.parse(refundRaw) as { revision: number; components: { summary: string }[] }
+    next.revision = 2
+    next.components[0]!.summary = 'Says something new.'
+    await folder.write(FILES.board, JSON.stringify(next))
+    await act(() => vi.advanceTimersByTimeAsync(4100))
+    fireEvent.click(await screen.findByRole('button', { name: /^Review/, pressed: false }))
+    expect(await panel().findByRole('heading', { name: 'Changed in revision 2' })).toBeInTheDocument()
+    fireEvent.click(panel().getByRole('button', { name: 'Close review' }))
+    expect(within(panel().getByRole('region', { name: 'Notes' })).getByText('Still mine')).toBeInTheDocument()
   })
 
   it('opens a layer from a later version without the fields it does not know, and keeps the whole file as a copy', async () => {
@@ -418,19 +402,15 @@ const watchedLine = (text: string) => (_: string, el: Element | null) => el?.has
 describe('the watched file', () => {
   it('says which file it watches while the folder has no board, and names only the folder by the title once the board opens', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
-    try {
-      const folder = repo({})
-      app(memoryFolderAccess(folder))
-      await screen.findByRole('heading', { name: 'shop has no board yet.' })
-      expect(within(screen.getByRole('main')).getByText(watchedLine('Watching shop/.anatomy/board.json'))).toBeInTheDocument()
-      await folder.write(FILES.board, refundRaw)
-      await act(() => vi.advanceTimersByTimeAsync(4100))
-      expect(await opened()).toBeInTheDocument()
-      expect(panel().queryByText(/^Watching /)).toBeNull()
-      expect(boardMenu()).toHaveAttribute('aria-description', 'From shop')
-    } finally {
-      vi.useRealTimers()
-    }
+    const folder = repo({})
+    app(memoryFolderAccess(folder))
+    await screen.findByRole('heading', { name: 'shop has no board yet.' })
+    expect(within(screen.getByRole('main')).getByText(watchedLine('Watching shop/.anatomy/board.json'))).toBeInTheDocument()
+    await folder.write(FILES.board, refundRaw)
+    await act(() => vi.advanceTimersByTimeAsync(4100))
+    expect(await opened()).toBeInTheDocument()
+    expect(panel().queryByText(/^Watching /)).toBeNull()
+    expect(boardMenu()).toHaveAttribute('aria-description', 'From shop')
   })
 
   it('says nothing about watching a board that is in no folder', async () => {

@@ -146,9 +146,9 @@ export const FarLayer = memo(function FarLayer({
   const pressed = useRef<{ x: number; y: number } | undefined>(undefined)
   const pointer = useRef<{ x: number; y: number } | undefined>(undefined)
 
-  /** Names a bundle in the shared tag at a point of the board, inside the map, and lifts its two ends. */
   /** The bundle that the pointer has just reached, whose tag comes when the pointer settles. */
   const coming = useRef<{ id?: string; timer?: number }>({})
+  /** Names a bundle in the shared tag at a point of the board, inside the map, and lifts its two ends. */
   const show = useCallback(
     (id: string, at: Point) => {
       const bundle = byId.get(id)
