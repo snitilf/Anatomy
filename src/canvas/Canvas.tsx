@@ -1626,9 +1626,10 @@ export function Canvas() {
             onPaneClick={onPaneClick}
             panOnDrag={props.panOnDrag}
             // With the Hand, a press that travels this far is still a click, and past it a drag pans, also one that starts on a
-            // label or a drawing: the class that keeps the map still under them is not the one the map looks for.
+            // label, a drawing or a line. The map keeps still under what matches `.` and this name. Labels and drawings are
+            // marked `nopan`, and the map gives every line the name itself, so with the Hand the name matches nothing.
             paneDragThreshold={activeTool === 'hand' ? HAND_SLOP : 0}
-            noPanClassName={activeTool === 'hand' ? 'hand-pans-all' : 'nopan'}
+            noPanClassName={activeTool === 'hand' ? 'hand-pans-all:not(*)' : 'nopan'}
             nodesDraggable={props.nodesDraggable}
             elementsSelectable={props.elementsSelectable}
             minZoom={limits.minZoom}
