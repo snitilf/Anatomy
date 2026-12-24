@@ -57,6 +57,15 @@ describe('what the pointer is on', () => {
     expect(style.textContent).toContain('[data-ends~="b"]')
   })
 
+  it('lets the card just left fade with the others when a press comes at once', () => {
+    at('[data-id="a"]')
+    at('[data-id="b"]')
+    expect(marked('data-left')).toEqual(['DIV a'])
+    pointing.press()
+    expect(marked('data-left')).toEqual([])
+    expect(marked('data-pointed')).toEqual(['DIV b'])
+  })
+
   it('takes a line and its words as one thing, from either, with the cards at both ends', () => {
     at('g path')
     expect(marked('data-pointed')).toEqual(['g ab', 'SPAN ab'])

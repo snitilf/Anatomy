@@ -1581,6 +1581,7 @@ export function Canvas() {
       }}
       onPointerDownCapture={(e) => {
         pressedAt.current = { x: e.clientX, y: e.clientY }
+        pointing.press()
         // A click ends move mode as well.
         if (moving.current) endMove('putBack')
       }}
