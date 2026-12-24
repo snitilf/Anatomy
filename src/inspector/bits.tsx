@@ -7,6 +7,7 @@ import { Excerpt, Fold, MoreButton } from '../app/Fold'
 import { SourceNote } from '../app/SourceNote'
 import { useAppStore, useAppStoreApi } from '../app/store'
 import { useUiApi } from '../app/ui'
+import { useCutTitle } from '../app/useCutTitle'
 import type { Source } from '../board/schema'
 import { plural } from '../layer/round'
 import { ownCounts } from '../overview/lists'
@@ -149,19 +150,28 @@ export function PartLink({ id, name }: { id: string; name: string | undefined })
   )
 }
 
+/** A link in a line of facts, cut with an ellipsis where the line ends. Only then its tooltip says the whole. */
+export function CutLink({ children, says, label, onClick }: { children: string; says: string; label?: string; onClick: () => void }) {
+  const ref = useCutTitle<HTMLButtonElement>(says)
+  return (
+    <button ref={ref} type="button" className={clsx(buttons.button, buttons.link, buttons.small, styles.cutLink)} aria-label={label} onClick={onClick}>
+      <span className={styles.clip} data-cut="">
+        {children}
+      </span>
+    </button>
+  )
+}
+
 /** A part named as a property's value. It goes to the part. */
 export function GoToPart({ id, name }: { id: string; name: string }) {
   const { choose } = usePanel()
+  const says = `Go to ${name}`
   return (
-    <button
-      type="button"
-      className={clsx(buttons.button, buttons.quiet, buttons.small, styles.partValue)}
-      aria-label={`Go to ${name}`}
-      title={`Go to ${name}`}
-      onClick={() => choose({ type: 'component', id })}
-    >
-      <span className={styles.clip}>{name}</span>
-    </button>
+    <span className={styles.partValue}>
+      <CutLink says={says} label={says} onClick={() => choose({ type: 'component', id })}>
+        {name}
+      </CutLink>
+    </span>
   )
 }
 

@@ -25,7 +25,7 @@
   flex: none;
 }
 
-.inGroup {
+.cutLink {
   display: inline-flex;
   min-width: 0;
   max-width: 100%;
@@ -136,17 +136,16 @@
   color: var(--fg);
 }
 
-/* A part named as a value: a quiet small button that goes to it, aligned to the value column. */
+/* A part named as a value: a link in the size of the values. A link has a pad of its own, so the margin lands its words on their edge. */
 .partValue {
+  display: flex;
   min-width: 0;
-  max-width: 100%;
-  /* The button's own padding and transparent border, so its text starts where the other values start. */
-  margin-left: calc((var(--space-2) + 1px) * -1);
-  color: var(--fg);
+  margin-left: calc(-1 * var(--space-1));
+}
+
+.partValue .cutLink {
   font-size: var(--text-md);
   line-height: var(--leading-md);
-  font-weight: var(--weight-regular);
-  justify-content: flex-start;
 }
 
 /* Collapsible sections: a quiet 12px label on edge A, a chevron that turns, and the body in a Fold that carries its own space. */

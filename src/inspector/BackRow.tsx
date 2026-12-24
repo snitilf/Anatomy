@@ -5,6 +5,7 @@ import buttons from '../app/buttons.module.css'
 import { useAppDispatch, useAppStore, useAppStoreApi } from '../app/store'
 import { Tip } from '../app/Tip'
 import { useUi, useUiApi } from '../app/ui'
+import { useCutTitle } from '../app/useCutTitle'
 import { showView } from '../app/viewActions'
 import type { Board } from '../board/schema'
 import { useCommands } from '../commands/context'
@@ -37,9 +38,10 @@ export function Back({ onPage = false, className }: { onPage?: boolean; classNam
   const here = usePage()
   const { board, layer } = useAppStore(useShallow((s) => ({ board: s.board, layer: s.layer })))
   const before = board && places[backIndex(places, here, board, layer)]
+  const name = before ? placeName(before, board, layer, here.view) : ''
+  const ref = useCutTitle<HTMLButtonElement>(`Back to ${name}`)
   if (!before || isLinkedFrom(before, here) !== onPage) return null
   const boardId = board.id
-  const name = placeName(before, board, layer, here.view)
 
   /** The step that was playing when the page was left plays again, and one that was started since ends. */
   function restoreWalk({ walkthrough }: Place) {
@@ -78,10 +80,10 @@ export function Back({ onPage = false, className }: { onPage?: boolean; classNam
 
   return (
     <button
+      ref={ref}
       type="button"
       className={clsx(buttons.button, buttons.quiet, buttons.small, styles.back, className)}
       aria-label={`Back to ${name}`}
-      title={`Back to ${name}`}
       onClick={() => {
         const arrived = takePlace(ui, before)
         if (before.view === 'overview') toOverview(before, arrived)
@@ -89,7 +91,9 @@ export function Back({ onPage = false, className }: { onPage?: boolean; classNam
       }}
     >
       <ArrowLeft size={14} />
-      <span className={styles.clip}>{name}</span>
+      <span className={styles.clip} data-cut="">
+        {name}
+      </span>
     </button>
   )
 }
