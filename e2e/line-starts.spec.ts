@@ -2,7 +2,7 @@
 import { readFile } from 'node:fs/promises'
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { drawerRested, pickPart, reviewButton, showReview, showSidebar } from './helpers.ts'
+import { drawerRested, openedMap, pickPart, reviewButton, showReview, showSidebar } from './helpers.ts'
 import { fingerprintPart, fingerprintValue, seedFolder } from './states.ts'
 
 /*
@@ -206,7 +206,7 @@ for (const size of SIZES) {
         await seedFolder(page, text, layer)
         await page.goto('/')
         await expect(page.locator('[data-detail]')).toBeAttached()
-        if (await page.getByTestId('overview').isVisible()) await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' }).click()
+        await openedMap(page)
         if (size.width < 1100) await showSidebar(page)
         else await expect(page.getByTestId('inspector')).toBeVisible()
         await drawerRested(page)

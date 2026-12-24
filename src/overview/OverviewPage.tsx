@@ -74,7 +74,7 @@ export function OverviewPage() {
       onScroll={(e) => ui.store.setState({ overviewScroll: e.currentTarget.scrollTop })}
     >
       <div className={styles.frame}>
-        <nav className={styles.list} aria-label="Overview">
+        <nav className={styles.nav} aria-label="Overview">
           {OVERVIEW_VIEWS.map(({ id, label }) => (
             <button
               key={id}

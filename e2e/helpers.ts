@@ -98,6 +98,14 @@ export async function openedView(page: Page): Promise<'map' | 'overview'> {
   return opened
 }
 
+/** Waits for the view that the page opened on, and goes to the map when that was the Overview. */
+export async function openedMap(page: Page) {
+  if ((await openedView(page)) === 'map') return
+  // The Overview page loads on its own script, a moment after the view is chosen.
+  await expect(page.getByTestId('overview')).toBeVisible()
+  await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' }).click()
+}
+
 /** Writes records into the database of the page at an address, then loads it again, as a later visit does. */
 async function visitAgain(page: Page, address: string, records: { store: 'boards' | 'meta'; key: string; value: unknown }[]) {
   await page.goto(address)
@@ -150,17 +158,9 @@ export async function openRemembered(page: Page, path: string) {
 async function restOnMap(page: Page) {
   // A board whose view the reader chose before opens on that view, decided at the map's first fit.
   const mapTab = page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' })
-  const overview = page.getByTestId('overview')
   const card = page.locator('.react-flow__node-card').first()
   await expect(mapTab.or(page.getByRole('region', { name: 'Sidebar' })).first()).toBeVisible()
-  // The first frame says which view it chose, and the tab follows it.
-  const opened = await openedView(page)
-  // The Overview page loads on its own script, a moment after the view is chosen, so the tab in front says which
-  // way the opening went before the page's content is there.
-  if (opened === 'overview') {
-    await expect(overview).toBeVisible()
-    await mapTab.click()
-  }
+  await openedMap(page)
   await expect(card).toBeVisible()
   // Let the first fit and the first save settle. Until the reader first touches it, the opening view follows the layout
   // as the fonts load and the map is built again with its labels measured in them, so wait for the fonts and then for the

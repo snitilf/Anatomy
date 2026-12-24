@@ -54,17 +54,6 @@
   text-wrap: pretty;
 }
 
-.large .name {
-  font-size: var(--text-lg);
-  line-height: var(--leading-lg);
-}
-
-.large .says {
-  font-size: var(--text-lg);
-  line-height: var(--leading-lg);
-  max-width: var(--measure);
-}
-
 /* The buttons set their own display, which would draw a hidden one. */
 .body > [hidden] {
   display: none;

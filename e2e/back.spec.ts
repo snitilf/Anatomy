@@ -213,6 +213,7 @@ test('Back to the Overview ends the walkthrough that the Overview started', asyn
     .click()
   await column(page)
     .getByRole('button', { name: /^Start/ })
+    .first()
     .click()
   const walk = page.getByRole('region', { name: /^Walkthrough:/ })
   await expect(walk).toBeVisible()
