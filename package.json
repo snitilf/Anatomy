@@ -69,13 +69,13 @@
     "ajv": "8.20.0",
     "fake-indexeddb": "6.2.9",
     "jsdom": "31.3.0",
-    "knip": "6.56.2",
+    "knip": "6.57.0",
     "oxfmt": "0.83.0",
     "oxlint": "1.98.0",
     "oxlint-tsgolint": "7.1.2000",
     "simple-git-hooks": "2.14.0",
     "typescript": "7.1.2",
-    "vite": "8.4.4",
+    "vite": "8.4.5",
     "vitest": "5.1.2"
   },
   "simple-git-hooks": {
