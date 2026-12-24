@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { expect, test } from './test.ts'
-import { cards, dragLine, reviewButton, sendButton, settleMap, showReview, standInFileText, writeStandInFile } from './helpers.ts'
+import { cards, dragLine, reviewButton, sendButton, settleMap, showReview, standInFileText, writeStandInFile, standInFolder } from './helpers.ts'
 import type { Page } from '@playwright/test'
 
 // The key src/workspace/testFolder.ts reads: a stand-in repository folder kept in localStorage.
@@ -53,14 +53,7 @@ async function addNote(page: Page, kind: 'Note' | 'Question', text: string) {
 test('send to the agent, get answers in the next revision, dismiss, restore, and nothing is dropped on a second send', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   const boardText = await readFile('e2e/fixtures/url-shortener.board.json', 'utf8')
-  await page.addInitScript(
-    ([key, text]) => {
-      if (localStorage.getItem(key) === null)
-        localStorage.setItem(key, JSON.stringify({ name: 'shortener', files: { 'board.json': { text, lastModified: 1 } }, remembered: false }))
-    },
-    [KEY, boardText] as const,
-  )
-  await page.goto('/')
+  await standInFolder(page, boardText, 'shortener')
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
   await settleMap(page)
   await expect(sendButton(page)).toHaveAccessibleName('Send to agent')

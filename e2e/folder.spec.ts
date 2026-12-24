@@ -1,28 +1,14 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
-import { cardTransform, drag, grabbable, openKept, settleMap } from './helpers.ts'
+import { cardTransform, drag, grabbable, openKept, settleMap, standInFolder, storedLayer } from './helpers.ts'
 import type { Page } from '@playwright/test'
 
 // The key src/workspace/testFolder.ts reads. The e2e build stands in a folder kept in localStorage for a project folder.
 const KEY = 'anatomy:test-folder'
 
-const storedLayer = (page: Page) =>
-  page.evaluate((key) => {
-    const files = (JSON.parse(localStorage.getItem(key) ?? '{}') as { files: Record<string, { text: string }> }).files
-    return files['layer.json'] ? (JSON.parse(files['layer.json'].text) as { positions: Record<string, unknown> }) : undefined
-  }, KEY)
-
 test('folder mode: open the repository, move a card, reload, the place is kept, and undo works', async ({ page }) => {
   const board = await readFile('e2e/fixtures/url-shortener.board.json', 'utf8')
-  await page.addInitScript(
-    ([key, text]) => {
-      if (localStorage.getItem(key) === null) {
-        localStorage.setItem(key, JSON.stringify({ name: 'shortener', files: { 'board.json': { text, lastModified: 1 } }, remembered: false }))
-      }
-    },
-    [KEY, board] as const,
-  )
-  await page.goto('/')
+  await standInFolder(page, board, 'shortener')
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
   await page.waitForTimeout(400)
   expect(Object.keys((await storedLayer(page))?.positions ?? {})).toEqual([])

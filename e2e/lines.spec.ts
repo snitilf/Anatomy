@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 import { expect, test } from './test.ts'
-import { open, pickPart, pointerRules, settleMap } from './helpers.ts'
+import { open, pickPart, pointerRules, settleMap, tokenColor } from './helpers.ts'
 
 const BOARDS = [
   { name: 'anatomy', file: 'src/examples/anatomy.board.json' },
@@ -131,21 +131,12 @@ test('a lit line takes the hue of the group it leads to: Validator selected, the
       const style = getComputedStyle(el)
       return { stroke: style.stroke, width: parseFloat(style.strokeWidth) }
     })
-  const paint = (name: string) =>
-    page.evaluate((token) => {
-      const probe = document.createElement('div')
-      probe.style.color = `var(${token})`
-      document.body.append(probe)
-      const color = getComputedStyle(probe).color
-      probe.remove()
-      return color
-    }, name)
   // The groups of the example take the hues in order: Project files, Opening a board, Reading the map, Marking and answering.
   const toReview = await stroke('validator-to-review')
-  expect(toReview.stroke).toBe(await paint('--group-line-4'))
+  expect(toReview.stroke).toBe(await tokenColor(page, '--group-line-4'))
   // The line to Map is in Reading the map, the third hue. The line from Folder access is in Opening a board, the second hue.
-  expect((await stroke('validator-to-canvas')).stroke).toBe(await paint('--group-line-3'))
-  expect((await stroke('file-to-validator')).stroke).toBe(await paint('--group-line-2'))
+  expect((await stroke('validator-to-canvas')).stroke).toBe(await tokenColor(page, '--group-line-3'))
+  expect((await stroke('file-to-validator')).stroke).toBe(await tokenColor(page, '--group-line-2'))
   // A line that does not touch the part is at rest: narrower, and not in a hue.
   const rest = await stroke('agent-writes-file')
   expect(toReview.width).toBeGreaterThan(rest.width)
@@ -156,15 +147,6 @@ test('a hovered or focused line takes the hue of its target, with no part select
   await open(page, 'src/examples/anatomy.board.json')
   const edge = page.locator('.react-flow__edge[data-id="validator-to-canvas"]')
   const path = edge.locator('path.react-flow__edge-path')
-  const paint = (name: string) =>
-    page.evaluate((token) => {
-      const probe = document.createElement('div')
-      probe.style.color = `var(${token})`
-      document.body.append(probe)
-      const color = getComputedStyle(probe).color
-      probe.remove()
-      return color
-    }, name)
   const rest = await path.evaluate((el) => parseFloat(getComputedStyle(el).strokeWidth))
   // A point on the line away from its label, which sits on the middle.
   const near = await path.evaluate((el: SVGPathElement) => {
@@ -173,16 +155,16 @@ test('a hovered or focused line takes the hue of its target, with no part select
     return { x: point.x * m.a + m.e, y: point.y * m.d + m.f }
   })
   await page.mouse.move(near.x, near.y)
-  await expect(path).toHaveCSS('stroke', await paint('--group-line-3'))
+  await expect(path).toHaveCSS('stroke', await tokenColor(page, '--group-line-3'))
   // The pointer changes the ink and not the width: a wider line is a selected one.
   await expect.poll(() => pointerRules(page)).toContain('[data-edge=')
   expect(await path.evaluate((el) => parseFloat(getComputedStyle(el).strokeWidth))).toBe(rest)
   await page.mouse.move(2, 2)
-  await expect(path).not.toHaveCSS('stroke', await paint('--group-line-3'))
+  await expect(path).not.toHaveCSS('stroke', await tokenColor(page, '--group-line-3'))
   // The keyboard lights it the same way.
   await page.keyboard.press('Tab')
   await edge.evaluate((el: SVGElement) => el.focus())
-  await expect(path).toHaveCSS('stroke', await paint('--group-line-3'))
+  await expect(path).toHaveCSS('stroke', await tokenColor(page, '--group-line-3'))
 })
 
 test('selecting a line leaves the order of the lines as it was', async ({ page }) => {

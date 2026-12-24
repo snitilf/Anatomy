@@ -9,6 +9,19 @@ const RP_LOOP = 'src/canvas/fixtures/rp-loop.board.json'
 
 test.use({ reducedMotion: 'reduce' })
 
+/** Waits for the view to stop moving. */
+async function still(page: Page) {
+  let last = ''
+  await expect
+    .poll(async () => {
+      const now = await viewport(page)
+      const same = now === last
+      last = now
+      return same
+    })
+    .toBe(true)
+}
+
 // In a 900x700 window the loop board fits in the title level, and in a 640x480 one in the far view, whose lines route around the cards.
 for (const size of [
   { width: 900, height: 700, far: false },
@@ -20,15 +33,7 @@ for (const size of [
     await open(page, RP_LOOP)
     await page.keyboard.press('Shift+1')
     // With reduced motion the end state is immediate: the view stops changing.
-    let last = ''
-    await expect
-      .poll(async () => {
-        const now = await viewport(page)
-        const same = now === last
-        last = now
-        return same
-      })
-      .toBe(true)
+    await still(page)
     const outside = await insideMap(page)
     expect(outside.far).toBe(size.far)
     expect(outside.drawn).toBeGreaterThan(0)
@@ -66,32 +71,11 @@ test('Fit frames the lines of the board that was opened last, not the one before
   await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' }).click()
   await expect(page.getByRole('button', { name: 'Fit board' })).toBeVisible()
   await page.keyboard.press('Shift+1')
-  let last = ''
-  await expect
-    .poll(async () => {
-      const now = await viewport(page)
-      const same = now === last
-      last = now
-      return same
-    })
-    .toBe(true)
+  await still(page)
   const outside = await insideMap(page)
   expect(outside.drawn).toBeGreaterThan(0)
   expect(outside.bad).toEqual([])
 })
-
-/** Waits for the view to stop moving. */
-async function still(page: Page) {
-  let last = ''
-  await expect
-    .poll(async () => {
-      const now = await viewport(page)
-      const same = now === last
-      last = now
-      return same
-    })
-    .toBe(true)
-}
 
 /** The state Fit must leave: the far view, with its lines inside the map, at a zoom below the far-view zoom that the lines were framed at. */
 async function farWithLinesInside(page: Page) {

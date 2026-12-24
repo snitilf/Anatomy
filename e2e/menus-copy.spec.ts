@@ -2,7 +2,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
 import type { Locator, Page } from '@playwright/test'
-import { open } from './helpers.ts'
+import { open, tokenColor } from './helpers.ts'
 import { everyState, seedFolder } from './states.ts'
 import { box, fontsReady, rested, textBox, textLeft } from './geometry.ts'
 
@@ -81,17 +81,6 @@ async function helpRowGap(page: Page): Promise<number> {
   await expect(menu).toBeHidden()
   return second.top - first.bottom
 }
-
-/** The color a token resolves to on this page, read from a probe so the formats compare equal. */
-const tokenColor = (page: Page, token: string) =>
-  page.evaluate((name) => {
-    const probe = document.createElement('i')
-    probe.style.color = `var(${name})`
-    document.body.append(probe)
-    const value = getComputedStyle(probe).color
-    probe.remove()
-    return value
-  }, token)
 
 interface BoardFile {
   title: string

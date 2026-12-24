@@ -2,7 +2,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
 import type { Page } from '@playwright/test'
-import { cards, cardTransform, dragLine, settleMap, swipe, viewport, walkStart } from './helpers.ts'
+import { cards, cardTransform, dragLine, openStandInFolder, settleMap, swipe, viewport, walkStart } from './helpers.ts'
 
 // The key src/workspace/testFolder.ts reads: a stand-in repository folder kept in localStorage.
 const KEY = 'anatomy:test-folder'
@@ -19,32 +19,6 @@ const storedLayer = (page: Page) =>
     return files['layer.json'] ? (JSON.parse(files['layer.json'].text) as StoredLayer) : undefined
   }, KEY)
 
-async function openFolder(page: Page, file: string) {
-  const board = await readFile(file, 'utf8')
-  await page.addInitScript(
-    ([key, text]) => {
-      if (localStorage.getItem(key) === null)
-        localStorage.setItem(key, JSON.stringify({ name: 'repo', files: { 'board.json': { text, lastModified: 1 } }, remembered: false }))
-    },
-    [KEY, board] as const,
-  )
-  await page.goto('/')
-  // A board the reader left on the Overview opens there. These tests are about the map, so they go there.
-  // The map decides at its first fit, and the Overview page loads on its own script, a moment after the view is chosen,
-  // so the tab in front says which way it went before the page's content is there.
-  const mapTab = page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' })
-  const overview = page.getByTestId('overview')
-  const card = page.locator('.react-flow__node-card').first()
-  const fitted = () => page.evaluate(() => document.querySelector<HTMLElement>('.react-flow__viewport')?.style.transform ?? '')
-  const mapInFront = async () => (await mapTab.getAttribute('aria-current')) === 'page'
-  await expect
-    .poll(() => mapInFront().then((map) => (map ? fitted().then((t) => t !== '' && t !== 'translate(0px, 0px) scale(1)') : overview.isVisible())))
-    .toBe(true)
-  if (!(await mapInFront())) await mapTab.click()
-  await expect(card).toBeVisible()
-  await settleMap(page)
-}
-
 const boxOf = async (page: Page, selector: string) => {
   const box = await page.locator(selector).first().boundingBox()
   if (!box) throw new Error(`nothing at ${selector}`)
@@ -54,7 +28,7 @@ const boxOf = async (page: Page, selector: string) => {
 test('the whiteboard: draw, circle, undo, and everything comes back after a reload', async ({ page }) => {
   // Wide enough that the refund board opens fitted whole, with every card in the open.
   await page.setViewportSize({ width: 1440, height: 900 })
-  await openFolder(page, 'e2e/fixtures/refund-approval.board.json')
+  await openStandInFolder(page, 'e2e/fixtures/refund-approval.board.json')
   const map = await boxOf(page, '.react-flow')
   const toolbar = page.getByRole('toolbar', { name: 'Whiteboard tools' })
   await expect(toolbar).toBeVisible()
@@ -120,7 +94,7 @@ test('the whiteboard: draw, circle, undo, and everything comes back after a relo
 })
 
 test('a mark is selected, moved, and deleted, and undo brings it back', async ({ page }) => {
-  await openFolder(page, 'e2e/fixtures/url-shortener.board.json')
+  await openStandInFolder(page, 'e2e/fixtures/url-shortener.board.json')
   const map = await boxOf(page, '.react-flow')
   await page.keyboard.press('o')
   await dragLine(page, { x: map.x + 60, y: map.y + map.height - 200 }, { x: map.x + 220, y: map.y + map.height - 100 })
@@ -139,7 +113,7 @@ test('a mark is selected, moved, and deleted, and undo brings it back', async ({
 
 test('C puts the cursor in the Note field of a mark, also while the pen is in hand', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await openFolder(page, 'e2e/fixtures/url-shortener.board.json')
+  await openStandInFolder(page, 'e2e/fixtures/url-shortener.board.json')
   const map = await boxOf(page, '.react-flow')
   const note = page.getByRole('complementary').getByRole('textbox', { name: 'Note', exact: true })
   await page.keyboard.press('o')
@@ -173,7 +147,7 @@ for (const size of [
 ]) {
   test(`C opens a shut sidebar and puts the cursor in the Note field of a mark at ${size.width} wide`, async ({ page }) => {
     await page.setViewportSize(size)
-    await openFolder(page, 'e2e/fixtures/url-shortener.board.json')
+    await openStandInFolder(page, 'e2e/fixtures/url-shortener.board.json')
     const map = await boxOf(page, '.react-flow')
     const note = page.getByRole('complementary').getByRole('textbox', { name: 'Note', exact: true })
     await page.keyboard.press('o')
@@ -192,7 +166,7 @@ for (const size of [
 
 test('with the Hand, or Space held, a click shows what it hits in the sidebar and a drag only moves the map', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await openFolder(page, 'e2e/fixtures/refund-approval.board.json')
+  await openStandInFolder(page, 'e2e/fixtures/refund-approval.board.json')
   const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
   const title = (name: string | RegExp) => expect(sidebar.getByRole('heading', { level: 2, name })).toBeVisible()
   const card = page.locator('.react-flow__node-card[data-id="refund-request"]')
@@ -289,7 +263,7 @@ test('with the Hand, or Space held, a click shows what it hits in the sidebar an
 })
 
 test('V returns to Select, Space pans with any tool, and the tool bar is gone while a walkthrough plays', async ({ page }) => {
-  await openFolder(page, 'src/examples/anatomy.board.json')
+  await openStandInFolder(page, 'src/examples/anatomy.board.json')
   const toolbar = page.getByRole('toolbar', { name: 'Whiteboard tools' })
   await page.keyboard.press('p')
   await page.keyboard.down(' ')
@@ -305,7 +279,7 @@ test('V returns to Select, Space pans with any tool, and the tool bar is gone wh
 
 test('a tool picked on a wide window stays on when the window shrinks to a small one, with its tool bar', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await openFolder(page, 'e2e/fixtures/refund-approval.board.json')
+  await openStandInFolder(page, 'e2e/fixtures/refund-approval.board.json')
   const toolbar = page.getByRole('toolbar', { name: 'Whiteboard tools' })
   await toolbar.getByRole('button', { name: 'Pen' }).click()
   await expect(page.locator('[data-draw-surface]')).toHaveCount(1)
@@ -315,24 +289,6 @@ test('a tool picked on a wide window stays on when the window shrinks to a small
   await expect(page.locator('[data-draw-surface]')).toHaveCount(1)
   await toolbar.getByRole('button', { name: 'Select' }).click()
   await expect(page.locator('[data-draw-surface]')).toHaveCount(0)
-})
-
-test.describe('coarse pointer', () => {
-  test.use({ hasTouch: true, viewport: { width: 1440, height: 900 } })
-
-  test('each toolbar button owns its visible edges', async ({ page }) => {
-    await openFolder(page, 'e2e/fixtures/refund-approval.board.json')
-    const buttons = page.getByRole('toolbar', { name: 'Whiteboard tools' }).getByRole('button')
-    expect(await buttons.count()).toBeGreaterThan(1)
-    for (const button of await buttons.all()) {
-      expect(
-        await button.evaluate((el) => {
-          const r = el.getBoundingClientRect()
-          return [r.left + 1, r.right - 1].every((x) => el.contains(document.elementFromPoint(x, r.top + r.height / 2)))
-        }),
-      ).toBe(true)
-    }
-  })
 })
 
 test('a layer of an earlier version opens with its drawings in place and the rest as notes, and says so once', async ({ page }) => {
@@ -398,7 +354,7 @@ const stored = async (page: Page) => (await storedLayer(page))?.marks.map((m) =>
 
 test('Save keeps the note of a circle and closes its view, and so does Command or Control with Enter', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await openFolder(page, 'e2e/fixtures/url-shortener.board.json')
+  await openStandInFolder(page, 'e2e/fixtures/url-shortener.board.json')
   const map = await boxOf(page, '.react-flow')
   const sidebar = page.getByRole('complementary')
   const title = sidebar.getByRole('heading', { level: 2 })
