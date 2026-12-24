@@ -6,7 +6,7 @@ import { frameConnection } from '../canvas/bundleFrame'
 import { bundleWords } from '../canvas/bundleWords'
 import { bundleGroups } from '../canvas/bundles'
 import { useCommands } from '../commands/context'
-import { Heading, Prop, Props } from './bits'
+import { Group, Heading } from './bits'
 import { partName } from './names'
 import { usePanel } from './panelContext'
 import { spotProps } from './spotlight'
@@ -45,27 +45,24 @@ export function BundleView({ board, a, b }: { board: Board; a: string; b: string
   }
   return (
     <div className={styles.view}>
-      <div className={styles.head}>
-        <Heading>{words.title}</Heading>
-      </div>
-      <Props>
-        <Prop label="Connections">{pair.count}</Prop>
-      </Props>
-      <ul className={styles.rows}>
-        {rows.map((row) => (
-          <li key={row.id} {...spotProps({ parts: [row.from, row.to], edges: [row.id] })}>
-            <button type="button" className={rowsCss.row} data-row={`conn:${row.id}`} onClick={() => open(row)}>
-              <ArrowRight className={styles.rowIcon} size={14} />
-              <span className={styles.rowMain}>
-                <span className={styles.rowTitle}>{row.label}</span>
-                <span className={`${styles.rowMeta} ${styles.rowMetaWrap}`}>
-                  {name(row.from)} to {name(row.to)}
+      <Heading>{words.title}</Heading>
+      <Group name="connections" title="Connections" count={pair.count}>
+        <ul className={styles.rows}>
+          {rows.map((row) => (
+            <li key={row.id} {...spotProps({ parts: [row.from, row.to], edges: [row.id] })}>
+              <button type="button" className={rowsCss.row} data-row={`conn:${row.id}`} onClick={() => open(row)}>
+                <ArrowRight className={styles.rowIcon} size={14} />
+                <span className={styles.rowMain}>
+                  <span className={styles.rowTitle}>{row.label}</span>
+                  <span className={`${styles.rowMeta} ${styles.rowMetaWrap}`}>
+                    {name(row.from)} to {name(row.to)}
+                  </span>
                 </span>
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </Group>
     </div>
   )
 }

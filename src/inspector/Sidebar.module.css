@@ -50,30 +50,79 @@
 }
 
 /*
- * The way back, in the panel's top inset, which every page has, so the title under it stays where it is whether Back shows
- * or not. The arrow starts on the left edge of the title.
+ * The head of the panel. It stands over the part that scrolls, so Back, the cross and the title have one place on every page.
+ * The arrow starts on the left edge of the text, and the cross ends on its right edge.
  */
-.backRow {
+.headRow {
+  position: relative;
   display: flex;
   flex: none;
   align-items: center;
+  height: calc(var(--control-lg) + var(--space-2));
+  padding-inline: calc(var(--space-6) - var(--space-2));
+}
+
+/* The first page has no way back and no way out: only the inset of the panel. */
+.headRow:empty {
   height: var(--space-6);
-  padding: 0 var(--space-6) 0 calc(var(--space-6) - var(--space-2));
 }
 
-/* Down into the space over the title's words, so it does not crowd the bar above. */
 .back {
-  position: relative;
-  z-index: 1;
-  top: var(--space-1);
-  max-width: 100%;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 50%;
 }
 
-.backName {
+.clip {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The name of the page, once its title has gone up under the head. It keeps its room, so nothing in the row moves. */
+.here {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  color: var(--fg);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  font-weight: var(--weight-medium);
+  opacity: 0;
+  transition: opacity var(--dur-quick) var(--ease-out);
+}
+
+.here svg {
+  flex: none;
+  color: var(--fg-3);
+}
+
+/* With no Back before it there is nothing to part, and the name starts on the edge of the text. */
+.here:first-child {
+  margin-left: var(--space-2);
+}
+
+.here:first-child svg {
+  display: none;
+}
+
+/* The line between the head and what has scrolled under it. */
+.headRow::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 1px;
+  background: var(--border);
+  opacity: 0;
+  transition: opacity var(--dur-quick) var(--ease-out);
+}
+
+.headRow[data-scrolled]::after,
+.headRow[data-titled] .here {
+  opacity: 1;
 }
 
 .scroll {
@@ -88,7 +137,7 @@
   container: panel / inline-size;
 }
 
-/* One inset on the left and the right, under the row of Back. The scrollbar (10px, see index.css) takes its part of the right one. */
+/* One inset on the left and the right, under the head. The scrollbar (10px, see index.css) takes its part of the right one. */
 .content {
   padding: 0 calc(var(--space-6) - var(--scrollbar)) var(--space-6) var(--space-6);
 }

@@ -11,7 +11,6 @@ import refundRaw from '../e2e/fixtures/refund-approval.board.json?raw'
 import { openOnMap } from './test/openOnMap'
 import { keepAsLast } from './test/keptBoard'
 import { press } from './test/press'
-import { ITEM_STATES, STATE_MEANING, STATE_WORD } from './status/state'
 import { mapLoaded } from './test/mapLoaded'
 import { boardMenu } from './test/boardMenu'
 import { installDialogStubs } from './test/workspaceKit'
@@ -229,32 +228,6 @@ describe('your notes', () => {
     fireEvent.change(panel().getByRole('textbox', { name: 'Add a note' }), { target: { value: 'Whole board thought' } })
     fireEvent.keyDown(panel().getByRole('textbox', { name: 'Add a note' }), { key: 'Enter', ctrlKey: true })
     expect(within(panel().getByRole('region', { name: 'Notes' })).getByText('Whole board thought')).toBeInTheDocument()
-  })
-})
-
-describe('status key', () => {
-  it('is not offered while there is nothing of yours to read', async () => {
-    await renderRefund()
-    expect(panel().queryByRole('button', { name: 'Status key' })).not.toBeInTheDocument()
-  })
-
-  it('explains every status glyph, with its word and what it means, from the Yours list', async () => {
-    await renderRefund()
-    addNote('Ask legal who signs off')
-    // The first view on the Map holds no key. The Overview draws the glyphs, and the key is in its sidebar.
-    expect(panel().queryByRole('button', { name: 'Status key' })).not.toBeInTheDocument()
-    press(within(screen.getByRole('navigation', { name: 'Places' })).getByRole('button', { name: 'Overview' }))
-    if (!screen.queryByTestId('inspector')) fireEvent.click(screen.getByRole('button', { name: 'Show sidebar' }))
-    press(await panel().findByRole('button', { name: 'Status key' }))
-    const key = await screen.findByRole('dialog', { name: 'Status key' })
-    const rows = within(key).getAllByRole('listitem')
-    expect(rows).toHaveLength(ITEM_STATES.length)
-    ITEM_STATES.forEach((state, i) => {
-      const row = rows[i]!
-      expect(row.querySelector(`svg[data-state="${state}"]`)).not.toBeNull()
-      expect(row).toHaveTextContent(STATE_WORD[state])
-      expect(row).toHaveTextContent(STATE_MEANING[state])
-    })
   })
 })
 

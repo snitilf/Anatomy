@@ -1,9 +1,8 @@
 import { clsx } from 'clsx'
-import buttons from '../app/buttons.module.css'
 import type { Board, BoardPart } from '../board/schema'
 import { frameGroup } from '../canvas/groupFrame'
 import { useCommands } from '../commands/context'
-import { Explanation, Heading, OverviewCounts, SourceLine } from './bits'
+import { CutLink, Explanation, Heading, OverviewCounts, SourceLine } from './bits'
 import { ConnectionsBlock } from './ConnectionsBlock'
 import { usePlainInputsOutputs } from './hooks'
 import { plainText } from '../text/markdown'
@@ -54,9 +53,9 @@ export function PartView({ board, component }: { board: Board; component: BoardP
         {group && (
           <p className={clsx(styles.partSource, styles.inLine)}>
             <span className={styles.inWord}>In</span>
-            <button type="button" className={clsx(buttons.button, buttons.link, buttons.small, styles.inGroup)} title={group.label} onClick={frame}>
-              <span className={styles.clip}>{group.label}</span>
-            </button>
+            <CutLink says={group.label} onClick={frame}>
+              {group.label}
+            </CutLink>
           </p>
         )}
       </div>

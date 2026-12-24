@@ -183,15 +183,12 @@ describe('the focus ring', () => {
 describe('surfaces that open at once', () => {
   const read = (file: string) => strip(readFileSync(resolve(process.cwd(), file), 'utf8'))
 
-  it.each([
-    'src/app/menu.module.css',
-    'src/app/OpenMenu.module.css',
-    'src/app/SendMenu.module.css',
-    'src/inspector/Picker.module.css',
-    'src/status/StatusKey.module.css',
-  ])('leaves the motion of %s to the one rule in index.css that they all share', (file) => {
-    expect(read(file)).not.toMatch(/transition|starting-style|ending-style/)
-  })
+  it.each(['src/app/menu.module.css', 'src/app/OpenMenu.module.css', 'src/app/SendMenu.module.css', 'src/inspector/Picker.module.css'])(
+    'leaves the motion of %s to the one rule in index.css that they all share',
+    (file) => {
+      expect(read(file)).not.toMatch(/transition|starting-style|ending-style/)
+    },
+  )
 
   it('has that rule, and a menu or popover leaves faster than it arrives', () => {
     const css = read('src/index.css')

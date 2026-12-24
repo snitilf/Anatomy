@@ -11,7 +11,6 @@ import { useCommands } from '../commands/context'
 import { previewFeedback } from '../feedback/build'
 import type { Layer } from '../layer/model'
 import { roundCounts, roundLine } from '../layer/round'
-import { StatusKey } from '../status/StatusKey'
 import { WalkList } from '../scenarios/WalkList'
 import { Group, Heading } from './bits'
 import { yoursRows, type YoursRow } from './yoursRows'
@@ -159,8 +158,6 @@ export function BoardView({ board }: { board: Board }) {
 
 function OverviewBoardView({ board, layer }: { board: Board; layer: Layer | undefined }) {
   const boardNotes = layer?.notes.some((n) => n.target.type === 'board') ?? false
-  // The Overview draws the glyph of each item of the user, and this is the only key to them there.
-  const hasItems = layer ? yoursRows(board, layer, new Map()).length > 0 : false
   return (
     <div className={styles.view}>
       {/* The page beside the sidebar shows the title. The heading stays for screen readers and for focus, which the drawer moves to it. */}
@@ -169,12 +166,7 @@ function OverviewBoardView({ board, layer }: { board: Board; layer: Layer | unde
       </div>
       <RevisionChange target={{ type: 'board' }} />
       <NotesSection target={{ type: 'board' }} />
-      {!boardNotes && <p className={styles.empty}>Select a row to see it here.</p>}
-      {hasItems && (
-        <div className={styles.foot}>
-          <StatusKey />
-        </div>
-      )}
+      {!boardNotes && <p className={styles.empty}>Notes on the whole board show here.</p>}
     </div>
   )
 }

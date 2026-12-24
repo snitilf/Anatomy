@@ -49,7 +49,7 @@ const starts = (scope: Locator, selector: string) =>
 
 for (const size of SIZES) {
   test.describe(`at ${size.width}`, () => {
-    test('the panel has one inset of 24px on the left, the right and the top, with or without a scrollbar', async ({ page }) => {
+    test('the panel has one inset of 24px on the left, the right and the top of its first page, with or without a scrollbar', async ({ page }) => {
       await openStates(page, size)
       const side = panel(page)
       const scroll = side.locator('[data-scroll]')
@@ -58,7 +58,7 @@ for (const size of SIZES) {
         const title = await box(side.locator('[data-scroll] h3').first().locator('xpath=ancestor::section[1]'))
         // The goal of the board stands over the first section.
         const goal = await box(side.locator('[data-scroll] p').first())
-        // The top is the panel's: the way back stands in that inset, above the part that scrolls.
+        // The top is the panel's: it is above the part that scrolls.
         const top = goal.top - (await box(side)).top
         return { left: title.left - area.left, right: area.right - title.right, top, goalLeft: goal.left - area.left }
       }
@@ -77,7 +77,10 @@ for (const size of SIZES) {
       const area = await box(scroll)
       expectNear(bar.left - area.left, 24, 'left inset, part')
       expectNear(area.right - bar.right, 24, 'right inset, part')
-      expectNear(bar.top - (await box(side)).top, 24, 'top inset, part')
+      // Back and the cross stand on one line of 32px in a head of 40px, and the title starts under it.
+      const [back, close] = [await box(side.getByRole('button', { name: /^Back to / })), await box(side.getByRole('button', { name: 'Close', exact: true }))]
+      expectNear(bar.top - (await box(side)).top, 40, 'the head over the title, part')
+      expectNear((back.top + back.bottom) / 2, (close.top + close.bottom) / 2, 'the middle of Back against the middle of the cross')
       const [scrolls, atTop] = await scroll.evaluate((el) => [el.scrollHeight > el.clientHeight, el.scrollTop === 0] as const)
       expect(atTop).toBe(true)
       // Make the content longer than the panel, whatever the board gives, so the scrollbar is there.

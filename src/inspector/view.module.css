@@ -25,7 +25,7 @@
   flex: none;
 }
 
-.inGroup {
+.cutLink {
   display: inline-flex;
   min-width: 0;
   max-width: 100%;
@@ -54,19 +54,6 @@
   align-items: center;
   height: var(--title-line);
   color: var(--yours);
-}
-
-/* The title and, at the right, the way out of the view. The button is 32px, as high as the first line of the title, and the
-   cross inside it ends on the content edge. */
-.titleBar {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  column-gap: var(--space-2);
-}
-
-.close {
-  margin-right: calc(var(--space-2) * -1);
 }
 
 .title {
@@ -147,17 +134,16 @@
   color: var(--fg);
 }
 
-/* A part named as a value: a quiet small button that goes to it, aligned to the value column. */
+/* A part named as a value: a link in the size of the values. A link has a pad of its own, so the margin lands its words on their edge. */
 .partValue {
+  display: flex;
   min-width: 0;
-  max-width: 100%;
-  /* The button's own padding and transparent border, so its text starts where the other values start. */
-  margin-left: calc((var(--space-2) + 1px) * -1);
-  color: var(--fg);
+  margin-left: calc(-1 * var(--space-1));
+}
+
+.partValue .cutLink {
   font-size: var(--text-md);
   line-height: var(--leading-md);
-  font-weight: var(--weight-regular);
-  justify-content: flex-start;
 }
 
 /* Collapsible sections: a quiet 12px label on edge A, a chevron that turns, and the body in a Fold that carries its own space. */
@@ -339,13 +325,6 @@
   margin: 0 var(--space-1);
   vertical-align: -2px;
   color: var(--fg-3);
-}
-
-/* The button that shows the rest of a list on the left, and a key to it on the right. */
-.foot {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
 }
 
 .empty {
