@@ -1,5 +1,5 @@
 import { mkdirSync, readFileSync } from 'node:fs'
-import { open } from './helpers.ts'
+import { open, pointerRules } from './helpers.ts'
 import { expect, test } from './test.ts'
 import type { Page } from '@playwright/test'
 
@@ -125,7 +125,7 @@ test('toasts, hover, and bundle highlights still render', async ({ page }) => {
   const card = page.locator('.react-flow__node-card').first()
   await card.hover()
   // The lines follow once the pointer has settled.
-  await expect(page.locator('[data-hover-scope] > style').first()).toContainText('[data-ends~=')
+  await expect.poll(() => pointerRules(page)).toContain('[data-ends~=')
   // The step back is a short transition, so wait until the other lines have moved.
   await expect
     .poll(async () => new Set(await page.locator('[data-hover-scope] [data-ends]').evaluateAll((els) => els.map((el) => getComputedStyle(el).opacity))).size)

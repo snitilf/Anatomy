@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 import { expect, test } from './test.ts'
-import { open, pickPart, settleMap } from './helpers.ts'
+import { open, pickPart, pointerRules, settleMap } from './helpers.ts'
 
 const BOARDS = [
   { name: 'anatomy', file: 'src/examples/anatomy.board.json' },
@@ -175,7 +175,7 @@ test('a hovered or focused line takes the hue of its target, with no part select
   await page.mouse.move(near.x, near.y)
   await expect(path).toHaveCSS('stroke', await paint('--group-line-3'))
   // The pointer changes the ink and not the width: a wider line is a selected one.
-  await expect(page.locator('[data-hover-scope] > style').first()).toContainText('[data-edge=')
+  await expect.poll(() => pointerRules(page)).toContain('[data-edge=')
   expect(await path.evaluate((el) => parseFloat(getComputedStyle(el).strokeWidth))).toBe(rest)
   await page.mouse.move(2, 2)
   await expect(path).not.toHaveCSS('stroke', await paint('--group-line-3'))

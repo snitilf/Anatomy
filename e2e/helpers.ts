@@ -601,6 +601,13 @@ export function viewArrived(page: Page) {
   })
 }
 
+/** What the map has written for the lines and words that follow the pointer. A style element has no text for the reader, so it is read here. */
+export const pointerRules = (page: Page) =>
+  page
+    .locator('[data-hover-scope] > style')
+    .first()
+    .evaluate((el) => el.textContent ?? '')
+
 /** Zooms out until the map is in the far view, or as far as the camera goes. Returns whether it got there. */
 export async function toFar(page: Page): Promise<boolean> {
   const map = page.locator('[data-detail]')
