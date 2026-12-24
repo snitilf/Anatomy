@@ -177,7 +177,7 @@ describe('the board the page opens at start', () => {
     await settle()
     expect(screen.queryByRole('listitem')).toBeNull()
     act(() => api.current!.openSaved('lost'))
-    expect(await screen.findByRole('listitem')).toHaveTextContent('The board "lost" saved in this browser could not be read')
+    expect(await screen.findByRole('listitem')).toHaveTextContent('Could not read "lost"')
   })
 })
 
@@ -239,7 +239,7 @@ describe('the folder that the command named', () => {
     const launched = vi.fn(async () => (launched.mock.calls.length === 1 ? { notice: 'Run anatomy again.' } : { folder: broken }))
     start({ ...memoryFolderAccess(undefined), launched })
     await waitFor(() =>
-      expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Anatomy could not read the folder broken.', 'Run anatomy again.']),
+      expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Could not read the folder broken.', 'Run anatomy again.']),
     )
   })
 })

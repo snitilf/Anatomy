@@ -74,7 +74,7 @@ test('Copy prompt says so when the agent files could not be written', async ({ p
   }, KEY)
   await button.click()
   const toast = page.locator('[data-sonner-toast]')
-  await expect(toast).toContainText('Prompt copied. Anatomy could not add the agent files to .anatomy/.')
+  await expect(toast).toContainText('Prompt copied. Could not add the agent files to .anatomy/.')
   await expect(toast).not.toContainText('added to')
 })
 
@@ -131,7 +131,7 @@ test.describe('notes are never replaced unseen', () => {
 
     await put(page, 'board.json', await boardText('second-board', 'Second board', 2))
     await expect(inspector(page).getByRole('heading', { name: 'Second board' })).toBeVisible({ timeout: 15_000 })
-    await expect(page.getByText('The notes of the board that was here before are kept. They come back when that board does.')).toBeVisible()
+    await expect(page.getByText('Your notes on the earlier board are kept, and return with it.')).toBeVisible()
     await addNote(page, 'On the second board')
     await expect.poll(() => notesIn(page, 'layer.json')).toEqual(['On the second board'])
     expect(await notesIn(page, 'kept/parked.first-board.json')).toEqual(['On the first board'])
@@ -169,7 +169,7 @@ test.describe('notes are never replaced unseen', () => {
     await expect.poll(() => notesIn(page, 'layer.json')).toEqual(['Mine', 'Mine too'])
     const copies = Object.entries(await filesOf(page)).filter(([name]) => name.startsWith('kept/copy.'))
     expect(copies.map(([, file]) => file.text).sort()).toEqual(['{ first problem', '{ second problem'])
-    for (const [name] of copies) await expect(page.getByText(`it was kept as ${name} and a new one starts.`)).toBeVisible()
+    for (const [name] of copies) await expect(page.getByText(`It is kept as ${name}.`)).toBeVisible()
   })
 
   test('an open editor does not write over the words of another window', async ({ page, context }) => {
@@ -226,17 +226,21 @@ test.describe('notes are never replaced unseen', () => {
     expect(await notesIn(page, 'layer.json')).toEqual(['In the folder'])
   })
 
-  test('work that is not saved is left only when the user says so', async ({ page }) => {
-    await start(page, { 'board.json': await boardText('first-board', 'First board', 1) })
-    await addNote(page, 'Saved')
-    await expect.poll(() => notesIn(page, 'layer.json')).toEqual(['Saved'])
-    await page.evaluate((key) => {
+  /** From now on every write to the folder fails. */
+  const refuseWrites = (page: Page) =>
+    page.evaluate((key) => {
       const set = Storage.prototype.setItem
       Storage.prototype.setItem = function (name: string, value: string) {
         if (name === key) throw new Error('The folder is read only.')
         return set.call(this, name, value)
       }
     }, KEY)
+
+  test('work that is not saved is left only when the user says so', async ({ page }) => {
+    await start(page, { 'board.json': await boardText('first-board', 'First board', 1) })
+    await addNote(page, 'Saved')
+    await expect.poll(() => notesIn(page, 'layer.json')).toEqual(['Saved'])
+    await refuseWrites(page)
     await addNote(page, 'Not saved')
     await expect(page.getByRole('alert')).toContainText('Not saved')
     const openOther = async () => {
@@ -252,10 +256,32 @@ test.describe('notes are never replaced unseen', () => {
     await openOther()
     await expect(dialog).toBeVisible()
     const download = page.waitForEvent('download')
-    await dialog.getByRole('button', { name: 'Download a copy' }).click()
+    await dialog.getByRole('button', { name: 'Download' }).click()
     expect((await download).suggestedFilename()).toMatch(/^anatomy-first-board-/)
-    await dialog.getByRole('button', { name: 'Leave without saving' }).click()
+    await dialog.getByRole('button', { name: 'Leave' }).click()
     await expect(inspector(page).getByRole('heading', { name: /how a board becomes a map/ })).toBeVisible()
     expect(await notesIn(page, 'layer.json')).toEqual(['Saved'])
+  })
+
+  test('why the work is not saved can be read with the pointer and with the keyboard', async ({ page }) => {
+    await start(page, { 'board.json': await boardText('first-board', 'First board', 1) })
+    await refuseWrites(page)
+    await addNote(page, 'Mine')
+    const alert = page.getByRole('alert')
+    const words = alert.locator('[data-term]')
+    const reason = page.getByRole('tooltip')
+    // A screen reader hears the same reason, once.
+    await expect(words).toHaveText('Not saved. The browser could not save.')
+    await expect(reason).toHaveCount(0)
+
+    await words.hover()
+    await expect(reason).toHaveText('The browser could not save.')
+    await page.mouse.move(700, 500)
+    await expect(reason).toHaveCount(0)
+
+    await alert.getByRole('button').first().focus()
+    await page.keyboard.press('Shift+Tab')
+    await expect(words).toBeFocused()
+    await expect(reason).toHaveText('The browser could not save.')
   })
 })

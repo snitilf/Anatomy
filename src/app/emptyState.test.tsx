@@ -134,7 +134,6 @@ describe('the start steps', () => {
     expect(steps[1]).toMatch(/click copy prompt/i)
     expect(steps[1]).toContain('.anatomy/')
     expect(steps[2]).toMatch(/give it to your agent/i)
-    expect(steps[2]).toContain('.anatomy/board.json')
   })
 
   it('names each example card by its title and describes it separately', async () => {
@@ -259,15 +258,14 @@ describe('How to make a board matches the start screen', () => {
   it('on a page of the local server, ends with the command that opens the map', async () => {
     const { dialog, steps } = await dialogSteps(true)
     expect(steps).toHaveLength(3)
-    expect(steps[2]).toContain('.anatomy/board.json')
-    expect(steps[2]).toContain('Run anatomy there to open the map.')
+    expect(steps[2]).toContain('Run anatomy in your project to open the map.')
     expect(steps.join(' ')).not.toMatch(/install/i)
     expect(within(dialog).getByRole('textbox', { name: 'Prompt for your agent', hidden: true })).toHaveValue(AGENT_PROMPT)
   })
 
   it('on the hosted copy, says to install Anatomy first, as the start screen does', async () => {
     const { steps } = await dialogSteps()
-    expect(steps[2]).toContain('Install Anatomy on your computer, then run anatomy there to open the map.')
+    expect(steps[2]).toContain('Install Anatomy on your computer, then run anatomy in your project to open the map.')
   })
 })
 

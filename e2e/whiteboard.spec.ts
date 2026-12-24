@@ -333,8 +333,8 @@ test('a layer of an earlier version opens with its drawings in place and the res
     [KEY, board, JSON.stringify(layer)] as const,
   )
   await page.goto('/')
-  const said = page.getByText(/Anatomy now draws with a pen and a circle\./)
-  await expect(said).toContainText('3 of the things you added are now notes. 1 shape is now a pen drawing. The old file is kept as')
+  const said = page.getByText(/3 items are now notes\./)
+  await expect(said).toContainText('3 items are now notes. 1 shape is now a drawing. The old file is kept as')
   await expect.poll(async () => (await storedLayer(page))?.schemaVersion).toBe(3)
   const stored = await storedLayer(page)
   expect(stored?.marks).toEqual([expect.objectContaining({ kind: 'stroke', note: 'These two' })])

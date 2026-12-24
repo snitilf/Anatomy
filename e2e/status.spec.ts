@@ -25,7 +25,7 @@ test('an item shows the same glyph on the map, in Send, and on the Overview', as
     .getByRole('button', { name: /^Send to agent/ })
     .click()
   const popover = page.getByRole('dialog', { name: 'Send to agent' })
-  await expect(glyphOf(popover.getByText(/sent before that has no answer yet/))).toHaveAttribute('data-state', 'sent')
+  await expect(glyphOf(popover.getByText(/already sent, not answered/))).toHaveAttribute('data-state', 'sent')
   await page.keyboard.press('Escape')
 })
 
@@ -81,7 +81,7 @@ test('a mark that Send leaves out reads Left out, and the sidebar, Send and Over
 
   await send.click()
   const popover = page.getByRole('dialog', { name: 'Send to agent' })
-  await expect(popover).toContainText('1 item left out. It has no note and touches nothing.')
+  await expect(popover).toContainText('1 left out. No note, and touches nothing.')
   await popover.getByRole('button', { name: 'Show' }).click()
   await expect(sidebar.locator('dl > div', { has: page.getByText('Status', { exact: true }) })).toContainText('Left out')
 

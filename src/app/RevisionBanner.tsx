@@ -17,9 +17,9 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 /** One sentence for why the latest file was not opened, and the detail that lets the user pass it on. */
 function problemWords(problem: BoardProblemNotice, open: number): { text: string; detail?: string } {
   if (problem.kind === 'invalid')
-    return { text: `board.json has ${plural(problem.count, 'problem')}, so revision ${open} stays open.`, ...(problem.first ? { detail: problem.first } : {}) }
-  if (problem.found === open) return { text: `board.json changed but is still revision ${open}. A new revision needs a higher number.` }
-  return { text: `board.json is at revision ${problem.found}, lower than the open revision ${open}, so revision ${open} stays open.` }
+    return { text: `Not opened: board.json has ${plural(problem.count, 'problem')}.`, ...(problem.first ? { detail: problem.first } : {}) }
+  if (problem.found === open) return { text: `Not opened: board.json changed, but is still revision ${open}.` }
+  return { text: `Not opened: board.json is revision ${problem.found}, and revision ${open} is open.` }
 }
 
 /**

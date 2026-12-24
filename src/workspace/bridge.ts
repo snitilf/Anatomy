@@ -74,7 +74,7 @@ async function codeOf(res: Response): Promise<string | undefined> {
 }
 
 /** What a user sees when the server refuses a file because it is a link or lies outside the folder. */
-export const LINK_MESSAGE = 'Anatomy cannot use that file. It is a link, or it is outside the folder.'
+export const LINK_MESSAGE = 'Cannot use that file. It is a link, or outside the folder.'
 
 /**
  * Whether the server no longer knows this page. Its new token (`bad-token`) or a root id it does not have (`no-root`) means it
@@ -105,8 +105,8 @@ export interface BridgeEvents {
   back(): void
 }
 
-const READ_FAILED = 'Anatomy could not read the folder.'
-const WRITE_FAILED = 'Anatomy could not write to the folder.'
+const READ_FAILED = 'Could not read the folder.'
+const WRITE_FAILED = 'Could not write to the folder.'
 
 /** The server of this page, as the page knows it: the token of the run it talks to, and whether it answers. */
 export interface BridgeServer {

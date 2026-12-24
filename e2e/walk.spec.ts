@@ -89,8 +89,8 @@ test('the command menu lists the walk keys', async ({ page }) => {
   await pickPart(page, 'policy-check')
   await page.keyboard.press('ControlOrMeta+k')
   const menu = page.getByRole('dialog', { name: 'Command menu' })
-  await expect(menu.getByRole('option', { name: /^Go to target/ })).toContainText(/(⌥|Alt ?)→/)
-  await expect(menu.getByRole('option', { name: /^Go to source/ })).toContainText(/(⌥|Alt ?)←/)
+  await expect(menu.getByRole('option', { name: /^Next part/ })).toContainText(/(⌥|Alt ?)→/)
+  await expect(menu.getByRole('option', { name: /^Previous part/ })).toContainText(/(⌥|Alt ?)←/)
 })
 
 test('Alt with the arrows never navigates the browser history', async ({ page }) => {
@@ -143,5 +143,5 @@ test('Alt+ArrowRight on a part with no outgoing line is still taken, and the sel
   const menu = page.getByRole('dialog', { name: 'Command menu' })
   // The menu loads on demand: wait for it before reading what it lacks.
   await expect(menu.getByRole('option').first()).toBeVisible()
-  await expect(menu.getByRole('option', { name: /^Go to target/ })).toHaveCount(0)
+  await expect(menu.getByRole('option', { name: /^Next part/ })).toHaveCount(0)
 })

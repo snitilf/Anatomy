@@ -158,7 +158,7 @@ test.describe('a toast away from the map', () => {
     await expect(page.getByTestId('overview')).toBeVisible()
     await page.keyboard.press('ControlOrMeta+k')
     const menu = page.getByRole('dialog', { name: 'Command menu' })
-    await menu.getByRole('combobox').fill('Download a copy')
+    await menu.getByRole('combobox').fill('Download')
     const download = page.waitForEvent('download')
     await page.keyboard.press('Enter')
     await download

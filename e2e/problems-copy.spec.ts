@@ -10,7 +10,7 @@ import { standInFolder, writeStandInFile } from './helpers.ts'
 import { expect, test } from './test.ts'
 import type { LooseJson } from '../src/util/json.ts'
 
-const COPY = 'Copy problems for your agent'
+const COPY = 'Copy for your agent'
 
 /** A board with one problem of each kind: a missing field, a connection to a part that is not there, and a note about one. */
 async function brokenBoard() {
@@ -66,7 +66,7 @@ test.describe('copy the problems', () => {
     await expect(panel.locator('code')).toHaveText(['goal', 'relationships[0].to', 'items[0].about'])
 
     await panel.getByRole('button', { name: COPY }).click()
-    await expect(page.getByText('Problems copied')).toBeVisible()
+    await expect(page.getByText('Copied')).toBeVisible()
     const text = await clipboard(page)
     const lines = text.split('\n')
     expect(lines[0]).toBe(`${HEADLINE} It has 3 problems:`)
@@ -88,7 +88,7 @@ test.describe('copy the problems', () => {
     await copy.focus()
     await expect(copy).toBeFocused()
     await page.keyboard.press('Enter')
-    await expect(page.getByText('Problems copied')).toBeVisible()
+    await expect(page.getByText('Copied')).toBeVisible()
     expect((await clipboard(page)).split('\n')[0]).toBe(`${HEADLINE} It has 3 problems:`)
     // The panel stays, so the user can paste, then dismiss it.
     await expect(panel).toBeVisible()

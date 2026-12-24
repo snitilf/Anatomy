@@ -2,7 +2,7 @@ import { clsx } from 'clsx'
 import { Fragment, useContext, useMemo, type ReactNode } from 'react'
 import buttons from '../app/buttons.module.css'
 import { GroupDot } from '../app/GroupDot'
-import { ITEM_LABEL, ITEM_MEANING } from '../app/labels'
+import { ASSUMPTION_MEANING, ITEM_LABEL } from '../app/labels'
 import { useAppStore } from '../app/store'
 import { Term } from '../app/Term'
 import { useUiApi } from '../app/ui'
@@ -162,9 +162,9 @@ export function ScopeView({ board }: { board: Board }) {
   return (
     <>
       <h2 className={styles.title} tabIndex={-1}>
-        On this board
+        Scope
       </h2>
-      {includes.length + excludes.length === 0 && <p className={styles.quiet}>The board does not say what it covers.</p>}
+      {includes.length + excludes.length === 0 && <p className={styles.quiet}>No scope given.</p>}
       {pair('Covered', includes)}
       {pair('Left out', excludes)}
       <div className={styles.foot}>
@@ -187,7 +187,7 @@ export function WalksView({ board }: { board: Board }) {
         Walkthroughs
       </h2>
       {board.scenarios.length === 0 ? (
-        <p className={styles.quiet}>This board has no walkthroughs yet.</p>
+        <p className={styles.quiet}>No walkthroughs yet.</p>
       ) : (
         <ul className={styles.list}>
           {startEntries(board).map((w) => (
@@ -218,7 +218,7 @@ export function WalksView({ board }: { board: Board }) {
   )
 }
 
-/** How many of each kind are open, questions first. A kind with a meaning says it on the word, once for the page. */
+/** How many of each kind are open, questions first. An assumption says on the word what it means, once for the page. */
 function Kinds({ items }: { items: readonly BoardItem[] }) {
   const kinds = (['question', 'unknown', 'assumption'] as const)
     .map((kind) => ({ kind, n: items.filter((i) => i.kind === kind).length }))
@@ -231,12 +231,12 @@ function Kinds({ items }: { items: readonly BoardItem[] }) {
           <Fragment key={kind}>
             {i > 0 && (i === kinds.length - 1 ? ' and ' : ', ')}
             {n}{' '}
-            {kind === 'question' ? (
-              word
-            ) : (
-              <Term meaning={ITEM_MEANING[kind]} side="bottom">
+            {kind === 'assumption' ? (
+              <Term meaning={ASSUMPTION_MEANING} side="bottom">
                 {word}
               </Term>
+            ) : (
+              word
             )}
           </Fragment>
         )
@@ -291,7 +291,7 @@ export function RefsView({ board }: { board: Board }) {
       <h2 className={styles.title} tabIndex={-1}>
         References
       </h2>
-      {entries.length === 0 && <p className={styles.quiet}>This board names no files.</p>}
+      {entries.length === 0 && <p className={styles.quiet}>No references.</p>}
       <ul className={styles.list}>
         {entries.map((e) => (
           <li key={e.key} className={styles.pair} data-ref={e.key}>

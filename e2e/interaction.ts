@@ -465,7 +465,7 @@ export const STATES: readonly State[] = [
       Enter: ['layers: -; focus: the map'],
       Space: ['layers: -; focus: the map'],
       ArrowRight: [],
-      Tab: ['focus: textarea Read .anatomy/README.md, then write .ana'],
+      Tab: ['focus: textarea Prompt for your agent'],
     },
     enter: async (page) => {
       await menu(page, 'How to make')

@@ -69,8 +69,6 @@
 }
 
 .line,
-.nothing,
-.path,
 .error {
   margin: 0;
   font-size: var(--text-sm);
@@ -94,23 +92,10 @@
   margin-top: 1px;
 }
 
-.nothing {
-  font-size: var(--text-md);
-  line-height: var(--leading-md);
-  color: var(--fg);
-}
-
 .error {
   font-size: var(--text-md);
   line-height: var(--leading-md);
   color: var(--danger);
-}
-
-.path {
-  font-family: var(--font-mono);
-  letter-spacing: 0;
-  color: var(--fg-2);
-  overflow-wrap: anywhere;
 }
 
 .skipped {
@@ -154,14 +139,6 @@
 .sentHead {
   display: grid;
   gap: var(--space-1);
-}
-
-/* The count and the file, on one line where they fit. */
-.sentWhat {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: var(--space-2);
-  min-width: 0;
 }
 
 .sentHead:focus,

@@ -5,6 +5,7 @@ import { toast } from './toast'
 import { copyPromptAndFiles } from './agentFiles'
 import { AGENT_PROMPT, FIRST_BOARD_PROMPT } from './agentPrompts'
 import { AppToaster } from './AppToaster'
+import { formatKeys } from '../commands/keys'
 import { bridgeToken } from '../workspace/bridge'
 import guideText from '../../docs/authoring-guide.md?raw'
 import schemaText from '../../schema/board.v1.schema.json?raw'
@@ -111,48 +112,60 @@ export function HowToDialog({ open, onClose }: { open: boolean; onClose: () => v
 
         {inFolder ? (
           <ol className={styles.steps}>
-            <li>Copy the prompt and finish the sentence with what to explain.</li>
+            <li>Copy the prompt, and finish it with what to explain.</li>
             <li>Give it to your agent in the {folder.name} folder.</li>
-            <li>
-              The map opens here when it writes <code className={styles.path}>.anatomy/board.json</code>.
-            </li>
+            <li>The map opens here when the agent is done.</li>
           </ol>
         ) : (
           <>
             <ol className={styles.steps}>
               <li>Give your agent the guide and the schema.</li>
-              <li>Paste the prompt below and say what you want explained. The agent asks a few questions first.</li>
+              <li>Give it the prompt, and say what to explain.</li>
               <li>
-                It writes <code className={styles.path}>.anatomy/board.json</code> in your project.{' '}
                 {bridgeToken() === undefined ? 'Install Anatomy on your computer, then run ' : 'Run '}
-                <code className={styles.path}>anatomy</code> there to open the map.
+                <code className={styles.path}>anatomy</code> in your project to open the map.
               </li>
             </ol>
             <div className={styles.row}>
-              <button type="button" className={buttons.button} onClick={() => download(guideText, 'authoring-guide.md', 'text/markdown')}>
+              <button
+                type="button"
+                className={buttons.button}
+                aria-label="Download the guide"
+                onClick={() => download(guideText, 'authoring-guide.md', 'text/markdown')}
+              >
                 <DownloadSimple size={14} />
-                Download the guide
+                Guide
               </button>
-              <button type="button" className={buttons.button} onClick={() => download(schemaText, 'board.v1.schema.json', 'application/json')}>
+              <button
+                type="button"
+                className={buttons.button}
+                aria-label="Download the schema"
+                onClick={() => download(schemaText, 'board.v1.schema.json', 'application/json')}
+              >
                 <DownloadSimple size={14} />
-                Download JSON Schema
+                Schema
               </button>
             </div>
           </>
         )}
 
         <div className={styles.field}>
-          <label className={styles.label} htmlFor="agent-prompt">
-            Prompt for your agent
-          </label>
-          <textarea id="agent-prompt" name="agent-prompt" ref={prompt} className={styles.prompt} readOnly rows={inFolder ? 2 : 15} value={text} />
+          <textarea
+            aria-label="Prompt for your agent"
+            name="agent-prompt"
+            ref={prompt}
+            className={styles.prompt}
+            readOnly
+            rows={inFolder ? 2 : 15}
+            value={text}
+          />
           <div className={clsx(styles.row, styles.action)}>
             <button type="button" className={clsx(buttons.button, buttons.primary, buttons.large)} onClick={() => void copy()}>
               <Copy size={14} />
               Copy prompt
             </button>
             <span role="status" className={styles.status}>
-              {failed && 'Could not copy. Select the text and copy it.'}
+              {failed && `Could not copy. Press ${formatKeys('Mod+C')}.`}
             </span>
           </div>
         </div>

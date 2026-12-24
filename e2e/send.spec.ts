@@ -136,12 +136,12 @@ test('send to the agent, get answers in the next revision, dismiss, restore, and
   })
   await page.keyboard.press('Escape')
   // Until the agent writes its revision, the button says it is waiting.
-  await expect(sendButton(page)).toHaveAccessibleName('Send to agent, waiting for the agent')
+  await expect(sendButton(page)).toHaveAccessibleName('Send to agent, waiting for agent')
 
   // A second send before the agent answers carries the first items again.
   await addNote(page, 'Note', 'The redirect should be cached.')
   await sendButton(page).click()
-  await expect(popover.getByText('Includes 3 items sent before that have no answer yet.')).toBeVisible()
+  await expect(popover.getByText('Includes 3 already sent, not answered.')).toBeVisible()
   await popover.getByRole('button', { name: 'Send', exact: true }).click()
   await expect(popover.getByText('Sent 4 items')).toBeVisible()
   const second = await feedback(page)
@@ -189,8 +189,8 @@ test('send to the agent, get answers in the next revision, dismiss, restore, and
   await expect(answers.getByText('In the link store.')).toBeVisible()
   await expect(answers.getByText('They are separate on purpose.')).toBeVisible()
   await expect(answers.getByText('The call goes there now.')).toHaveCount(0)
-  const adopted = review.getByRole('region', { name: 'Adopted' }).getByRole('listitem').filter({ hasText: 'The call goes there now.' })
-  await expect(adopted.getByText('Adopted', { exact: true })).toBeVisible()
+  const adopted = review.getByRole('region', { name: 'Done' }).getByRole('listitem').filter({ hasText: 'The call goes there now.' })
+  await expect(adopted.getByText('Done', { exact: true })).toBeVisible()
   // The head of an adopted item is no button, and it is as high as the head of an open answer and starts where its item starts.
   const [item, head, open] = await Promise.all([
     adopted.boundingBox(),
@@ -212,7 +212,7 @@ test('send to the agent, get answers in the next revision, dismiss, restore, and
   await page.locator('[data-sonner-toast]').getByRole('button', { name: 'Undo', exact: true }).click()
   // The group stays open: the panel remembers it.
   await expect(archived).toHaveCount(1)
-  await archived.getByRole('button', { name: 'Restore' }).click()
+  await archived.getByRole('button', { name: 'Restore circle' }).click()
   await expect(page.locator('[data-mark]')).toHaveCount(1)
 
   // Undo takes the restore back, and redo brings it again.
@@ -223,14 +223,13 @@ test('send to the agent, get answers in the next revision, dismiss, restore, and
 
   // Nothing new since the last send. The note with no answer stays sent, not new.
   await sendButton(page).click()
-  await expect(popover.getByText('Waiting for the agent.', { exact: true })).toBeVisible()
-  await expect(popover.getByText('Give it this prompt if you have not yet.')).toBeVisible()
+  await expect(popover.getByText(/^Waiting for \d+ answers?\.$/)).toBeVisible()
+  await expect(popover.getByText('Paste this to your agent if you have not yet.')).toBeVisible()
   await expect(popover.getByText('Nothing new to send.')).toHaveCount(0)
   await expect(popover.getByText(PROMPT)).toBeVisible()
 
   // Send again writes the file once more with every item that has no answer.
   const before = await feedback(page)
-  await expect(popover.getByText(/items? has no answer yet|items have no answer yet/)).toBeVisible()
   await popover.getByRole('button', { name: 'Send again' }).click()
   await expect(popover.getByText(/^Sent \d+ items?$/)).toBeVisible()
   const again = await feedback(page)

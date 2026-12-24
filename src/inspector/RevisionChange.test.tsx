@@ -10,7 +10,7 @@ const now = new Date('2026-11-28T10:00:00.000Z')
 
 /** The word comparison is its own script, so the fields arrive a moment after the part opens. */
 async function arrived() {
-  const region = await screen.findByRole('region', { name: 'Changed in revision 2, before and after' })
+  const region = await screen.findByRole('region', { name: 'Changes in revision 2, before and after' })
   await within(region).findAllByRole('group')
   return region
 }
@@ -37,10 +37,10 @@ describe('the before and after of a changed part', () => {
 
   it('shows its heading only together with the fields, never an empty heading while the comparison loads', async () => {
     show((b) => void (b.components[0]!.summary = 'A first change.'), { type: 'component', id })
-    expect(screen.queryByText('Changed in revision 2')).not.toBeInTheDocument()
+    expect(screen.queryByText('Changes')).not.toBeInTheDocument()
     expect(screen.queryByRole('region')).not.toBeInTheDocument()
     const group = await arrived()
-    expect(within(group).getByRole('heading', { name: 'Changed in revision 2' })).toBeInTheDocument()
+    expect(within(group).getByRole('heading', { name: 'Changes' })).toBeInTheDocument()
     expect(within(group).getAllByRole('group').length).toBeGreaterThan(0)
   })
 

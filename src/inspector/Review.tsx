@@ -16,6 +16,7 @@ import { type ArchiveEntry, type UserItem, type Layer, type Note } from '../laye
 import { noteStatus } from '../layer/status'
 import { adoptedNow, hasChanges, pendingAnswers, roundApproved, roundCounts, roundLine, reviewGroups } from '../layer/round'
 import { sameSelection, selectionOf } from '../notes/review'
+import { deletedMessage, thingWord, type Deleted } from '../notes/deletedName'
 import { approveRound, deletedToast } from '../notes/undoToast'
 import { answerFor } from './answers'
 import { RevisionMark } from '../status/RevisionMark'
@@ -71,6 +72,7 @@ function ArchivedItem({ board, entry, deletable = false }: { board: Board; entry
   const dispatch = useAppDispatch()
   const store = useAppStoreApi()
   const item = { type: entry.type, item: entry.item } as UserItem
+  const thing: Deleted = item.type === 'mark' ? { type: 'mark', kind: item.item.kind } : { type: item.item.kind }
   return (
     <li className={notes.feedItem}>
       <ThreadHead board={board} entry={item} />
@@ -78,7 +80,7 @@ function ArchivedItem({ board, entry, deletable = false }: { board: Board; entry
       <AgentAnswer board={board} answer={entry.response} />
       <div className={notes.feedActions}>
         <button type="button" className={textAction} onClick={() => dispatch({ type: 'archiveRestored', id: entry.item.id })}>
-          Restore
+          {`Restore ${thingWord(thing).toLowerCase()}`}
         </button>
         {deletable && (
           <button
@@ -87,7 +89,7 @@ function ArchivedItem({ board, entry, deletable = false }: { board: Board; entry
             data-tone="danger"
             onClick={() => {
               dispatch({ type: 'archiveDropped', id: entry.item.id })
-              deletedToast('Deleted from the archive', dispatch, store)
+              deletedToast(deletedMessage(thing), dispatch, store)
             }}
           >
             Delete
@@ -262,7 +264,7 @@ function Adopted({ board, layer }: { board: Board; layer: Layer }) {
   const adopted = adoptedNow(board, layer)
   if (adopted.length === 0) return null
   return (
-    <Group name="adopted" title="Adopted" count={adopted.length}>
+    <Group name="adopted" title="Done" count={adopted.length}>
       <ul className={notes.feed}>
         {adopted.map((entry) => (
           <ArchivedItem key={entry.item.id} board={board} entry={entry} />
@@ -338,8 +340,8 @@ function Changes({ board, previous, changes }: { board: Board; previous: Board |
     { kind: 'removed', parts: changes.removed.components, lines: changes.removed.relationships, removed: true },
   ] as const
   return (
-    <Group name="changes" title={`Changed in revision ${board.revision}`}>
-      {changes.boardChanged && <p className={styles.empty}>The title, goal, or scope changed.</p>}
+    <Group name="changes" title="Changes">
+      {changes.boardChanged && <p className={styles.empty}>Title, goal or scope changed.</p>}
       {groups.map((g) =>
         g.parts.length + g.lines.length === 0 ? null : (
           <div key={g.kind}>
@@ -394,7 +396,6 @@ export function Review() {
     useShallow((s) => ({ board: s.board, layer: s.layer, previous: s.previousBoard, changes: s.changes })),
   )
   const { drafts } = useDrafts()
-  const ui = useUiApi()
   if (!board || !layer) return null
   const { outdated, needsRelinking } = reviewGroups(board, layer)
   const line = roundLine(roundCounts(board, layer, changes))
@@ -404,20 +405,13 @@ export function Review() {
       <div className={styles.head}>
         <Heading>Review</Heading>
         {line !== undefined && <p className={styles.summary}>{line}</p>}
-        {empty && (
-          <p className={styles.summary}>
-            Nothing left to review.{' '}
-            <button type="button" className={clsx(buttons.button, buttons.link, buttons.small)} onClick={() => ui.setTab('details')}>
-              Back to the map
-            </button>
-          </p>
-        )}
+        {empty && <p className={styles.summary}>Nothing left to review.</p>}
       </div>
       <Drafts board={board} layer={layer} />
       <Answers board={board} layer={layer} />
       <Adopted board={board} layer={layer} />
-      <NoteGroup board={board} name="relinking" title="Needs relinking" list={needsRelinking} />
-      <NoteGroup board={board} name="outdated" title="Possibly outdated" list={outdated} showTarget />
+      <NoteGroup board={board} name="relinking" title="Detached" list={needsRelinking} />
+      <NoteGroup board={board} name="outdated" title="Maybe outdated" list={outdated} showTarget />
       {hasChanges(changes) && <Changes board={board} previous={previous} changes={changes} />}
       <Archive board={board} layer={layer} />
     </div>

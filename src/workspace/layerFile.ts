@@ -67,15 +67,15 @@ export class LayerSaveError extends Error {
 }
 
 const SAY = {
-  unreadable: (copy: CopyFile) => `${FILES.layer} could not be read, so it was kept as ${copy} and a new one starts.`,
-  newer: (copy: CopyFile) => `Some saved work is from a newer version of Anatomy. It was kept as ${copy}.`,
-  conflict: (copy: CopyFile) => `Another window changed the same notes. Its version was kept as ${copy}.`,
-  outside: (copy: CopyFile) => `Another program changed ${FILES.layer}. Your notes from before are kept as ${copy}.`,
+  unreadable: (copy: CopyFile) => `Could not read ${FILES.layer}. It is kept as ${copy}.`,
+  newer: (copy: CopyFile) => `Some saved work is from a newer Anatomy. It is kept as ${copy}.`,
+  conflict: (copy: CopyFile) => `Another window changed the same notes. Its version is kept as ${copy}.`,
+  outside: (copy: CopyFile) => `Another program changed ${FILES.layer}. Your earlier notes are kept as ${copy}.`,
   upgraded: (upgrade: Upgrade) => (copy: CopyFile) => upgradeNotice(upgrade, `The old file is kept as ${copy}.`),
-  parked: 'The notes of the board that was here before are kept. They come back when that board does.',
-  blocked: (file: FileName) => `Anatomy cannot read ${file}, so it will not replace it. Your changes stay on this page.`,
-  hidden: (file: FileName) => `Anatomy cannot read ${file}, so the notes in it are not shown.`,
-  moved: 'This folder now holds another board. Your notes on this one are kept for when it returns.',
+  parked: 'Your notes on the earlier board are kept, and return with it.',
+  blocked: (file: FileName) => `Could not read ${file}, so it is not replaced. Your changes stay on this page.`,
+  hidden: (file: FileName) => `Could not read ${file}, so its notes are not shown.`,
+  moved: 'This folder now holds another board. Your notes on this one are kept.',
   busy: `Another program keeps changing ${FILES.layer}.`,
 } as const
 
@@ -107,7 +107,7 @@ type Found = (
 ) & { line?: string }
 
 const inFolder = (error: unknown): StorageError =>
-  error instanceof StorageError ? error : new StorageError('folder', 'Anatomy could not write to the folder.', { cause: error })
+  error instanceof StorageError ? error : new StorageError('folder', 'Could not write to the folder.', { cause: error })
 
 const isStopped = (error: unknown): boolean => error instanceof StorageError && error.kind === 'stopped'
 

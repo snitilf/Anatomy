@@ -243,7 +243,7 @@ describe('a layer file that somebody else writes', () => {
       // The folder that the user picked last still saves.
       vi.spyOn(there.folder, 'write').mockImplementation(() => new Promise(() => {}))
       click('Pick again')
-      answer('Leave without saving')
+      answer('Leave')
       await waitFor(() => expect(question()).not.toBeNull(), { timeout: 3000 })
       answer('Stay')
       await opened()
@@ -255,7 +255,7 @@ describe('a layer file that somebody else writes', () => {
       click('Open example')
       await waitFor(() => expect(question()).not.toBeNull())
       const write = vi.spyOn(there.folder, 'write')
-      answer('Leave without saving')
+      answer('Leave')
       await other()
       await addNote('on the example')
       await saved()
@@ -344,7 +344,7 @@ describe('a layer file that somebody else writes', () => {
         go(there)
         await waitFor(() => expect(question()).not.toBeNull())
         await arrives(there)
-        answer('Leave without saving')
+        answer('Leave')
         await arrived()
         if (name === 'the start screen') return
         // The board of the agent was for the folder that the user left.
@@ -518,9 +518,7 @@ describe('a layer file that somebody else writes', () => {
       const newer = { ...NOTHING, format: 'anatomy-layer-99', notes: [noteOf('From a newer Anatomy', 'note-bbbbbb')] }
       await savedElsewhere(newer)
       act(() => openBoardText(refundRaw, 'again.board.json'))
-      await screen.findByText(
-        `The notes this browser keeps for "${refund.title}" could not be read, so it was not opened. Download it under Recent to keep them.`,
-      )
+      await screen.findByText(`Could not read your notes on "${refund.title}", so it was not opened. Download it to keep them.`)
       await saved()
       expect(onPage('In the folder')).not.toBeNull()
       expect(await keptHere()).toEqual(newer)
@@ -535,7 +533,7 @@ describe('a layer file that somebody else writes', () => {
         throw new DOMException('The disk is not there.', 'UnknownError')
       })
       act(() => openBoardText(refundRaw, 'again.board.json'))
-      await screen.findByText(/^The notes this browser keeps for ".*" could not be read, so it was not opened\./)
+      await screen.findByText(/^Could not read your notes on ".*", so it was not opened\./)
       get.mockRestore()
       await saved()
       expect(onPage('In the folder')).not.toBeNull()

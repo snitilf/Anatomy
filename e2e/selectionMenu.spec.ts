@@ -16,7 +16,7 @@ test('with a part selected the menu opens with its actions, under its name', asy
   const names = await first.getByRole('option').allTextContents()
   const order = [/^Add note/, /^Zoom to/, /^Copy name/]
   order.forEach((pattern, i) => expect(names[i]).toMatch(pattern))
-  await expect(first.getByRole('option', { name: /^Go to target/ })).toBeVisible()
+  await expect(first.getByRole('option', { name: /^Next part/ })).toBeVisible()
   // The first row is the one Enter runs.
   await expect(menu(page).getByRole('option').first()).toHaveAttribute('data-selected', 'true')
   // A command is listed once: not again under Selection or View.
@@ -73,7 +73,7 @@ test('Copy name says it copied', async ({ page, context }) => {
   await menu(page)
     .getByRole('option', { name: /^Copy name/ })
     .click()
-  await expect(page.getByText('Name copied')).toBeVisible()
+  await expect(page.getByText('Copied')).toBeVisible()
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Policy check')
 })
 
@@ -82,7 +82,7 @@ test('a walk command from the menu moves the selection', async ({ page }) => {
   await pickPart(page, 'policy-check')
   await page.keyboard.press('ControlOrMeta+k')
   await menu(page)
-    .getByRole('option', { name: /^Go to target/ })
+    .getByRole('option', { name: /^Next part/ })
     .click()
   await expect(page.getByRole('navigation', { name: 'Where you are' }).locator('[aria-current="location"]')).toHaveText('Payout preview')
 })

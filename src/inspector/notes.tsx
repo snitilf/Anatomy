@@ -84,7 +84,7 @@ export function YouLine({ entry, id, whole = false, ...rest }: { entry: UserItem
       <span className={styles.who} data-from="you">
         You<span className="sr-only">{question ? ', question:' : ':'} </span>
       </span>
-      <Excerpt className={styles.body} lines={whole ? undefined : 2} more={(n) => `See ${n} more ${n === 1 ? 'line' : 'lines'}`}>
+      <Excerpt className={styles.body} lines={whole ? undefined : 2}>
         <p id={id} className={styles.text}>
           {entry.type === 'note' ? entry.item.text : markTitle(entry.item)}
         </p>
@@ -137,7 +137,7 @@ export function StatusLine({
         <p className={styles.stateLine}>
           <StatusGlyph state="outdated" withWord />
           <span>
-            {targetName(board, note.target)} changed after you wrote this{fields.length > 0 ? `: ${fields.join(', ')}` : ''}.
+            {targetName(board, note.target)} changed{fields.length > 0 ? `: ${fields.join(', ')}` : ''}.
             {note.target.type === 'step' && fields.includes('caption') && ` It said: “${plainText(note.target.caption)}”`}
           </span>
         </p>

@@ -182,7 +182,7 @@ const SURFACES: readonly { name: string; open: (page: Page) => Promise<unknown>;
     name: 'home page',
     open: async (page) => {
       await banner(page).locator('[aria-haspopup]').first().click()
-      await page.getByRole('button', { name: 'Start screen' }).click()
+      await page.getByRole('button', { name: 'Home' }).click()
       await expect(page.locator('main[data-empty]')).toBeVisible()
     },
   },

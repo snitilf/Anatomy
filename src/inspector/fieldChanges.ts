@@ -35,7 +35,7 @@ export function fieldChanges(previous: Board, current: Board, target: Target): F
   if (target.type === 'board') {
     add('title', previous.title, current.title, text)
     add('goal', previous.goal, current.goal, text)
-    add('scope', previous.scope, current.scope, (s) => `Includes: ${list(s.includes)}\nExcludes: ${list(s.excludes)}`)
+    add('scope', previous.scope, current.scope, (s) => `Covered: ${list(s.includes)}\nLeft out: ${list(s.excludes)}`)
     return out
   }
   if (target.type === 'component') {

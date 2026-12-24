@@ -79,16 +79,16 @@ describe('App', () => {
     press(within(screen.getByRole('navigation', { name: 'Places' })).getByRole('button', { name: 'Overview' }))
     const page = within(await screen.findByTestId('overview'))
     const list = within(page.getByRole('navigation', { name: 'Overview' }))
-    expect(list.getAllByRole('button').map((b) => b.textContent)).toEqual(['Goal', 'On this board', 'Walkthroughs4', 'Open items3', 'References11'])
+    expect(list.getAllByRole('button').map((b) => b.textContent)).toEqual(['Goal', 'Scope', 'Walkthroughs4', 'Open items3', 'References11'])
     expect(list.getByRole('button', { name: 'Goal' })).toHaveAttribute('aria-current', 'page')
     expect(page.getByRole('heading', { level: 1, name: 'How the Claude Code harness works' })).toBeInTheDocument()
     expect(page.queryByText(/waiting for you/i)).not.toBeInTheDocument()
     // Only one view shows at a time.
     expect(page.queryByText(/^Revision 1/)).not.toBeInTheDocument()
-    fireEvent.click(list.getByRole('button', { name: 'On this board' }))
+    fireEvent.click(list.getByRole('button', { name: 'Scope' }))
     expect(page.getByText(/^Revision 1, not sent yet/)).toBeInTheDocument()
     expect(page.queryByRole('heading', { level: 1 })).not.toBeInTheDocument()
-    expect(list.getByRole('button', { name: 'On this board' })).toHaveAttribute('aria-current', 'page')
+    expect(list.getByRole('button', { name: 'Scope' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('lists the open items under what they are about, and a name shows that part on the map', async () => {
@@ -97,16 +97,16 @@ describe('App', () => {
     const page = within(await screen.findByTestId('overview'))
     fireEvent.click(within(page.getByRole('navigation', { name: 'Overview' })).getByRole('button', { name: /^Open items/ }))
     const group = page.getByRole('region', { name: 'Payout ledger' })
-    // Each item stands beside its kind. What a kind means is said once, over the list, on a word that a key can reach.
+    // Each item stands beside its kind. What an assumption is stands once, over the list, on a word that a key can reach.
     const items = within(group).getAllByRole('listitem')
     expect(items.map((i) => i.dataset.itemKind)).toEqual(['question', 'unknown'])
     expect(items.map((i) => i.firstElementChild!.textContent)).toEqual(['Question', 'Unknown'])
     expect(group.querySelector('[data-term]')).toBeNull()
     for (const kind of ['unknown', 'assumption'] as const) {
       const n = refund.items.filter((i) => i.kind === kind).length
-      const word = page.getByText(n === 1 ? kind : `${kind}s`)
-      expect(word).toHaveAttribute('data-term')
-      expect(word.closest('p')).toHaveTextContent(`${n} ${kind}`)
+      expect(page.getByText((_, el) => el?.tagName === 'P' && el.textContent!.includes(`${n} ${kind}`))).toBeInTheDocument()
+      // Only an assumption says more than its word does.
+      expect(page.queryAllByText(n === 1 ? kind : `${kind}s`).filter((el) => el.hasAttribute('data-term'))).toHaveLength(kind === 'assumption' ? 1 : 0)
     }
     fireEvent.click(within(group).getByRole('button', { name: 'Payout ledger' }))
     await waitFor(() => expect(screen.queryByTestId('overview')).not.toBeInTheDocument())
@@ -211,7 +211,7 @@ describe('App', () => {
     press(screen.getByRole('button', { name: 'Help' }))
     fireEvent.click(await screen.findByRole('menuitem', { name: 'How to make a board' }))
     expect(await screen.findByRole('dialog', { name: 'How to make a board', hidden: true })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Download JSON Schema', hidden: true })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Download the schema', hidden: true })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Copy prompt', hidden: true })).toBeInTheDocument()
   })
 
@@ -272,9 +272,9 @@ describe('the command menu', () => {
     await renderRefund()
     key('k', { meta: true })
     const menu = within(await screen.findByRole('dialog', { name: 'Command menu' }))
-    expect(menu.queryByRole('option', { name: /Open example/ })).not.toBeInTheDocument()
+    expect(menu.queryByRole('option', { name: /^Example: / })).not.toBeInTheDocument()
     fireEvent.change(menu.getByRole('combobox'), { target: { value: 'example' } })
-    expect((await menu.findAllByRole('option', { name: /Open example/ })).length).toBeGreaterThan(0)
+    expect((await menu.findAllByRole('option', { name: /^Example: / })).length).toBeGreaterThan(0)
   })
 
   it('says when nothing matches', async () => {
@@ -282,7 +282,7 @@ describe('the command menu', () => {
     key('k', { meta: true })
     const menu = within(await screen.findByRole('dialog', { name: 'Command menu' }))
     fireEvent.change(menu.getByRole('combobox'), { target: { value: 'zzzz' } })
-    expect(await menu.findByText('Nothing matches "zzzz".')).toBeInTheDocument()
+    expect(await menu.findByText('No match.')).toBeInTheDocument()
   })
 })
 

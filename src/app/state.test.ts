@@ -593,7 +593,7 @@ describe('reducer: notices', () => {
   })
 
   it('keeps a notice that names a copy when a revision of the same board opens, and no other', () => {
-    const copy = 'Another window changed the same notes. Its version was kept as kept/copy.0123456789abcdef.json.'
+    const copy = 'Another window changed the same notes. Its version is kept as kept/copy.0123456789abcdef.json.'
     const state = run(opened(), also('one'), also(copy))
     const board = { ...refundBoard(), revision: 2 }
     const warning = { path: 'components[0]', message: 'of the new revision' }
@@ -601,11 +601,12 @@ describe('reducer: notices', () => {
     expect(said(reducer(state, { type: 'boardOpened', board: { ...board, id: 'another' }, warnings: [] }))).toEqual([])
   })
 
-  it('does not show the reader the warning about a field that is no longer used, and keeps the others', () => {
+  it('does not show the reader the warnings that only the agent can act on, and keeps the others', () => {
     const retired = { path: 'components[0].lesson', code: 'retired-field' as const, message: 'has a retired field' }
     const missing = { path: 'responses', code: 'changed-not-on-board' as const, message: 'names a missing part' }
-    const state = reducer(initialState, { type: 'boardOpened', board: refundBoard(), warnings: [retired, missing] })
-    expect(said(state)).toEqual(['names a missing part'])
+    const other = { path: '', message: 'for the reader' }
+    const state = reducer(initialState, { type: 'boardOpened', board: refundBoard(), warnings: [retired, missing, other] })
+    expect(said(state)).toEqual(['for the reader'])
   })
 
   it('takes back one notice, and leaves the others', () => {

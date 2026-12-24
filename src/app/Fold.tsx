@@ -110,13 +110,10 @@ export function MoreButton({ open, more, onClick }: { open: boolean; more: strin
 export function Excerpt({
   lines,
   measure,
-  more,
   className,
   children,
 }: {
   lines?: number | undefined
-  /** The words of the button when lines are cut, from the number of lines that are hidden. Default "Show more". */
-  more?: ((hidden: number) => string) | undefined
   measure?: ((el: HTMLElement) => number | null) | undefined
   className?: string | undefined
   children: ReactNode
@@ -124,7 +121,6 @@ export function Excerpt({
   const body = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
   const [rest, setRest] = useState<number | null>(null)
-  const [hidden, setHidden] = useState(0)
   useLayoutEffect(() => {
     const el = body.current
     if (!el) return
@@ -134,7 +130,6 @@ export function Excerpt({
       const line = Number.parseFloat(getComputedStyle(el).lineHeight) || 20
       const clamped = isGoalClamped(el.scrollHeight, lines * line, line)
       setRest(clamped ? lines * line : null)
-      setHidden(clamped ? Math.max(1, Math.round(el.scrollHeight / line) - lines) : 0)
     }
     check()
     if (typeof ResizeObserver === 'undefined') return
@@ -155,7 +150,7 @@ export function Excerpt({
           {children}
         </div>
       </Fold>
-      {cut && <MoreButton open={open} more={more?.(hidden) ?? 'Show more'} onClick={() => setOpen(!open)} />}
+      {cut && <MoreButton open={open} more="Show more" onClick={() => setOpen(!open)} />}
     </div>
   )
 }

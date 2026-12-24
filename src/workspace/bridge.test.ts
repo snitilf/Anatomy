@@ -169,7 +169,7 @@ describe('the bridge folder', () => {
     const version = await versionOf(new TextEncoder().encode('notes'))
     await expect(folder.remove(parkedFile('shop'), { ifVersion: version })).rejects.toMatchObject({
       kind: 'folder',
-      message: 'Anatomy could not write to the folder.',
+      message: 'Could not write to the folder.',
     })
   })
 
@@ -193,7 +193,7 @@ describe('the bridge folder', () => {
   ])('keeps a %s %s answer a plain folder error', async (status, code) => {
     const folder = folderOf(fakeServer({ [FILES.layer]: '{}' }, { refuse: status, code }))
     const error = await folder.write(FILES.layer, '{}').catch((e: unknown) => e)
-    expect(error).toMatchObject({ kind: 'folder', message: 'Anatomy could not write to the folder.' })
+    expect(error).toMatchObject({ kind: 'folder', message: 'Could not write to the folder.' })
   })
 })
 
@@ -375,8 +375,8 @@ describe('a server that restarts', () => {
     const folder = await server.opened()
     server.restart()
     server.state.openFails = [status, code]
-    await expect(folder.write(FILES.layer, '{}')).rejects.toMatchObject({ kind: 'folder', message: 'Anatomy could not write to the folder.' })
-    await expect(folder.stat(FILES.layer)).rejects.toMatchObject({ kind: 'folder', message: 'Anatomy could not read the folder.' })
+    await expect(folder.write(FILES.layer, '{}')).rejects.toMatchObject({ kind: 'folder', message: 'Could not write to the folder.' })
+    await expect(folder.stat(FILES.layer)).rejects.toMatchObject({ kind: 'folder', message: 'Could not read the folder.' })
     expect(server.events.stopped).not.toHaveBeenCalled()
   })
 
@@ -389,8 +389,8 @@ describe('a server that restarts', () => {
     server.restart()
     server.state.folder = 'b'.repeat(64)
     for (let tries = 0; tries < 2; tries++) {
-      await expect(folder.write(FILES.layer, '{"a":1}')).rejects.toMatchObject({ kind: 'folder', message: 'Anatomy could not write to the folder.' })
-      await expect(folder.stat(FILES.layer)).rejects.toMatchObject({ kind: 'folder', message: 'Anatomy could not read the folder.' })
+      await expect(folder.write(FILES.layer, '{"a":1}')).rejects.toMatchObject({ kind: 'folder', message: 'Could not write to the folder.' })
+      await expect(folder.stat(FILES.layer)).rejects.toMatchObject({ kind: 'folder', message: 'Could not read the folder.' })
       await expect(folder.remove(parkedFile('shop'), { ifVersion: MINE })).rejects.toMatchObject({ kind: 'folder' })
     }
     expect(server.store.size).toBe(0)

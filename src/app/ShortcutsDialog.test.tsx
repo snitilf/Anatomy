@@ -54,12 +54,12 @@ describe('the shortcut sheet', () => {
         .map((row) => row.textContent)
     expect(rows('Review')).toEqual(['Next answerJ', 'Previous answerK'])
     expect(within(section('Go to')).queryByText('Next answer')).not.toBeInTheDocument()
-    expect(rows('Overview')).toEqual(['Goal1', 'On this board2', 'Walkthroughs3', 'Open items4', 'References5'])
+    expect(rows('Overview')).toEqual(['Goal1', 'Scope2', 'Walkthroughs3', 'Open items4', 'References5'])
   })
 
   it('says what the pointer does: a drag moves the map and a scroll zooms it', () => {
     const hint = (label: string) => GESTURES.find((g) => g.label === label)!.hint
-    expect(hint('Pan the map')).toBe('Drag the background, or hold Space and drag')
+    expect(hint('Move the map')).toBe('Drag the background, or anywhere with Space')
     expect(hint('Zoom')).toBe('Scroll or pinch')
   })
 
@@ -89,13 +89,13 @@ describe('the shortcut sheet', () => {
   it('says so when nothing matches', () => {
     const sheet = renderSheet()
     fireEvent.change(sheet.getByRole('searchbox', { name: 'Find a shortcut', hidden: true }), { target: { value: 'zzz' } })
-    expect(sheet.getByText('No shortcut matches "zzz".')).toBeInTheDocument()
+    expect(sheet.getByText('No match.')).toBeInTheDocument()
     expect(labels(sheet)).toEqual([])
   })
 
   it('lists what the mouse and trackpad do, and not a Shift click', () => {
     const sheet = renderSheet()
-    for (const label of ['Pan the map', 'Zoom', 'Move a card', 'Open a part']) expect(sheet.getByText(label)).toBeInTheDocument()
+    for (const label of ['Move the map', 'Zoom', 'Move a part', 'Open a part']) expect(sheet.getByText(label)).toBeInTheDocument()
     expect(sheet.queryByText(/shift/i, { selector: 'span' })).not.toBeInTheDocument()
   })
 })

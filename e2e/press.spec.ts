@@ -64,7 +64,7 @@ test('Review with a note in every state, and the way back of a toast', async ({ 
   await holdEach(page, '[data-sonner-toaster]')
 })
 
-for (const view of ['goal', 'on this board', 'walkthroughs', 'open items', 'references']) {
+for (const view of ['goal', 'scope', 'walkthroughs', 'open items', 'references']) {
   test(`the Overview, ${view}`, async ({ page }) => {
     await openStates(page)
     await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()

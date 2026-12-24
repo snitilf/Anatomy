@@ -75,7 +75,7 @@ function versionNow(bytes: Uint8Array): FileVersion {
 const IGNORE = { file: `${KEPT_DIR}/.gitignore`, text: '*\n' } as const
 /** The version of a file with no bytes. */
 const EMPTY_VERSION = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855' as FileVersion
-const refused = (why: string) => new StorageError('folder', 'Anatomy could not write to the folder.', { cause: new Error(why) })
+const refused = (why: string) => new StorageError('folder', 'Could not write to the folder.', { cause: new Error(why) })
 
 const isCopy = (name: FileName): name is CopyFile => filePath(name).dir === KEPT_DIR && filePath(name).file.startsWith('copy.')
 

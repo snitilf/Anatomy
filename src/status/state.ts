@@ -17,10 +17,10 @@ export const STATE_WORD: Record<ItemState, string> = {
   sent: 'Sent',
   answered: 'Answered',
   kept: 'Kept',
-  adopted: 'Adopted',
+  adopted: 'Done',
   declined: 'Declined',
-  outdated: 'Possibly outdated',
-  relinking: 'Needs relinking',
+  outdated: 'Maybe outdated',
+  relinking: 'Detached',
 }
 
 export { STATE_TONE }

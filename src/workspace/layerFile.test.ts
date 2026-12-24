@@ -13,14 +13,14 @@ const T0 = '2026-01-01T00:00:00.000Z'
 /** Where the saves of the windows stood when the page learned its version. */
 const place = expect.objectContaining({ epoch: expect.any(String), at: expect.any(Number) })
 
-const N3 = 'The notes of the board that was here before are kept. They come back when that board does.'
-const n5 = (file: string) => `Anatomy cannot read ${file}, so it will not replace it. Your changes stay on this page.`
+const N3 = 'Your notes on the earlier board are kept, and return with it.'
+const n5 = (file: string) => `Could not read ${file}, so it is not replaced. Your changes stay on this page.`
 const N5 = n5('layer.json')
-const N6 = 'This folder now holds another board. Your notes on this one are kept for when it returns.'
+const N6 = 'This folder now holds another board. Your notes on this one are kept.'
 const copyOf = async (text: string) => copyFile(await versionOfText(text))
-const n1 = async (text: string) => `layer.json could not be read, so it was kept as ${await copyOf(text)} and a new one starts.`
-const n2 = async (text: string) => `Some saved work is from a newer version of Anatomy. It was kept as ${await copyOf(text)}.`
-const n4 = async (text: string) => `Another window changed the same notes. Its version was kept as ${await copyOf(text)}.`
+const n1 = async (text: string) => `Could not read layer.json. It is kept as ${await copyOf(text)}.`
+const n2 = async (text: string) => `Some saved work is from a newer Anatomy. It is kept as ${await copyOf(text)}.`
+const n4 = async (text: string) => `Another window changed the same notes. Its version is kept as ${await copyOf(text)}.`
 
 function repo(files: Record<string, string> = {}) {
   let time = 1000
@@ -793,7 +793,7 @@ describe('saving the layer file', () => {
     p.add('TWO')
     await p.save()
     expect(said()).toEqual([
-      `Another program changed layer.json. Your notes from before are kept as ${await copyOf(serializeLayer(layerOf('ONE', 'PRECIOUS', 'TWO')))}.`,
+      `Another program changed layer.json. Your earlier notes are kept as ${await copyOf(serializeLayer(layerOf('ONE', 'PRECIOUS', 'TWO')))}.`,
     ])
     expect(copies(folder)).toHaveLength(200)
     expect(copies(folder)).toContain(serializeLayer(layerOf('ONE', 'PRECIOUS', 'TWO')))
@@ -1009,7 +1009,7 @@ describe('a layer of another board is in no moment the only one that is gone', (
     const folder = repo({ [FILES.layer]: serializeLayer(layerOf('one')), [parkedFile(board.id)]: 'x'.repeat(17_000_000) })
     const p = await page(folder)
     expect(words(p.layer())).toEqual(['one'])
-    expect(p.notices).toEqual([`Anatomy cannot read ${parkedFile(board.id)}, so the notes in it are not shown.`])
+    expect(p.notices).toEqual([`Could not read ${parkedFile(board.id)}, so its notes are not shown.`])
     p.add('two')
     expect(await p.save()).toEqual([])
     expect(notesIn(folder, FILES.layer)).toEqual(['one', 'two'])
@@ -1550,7 +1550,7 @@ describe('losesWork', () => {
 describe('a file of an older version', () => {
   const sticky = { id: 'mark-stick1', createdAt: T0, kind: 'sticky', x: 5000, y: 5000, width: 160, height: 120, text: 'Check this.' }
   const old = JSON.stringify({ ...emptyLayer(board.id), schemaVersion: 2, links: [], marks: [sticky], proposals: [], reconnects: [] })
-  const told = async () => `Anatomy now draws with a pen and a circle. 1 of the things you added is now a note. The old file is kept as ${await copyOf(old)}.`
+  const told = async () => `1 item is now a note. The old file is kept as ${await copyOf(old)}.`
 
   it('is kept as a copy before anything is written, and the page says once what became of it', async () => {
     const folder = repo({ [FILES.layer]: old })

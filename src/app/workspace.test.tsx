@@ -55,9 +55,9 @@ describe('folder mode with a file that is too large', () => {
     const read = vi.spyOn(folder, 'read')
     app(memoryFolderAccess(folder))
     await opened()
-    expect(await screen.findByText('Anatomy cannot read layer.json, so it will not replace it. Your changes stay on this page.')).toBeInTheDocument()
+    expect(await screen.findByText('Could not read layer.json, so it is not replaced. Your changes stay on this page.')).toBeInTheDocument()
     await addNote('Only in this page')
-    expect(await screen.findByRole('alert')).toHaveTextContent('Not saved. Anatomy could not write to the folder.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not saved. Could not write to the folder.')
     await expect(read.mock.results.find((_, n) => read.mock.calls[n]![0] === FILES.layer)!.value).rejects.toMatchObject({ name: 'FileTooLargeError' })
     expect(folder.files.get(FILES.layer)?.text).toBe('x'.repeat(17_000_000))
     expect(asksToStay()).toBe(true)
@@ -80,7 +80,7 @@ describe('folder mode with a file that is too large', () => {
 
     access.next = second
     fireEvent.click(screen.getByRole('button', { name: 'Pick again' }))
-    expect(await screen.findByText(/could not read layer\.json in shop/)).toBeInTheDocument()
+    expect(await screen.findByText(/Could not read layer\.json in shop/)).toBeInTheDocument()
     await new Promise((resolve) => setTimeout(resolve, 1500))
     expect(second.files.get(FILES.layer)?.text).toBe(kept)
     expect([...second.files.keys()]).toEqual([FILES.board, FILES.layer])
@@ -96,7 +96,7 @@ describe('folder mode with a file that is too large', () => {
     await opened()
     access.next = second
     fireEvent.click(screen.getByRole('button', { name: 'Pick again' }))
-    expect(await screen.findByText(/could not read layer\.json in shop/)).toBeInTheDocument()
+    expect(await screen.findByText(/Could not read layer\.json in shop/)).toBeInTheDocument()
 
     const next = JSON.parse(refundRaw) as { revision: number; components: { summary: string }[] }
     next.revision = 2
@@ -104,7 +104,7 @@ describe('folder mode with a file that is too large', () => {
     await first.write(FILES.board, JSON.stringify(next))
     await act(() => vi.advanceTimersByTimeAsync(6100))
     fireEvent.click(await screen.findByRole('button', { name: /^Review/, pressed: false }))
-    expect(await panel().findByRole('heading', { name: 'Changed in revision 2' })).toBeInTheDocument()
+    expect(await panel().findByRole('heading', { name: 'Changes' })).toBeInTheDocument()
   })
 
   it('never writes the first board layer into the folder it switches to while that layer is being read', async () => {
@@ -344,7 +344,7 @@ describe('folder mode', () => {
     await folder.write(FILES.board, JSON.stringify(next))
     await act(() => vi.advanceTimersByTimeAsync(4100))
     fireEvent.click(await screen.findByRole('button', { name: /^Review/, pressed: false }))
-    expect(await panel().findByRole('heading', { name: 'Changed in revision 2' })).toBeInTheDocument()
+    expect(await panel().findByRole('heading', { name: 'Changes' })).toBeInTheDocument()
     fireEvent.click(panel().getByRole('button', { name: 'Close review' }))
     expect(within(panel().getByRole('region', { name: 'Notes' })).getByText('Still mine')).toBeInTheDocument()
   })
@@ -383,7 +383,7 @@ describe('folder mode', () => {
     expect(within(panel().getByRole('region', { name: 'Notes' })).getByText('Written by a later version')).toBeInTheDocument()
     const copy = copyFile(await versionOfText(text))
     expect(folder.files.get(copy)?.text).toBe(text)
-    expect(await screen.findByText(`Some saved work is from a newer version of Anatomy. It was kept as ${copy}.`)).toBeInTheDocument()
+    expect(await screen.findByText(`Some saved work is from a newer Anatomy. It is kept as ${copy}.`)).toBeInTheDocument()
   })
 
   it('keeps a layer file that is no layer as a copy and starts a new one', async () => {
@@ -392,7 +392,7 @@ describe('folder mode', () => {
     await opened()
     const copy = copyFile(await versionOfText('{ not json'))
     expect(folder.files.get(copy)?.text).toBe('{ not json')
-    expect(await screen.findByText(`layer.json could not be read, so it was kept as ${copy} and a new one starts.`)).toBeInTheDocument()
+    expect(await screen.findByText(`Could not read layer.json. It is kept as ${copy}.`)).toBeInTheDocument()
   })
 })
 
@@ -440,7 +440,6 @@ describe('How to make a board with a folder open', () => {
     expect(steps).toHaveLength(3)
     expect(steps[1]).toBe('Give it to your agent in the shop folder.')
     expect(steps[2]).toMatch(/opens here/)
-    expect(steps[2]).toContain('.anatomy/board.json')
     // Copying writes the guide the prompt points at, as Copy prompt does.
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: vi.fn().mockResolvedValue(undefined) } })
     fireEvent.click(dialog.getByRole('button', { name: 'Copy prompt', hidden: true }))
@@ -461,7 +460,7 @@ describe('the save line when browser storage fails at start', () => {
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('Not saved')
     expect(alert).toHaveTextContent('The browser could not save')
-    expect(within(alert).getByRole('button', { name: 'Download a copy' })).toBeInTheDocument()
+    expect(within(alert).getByRole('button', { name: 'Download' })).toBeInTheDocument()
     expect(within(alert).queryByRole('button', { name: 'Try again' })).toBeNull()
   })
 
@@ -545,8 +544,8 @@ describe('notes from a safety copy', () => {
   const mine = (folder: ReturnType<typeof repo>) => layerOf(folder)?.notes.map((n) => n.text)
   const here = { id: 'a'.repeat(32), folder: '/home/me/shop', here: true, savedAt: new Date('2026-01-02T10:00:00Z'), items: 1 }
   const there = { id: 'b'.repeat(32), folder: '/home/me/shop-main', here: false, savedAt: new Date('2026-01-03T10:00:00Z'), items: 1 }
-  const C1 = `Notes for this board were found in Anatomy's safety copies, from ${here.savedAt.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}.`
-  const C2 = 'Notes for this board exist in another folder: /home/me/shop-main.'
+  const C1 = `Found notes for this board from ${here.savedAt.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}.`
+  const C2 = 'Found notes for this board in another folder: /home/me/shop-main.'
 
   beforeEach(() => {
     sessionStorage.clear()
@@ -719,7 +718,7 @@ describe('notes from a safety copy', () => {
       expect(found).toHaveLength(1)
       return found[0]!
     })
-    expect(await screen.findByText(`Not all notes from the safety copy could be brought back. The copy is kept as ${kept}.`)).toBeInTheDocument()
+    expect(await screen.findByText(`Could not bring back all notes. The copy is kept as ${kept}.`)).toBeInTheDocument()
     expect(screen.queryByText(/Another window changed the same notes/)).toBeNull()
     expect((JSON.parse(folder.files.get(kept as FileName)!.text) as Layer).notes).toHaveLength(500)
     expect(mine(folder)).toEqual(['Written after the open'])
@@ -753,7 +752,7 @@ describe('notes from a safety copy', () => {
       },
     )
     await page(folder)
-    expect(await screen.findByText('Anatomy cannot read layer.json, so it will not replace it. Your changes stay on this page.')).toBeInTheDocument()
+    expect(await screen.findByText('Could not read layer.json, so it is not replaced. Your changes stay on this page.')).toBeInTheDocument()
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
     expect(folder.copies.list).not.toHaveBeenCalled()
     expect(screen.queryByText(C1)).toBeNull()
@@ -774,8 +773,8 @@ describe('deleting a board', () => {
     })
     press(boardMenu())
     fireEvent.click(await screen.findByRole('button', { name: `Delete ${refund.title}` }))
-    fireEvent.click(screen.getByRole('button', { name: 'Delete board' }))
-    expect(await screen.findByText(/^The board could not be deleted\./)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    expect(await screen.findByText(/^Could not delete the board\./)).toBeInTheDocument()
     expect(words()).toEqual(['half a thought'])
   })
 })

@@ -166,16 +166,16 @@ function toStorageError(error: unknown, fallback: string): StorageError {
   if (error instanceof StorageError) return error
   const name = errorName(error)
   if (name === 'QuotaExceededError') {
-    return new StorageError('quota', 'The browser has no storage space left for this board.', { cause: error })
+    return new StorageError('quota', 'This browser is out of storage space.', { cause: error })
   }
   if (name === 'SecurityError' || name === 'InvalidAccessError') {
-    return new StorageError('unavailable', 'This browser does not allow local storage here.', { cause: error })
+    return new StorageError('unavailable', 'This browser blocks storage here.', { cause: error })
   }
   return new StorageError('failed', fallback, { cause: error })
 }
 
 export async function openStore(factory: Pick<IDBFactory, 'open'> | undefined = typeof indexedDB === 'undefined' ? undefined : indexedDB): Promise<BoardStore> {
-  if (!factory) throw new StorageError('unavailable', 'This browser does not allow local storage here.')
+  if (!factory) throw new StorageError('unavailable', 'This browser blocks storage here.')
   const db = await openDatabase(DB_NAME, factory)
   return createStore(db)
 }
@@ -186,7 +186,7 @@ function openDatabase(name: string, factory: Pick<IDBFactory, 'open'>): Promise<
     try {
       request = factory.open(name, DB_VERSION)
     } catch (error) {
-      reject(toStorageError(error, 'Could not open local storage.'))
+      reject(toStorageError(error, 'Could not open browser storage.'))
       return
     }
     request.onupgradeneeded = () => {
@@ -196,10 +196,10 @@ function openDatabase(name: string, factory: Pick<IDBFactory, 'open'>): Promise<
       }
     }
     request.onblocked = () => {
-      reject(new StorageError('blocked', 'Local storage is in use by another tab. Close other Anatomy tabs and try again.'))
+      reject(new StorageError('blocked', 'Another Anatomy tab is using browser storage. Close it and try again.'))
     }
     request.onerror = () => {
-      reject(toStorageError(request.error, 'Could not open local storage.'))
+      reject(toStorageError(request.error, 'Could not open browser storage.'))
     }
     request.onsuccess = () => {
       const db = request.result
@@ -226,7 +226,7 @@ function transact<T>(
     try {
       tx = db.transaction(stores, mode)
     } catch (error) {
-      reject(toStorageError(error, 'Local storage is not available.'))
+      reject(toStorageError(error, 'Could not open browser storage.'))
       return
     }
     let failure: unknown
@@ -234,14 +234,14 @@ function transact<T>(
       try {
         resolve(read(requests))
       } catch (error) {
-        reject(toStorageError(error, 'Could not read from local storage.'))
+        reject(toStorageError(error, 'Could not read browser storage.'))
       }
     }
     tx.onerror = () => {
       failure ??= tx.error
     }
     tx.onabort = () => {
-      reject(toStorageError(tx.error ?? failure, 'Could not write to local storage.'))
+      reject(toStorageError(tx.error ?? failure, 'Could not write to browser storage.'))
     }
     try {
       const result = work(tx)
@@ -253,7 +253,7 @@ function transact<T>(
       } catch {
         // The transaction already finished.
       }
-      reject(toStorageError(error, 'Could not write to local storage.'))
+      reject(toStorageError(error, 'Could not write to browser storage.'))
     }
   })
 }

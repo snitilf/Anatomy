@@ -38,7 +38,7 @@ function DraftItem({ board, layer, draft }: { board: Board; layer: Layer; draft:
   const mark = fresh ? undefined : layer.marks.find((m) => m.id === draft.edit?.id)
   const target = note?.target ?? draft.target
   const lost = !mark && target.type !== 'board' && fingerprintTarget(board, target) === undefined
-  // Only a new one can have nowhere to go: a saved note is on this page, under Needs relinking.
+  // Only a new one can have nowhere to go: a saved note is on this page, under Detached.
   const gone = fresh && lost
   const where = mark ? MARK_WORDS[mark.kind] : noteWhere(board, target)
   const icon = mark ? MARK_ICONS[mark.kind] : draft.kind === 'note' ? NOTE_ICON : Question
@@ -76,7 +76,7 @@ function DraftItem({ board, layer, draft }: { board: Board; layer: Layer; draft:
       {createElement(icon, { className: clsx(rowsCss.icon, notes.yoursGlyph), size: 14 })}
       <span className={styles.rowMain}>
         <span className={clsx(styles.rowTitle, styles.wraps)}>{draft.text}</span>
-        <span className={clsx(styles.rowMeta, styles.wraps)}>{gone ? 'Draft' : `Draft · ${where}`}</span>
+        {!gone && <span className={clsx(styles.rowMeta, styles.wraps)}>{where}</span>}
       </span>
     </>
   )

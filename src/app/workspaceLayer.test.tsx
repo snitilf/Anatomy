@@ -47,12 +47,6 @@ vi.mock(import('../workspace/folder'), async (original) => (await import('../tes
 beforeAll(installDialogStubs)
 beforeEach(resetBrowserStorage)
 
-/** An answer that names a part the board does not have: a warning of the board that the reader is shown. */
-const NAMES_A_MISSING_PART = {
-  respondsTo: 'feedback-aaaaaa',
-  items: [{ feedbackId: 'note-zzzzzz', status: 'answered', text: 'Done.', changed: ['no-such-part'] }],
-}
-
 describe('a layer file that somebody else writes', () => {
   it('shows the notes of another window after the save that met them', async () => {
     const { folder } = await page()
@@ -248,7 +242,7 @@ describe('a layer file that somebody else writes', () => {
     expect((JSON.parse(calls[0]![1]) as Layer).notes.map((n) => n.text).toSorted()).toEqual(['mine', 'theirs', 'w'])
     expect(calls[1]![0]).toBe(FILES.layer)
     expect(store.getState()).not.toHaveProperty('toKeep')
-    expect(await screen.findByText(`Another window changed the same notes. Its version was kept as ${calls[0]![0]}.`)).toBeInTheDocument()
+    expect(await screen.findByText(`Another window changed the same notes. Its version is kept as ${calls[0]![0]}.`)).toBeInTheDocument()
   })
 
   it('saves nothing while the copy it owes cannot be written, and both once it can', async () => {
@@ -263,7 +257,7 @@ describe('a layer file that somebody else writes', () => {
     })
     act(() => dispatch({ type: 'layerMerged', merge: mergeLayers, base: NOTHING, theirs }))
     await addNote('mine')
-    expect(await screen.findByRole('alert')).toHaveTextContent('Not saved. Anatomy could not write to the folder.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not saved. Could not write to the folder.')
     expect(mine(folder)).toEqual(['v2'])
     write.mockRestore()
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
@@ -417,7 +411,7 @@ describe('a layer file that somebody else writes', () => {
     broken.delete(FILES.layer)
     broken.add(await copyOf(bad))
     await tryAgain()
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Not saved. Anatomy could not write to the folder.'))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Not saved. Could not write to the folder.'))
     expect(folder.files.get(FILES.layer)?.text).toBe(bad)
     await heal()
     await waitFor(() => expect(mine(folder)).toEqual(['Kept in the page']))
@@ -426,7 +420,7 @@ describe('a layer file that somebody else writes', () => {
 
   /** A page whose next save keeps a copy and then waits in the write of the layer until `release`. */
   async function hanging() {
-    const { folder, working, broken, tryAgain } = await failing()
+    const { folder, dispatch, working, broken, tryAgain } = await failing()
     put(folder, FILES.layer, bad)
     broken.clear()
     const gate = gated()
@@ -439,7 +433,7 @@ describe('a layer file that somebody else writes', () => {
     await waitFor(() => expect(layers).toBe(2))
     expect(folder.files.get(await copyOf(bad))?.text).toBe(bad)
     expect(folder.files.get(FILES.layer)?.text).toBe(bad)
-    return { folder, release: gate.resolve }
+    return { folder, dispatch, release: gate.resolve }
   }
 
   it('is named by the notice while the save that follows the copy still waits', async () => {
@@ -449,26 +443,27 @@ describe('a layer file that somebody else writes', () => {
     await waitFor(() => expect(mine(folder)).toEqual(['Kept in the page']))
   })
 
-  it('is not named over a board that opened while the save waited, and the warnings of that board stay', async () => {
-    const { folder, release } = await hanging()
-    const next = { ...(JSON.parse(otherBoard) as object), responses: NAMES_A_MISSING_PART }
+  it('is not named over a board that opened while the save waited, and the notice of that board stays', async () => {
+    const { folder, dispatch, release } = await hanging()
     act(() => {
-      openBoardText(JSON.stringify(next), 'other.board.json')
+      openBoardText(otherBoard, 'other.board.json')
     })
     await leaveAnyway()
-    const warning = () => screen.queryByText(/says it changed "no-such-part"/)
-    await waitFor(() => expect(warning()).not.toBeNull())
+    await panel().findByRole('heading', { name: 'Another board' })
+    act(() => dispatch({ type: 'noticeShown', message: 'Said of this board.', also: true }))
+    const ofTheBoard = () => screen.queryByText('Said of this board.')
+    expect(ofTheBoard()).not.toBeNull()
     expect(await notice()).toBeNull()
     release()
     await waitFor(() => expect(mine(folder)).toEqual(['Kept in the page']))
     // The new board is saved after the write that waited, so everything that write says was said by now.
     await saved()
     expect(await notice()).toBeNull()
-    expect(warning()).not.toBeNull()
+    expect(ofTheBoard()).not.toBeNull()
   })
 
   it.each([
-    ['folder', 'Not saved. Anatomy could not write to the folder.'],
+    ['folder', 'Not saved. Could not write to the folder.'],
     ['stopped', 'Not saved. Anatomy stopped. Start it again.'],
   ] as const)('a write that the folder refuses as "%s" says that in the alert', async (kind, message) => {
     const { folder, tryAgain } = await failing()
@@ -500,23 +495,21 @@ describe('a layer file that somebody else writes', () => {
     const read = vi.spyOn(folder, 'read').mockRejectedValue(new DOMException('no', 'NotReadableError'))
     await tryAgain()
     await waitFor(() => expect(read).toHaveBeenCalledWith(FILES.layer))
-    expect(await screen.findByText('Anatomy cannot read layer.json, so it will not replace it. Your changes stay on this page.')).toBeInTheDocument()
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Not saved. Anatomy could not write to the folder.'))
+    expect(await screen.findByText('Could not read layer.json, so it is not replaced. Your changes stay on this page.')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Not saved. Could not write to the folder.'))
     expect(folder.files.get(FILES.layer)?.text).toBe(there)
     read.mockRestore()
     await tryAgain()
     await waitFor(() => expect(mine(folder)?.toSorted()).toEqual(['Kept in the page', 'theirs']))
     // The notice is not true any more.
-    await waitFor(() => expect(screen.queryByText(/Anatomy cannot read layer.json/)).toBeNull())
+    await waitFor(() => expect(screen.queryByText(/Could not read layer.json/)).toBeNull())
   })
 
-  it('shows every notice of an open, next to the warnings of the board', async () => {
-    const board = { ...(JSON.parse(refundRaw) as object), responses: NAMES_A_MISSING_PART }
+  it('shows every notice of an open', async () => {
     const parked = serializeLayer({ ...NOTHING, notes: [noteOf('parked', 'note-aaaaaa')] })
     const live = JSON.stringify({ ...NOTHING, notes: [noteOf('live', 'note-aaaaaa')], somethingNew: 1 })
-    await page(repo({ [FILES.board]: JSON.stringify(board), [FILES.layer]: live, [parkedFile(NOTHING.boardId)]: parked }))
-    expect(screen.getByText(/says it changed "no-such-part"/)).toBeInTheDocument()
-    expect(screen.getByText(/Some saved work is from a newer version of Anatomy/)).toBeInTheDocument()
+    await page(repo({ [FILES.board]: refundRaw, [FILES.layer]: live, [parkedFile(NOTHING.boardId)]: parked }))
+    expect(screen.getByText(/Some saved work is from a newer Anatomy/)).toBeInTheDocument()
     expect(screen.getByText(/Another window changed the same notes/)).toBeInTheDocument()
   })
 
@@ -553,7 +546,7 @@ describe('a layer file that somebody else writes', () => {
       await folder.write(FILES.board, later(otherBoard, 2))
       await look()
       await panel().findByRole('heading', { name: 'Another board' })
-      expect(screen.getByText('The notes of the board that was here before are kept. They come back when that board does.')).toBeInTheDocument()
+      expect(screen.getByText('Your notes on the earlier board are kept, and return with it.')).toBeInTheDocument()
       await addNote('On the second board')
       await waitFor(() => expect(mine(folder)).toEqual(['On the second board']))
       await folder.write(FILES.board, later(refundRaw, 3))

@@ -71,7 +71,7 @@ for (const width of [1440, 640]) {
       await page.keyboard.press('ControlOrMeta+k')
       const menu = page.getByRole('dialog', { name: 'Command menu' })
       await menu.getByRole('combobox').fill('Play')
-      await menu.getByRole('option', { name: /^Play/ }).first().click()
+      await menu.getByRole('option').first().click()
       const bar = page.getByRole('region', { name: /^Walkthrough: / })
       await expect(bar).toBeVisible()
       expect(await pastRight(page, '[aria-label^="Walkthrough: "]')).toEqual([])

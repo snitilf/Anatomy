@@ -46,32 +46,32 @@ describe('offerNotice', () => {
   it('says C1 with the date for a copy of this folder', () => {
     const found = copy(true, '2026-01-02T10:00:00Z')
     expect(offerNotice(found, () => 'the day')).toEqual({
-      message: "Notes for this board were found in Anatomy's safety copies, from the day.",
+      message: 'Found notes for this board from the day.',
       label: 'Bring them back',
     })
   })
 
   it('says C2 with the path for a copy of another folder', () => {
     expect(offerNotice(copy(false, '2026-01-02T10:00:00Z', '/home/me/shop-main'))).toEqual({
-      message: 'Notes for this board exist in another folder: /home/me/shop-main.',
+      message: 'Found notes for this board in another folder: /home/me/shop-main.',
       label: 'Copy them here',
     })
   })
 
   it('shows no control characters or direction marks of a path', () => {
     const { message } = offerNotice(copy(false, '2026-01-02T10:00:00Z', '/home/me/\u001b[31mred\u202Eevil\u0007'))
-    expect(message).toBe('Notes for this board exist in another folder: /home/me/[31mredevil.')
+    expect(message).toBe('Found notes for this board in another folder: /home/me/[31mredevil.')
   })
 
   it('shows no Arabic letter mark of a path, which also turns the direction of text', () => {
     const { message } = offerNotice(copy(false, '2026-01-02T10:00:00Z', '/home/me/\u061Cshop'))
-    expect(message).toBe('Notes for this board exist in another folder: /home/me/shop.')
+    expect(message).toBe('Found notes for this board in another folder: /home/me/shop.')
   })
 
   it('formats the date in the language of the browser by default', () => {
     const found = copy(true, '2026-01-02T10:00:00Z')
     const day = found.savedAt.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-    expect(offerNotice(found).message).toBe(`Notes for this board were found in Anatomy's safety copies, from ${day}.`)
+    expect(offerNotice(found).message).toBe(`Found notes for this board from ${day}.`)
   })
 })
 

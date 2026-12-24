@@ -6,7 +6,7 @@ import { partName } from '../inspector/names'
 /** The views of the Overview, in the order of the list on its left. */
 export const OVERVIEW_VIEWS: readonly { id: OverviewView; label: string }[] = [
   { id: 'goal', label: 'Goal' },
-  { id: 'scope', label: 'On this board' },
+  { id: 'scope', label: 'Scope' },
   { id: 'walks', label: 'Walkthroughs' },
   { id: 'open', label: 'Open items' },
   { id: 'refs', label: 'References' },

@@ -134,7 +134,7 @@ export function ShortcutsDialog({ open, onClose }: ShortcutsDialogProps) {
             ref={search}
             type="search"
             name="shortcut-search"
-            placeholder="Find a shortcut"
+            placeholder="Search"
             aria-label="Find a shortcut"
             autoComplete="off"
             value={query}
@@ -207,7 +207,7 @@ export function ShortcutsDialog({ open, onClose }: ShortcutsDialogProps) {
             </section>
           )}
         </div>
-        {none && <p className={styles.none}>{`No shortcut matches "${query.trim()}".`}</p>}
+        {none && <p className={styles.none}>No match.</p>}
       </div>
     </dialog>
   )

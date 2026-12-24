@@ -34,7 +34,7 @@ test('Delete on a part of the agent says why it stays, and a second press shows 
   await openShortener(page)
   await page.locator('.react-flow__node-card').first().click()
   await page.keyboard.press('Delete')
-  const toast = page.getByText('Your agent made this part. Add a note to ask for a change.')
+  const toast = page.getByText('Only your agent can delete this part')
   await expect(toast).toBeVisible()
   await page.keyboard.press('Delete')
   await expect(toast).toHaveCount(1)

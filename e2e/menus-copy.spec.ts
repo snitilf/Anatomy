@@ -112,7 +112,7 @@ test('the Open menu keeps the Help menu row rhythm, and every title shares one e
         expectSame((await box(exampleRows.nth(i))).top - (await box(exampleRows.nth(i - 1))).bottom, reference, `${where}: example rows ${i - 1} to ${i}`)
 
       // One title edge: the Recent entries take the menu's 20 px lead, so their titles sit where an icon row's text sits.
-      const edge = await textLeft(menu.getByRole('button', { name: /^Start screen/ }))
+      const edge = await textLeft(menu.getByRole('button', { name: /^Home/ }))
       for (const title of new Set(titles))
         expectNear(await textLeft(menu.locator(RECENT).getByText(title, { exact: true })), edge, `${where}: the recent title`)
       for (let i = 0; i < (await exampleRows.count()); i++) expectNear(await textLeft(exampleRows.nth(i).locator('span')), edge, `${where}: the example title`)
@@ -238,7 +238,7 @@ test('the Send popover holds one footer row: caption left, button right, centers
     const panel = page.getByRole('dialog', { name: 'Send to agent' })
     await expect(panel).toBeVisible()
     await settled(panel)
-    const caption = panel.getByText('Writes .anatomy/feedback.json and copies a prompt.')
+    const caption = panel.getByText('Copies a prompt for your agent.')
     const send = panel.getByRole('button', { name: 'Send', exact: true })
     const captionBox = await box(caption)
     const sendBox = await box(send)
@@ -247,7 +247,7 @@ test('the Send popover holds one footer row: caption left, button right, centers
     expectNear(captionBox.top + captionBox.height / 2, sendBox.top + sendBox.height / 2, `${size.name}: the footer centers`)
     expectNear(captionBox.left, panelBox.left + 16, `${size.name}: the caption on the content edge`)
     expectNear(sendBox.right, panelBox.right - 16, `${size.name}: the button on the content edge`)
-    // The 348 px of room between the popover's padding wraps the 51-character caption, at most to two lines.
+    // The 348 px of room between the popover's padding holds the caption, at most on two lines.
     expect(captionBox.height, `${size.name}: the caption wraps to two lines at most`).toBeLessThanOrEqual(2 * 16 + 1)
     await page.keyboard.press('Escape')
     await expect(panel).toBeHidden()
@@ -365,7 +365,7 @@ test('under reduced motion the Open menu opens at its end state', async ({ page 
   // And the rows hold their own rule at that end state: one title edge.
   expectNear(
     await textLeft(menu.locator(RECENT).getByText('How the Claude Code harness works', { exact: true })),
-    await textLeft(menu.getByRole('button', { name: /^Start screen$/ })),
+    await textLeft(menu.getByRole('button', { name: /^Home$/ })),
     'the recent title at the shared edge',
   )
 })

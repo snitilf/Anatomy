@@ -8,7 +8,7 @@ import { toast } from './toast'
 
 /** The command of a project, with a button that copies it. */
 export function CommandField() {
-  const copy = () => void copyText('anatomy').then((ok) => (ok ? toast('Command copied') : toast.error('Could not copy the command')))
+  const copy = () => void copyText('anatomy').then((ok) => (ok ? toast('Copied') : toast.error('Could not copy')))
   return (
     <span className={styles.command}>
       <code className={styles.path}>anatomy</code>

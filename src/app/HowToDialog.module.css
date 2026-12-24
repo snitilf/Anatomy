@@ -80,7 +80,7 @@
   --held-by: 1;
 }
 
-/* The label 8 above its field, and the field 12 above its action. */
+/* The field 12 above its action. */
 .field {
   display: grid;
   gap: var(--space-2);
@@ -95,15 +95,6 @@
   font-family: var(--font-mono);
   letter-spacing: 0;
   font-size: var(--text-sm);
-}
-
-.label {
-  display: block;
-  margin: 0;
-  color: var(--fg-2);
-  font-size: var(--text-sm);
-  line-height: var(--leading-sm);
-  font-weight: var(--weight-medium);
 }
 
 .prompt {

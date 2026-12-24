@@ -49,7 +49,7 @@ test('open, inspect, walk through, learn, take a note, reload, export, and put t
   // The Manager approval part says where its claim comes from.
   await pickPart(page, 'manager-approval')
   await expect(inspector.getByRole('heading', { name: 'Manager approval', level: 2 })).toBeVisible()
-  await expect(inspector.getByText('From a written plan')).toBeVisible()
+  await expect(inspector.getByText('From a document')).toBeVisible()
 
   // Add a note to Manager approval and wait for it to be saved.
   await inspector.getByRole('textbox', { name: 'Add a note' }).fill(noteText)
@@ -63,12 +63,12 @@ test('open, inspect, walk through, learn, take a note, reload, export, and put t
   await pickPart(page, 'manager-approval')
   await expect(inspector.getByRole('region', { name: 'Notes' }).getByText(noteText)).toBeVisible()
 
-  // Download a copy from the command menu.
+  // Download from the command menu.
   const download = page.waitForEvent('download')
   await page.keyboard.press('ControlOrMeta+k')
   await page
     .getByRole('dialog', { name: 'Command menu' })
-    .getByRole('option', { name: /Download a copy/ })
+    .getByRole('option', { name: /^Download/ })
     .click()
   const exportPath = testInfo.outputPath('anatomy-export.json')
   await (await download).saveAs(exportPath)

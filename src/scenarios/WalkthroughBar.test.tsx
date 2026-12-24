@@ -108,9 +108,9 @@ describe('walkthroughs', () => {
     const player = within(bar())
     const after = refund.scenarios[1]!
     // Not before the last step.
-    expect(player.queryByRole('button', { name: /^Play next/ })).not.toBeInTheDocument()
+    expect(player.queryByRole('button', { name: /^Next: / })).not.toBeInTheDocument()
     for (let step = 1; step < walk.steps.length; step++) fireEvent.click(player.getByRole('button', { name: 'Next' }))
-    const offer = player.getByRole('button', { name: `Play next: ${after.title}` })
+    const offer = player.getByRole('button', { name: `Next: ${after.title}` })
     // Done stays the main button, in its place.
     expect(player.getByRole('button', { name: 'Done' })).toBeInTheDocument()
     offer.focus()
@@ -124,7 +124,7 @@ describe('walkthroughs', () => {
     await waitFor(() => expect(start).toHaveFocus())
   })
 
-  it('gives focus back to where the first walkthrough started, even when a click on Play next does not focus it', async () => {
+  it('gives focus back to where the first walkthrough started, even when a click on the next walkthrough does not focus it', async () => {
     await renderRefund()
     const start = play()
     const player = within(bar())
@@ -133,7 +133,7 @@ describe('walkthroughs', () => {
     // Safari and Firefox do not focus a button on a mouse click, and a click on the map takes focus out of the bar.
     ;(document.activeElement as HTMLElement | null)?.blur()
     expect(document.activeElement).toBe(document.body)
-    fireEvent.click(player.getByRole('button', { name: `Play next: ${after.title}` }))
+    fireEvent.click(player.getByRole('button', { name: `Next: ${after.title}` }))
     const next = screen.getByRole('region', { name: `Walkthrough: ${after.title}` })
     await waitFor(() => expect(within(next).getByRole('button', { name: 'Next' })).toHaveFocus())
     fireEvent.click(within(next).getByRole('button', { name: 'Close walkthrough' }))
@@ -148,7 +148,7 @@ describe('walkthroughs', () => {
     const player = within(screen.getByRole('region', { name: `Walkthrough: ${last.title}` }))
     for (let step = 1; step < last.steps.length; step++) fireEvent.click(player.getByRole('button', { name: 'Next' }))
     expect(player.getByRole('button', { name: 'Done' })).toBeInTheDocument()
-    expect(player.queryByRole('button', { name: /^Play next/ })).not.toBeInTheDocument()
+    expect(player.queryByRole('button', { name: /^Next: / })).not.toBeInTheDocument()
     // The title of the walkthrough stays in its place.
     expect(player.getByText(last.title)).toBeInTheDocument()
   })

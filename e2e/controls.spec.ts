@@ -301,7 +301,7 @@ test.describe('with a fine pointer', () => {
     const menu = page.getByRole('dialog', { name: 'Open' })
     await expect(menu).toBeVisible()
     await settled(menu)
-    expect((await menu.getByRole('button', { name: /^Start screen/ }).boundingBox())!.height).toBe(32)
+    expect((await menu.getByRole('button', { name: /^Home/ }).boundingBox())!.height).toBe(32)
     // The board is kept in this browser, so the menu lists it.
     const saved = menu.getByRole('button', { name: /^Open Refund approval/ })
     await expect(saved).toBeVisible()

@@ -68,7 +68,7 @@ export function MapHint({ mapWidth, onChange }: { mapWidth?: number; onChange?: 
   if (!open || !roomy) return null
   return (
     <div className={styles.hint} role="note" data-yielding={yielding || undefined} aria-hidden={yielding || undefined}>
-      <span>Drag a card to move it. Draw with the tools below.</span>
+      <span>Drag a part to move it.</span>
       <button
         type="button"
         className={styles.close}

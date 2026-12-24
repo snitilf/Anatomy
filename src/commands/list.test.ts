@@ -80,9 +80,9 @@ afterEach(() => {
   window.matchMedia = realMatchMedia
 })
 
-describe('Start screen command', () => {
+describe('Home command', () => {
   it('is listed only while a board is open and dispatches closed', () => {
-    const start = COMMANDS.find((c) => c.label === 'Start screen')
+    const start = COMMANDS.find((c) => c.label === 'Home')
     expect(start).toBeDefined()
 
     const empty = makeContext({ hasBoard: false })
@@ -263,8 +263,8 @@ describe('Cmd+X and the Delete that explains itself', () => {
   it('explains once why a part or a connection of the agent stays, and changes nothing', () => {
     const explain = commandById('selection.cannotDelete')
     const cases = [
-      [{ type: 'component', id: board.components[0]!.id }, 'Your agent made this part. Add a note to ask for a change.'],
-      [{ type: 'relationship', id: 'r1' }, 'Your agent made this connection. Add a note to ask for a change.'],
+      [{ type: 'component', id: board.components[0]!.id }, 'Only your agent can delete this part'],
+      [{ type: 'relationship', id: 'r1' }, 'Only your agent can delete this connection'],
     ] as const
     for (const [selection, message] of cases) {
       const { ctx, dispatch } = withSelection(selection)
@@ -284,7 +284,7 @@ describe('Cmd+X and the Delete that explains itself', () => {
     const { ctx, dispatch } = withSelection({ type: 'bundle', id: 'a|b', a: 'a', b: 'b' })
     expect(isEnabled(commandById('selection.cannotDelete'), ctx)).toBe(true)
     commandById('selection.cannotDelete').run(ctx)
-    expect(toast).toHaveBeenLastCalledWith('Your agent made these connections. Select one to add a note.', { id: 'cannot-delete' })
+    expect(toast).toHaveBeenLastCalledWith('Only your agent can delete these connections', { id: 'cannot-delete' })
     expect(dispatch).not.toHaveBeenCalled()
   })
 
@@ -391,7 +391,7 @@ describe('the key review', () => {
     const map = makeContext({ hasBoard: true, view: 'map' }).ctx
     const views = [
       ['overview.view.goal', '1', 'Goal'],
-      ['overview.view.scope', '2', 'On this board'],
+      ['overview.view.scope', '2', 'Scope'],
       ['overview.view.walks', '3', 'Walkthroughs'],
       ['overview.view.open', '4', 'Open items'],
       ['overview.view.refs', '5', 'References'],

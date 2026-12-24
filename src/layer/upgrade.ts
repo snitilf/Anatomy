@@ -35,9 +35,9 @@ export type LayerResult = { ok: true; layer: Layer; dropped?: string[]; upgraded
  */
 export function upgradeNotice({ notes, drawings, left }: Upgrade, kept: string): string | undefined {
   if (notes + drawings + left === 0) return undefined
-  const said = ['Anatomy now draws with a pen and a circle.']
-  if (notes > 0) said.push(notes === 1 ? '1 of the things you added is now a note.' : `${notes} of the things you added are now notes.`)
-  if (drawings > 0) said.push(drawings === 1 ? '1 shape is now a pen drawing.' : `${drawings} shapes are now pen drawings.`)
+  const said: string[] = []
+  if (notes > 0) said.push(notes === 1 ? '1 item is now a note.' : `${notes} items are now notes.`)
+  if (drawings > 0) said.push(drawings === 1 ? '1 shape is now a drawing.' : `${drawings} shapes are now drawings.`)
   if (left > 0) said.push(`${left} did not all fit in ${LAYER_LIMITS.notes} notes.`)
   return [...said, kept].join(' ')
 }

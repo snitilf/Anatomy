@@ -153,10 +153,10 @@ describe('the revision banner', () => {
     expect(screen.queryByRole('status', { name: 'Board file problem' })).not.toBeInTheDocument()
     act(() => store.dispatch({ type: 'boardProblem', problem: { kind: 'invalid', count: 3, first: 'components.0.label: is required' } }))
     const note = screen.getByRole('status', { name: 'Board file problem' })
-    expect(note).toHaveTextContent('board.json has 3 problems, so revision 1 stays open.')
+    expect(note).toHaveTextContent('Not opened: board.json has 3 problems.')
     expect(note).toHaveTextContent('components.0.label: is required')
     act(() => store.dispatch({ type: 'boardProblem', problem: { kind: 'invalid', count: 1, first: 'goal: is required' } }))
-    expect(screen.getByRole('status', { name: 'Board file problem' })).toHaveTextContent('board.json has 1 problem, so revision 1 stays open.')
+    expect(screen.getByRole('status', { name: 'Board file problem' })).toHaveTextContent('Not opened: board.json has 1 problem.')
     fireEvent.click(within(screen.getByRole('status', { name: 'Board file problem' })).getByRole('button', { name: 'Dismiss' }))
     expect(screen.queryByRole('status', { name: 'Board file problem' })).not.toBeInTheDocument()
   })
@@ -178,12 +178,8 @@ describe('the revision banner', () => {
     store.dispatch({ type: 'boardOpened', board: { ...refundBoard(), revision: 4 }, warnings: [], now })
     mount(store)
     act(() => store.dispatch({ type: 'boardProblem', problem: { kind: 'not-rising', found: 4 } }))
-    expect(screen.getByRole('status', { name: 'Board file problem' })).toHaveTextContent(
-      'board.json changed but is still revision 4. A new revision needs a higher number.',
-    )
+    expect(screen.getByRole('status', { name: 'Board file problem' })).toHaveTextContent('Not opened: board.json changed, but is still revision 4.')
     act(() => store.dispatch({ type: 'boardProblem', problem: { kind: 'not-rising', found: 2 } }))
-    expect(screen.getByRole('status', { name: 'Board file problem' })).toHaveTextContent(
-      'board.json is at revision 2, lower than the open revision 4, so revision 4 stays open.',
-    )
+    expect(screen.getByRole('status', { name: 'Board file problem' })).toHaveTextContent('Not opened: board.json is revision 2, and revision 4 is open.')
   })
 })
