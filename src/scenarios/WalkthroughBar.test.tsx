@@ -192,11 +192,11 @@ describe('walkthroughs', () => {
       await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)))
     })
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
-    // The same button, focused later from the keyboard, shows its tooltip.
+    // The same button, focused later from the keyboard, shows its tooltip: the key, because the name stands on the button.
     act(() => next.blur())
     fireEvent.keyDown(document.body, { key: 'Tab' })
     act(() => next.focus())
-    expect(await screen.findByRole('tooltip')).toHaveTextContent('Next')
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(/^→$/)
   })
 
   it('names the main button Next on every step but the last', async () => {
