@@ -107,7 +107,8 @@ function small(cards: Read, zoom: number) {
 
 for (const size of sizes) {
   test.describe(`cards at ${size.width}x${size.height}`, () => {
-    test.use({ viewport: size })
+    // The cards are read at rest, so each of the many small zoom steps lands at once and does not ease.
+    test.use({ viewport: size, contextOptions: { reducedMotion: 'reduce' } })
 
     for (const file of boards) {
       test(`${file}: whole text with no mark, and every name whole, and 9 px where its longest word fits, at the title level`, async ({ page }) => {
