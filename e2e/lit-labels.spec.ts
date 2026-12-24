@@ -34,7 +34,8 @@ type Lights = { kind: 'part' | 'line' | 'card'; id: string }[] | 'step'
 function coveredBy(page: Page, lights: Lights) {
   return page.evaluate(async (lights) => {
     const map = document.querySelector('.react-flow')!
-    const next = () => new Promise((resolve) => requestAnimationFrame(resolve))
+    // Read once the frame is painted: the cutout of a label that wrapped again is sized while the frame is drawn.
+    const next = () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)))
     const overlap = (a: DOMRect, b: DOMRect) =>
       Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5
     const boxes = (all: string) => [...document.querySelectorAll(all)].map((el) => el.getBoundingClientRect())
