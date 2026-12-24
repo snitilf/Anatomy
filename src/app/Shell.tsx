@@ -27,6 +27,7 @@ import { ChunkBoundary } from './ChunkBoundary'
 import { boardCode, loadedBoardCode } from './boardCode'
 import { canvasScript, commandMenuScript, shortcutsScript, useOnDemand, type OnDemand } from './onDemand'
 import { Notices } from './Notices'
+import { lazyOrNothing } from './orNothing'
 import { useOverviewPage } from './overviewPage'
 import styles from './Shell.module.css'
 import { useAppDispatch, useAppStore, useAppStoreApi } from './store'
@@ -56,7 +57,8 @@ function MapPane() {
   return ready ? <canvasScript.Component /> : null
 }
 
-const CutTip = lazy(() => import('./CutTip'))
+/** A tooltip the page does without: when its script cannot load, nothing shows and the app stands. */
+const CutTip = lazyOrNothing(() => import('./CutTip').then((m) => m.default))
 /** The dialog and the text it offers to download load the first time the user opens it. */
 const HowToDialog = lazy(() => import('./HowToDialog').then((m) => ({ default: m.HowToDialog })))
 
