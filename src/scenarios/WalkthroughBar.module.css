@@ -41,6 +41,23 @@
   overflow-wrap: anywhere;
 }
 
+/* The room for the longest caption, for `--tallest`. The words are drawn by the sheet, so nothing finds them twice. */
+.longest {
+  position: absolute;
+  inset-inline: var(--space-3);
+  display: grid;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.longest > .caption {
+  grid-area: 1 / 1;
+}
+
+.longest > .caption::before {
+  content: attr(data-words);
+}
+
 /* How many parts of the step are off the screen. It sits on the bar's top edge and takes no one's place, so nothing
  * moves when it comes or goes: its upper half is in the room the camera keeps above the bar. */
 .bar .more {
@@ -99,8 +116,9 @@
   min-width: 5ch;
 }
 
+/* Room for the wider of its two names, so Next and Done have one size. */
 .main {
-  min-width: 64px;
+  min-width: 72px;
 }
 
 /* Close, drawn as the key that closes. The shared quiet button gives it every state. */
@@ -130,8 +148,8 @@
   left: calc(100% - var(--cover-right, 0px) - var(--float-inset) - var(--bar-width));
 }
 
-/* Along the top, below the notices. */
+/* Along the top, below the notices. The bottom edge stays from step to step, where the tallest of them ends, and a shorter
+ * one hangs lower. */
 .bar[data-place^='top'] {
-  top: max(var(--float-inset), var(--notice-room, 0px));
-  bottom: auto;
+  bottom: calc(100% - max(var(--float-inset), var(--notice-room, 0px)) - var(--tallest));
 }
