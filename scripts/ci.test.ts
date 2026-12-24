@@ -34,7 +34,7 @@ const FIXED_WAITS = 10
 const SHARDS = 14
 
 /** The version of `@playwright/test` that the weights were checked with. `PWTEST_SHARD_WEIGHTS` is an internal variable of Playwright. */
-const SHARD_WEIGHTS_CHECKED_WITH = '1.66.0'
+const SHARD_WEIGHTS_CHECKED_WITH = '1.66.1'
 
 describe('the CI workflow', () => {
   it('has the jobs that the required checks and the shards need', () => {
