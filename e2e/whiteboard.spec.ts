@@ -207,6 +207,18 @@ test('with the Hand, or Space held, a click shows what it hits in the sidebar an
     const box = (await ring.locator('ellipse').first().boundingBox())!
     return { x: box.x + 1, y: box.y + box.height / 2 }
   }
+  /** A point of a line that no label, card or drawing stands over. */
+  const onLine = () =>
+    page.evaluate(() => {
+      for (const path of document.querySelectorAll<SVGPathElement>('.react-flow__edge-interaction')) {
+        const screen = path.getScreenCTM()!
+        for (let t = 0.1; t < 0.9; t += 0.05) {
+          const { x, y } = path.getPointAtLength(path.getTotalLength() * t).matrixTransform(screen)
+          if (document.elementFromPoint(x, y) === path) return { x, y }
+        }
+      }
+      throw new Error('no line to press')
+    })
   /** A press that travels as far as a hand trembles is still a click. */
   const press = async (at: { x: number; y: number }, dx = 3) => {
     await page.mouse.move(at.x, at.y)
@@ -256,6 +268,11 @@ test('with the Hand, or Space held, a click shows what it hits in the sidebar an
   await dragOnlyPans(await middle(card), 'Refund request')
   await dragOnlyPans(await middle(label), 'Refund request')
   await dragOnlyPans(await onRing(), 'Refund request')
+  await dragOnlyPans(await onLine(), 'Refund request')
+  await press(await onLine())
+  await expect(sidebar.getByRole('heading', { level: 2 })).not.toHaveText('Refund request')
+  await press(await middle(card))
+  await title('Refund request')
 
   // Space held over the pointer tool is the same hand.
   await page.keyboard.press('v')
@@ -267,6 +284,7 @@ test('with the Hand, or Space held, a click shows what it hits in the sidebar an
   await press(await middle(card))
   await title('Refund request')
   await dragOnlyPans(await middle(card), 'Refund request')
+  await dragOnlyPans(await onLine(), 'Refund request')
   await page.keyboard.up(' ')
 })
 
