@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { listedTests, parseTimingsLog, secondsOf, shardSeconds, shardTotalOf, weightsFor, weightsLineOf, type ListedSuite } from './lib/shardWeights.ts'
@@ -50,7 +50,13 @@ if (values.timings) {
 }
 
 const shards = shardTotalOf(workflow)
-const tests = listedTests(list())
+// Playwright runs the tests that need a worker of their own, for an option such as `launchOptions` or `trace`, after all others.
+const specs = readdirSync(join(root, 'e2e')).filter((name) => name.endsWith('.spec.ts'))
+const lastFiles = new Set(
+  specs.filter((name) => /test\.use\(.*(launchOptions|trace):/.test(readFileSync(join(root, 'e2e', name), 'utf8'))).map((name) => `e2e/${name}`),
+)
+const inOrder = listedTests(list())
+const tests = [...inOrder.filter((test) => !lastFiles.has(test.file)), ...inOrder.filter((test) => lastFiles.has(test.file))]
 const timings = JSON.parse(readFileSync(timingsPath, 'utf8')) as Record<string, number>
 const seconds = secondsOf(tests, timings)
 const counts = weightsFor(seconds, shards)
