@@ -7,7 +7,6 @@
  * no background itself. The text stands 12px in from the sides of the fill, and a list bleeds by the same 12px so its text
  * stays on the content edge. Hover fills at once, with no transition. Chosen is stronger.
  * A press lays a second layer over the fill that is there, and only that layer eases.
- * Hover only follows a pointer that moved: while a list scrolls under a still one, no row lights up.
  * The leading glyph slot is 12px and the row's gap is 8px, so a row's text starts `--row-lead` in from its padding edge.
  * A second target in a row is a text link, never a second fill.
  */
@@ -50,7 +49,7 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  :where(:root:not([data-scrolled-under])) .row:where(:not(:disabled, [aria-disabled='true'])):hover::before {
+  .row:where(:not(:disabled, [aria-disabled='true'])):hover::before {
     background: var(--hover);
   }
 }

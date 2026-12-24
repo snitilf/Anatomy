@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { lastInputWasKeyboard } from './inputMode'
 
 const press = (type: string) => window.dispatchEvent(new Event(type))
@@ -31,5 +31,45 @@ describe('the input mode', () => {
     key('Tab')
     expect(rings()).toBe(true)
     button.remove()
+  })
+})
+
+describe('a pointer that stands still', () => {
+  const root = document.documentElement
+  const still = () => root.hasAttribute('data-still')
+  const move = (init: { movementX?: number; pointerType?: string }) => {
+    const event = new Event('pointermove')
+    window.dispatchEvent(Object.assign(event, { movementX: 0, movementY: 0, pointerType: 'mouse' }, init))
+  }
+
+  it('is marked while the page scrolls under it, until it moves for real', () => {
+    document.dispatchEvent(new Event('scroll'))
+    expect(still()).toBe(true)
+    move({})
+    expect(still(), 'the browser sends a move when what is under the pointer changes').toBe(true)
+    move({ movementX: 3 })
+    expect(still()).toBe(false)
+  })
+
+  it('is marked at a touch, which has no pointer to take away', () => {
+    window.dispatchEvent(Object.assign(new Event('pointerdown'), { pointerType: 'touch' }))
+    move({ movementX: 3, pointerType: 'touch' })
+    expect(still()).toBe(true)
+    move({ movementX: 3 })
+    expect(still()).toBe(false)
+  })
+})
+
+describe('Enter on a button', () => {
+  it('shows its press for a moment, as Space does', () => {
+    vi.useFakeTimers()
+    const button = document.body.appendChild(document.createElement('button'))
+    button.focus()
+    key('Enter')
+    expect(button).toHaveAttribute('data-entered')
+    vi.advanceTimersByTime(200)
+    expect(button).not.toHaveAttribute('data-entered')
+    button.remove()
+    vi.useRealTimers()
   })
 })
