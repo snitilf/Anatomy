@@ -10,8 +10,9 @@ import { moveCard } from './buildGraph'
 import { computeGeometry } from './mapGeometry'
 import { computeBundles, primeBundles, sharedBundles } from './bundleRoutes'
 import { bundleGroups } from './bundles'
-import { resetRouteStats, routeStats, SEARCH_SLICE } from './routing'
+import { routeStats, SEARCH_SLICE } from './routing'
 import { buildSteps } from './slices'
+import { zero } from '../test/zero'
 
 const load = (text: string): Board => {
   const r = parseBoard(text)
@@ -52,7 +53,7 @@ describe.each([
   it('gives the map that one go gives, and keeps every step to two slices of search work', () => {
     const board = load(text)
     const { rects, previous } = resized(board)
-    resetRouteStats()
+    zero(routeStats)
     const { value, widest } = drain(buildSteps({ board, rects, previous, bundles: false }))
     expect(value).toEqual(computeGeometry(board, rects, previous))
     expect(widest).toBeLessThanOrEqual(2 * SEARCH_SLICE)
@@ -61,11 +62,11 @@ describe.each([
   it('solves the far-view lines in the same steps when the far view shows, so the commit that ends the build has nothing left to solve', () => {
     const board = load(text)
     const { rects, previous } = resized(board)
-    resetRouteStats()
+    zero(routeStats)
     const { value, widest } = drain(buildSteps({ board, rects, previous, bundles: true }))
     expect(widest).toBeLessThanOrEqual(2 * SEARCH_SLICE)
     const pairs = bundleGroups(board)
-    resetRouteStats()
+    zero(routeStats)
     const lines = sharedBundles(board, value.solved, pairs)
     expect(routeStats.searches).toBe(0)
     expect(lines).toEqual(computeBundles(board, rects, pairs))
@@ -75,7 +76,7 @@ describe.each([
     const board = load(text)
     const { rects, previous } = resized(board)
     const { value } = drain(buildSteps({ board, rects, previous, bundles: false }))
-    resetRouteStats()
+    zero(routeStats)
     sharedBundles(board, value.solved, bundleGroups(board))
     expect(routeStats.searches).toBeGreaterThan(0)
   })
@@ -88,7 +89,7 @@ describe('the far-view lines kept while the build after a resize prepares the ne
     const pairs = bundleGroups(board)
     sharedBundles(board, before, pairs)
     drain(primeBundles(board, rects, pairs))
-    resetRouteStats()
+    zero(routeStats)
     sharedBundles(board, before, pairs)
     sharedBundles(board, rects, pairs)
     expect(routeStats.expansions).toBe(0)
@@ -103,7 +104,7 @@ describe('the far-view lines kept while the build after a resize prepares the ne
     drain(primeBundles(board, rects, pairs))
     sharedBundles(board, before, pairs)
     drain(primeBundles(board, { ...rects }, pairs))
-    resetRouteStats()
+    zero(routeStats)
     sharedBundles(board, before, pairs)
     expect(routeStats.expansions).toBe(0)
     sharedBundles(board, rects, pairs)

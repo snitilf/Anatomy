@@ -25,8 +25,6 @@ const SINGLE = 150
 export const MAX_WIDTH = 220
 /** A label sits on its line, or beside it with its nearest edge this far from the line. */
 export const LABEL_GAP = 6
-/** The longest a label may be from its own line, edge to line. */
-export const LABEL_REACH = 8
 
 export function pillHeight(lines: number): number {
   return lines * LINE_HEIGHT + PAD_Y * 2
@@ -205,10 +203,6 @@ const scaled = (box: Rect, k: number): Rect => ({
 
 /** Counts of the work label placement does, for tests to assert on. Each is one integer increment, and nothing reads them in the app. */
 export const labelStats = { placements: 0, candidates: 0 }
-export function resetLabelStats(): void {
-  labelStats.placements = 0
-  labelStats.candidates = 0
-}
 
 /**
  * True when a pill box keeps clear of every card, every group name band, every other pill, and every line but its own

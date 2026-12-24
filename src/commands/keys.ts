@@ -162,9 +162,3 @@ export function capsOf(printed: string): string[] {
   }
   return printed.match(/[⌘⌃⇧⌥]|[^⌘⌃⇧⌥]+/g) ?? []
 }
-
-/**
- * Single keys the whiteboard tools take: Select, Hand, Pen, and Circle.
- * No other command may use them.
- */
-export const TOOL_KEYS: readonly Keys[] = ['V', 'H', 'P', 'O']

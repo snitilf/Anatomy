@@ -4,12 +4,13 @@ import fortyText from '../../e2e/fixtures/forty-parts.board.json?raw'
 import sixtyText from '../../e2e/fixtures/sixty-parts.board.json?raw'
 import type { Board } from '../board/schema'
 import { parseBoard } from '../board/validate'
-import { resetRouteStats, routeStats } from '../canvas/routing'
+import { routeStats } from '../canvas/routing'
 import { addMark, addNote, editNote, moveCards } from '../layer/edits'
 import { emptyLayer, type Layer } from '../layer/model'
-import { allBoards } from '../layer/testBoards'
+import { allBoards } from '../test/testBoards'
 import { buildFeedback, describeMarkFor, mapSceneOf, previewFeedback, solveMap } from './build'
-import { markedLayer } from './testLayers'
+import { markedLayer } from '../test/testLayers'
+import { zero } from '../test/zero'
 
 const load = (text: string): Board => {
   const r = parseBoard(text)
@@ -48,7 +49,7 @@ describe('the map is solved when a mark asks for a line, and once', () => {
   it('does not solve, and does no search, for a layer with no marks, or with notes on a part and on every connection', () => {
     boards().forEach((board, index) => {
       for (const layer of [emptyLayer(board.id), notesOnly(board)]) {
-        resetRouteStats()
+        zero(routeStats)
         const solved = countSolves(() => {
           previewFeedback(board, layer)
           buildFeedback(board, layer, options)

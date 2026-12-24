@@ -13,7 +13,7 @@ const NOTICES = 'THIRD-PARTY-NOTICES.md'
 // `.test.ts` files that read or write a DOM global, or import a module that does. Everything else under `.test.ts` runs in plain Node.
 // A new `.test.ts` file that needs a DOM fails in Node with a ReferenceError. Add its path here then.
 const domTests: string[] = [
-  'scripts/lib/violations.test.ts',
+  'scripts/test/violations.test.ts',
   'src/app/drawerFocus.test.ts',
   'src/app/idle.test.ts',
   'src/app/localhost.test.ts',

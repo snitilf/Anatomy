@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
 import type { AddressInfo } from 'node:net'
-import { serveUnderSubpath, type Served } from '../scripts/lib/subpathServer.ts'
+import { serveUnderSubpath, type Served } from '../scripts/test/subpathServer.ts'
 import { expect, test } from './test.ts'
 import { watch } from './helpers.ts'
 

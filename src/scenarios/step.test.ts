@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { claudeCodeBoard, clone, urlShortenerBoard } from '../layer/testBoards'
+import { claudeCodeBoard, clone, urlShortenerBoard } from '../test/testBoards'
 import { currentStep } from './step'
 
 describe('the step that is playing', () => {

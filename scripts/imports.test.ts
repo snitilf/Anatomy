@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest'
  * The few places where a pure module does reach up are named in `exceptions`, file by file, with the reason.
  * They can only go away: an exception that no longer happens fails the test.
  *
- * Test code is free: `*.test.ts(x)`, `src/test/`, and the helpers in `TEST_HELPERS`, which only test code may import.
+ * Test code is free: `*.test.ts(x)`, and the helpers in `src/test/`, which only test code may import.
  */
 type Folder =
   | '.'
@@ -239,13 +239,10 @@ const MODULES: Record<Folder, Module> = {
   },
 }
 
-/** Files outside a test path that only test code imports. Their own imports are free, like a test's. */
-const TEST_HELPERS = ['src/feedback/testLayers.ts', 'src/layer/testBoards.ts']
-
 const root = process.cwd()
 const src = join(root, 'src')
 
-const isTest = (file: string) => /\.test\.tsx?$/.test(file) || file.startsWith('src/test/') || TEST_HELPERS.includes(file)
+const isTest = (file: string) => /\.test\.tsx?$/.test(file) || file.startsWith('src/test/')
 
 /** Every file of `src/` that can import, from the root of the repository. */
 const files = readdirSync(src, { recursive: true, encoding: 'utf8' })
@@ -425,13 +422,7 @@ describe('the modules of src/', () => {
     expect(order.length).toBe(pure.length)
   })
 
-  it('give every exception a reason, and keep the test helpers for test code only', () => {
+  it('give every exception a reason', () => {
     for (const row of Object.values(MODULES)) for (const e of row.exceptions ?? []) expect(e.reason.length, e.file).toBeGreaterThan(20)
-    for (const helper of TEST_HELPERS) {
-      expect(existsSync(join(root, helper)), `${helper} is gone: remove it from TEST_HELPERS`).toBe(true)
-      const users = all.filter((i) => i.specifier.startsWith('.') && resolveFrom(i.file, i.specifier) === helper).map((i) => i.file)
-      expect(users.length, `${helper} has no importer: remove it from TEST_HELPERS`).toBeGreaterThan(0)
-      for (const user of users) expect(isTest(user), `${user} imports the test helper ${helper}`).toBe(true)
-    }
   })
 })

@@ -18,10 +18,10 @@ export interface WalkListProps {
 }
 
 /**
- * The walkthroughs of the board, one list for the panel and the Overview. A walkthrough is a row with its title and its
- * number of steps. Picking it opens it in place, around its sentence and a Start button, and Start plays it. One is open at
- * a time, the first from the start, and which one is kept in the ui store, so the panel and the Overview agree. The one that
- * plays opens, says which step it is on, and has no Start.
+ * The walkthroughs of the board, as the panel lists them. A walkthrough is a row with its title and its number of steps.
+ * Picking it opens it in place, around its sentence and a Start button, and Start plays it. One is open at a time, the first
+ * from the start, and which one is kept in the ui store, so it stays while the panel shows something else. The one that plays
+ * opens, says which step it is on, and has no Start.
  */
 export function WalkList({ board, onPlay, limit }: WalkListProps) {
   const ui = useUiApi()

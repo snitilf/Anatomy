@@ -126,14 +126,6 @@ export function cardText(summary: string, width: number, lines: number): string 
 export const snap = (value: number, grid = GRID) => Math.round(value / grid) * grid
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value))
 
-/** Keeps a size inside the card limits, on the grid. */
-export function clampSize(size: Size): Size {
-  return {
-    width: clamp(snap(size.width), CARD_MIN.width, CARD_MAX.width),
-    height: clamp(snap(size.height), CARD_MIN.height, CARD_MAX.height),
-  }
-}
-
 const natural = new Map<string, Size>()
 
 /**

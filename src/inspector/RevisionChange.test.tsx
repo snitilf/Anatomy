@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { Board } from '../board/schema'
 import { AppStoreContext, createAppStore } from '../app/store'
-import { clone, refundBoard } from '../layer/testBoards'
+import { clone, refundBoard } from '../test/testBoards'
 import { Shellless } from '../test/Shellless'
 import { RevisionChange } from './RevisionChange'
 

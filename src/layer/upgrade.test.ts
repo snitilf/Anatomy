@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { v1Placement } from './v1Layout'
 import { emptyLayer, LAYER_LIMITS } from './model'
 import { layerSchema } from './schema'
-import { allBoards, clone, refundBoard } from './testBoards'
+import { allBoards, clone, refundBoard } from '../test/testBoards'
 import { readLayer } from './upgrade'
 
 const iso = '2026-01-01T00:00:00.000Z'

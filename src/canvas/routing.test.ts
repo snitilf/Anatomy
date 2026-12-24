@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { allBoards } from '../layer/testBoards'
+import { allBoards } from '../test/testBoards'
 import { CARD_SIZE, placeCards } from '../layout/cards'
 import type { Point } from '../layout/geometry'
 import { computeGeometry } from './mapGeometry'
@@ -10,7 +10,6 @@ import {
   Obstacles,
   pickSides,
   planEdges,
-  resetRouteStats,
   rounded,
   routeConnection,
   routeConnectionSteps,
@@ -24,6 +23,7 @@ import {
 import { groupTitle } from './bands'
 import { minParallel } from '../test/lineMetrics'
 import { relativeCost } from '../test/timing'
+import { zero } from '../test/zero'
 
 /**
  * The most work the solves on the forty part board may do, counted and not timed, so the check gives the same answer on
@@ -263,14 +263,14 @@ describe('routeConnection', () => {
     const moved = { ...rects, [id]: { ...rects[id]!, x: rects[id]!.x + 40, y: rects[id]!.y + 300 } }
     const full = computeGeometry(board, rects)
     // The work is counted first: the same board always gives the same counts, so this part cannot flake.
-    resetRouteStats()
+    zero(routeStats)
     computeGeometry(board, rects)
     expect(routeStats.searches).toBeLessThanOrEqual(FULL_WORK.searches)
     expect(routeStats.expansions).toBeLessThanOrEqual(FULL_WORK.expansions)
     // The pass that moves runs off group borders does no search, so it adds none (D256).
     expect(routeStats.searches).toBe(FULL_SEARCHES)
     expect(routeStats.expansions).toBe(FULL_EXPANSIONS)
-    resetRouteStats()
+    zero(routeStats)
     computeGeometry(board, moved, full)
     expect(routeStats.searches).toBeLessThanOrEqual(MOVED_WORK.searches)
     expect(routeStats.expansions).toBeLessThanOrEqual(MOVED_WORK.expansions)
@@ -592,7 +592,7 @@ describe('the lanes of a search', () => {
 
   it('sorts the lanes of the cards once for each axis, and not again for every search', () => {
     const obstacles = new Obstacles(cards, groups)
-    resetRouteStats()
+    zero(routeStats)
     for (let i = 0; i < 12; i++) obstacles.lanes([i * 37, i * 37 + 40], [i * 11, i * 11 + 60])
     expect(routeStats.laneSorts).toBe(2)
   })
@@ -614,7 +614,7 @@ describe('a search that is given in steps', () => {
   const [plan] = [...planEdges({ a: from, b: to }, [{ id: 'e', from: 'a', to: 'b' }]).values()]
 
   it('gives the way back to the caller while it searches, and the same line as the one-go version', () => {
-    resetRouteStats()
+    zero(routeStats)
     const steps = routeConnectionSteps(plan!, cards, new Drawn(), new Obstacles(cards))
     let yields = 0
     let widest = 0

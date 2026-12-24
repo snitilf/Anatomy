@@ -559,7 +559,7 @@ describe('grounds, wells, fields, and tracks', () => {
 
   it('draws the edge of a text field at 3:1 against the shell and the field', () => {
     const fields = [
-      ['src/inspector/view.module.css', '.input,'],
+      ['src/inspector/view.module.css', '.textarea {'],
       ['src/inspector/notes.module.css', '.textarea {'],
       ['src/inspector/notes.module.css', '.compose {'],
     ] as const

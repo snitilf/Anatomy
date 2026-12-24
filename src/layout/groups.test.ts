@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Board } from '../board/schema'
 import { parsedBoard } from '../test/boards'
-import { allBoards } from '../layer/testBoards'
+import { allBoards } from '../test/testBoards'
 import { groupAreas, placeCards } from './cards'
 import { inflate, overlaps, type Rect } from './geometry'
 import { GROUP_GAP, separateGroups, settleMoves } from './groups'

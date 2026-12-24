@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { IDLE, heldIds, isBusy, next, phaseOf, reusesLines, type Event, type Interaction } from './interaction'
+import { IDLE, heldIds, isBusy, isHolding, next, reusesLines, type Event, type Interaction } from './interaction'
 
 const run = (events: readonly Event[], from: Interaction = IDLE): Interaction => events.reduce(next, from)
 const pick = (id = 'a', kind: 'drag' | 'resize' = 'drag'): Event => ({ type: 'pickUp', ids: [id], kind })
 /** Cards moved from outside the map, such as an undo: their lines are hidden and the build follows. */
 const moved: Event = { type: 'external', change: 'moved' }
+
+const phaseOf = (s: Interaction): 'idle' | 'holding' | 'settling' | 'solving' => (isHolding(s) ? 'holding' : s.work.mode)
 
 describe('the interaction machine', () => {
   it('starts idle', () => {

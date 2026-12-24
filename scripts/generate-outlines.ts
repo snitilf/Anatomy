@@ -3,11 +3,11 @@
 // Pass --stdout to print the generated module without writing it to disk.
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import type * as MapOutline from '../src/app/mapOutline.ts'
+import type { buildOutline as BuildOutline } from '../src/app/mapOutline.ts'
 import type { PackedOutline } from '../src/app/outline.ts'
-import type * as BundleRoutes from '../src/canvas/bundleRoutes.ts'
-import type * as Bundles from '../src/canvas/bundles.ts'
-import type * as Cards from '../src/layout/cards.ts'
+import type { computeBundles as ComputeBundles } from '../src/canvas/bundleRoutes.ts'
+import type { bundleGroups as BundleGroups } from '../src/canvas/bundles.ts'
+import type { groupAreas as GroupAreas, placeCards as PlaceCards } from '../src/layout/cards.ts'
 import { parseBoard } from '../src/board/validate.ts'
 import { withAppModules } from './lib/vite.ts'
 
@@ -21,10 +21,10 @@ async function generateOutlinesText(): Promise<string> {
 
   const paths = ['/src/app/mapOutline.ts', '/src/canvas/bundleRoutes.ts', '/src/canvas/bundles.ts', '/src/layout/cards.ts']
   const entries = await withAppModules(paths, ([outline, routes, bundles, cards]) => {
-    const { buildOutline } = outline as typeof MapOutline
-    const { computeBundles } = routes as typeof BundleRoutes
-    const { bundleGroups } = bundles as typeof Bundles
-    const { groupAreas, placeCards } = cards as typeof Cards
+    const { buildOutline } = outline as { buildOutline: typeof BuildOutline }
+    const { computeBundles } = routes as { computeBundles: typeof ComputeBundles }
+    const { bundleGroups } = bundles as { bundleGroups: typeof BundleGroups }
+    const { groupAreas, placeCards } = cards as { groupAreas: typeof GroupAreas; placeCards: typeof PlaceCards }
     const out: Record<string, PackedOutline> = {}
     for (const file of files) {
       const text = readFileSync(new URL(file, examplesDir), 'utf8')

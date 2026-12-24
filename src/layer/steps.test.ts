@@ -6,7 +6,7 @@ import { emptyLayer } from './model'
 import { layerSchema } from './schema'
 import { noteStatus } from './status'
 import { findStep, stepTargetAt } from './steps'
-import { refundBoard } from './testBoards'
+import { refundBoard } from '../test/testBoards'
 
 const now = new Date('2026-01-01T00:00:00.000Z')
 const walkthrough = refundBoard().scenarios[0]!

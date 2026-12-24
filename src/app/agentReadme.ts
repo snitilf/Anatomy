@@ -4,8 +4,6 @@ import { splitGuide, topicIndex } from '../cli/topics'
 import { jsonObject } from '../util/json.ts'
 import type { GuideFile } from '../workspace/folder'
 
-export { AGENT_PROMPT, SEND_PROMPT } from './agentPrompts'
-
 /** The first line of the README Anatomy writes. A file that starts with it is Anatomy's, and Anatomy keeps it current. */
 export const README_MARK = '<!-- Written by Anatomy, which replaces this file when the format changes. Delete this line to keep your own version. -->'
 

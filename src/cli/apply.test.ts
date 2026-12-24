@@ -4,7 +4,7 @@ import { parseBoard } from '../board/validate'
 import { runAnatomy } from './anatomy'
 import { PATCH_LIMITS } from './apply'
 import { baseBoard, memoryIo } from './corpus'
-import { changedCopy, diffOps } from './patchKit'
+import { changedCopy, diffOps } from '../test/patchKit'
 import type { LooseJson } from '../util/json.ts'
 
 const BOARD = '.anatomy/board.json'

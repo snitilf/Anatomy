@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clone, everyBoard, urlShortenerBoard } from '../layer/testBoards'
+import { clone, everyBoard, urlShortenerBoard } from '../test/testBoards'
 import { madeOf } from './madeOf'
 
 const boards = everyBoard()

@@ -6,7 +6,8 @@ import { emptyLayer } from '../layer/model'
 import { placeCards } from '../layout/cards'
 import type { Point, Rect } from '../layout/geometry'
 import { computeGeometry } from './mapGeometry'
-import { Drawn, LaneRuns, Obstacles, resetRouteStats, routeConnection, routeConnectionSteps, routeStats, TRACK, type Plan } from './routing'
+import { Drawn, LaneRuns, Obstacles, routeConnection, routeConnectionSteps, routeStats, TRACK, type Plan } from './routing'
+import { zero } from '../test/zero'
 
 /**
  * What the search of each board does, counted before the search read its runs by lane. Less work or more work is another search.
@@ -113,7 +114,7 @@ describe('the work of the line search', () => {
       const read = parseBoard(readFileSync(resolve(process.cwd(), `e2e/fixtures/${name}.board.json`), 'utf8'))
       if (!read.ok) throw new Error(name)
       const rects: Record<string, Rect> = placeCards(read.board, emptyLayer(read.board.id))
-      resetRouteStats()
+      zero(routeStats)
       computeGeometry(read.board, rects)
       expect({ searches: routeStats.searches, expansions: routeStats.expansions }).toEqual(work)
     })

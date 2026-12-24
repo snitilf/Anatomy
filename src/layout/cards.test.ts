@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { Board } from '../board/schema'
 import { ruledWidth } from '../canvas/textMeasure'
-import { allBoards, anatomyBoard, clone, everyBoard, refundBoard } from '../layer/testBoards'
-import { autoLayout, layoutStats, resetLayoutStats } from './autoLayout'
+import { allBoards, anatomyBoard, clone, everyBoard, refundBoard } from '../test/testBoards'
+import { autoLayout, layoutStats } from './autoLayout'
 import {
   CARD_MAX,
   CARD_MIN,
@@ -10,7 +10,6 @@ import {
   CARD_TEXT,
   CARD_WIDTH,
   cardText,
-  clampSize,
   contentSize,
   layoutSize,
   groupAreas,
@@ -21,6 +20,7 @@ import {
   wrapLines,
 } from './cards'
 import { overlaps, union, type Rect } from './geometry'
+import { zero } from '../test/zero'
 
 const none = { positions: {}, sizes: {} }
 /** The height of a card with a name and two lines, which was the least a card had. */
@@ -67,12 +67,6 @@ describe('card sizes', () => {
     const card = { label: 'Policy check' }
     expect(summaryRoom(card, { width: 240, height: 320 })).toBeGreaterThan(summaryRoom(card, { width: 240, height: 112 }))
     expect(summaryRoom(card, { width: 240, height: CARD_MIN.height })).toBe(0)
-  })
-
-  it('clamps a size to the limits and snaps it to the grid', () => {
-    expect(clampSize({ width: 100, height: 20 })).toEqual(CARD_MIN)
-    expect(clampSize({ width: 900, height: 900 })).toEqual(CARD_MAX)
-    expect(clampSize({ width: 301, height: 205 })).toEqual({ width: 304, height: 208 })
   })
 })
 
@@ -176,7 +170,7 @@ describe('autoLayout', () => {
 
   it('does a bounded amount of layout work on the forty part board', () => {
     const forty = withoutPositions(boardWith(40))
-    resetLayoutStats()
+    zero(layoutStats)
     autoLayout(forty, () => ({ ...CARD_SIZE }))
     // Dagre runs once per connected piece and spacing, and the shapes tried for one board share those runs.
     expect(layoutStats.layouts).toBe(1)
@@ -187,7 +181,7 @@ describe('autoLayout', () => {
 
   it('shares dagre runs between shapes on every test board', () => {
     for (const b of allBoards()) {
-      resetLayoutStats()
+      zero(layoutStats)
       autoLayout(withoutPositions(b), () => ({ ...CARD_SIZE }))
       expect(layoutStats.dagreRuns, `${b.components.length} parts`).toBeLessThanOrEqual(b.groups.length + 3)
       expect(layoutStats.wrapShapes, `${b.components.length} parts`).toBeLessThanOrEqual(256)

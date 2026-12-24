@@ -1,7 +1,7 @@
 import { act, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { StorageError } from '../workspace/db'
-import { refundBoard } from '../layer/testBoards'
+import { refundBoard } from '../test/testBoards'
 import { SaveStatus } from './SaveStatus'
 import { AppStoreContext, createAppStore } from './store'
 import { WorkspaceContext, type SaveState, type WorkspaceApi } from './workspaceContext'

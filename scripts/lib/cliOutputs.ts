@@ -17,7 +17,6 @@ function corpus(name: string, args: string[] = ['validate']): string {
   return result.stdout + result.stderr
 }
 
-/** `examples` maps a file name to the text of a bundled example board. */
 /** The output of `apply` on the corpus base board, for a patch that works and a patch that does not. */
 function applied(patch: unknown[], args: string[] = []): string {
   const found = CORPUS.find((c) => c.name === 'base board')
@@ -58,6 +57,7 @@ export interface CliTexts {
   fields: string
 }
 
+/** `examples` maps a file name to the text of a bundled example board. */
 export function cliOutputs(examples: Record<string, string>, texts: CliTexts): CliOutput[] {
   const [firstName, firstText] = Object.entries(examples).sort(([a], [b]) => a.localeCompare(b))[0] ?? []
   if (firstName === undefined || firstText === undefined) throw new Error('No example boards.')

@@ -7,8 +7,9 @@ import { placeCards } from '../layout/cards'
 import { bundleGroups } from './bundles'
 import { computeBundles } from './bundleRoutes'
 import { computeGeometry } from './mapGeometry'
-import { labelStats, resetLabelStats } from './labelPlacement'
-import { resetRouteStats, routeStats } from './routing'
+import { labelStats } from './labelPlacement'
+import { routeStats } from './routing'
+import { zero } from '../test/zero'
 
 const load = (text: string): Board => {
   const r = parseBoard(text)
@@ -19,11 +20,11 @@ const load = (text: string): Board => {
 /** Runs one solve and returns the counts of the work it did. */
 function measure(board: Board) {
   const rects = placeCards(board, { positions: {}, sizes: {} })
-  resetRouteStats()
-  resetLabelStats()
+  zero(routeStats)
+  zero(labelStats)
   const geometry = computeGeometry(board, rects)
   const geo = { searches: routeStats.searches, expansions: routeStats.expansions, placements: labelStats.placements, candidates: labelStats.candidates }
-  resetRouteStats()
+  zero(routeStats)
   const pairs = bundleGroups(board)
   const bundles = computeBundles(board, rects, pairs)
   const bun = { searches: routeStats.searches, expansions: routeStats.expansions, pairs: pairs.length }
@@ -57,8 +58,8 @@ describe('work of the hot paths', () => {
     for (const text of [fortyText, sixtyText]) {
       // A board read again is a new object, so the layout runs again rather than coming from the last one.
       const board = load(text)
-      resetRouteStats()
-      resetLabelStats()
+      zero(routeStats)
+      zero(labelStats)
       placeCards(board, { positions: {}, sizes: {} })
       expect(routeStats.searches).toBe(0)
       expect(labelStats.placements).toBe(0)

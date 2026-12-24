@@ -4,11 +4,6 @@ import { must } from '../util/must.ts'
 
 /** Counts of the work the comparison does, for tests to assert on. Each is one integer increment, and nothing reads them in the app. */
 export const suggestStats = { nearestCalls: 0, editDistanceCalls: 0, rows: 0 }
-export function resetSuggestStats(): void {
-  suggestStats.nearestCalls = 0
-  suggestStats.editDistanceCalls = 0
-  suggestStats.rows = 0
-}
 
 /**
  * Edit distance between two strings: inserts, deletes, and replaces each count one.

@@ -300,11 +300,6 @@ function wrapColumns(cols: Columns, aspect: number, slack: number, rowGap: numbe
 
 /** Counts of the work a layout does, for tests to assert on. Each is one integer increment, and nothing reads them in the app. */
 export const layoutStats = { layouts: 0, dagreRuns: 0, wrapShapes: 0 }
-export function resetLayoutStats(): void {
-  layoutStats.layouts = 0
-  layoutStats.dagreRuns = 0
-  layoutStats.wrapShapes = 0
-}
 
 /** The layers dagre found for the layout in progress, by input. The shapes tried for one board share them. */
 let dagreMemo: Map<string, Spot[]> | undefined

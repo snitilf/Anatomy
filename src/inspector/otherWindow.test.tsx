@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { AppStoreContext, createAppStore } from '../app/store'
 import { mergeLayers } from '../layer/merge'
 import type { Layer, Note } from '../layer/model'
-import { refundBoard } from '../layer/testBoards'
+import { refundBoard } from '../test/testBoards'
 import { Shellless } from '../test/Shellless'
 import { Sidebar } from './Sidebar'
 

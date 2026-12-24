@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { loadBoardCode } from './boardCode'
 import type { Board } from '../board/schema'
-import { clone, refundBoard } from '../layer/testBoards'
+import { clone, refundBoard } from '../test/testBoards'
 import { roundCounts, roundLine } from '../layer/round'
 import { initialState, reducer, type Action, type AppState } from './state'
 import { tabTitle } from './tabTitle'

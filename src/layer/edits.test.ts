@@ -21,7 +21,7 @@ import {
 import { emptyLayer, LAYER_LIMITS, type Layer, type Mark } from './model'
 import { layerSchema } from './schema'
 import { parseBoard } from '../board/validate'
-import { anatomyBoard, clone, refundBoard } from './testBoards'
+import { anatomyBoard, clone, refundBoard } from '../test/testBoards'
 
 const t0 = new Date('2026-01-01T00:00:00.000Z')
 const t1 = new Date('2026-02-01T00:00:00.000Z')

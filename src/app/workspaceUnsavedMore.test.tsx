@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import refundRaw from '../../e2e/fixtures/refund-approval.board.json?raw'
 import { emptyLayer, type Layer } from '../layer/model'
-import { refundBoard } from '../layer/testBoards'
+import { refundBoard } from '../test/testBoards'
 import { folderKey } from '../workspace/saveLog'
 import { draftScope, readDrafts } from '../workspace/drafts'
 import { FILES, parkedFile } from '../workspace/folder'
@@ -287,55 +287,47 @@ describe('a layer file that somebody else writes', () => {
     it('writes the save that failed after its board left no more, when the next one is left too', async () => {
       // The slow-save limit (1000 ms) passes when the test moves the clock, so a busy machine cannot make the question come late.
       vi.useFakeTimers({ shouldAdvanceTime: true })
-      try {
-        const { folder } = await page()
-        const gate = gated()
-        const working = folder.write.bind(folder)
-        let broken = true
-        const write = vi.spyOn(folder, 'write').mockImplementation(async (name, text, options) => {
-          await gate.promise
-          if (broken) throw new Error('disk full')
-          return working(name, text, options)
-        })
-        await addNote('late')
-        await waitFor(() => expect(write).toHaveBeenCalledWith(FILES.layer, expect.anything(), expect.anything()))
-        click('Start screen')
-        await act(() => vi.advanceTimersByTimeAsync(1100))
-        await leaveAnyway()
-        // The failure is there once the page knows the version of the text that it could not write.
-        const digest = vi.spyOn(crypto.subtle, 'digest')
-        gate.resolve()
-        await waitFor(() => expect(digest.mock.settledResults).toContainEqual(expect.objectContaining({ type: 'fulfilled' })))
-        await act(() => vi.advanceTimersByTimeAsync(0))
-        click('Start screen')
-        broken = false
-        click('Open example')
-        await other()
-        await addNote('on the example')
-        await saved()
-        expect(write).toHaveBeenCalledTimes(1)
-        expect(mine(folder)).toEqual([])
-      } finally {
-        vi.useRealTimers()
-      }
+      const { folder } = await page()
+      const gate = gated()
+      const working = folder.write.bind(folder)
+      let broken = true
+      const write = vi.spyOn(folder, 'write').mockImplementation(async (name, text, options) => {
+        await gate.promise
+        if (broken) throw new Error('disk full')
+        return working(name, text, options)
+      })
+      await addNote('late')
+      await waitFor(() => expect(write).toHaveBeenCalledWith(FILES.layer, expect.anything(), expect.anything()))
+      click('Start screen')
+      await act(() => vi.advanceTimersByTimeAsync(1100))
+      await leaveAnyway()
+      // The failure is there once the page knows the version of the text that it could not write.
+      const digest = vi.spyOn(crypto.subtle, 'digest')
+      gate.resolve()
+      await waitFor(() => expect(digest.mock.settledResults).toContainEqual(expect.objectContaining({ type: 'fulfilled' })))
+      await act(() => vi.advanceTimersByTimeAsync(0))
+      click('Start screen')
+      broken = false
+      click('Open example')
+      await other()
+      await addNote('on the example')
+      await saved()
+      expect(write).toHaveBeenCalledTimes(1)
+      expect(mine(folder)).toEqual([])
     })
 
     it('still opens what waits for the save when the user stays', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true })
-      try {
-        const there = await unsaved()
-        await there.folder.write(FILES.board, otherBoard.replace('"revision":1', '"revision":2'))
-        await act(() => vi.advanceTimersByTimeAsync(6100))
-        there.access.next = there.second
-        click('Pick again')
-        await waitFor(() => expect(question()).not.toBeNull())
-        answer('Stay')
-        await there.heal()
-        await other()
-        expect(question()).toBeNull()
-      } finally {
-        vi.useRealTimers()
-      }
+      const there = await unsaved()
+      await there.folder.write(FILES.board, otherBoard.replace('"revision":1', '"revision":2'))
+      await act(() => vi.advanceTimersByTimeAsync(6100))
+      there.access.next = there.second
+      click('Pick again')
+      await waitFor(() => expect(question()).not.toBeNull())
+      answer('Stay')
+      await there.heal()
+      await other()
+      expect(question()).toBeNull()
     })
 
     /** The agent writes another board while the question is there. */
@@ -348,70 +340,58 @@ describe('a layer file that somebody else writes', () => {
       'opens %s when the user goes on, although the agent wrote another board meanwhile',
       async (name, go, arrived) => {
         vi.useFakeTimers({ shouldAdvanceTime: true })
-        try {
-          const there = await unsaved()
-          go(there)
-          await waitFor(() => expect(question()).not.toBeNull())
-          await arrives(there)
-          answer('Leave without saving')
-          await arrived()
-          if (name === 'the start screen') return
-          // The board of the agent was for the folder that the user left.
-          await addNote('on the board that opened')
-          await saved()
-          await act(() => vi.advanceTimersByTimeAsync(6100))
-          await saved()
-          await other()
-          expect(panel().queryByRole('heading', { name: 'Third board' })).toBeNull()
-        } finally {
-          vi.useRealTimers()
-        }
+        const there = await unsaved()
+        go(there)
+        await waitFor(() => expect(question()).not.toBeNull())
+        await arrives(there)
+        answer('Leave without saving')
+        await arrived()
+        if (name === 'the start screen') return
+        // The board of the agent was for the folder that the user left.
+        await addNote('on the board that opened')
+        await saved()
+        await act(() => vi.advanceTimersByTimeAsync(6100))
+        await saved()
+        await other()
+        expect(panel().queryByRole('heading', { name: 'Third board' })).toBeNull()
       },
     )
 
     it('still asks about the click when the agent writes another board in the second before the question', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true })
-      try {
-        const { folder } = await page()
-        const gate = gated()
-        const working = folder.write.bind(folder)
-        vi.spyOn(folder, 'write').mockImplementation(async (name, text, options) => {
-          if (name === FILES.layer) await gate.promise
-          return working(name, text, options)
-        })
-        await addNote('slow')
-        click('Open example')
-        await working(FILES.board, JSON.stringify({ ...JSON.parse(refundRaw), id: 'third-board', title: 'Third board', revision: 2 }))
-        // The window gains focus, so the folder is looked at at once, and once more 250 ms later.
-        act(() => void window.dispatchEvent(new Event('focus')))
-        await act(() => vi.advanceTimersByTimeAsync(300))
-        expect(question()).toBeNull()
-        await leaveAnyway()
-        await other()
-        await act(() => vi.advanceTimersByTimeAsync(6100))
-        expect(panel().queryByRole('heading', { name: 'Third board' })).toBeNull()
-        gate.resolve()
-      } finally {
-        vi.useRealTimers()
-      }
+      const { folder } = await page()
+      const gate = gated()
+      const working = folder.write.bind(folder)
+      vi.spyOn(folder, 'write').mockImplementation(async (name, text, options) => {
+        if (name === FILES.layer) await gate.promise
+        return working(name, text, options)
+      })
+      await addNote('slow')
+      click('Open example')
+      await working(FILES.board, JSON.stringify({ ...JSON.parse(refundRaw), id: 'third-board', title: 'Third board', revision: 2 }))
+      // The window gains focus, so the folder is looked at at once, and once more 250 ms later.
+      act(() => void window.dispatchEvent(new Event('focus')))
+      await act(() => vi.advanceTimersByTimeAsync(300))
+      expect(question()).toBeNull()
+      await leaveAnyway()
+      await other()
+      await act(() => vi.advanceTimersByTimeAsync(6100))
+      expect(panel().queryByRole('heading', { name: 'Third board' })).toBeNull()
+      gate.resolve()
     })
 
     it('opens the board that the agent wrote while the question was there once the user stayed and the notes are saved', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true })
-      try {
-        const there = await unsaved()
-        click('Open example')
-        await waitFor(() => expect(question()).not.toBeNull())
-        await arrives(there)
-        answer('Stay')
-        expect(onPage('Kept in the page')).not.toBeNull()
-        await there.heal()
-        await panel().findByRole('heading', { name: 'Third board' })
-        const parked = there.folder.files.get(parkedFile(NOTHING.boardId))?.text ?? '{}'
-        expect((JSON.parse(parked) as Layer).notes.map((n) => n.text)).toEqual(['Kept in the page'])
-      } finally {
-        vi.useRealTimers()
-      }
+      const there = await unsaved()
+      click('Open example')
+      await waitFor(() => expect(question()).not.toBeNull())
+      await arrives(there)
+      answer('Stay')
+      expect(onPage('Kept in the page')).not.toBeNull()
+      await there.heal()
+      await panel().findByRole('heading', { name: 'Third board' })
+      const parked = there.folder.files.get(parkedFile(NOTHING.boardId))?.text ?? '{}'
+      expect((JSON.parse(parked) as Layer).notes.map((n) => n.text)).toEqual(['Kept in the page'])
     })
 
     it('ends when the save fails after the page is gone', async () => {
