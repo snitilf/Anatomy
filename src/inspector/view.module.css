@@ -461,13 +461,6 @@
   gap: var(--space-1);
 }
 
-.label {
-  color: var(--fg-3);
-  font-size: var(--text-sm);
-  line-height: var(--leading-sm);
-}
-
-.input,
 .textarea {
   box-sizing: border-box;
   width: 100%;
@@ -477,24 +470,14 @@
   background: var(--raised);
   color: var(--fg);
   font: inherit;
-}
-
-.input {
-  min-height: var(--control-md);
-  padding-block: 3px;
-}
-
-.textarea {
   min-height: 64px;
   resize: vertical;
 }
 
-.input::placeholder,
 .textarea::placeholder {
   color: var(--fg-3);
 }
 
-.input:focus-visible,
 .textarea:focus-visible {
   outline: none;
   border-color: var(--focus);
