@@ -28,19 +28,6 @@ export { STATE_TONE }
 /** The color of a state's word, or of a count that sits with its glyph, as a style a component can set. */
 export const stateTextColor = (state: ItemState): { color: string } => ({ color: `var(${STATE_TONE[state].text})` })
 
-/** What each state means, in words a visitor can act on. The status key lists them next to the glyphs. */
-export const STATE_MEANING: Record<ItemState, string> = {
-  unsent: 'Goes out with your next Send.',
-  skipped: 'Says nothing your agent can use. Add a note.',
-  sent: 'Your agent has it, with no answer yet.',
-  answered: 'Your agent replied. Read it in Review.',
-  kept: 'You kept the reply. It stays in Details.',
-  adopted: 'Your agent used it in the board.',
-  declined: 'Your agent chose not to use it.',
-  outdated: 'Changed on the board since you wrote it.',
-  relinking: 'What it was on is gone. Link it again.',
-}
-
 /**
  * Which state wins when an item, or the notes on one part, have more than one. An item that cannot be acted on comes first.
  * Then the agent's answer, which is new and which resolves the item. Then a part that changed, then what still has to be

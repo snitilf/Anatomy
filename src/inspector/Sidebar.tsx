@@ -17,7 +17,7 @@ import { findItem } from '../layer/edits'
 import type { Layer, StepTarget, Target } from '../layer/model'
 import { currentTargetOf } from '../layer/steps'
 import type { Board } from '../board/schema'
-import { BackRow } from './BackRow'
+import { PanelHead } from './BackRow'
 import { BundleView } from './BundleView'
 import { ConnectionView } from './ConnectionView'
 import { BoardView } from './BoardView'
@@ -155,22 +155,15 @@ function Body() {
     scroller.scrollTo?.({ top: 0 })
   }, [revision])
 
-  // A change of view made from inside the panel is also said aloud, because the heading it focuses is not a control.
+  // A change of view made from inside the panel, or by Back, is also said aloud, because the heading it focuses is not a control.
   const [announced, setAnnounced] = useState('')
   useEffect(() => {
-    if (!focusNext.current) return
+    if (!focusNext.current && !trailStore(ui).getState().restoring) return
     focusNext.current = false
-    headingRef.current?.focus()
+    headingRef.current?.focus({ preventScroll: true })
     const text = headingRef.current?.textContent
     setAnnounced(text ? `${KIND_WORD[selection?.type ?? 'board']}, ${text}` : '')
-  }, [key, selection?.type])
-
-  // The title of the page that Back put back takes the focus, and is said.
-  const arrive = useCallback(() => {
-    const heading = headingRef.current
-    heading?.focus({ preventScroll: true })
-    setAnnounced(`${KIND_WORD[store.getState().selection?.type ?? 'board']}, ${heading?.textContent}`)
-  }, [store])
+  }, [key, tab, selection?.type, ui])
 
   const canClose = !reviewing && selection !== undefined && selection.type !== 'board'
   const close = useMemo(
@@ -199,7 +192,7 @@ function Body() {
   const target = composerTarget(board, layer, selection, step)
   return (
     <PanelContext.Provider value={panel}>
-      <BackRow scrollRef={scrollRef} onArrive={arrive} />
+      {board && <PanelHead board={board} />}
       <ViewSwap viewKey={reviewing ? 'review' : key} depth={restoring ? -1 : reviewing || key !== 'board' ? 1 : 0} scrollRef={scrollRef}>
         {content}
       </ViewSwap>

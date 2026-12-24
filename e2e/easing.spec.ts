@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { expect, test } from './test.ts'
 import type { Page } from '@playwright/test'
-import { nextFrame, open, showReview, showSidebar } from './helpers.ts'
+import { nextFrame, open, showReview } from './helpers.ts'
 import { openStates } from './states.ts'
 
 /* What eases in and out: the change of view in the side panel, the menus and popovers, and the docked side panel itself. */
@@ -39,7 +39,7 @@ test('the picture of the old view in the side panel keeps its open folds drawn',
 const POPUPS = ':is([role="menu"], [role="dialog"])[data-side]'
 const banner = (page: Page, name: RegExp) => page.getByRole('banner').getByRole('button', { name })
 
-test('the five menus and popovers ease, and nothing else is taken for one', async ({ page }) => {
+test('the three menus and the picker ease, and nothing else is taken for one', async ({ page }) => {
   await openStates(page)
   const eases = async () => {
     const popup = page.locator(POPUPS)
@@ -54,11 +54,7 @@ test('the five menus and popovers ease, and nothing else is taken for one', asyn
     await banner(page, name).click()
     await eases()
   }
-  // The status key stands beside the Overview, and the picker of a note whose part was removed is in Review.
-  await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
-  await showSidebar(page)
-  await page.getByRole('button', { name: 'Status key' }).click()
-  await eases()
+  // The picker of a note whose part was removed is in Review.
   await showReview(page)
   await page.getByTestId('inspector').getByRole('button', { name: 'Attach to' }).first().click()
   await eases()

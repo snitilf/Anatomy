@@ -91,12 +91,10 @@ for (const [name, trigger] of [
   })
 }
 
-test('the sidebar of the Overview, with the status key', async ({ page }) => {
-  // The popover of the key holds signs and words only, so what is pressed is its button and what stands around it.
+test('the sidebar of the Overview', async ({ page }) => {
   await openStates(page)
   await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
   await showSidebar(page)
-  await expect(page.getByTestId('inspector').getByRole('button', { name: 'Status key' })).toBeVisible()
   await holdEach(page, 'aside[data-testid="inspector"]')
 })
 

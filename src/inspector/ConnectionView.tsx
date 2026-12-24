@@ -20,16 +20,16 @@ export function ConnectionView({ board, relationship: r }: { board: Board; relat
     <div className={styles.view}>
       <div className={styles.head}>
         <Heading>{r.label}</Heading>
+        <Props>
+          {end('From', r.from)}
+          <Prop label="Kind">{unknown ? KIND_WORDS.unknown : capital(KIND_WORDS[r.kind])}</Prop>
+          {end('To', r.to)}
+          <Prop label="Source">
+            <SourceLine source={r.source} className={styles.propSource} />
+          </Prop>
+        </Props>
       </div>
       <RevisionChange target={{ type: 'relationship', id: r.id }} />
-      <Props>
-        {end('From', r.from)}
-        <Prop label="Kind">{unknown ? KIND_WORDS.unknown : capital(KIND_WORDS[r.kind])}</Prop>
-        {end('To', r.to)}
-        <Prop label="Source">
-          <SourceLine source={r.source} className={styles.propSource} />
-        </Prop>
-      </Props>
       {r.explanation && <Explanation source={r.explanation} />}
       <OverviewCounts id={r.id} />
       <NotesSection target={{ type: 'relationship', id: r.id }} />

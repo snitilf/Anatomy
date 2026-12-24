@@ -18,8 +18,8 @@ const onOverview = (overview: Place['overview']): Place => ({
 
 describe('placeName', () => {
   it('calls the first page of the Overview by the name of the Overview, and every other page by its own', () => {
-    expect(placeName(onOverview('goal'), board, undefined)).toBe('Overview')
-    expect(placeName(onOverview('open'), board, undefined)).toBe('Open items')
-    expect(placeName(onOverview('refs'), board, undefined)).toBe('References')
+    expect(placeName(onOverview('goal'), board, undefined, 'map')).toBe('Overview')
+    expect(placeName(onOverview('open'), board, undefined, 'map')).toBe('Open items')
+    expect(placeName(onOverview('refs'), board, undefined, 'map')).toBe('References')
   })
 })

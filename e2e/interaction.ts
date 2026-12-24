@@ -915,7 +915,7 @@ export const STATES: readonly State[] = [
       Enter: [],
       Space: [],
       ArrowRight: [],
-      Tab: ['focus: button Status key'],
+      Tab: ['focus: textarea Add a note'],
     },
     size: MID,
     enter: async (page) => {

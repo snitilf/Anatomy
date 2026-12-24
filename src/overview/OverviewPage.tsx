@@ -8,6 +8,7 @@ import rowStyles from '../app/rows.module.css'
 import { useAppStore } from '../app/store'
 import { useUi, useUiApi } from '../app/ui'
 import { prefersStillness } from '../canvas/cameraContext'
+import { Back } from '../inspector/BackRow'
 import { GoalView, OpenView, RefsView, ScopeView, WalksView } from './Views'
 import styles from './Overview.module.css'
 import { OVERVIEW_VIEWS, viewCounts } from './lists'
@@ -75,6 +76,7 @@ export function OverviewPage() {
     >
       <div className={styles.frame}>
         <nav className={styles.nav} aria-label="Overview">
+          <Back onPage className={styles.back} />
           {OVERVIEW_VIEWS.map(({ id, label }) => (
             <button
               key={id}

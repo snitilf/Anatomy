@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { emptyLayer, type Layer, type Note } from '../layer/model'
 import { fingerprintTarget, fingerprintValue } from '../layer/fingerprint'
 import { clone, refundBoard } from '../layer/testBoards'
-import { ITEM_STATES, itemState, noteBadgeLabel, partStates, STATE_MEANING, STATE_WORD, topState } from './state'
+import { ITEM_STATES, itemState, noteBadgeLabel, partStates, STATE_WORD, topState } from './state'
 
 const board = refundBoard()
 const part = board.components[0]!
@@ -88,32 +88,16 @@ describe('left out', () => {
     expect(ITEM_STATES).toHaveLength(9)
     expect(ITEM_STATES[ITEM_STATES.indexOf('unsent') + 1]).toBe('skipped')
     expect(STATE_WORD.skipped).toBe('Left out')
-    expect(STATE_MEANING.skipped).toBe('Says nothing your agent can use. Add a note.')
-  })
-})
-
-describe('STATE_MEANING', () => {
-  it('says what each state means in one short sentence that does not repeat the word', () => {
-    for (const state of ITEM_STATES) {
-      const text = STATE_MEANING[state]
-      expect(text, state).toMatch(/\S/)
-      expect(text.length, state).toBeLessThanOrEqual(48)
-      expect(text, state).toMatch(/\.$/)
-      expect(text, state).not.toContain('\u2014')
-      expect(text.toLowerCase(), state).not.toBe(STATE_WORD[state].toLowerCase() + '.')
-    }
-    expect(new Set(ITEM_STATES.map((s) => STATE_MEANING[s])).size).toBe(ITEM_STATES.length)
   })
 })
 
 describe('kept answers', () => {
   const answered = (id: string) => ({ id, response: { respondsTo: 'feedback-aaaaaa', status: 'answered' as const, text: 'ok', changed: [] } })
 
-  it('an answer the user kept reads as kept, and its meaning does not send the user to Review', () => {
+  it('an answer the user kept reads as kept', () => {
     const n = note('note-aaaaaa')
     expect(itemState(board, layerWith([n], { answers: [answered(n.id)], kept: [n.id] }), { type: 'note', item: n })).toBe('kept')
     expect(itemState(board, layerWith([n], { answers: [answered(n.id)] }), { type: 'note', item: n })).toBe('answered')
-    expect(STATE_MEANING.kept).not.toMatch(/Review/)
     expect(STATE_WORD.kept).toBe('Kept')
   })
 

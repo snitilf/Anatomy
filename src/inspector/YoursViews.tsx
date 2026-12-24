@@ -228,15 +228,15 @@ export function MarkView({ board, mark }: { board: Board; mark: Mark }) {
     <div className={styles.view}>
       <div className={styles.head}>
         <Heading icon={icon}>{word}</Heading>
+        <Props>
+          {facts.map((f) => (
+            <Prop key={f.label} label={f.label}>
+              <span className={styles.factValue}>{f.value}</span>
+            </Prop>
+          ))}
+          <Status board={board} entry={{ type: 'mark', item: mark }} leftOut={skip ? SKIP_REASON_TEXT[skip] : undefined} />
+        </Props>
       </div>
-      <Props>
-        {facts.map((f) => (
-          <Prop key={f.label} label={f.label}>
-            <span className={styles.factValue}>{f.value}</span>
-          </Prop>
-        ))}
-        <Status board={board} entry={{ type: 'mark', item: mark }} leftOut={skip ? SKIP_REASON_TEXT[skip] : undefined} />
-      </Props>
       <NoteField
         id={mark.id}
         value={mark.note ?? ''}

@@ -100,8 +100,9 @@ test.describe('bundles in the far view', () => {
     const panel = page.getByTestId('inspector')
     const heading = panel.getByRole('heading', { level: 2 })
     await expect(heading).toHaveText(/ (→|←|↔) /)
-    await expect(panel.locator('dl dt').first()).toHaveText('Connections')
-    const count = Number.parseInt((await panel.locator('dl dd').first().textContent()) ?? '0', 10)
+    // The same section as on the page of a part, with its count beside its name.
+    const section = panel.getByRole('region', { name: 'Connections' }).getByRole('button', { name: /^Connections/ })
+    const count = Number.parseInt(/\d+/.exec((await section.textContent()) ?? '')?.[0] ?? '0', 10)
     expect(count).toBeGreaterThan(1)
     await expect(panel.locator('[data-row^="conn:"]')).toHaveCount(count)
     // The crumb names the pair, and the map stays in the far view with the rest stepped back.
