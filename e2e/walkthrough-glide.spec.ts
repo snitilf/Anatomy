@@ -77,11 +77,17 @@ const inside = (page: Page, ids: readonly string[]) =>
     }
     const bar = document.querySelector<HTMLElement>('[data-covers-map]')
     const host = bar?.offsetParent as HTMLElement | null | undefined
-    if (bar && host) bottom = Math.min(bottom, host.getBoundingClientRect().top + host.clientTop + bar.offsetTop - 16)
+    /** Whether a card keeps 16px of room to the walkthrough bar, wherever the bar stands. */
+    const clear = (r: DOMRect) => {
+      if (!bar || !host) return true
+      const x = host.getBoundingClientRect().left + host.clientLeft + bar.offsetLeft
+      const y = host.getBoundingClientRect().top + host.clientTop + bar.offsetTop
+      return Math.max(x - r.right, r.left - x - bar.offsetWidth, y - r.bottom, r.top - y - bar.offsetHeight) >= 16 - 1
+    }
     return Object.fromEntries(
       ids.map((id) => {
         const r = document.querySelector(`.react-flow__node-card[data-id="${id}"]`)?.getBoundingClientRect()
-        return [id, !!r && r.left >= map.left - 1 && r.right <= map.right + 1 && r.top >= top - 1 && r.bottom <= bottom + 1]
+        return [id, !!r && r.left >= map.left - 1 && r.right <= map.right + 1 && r.top >= top - 1 && r.bottom <= bottom + 1 && clear(r)]
       }),
     )
   }, ids)

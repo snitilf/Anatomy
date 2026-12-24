@@ -323,9 +323,12 @@ export async function swipe(page: Page, at: { x: number; y: number }, deltaX: nu
 
 /** Moves the map by a drag with the middle button, which pans from anywhere: the board follows the pointer by `dx` and `dy`. */
 export async function dragMap(page: Page, dx: number, dy: number) {
-  const box = (await page.locator('.react-flow').boundingBox())!
-  const x = box.x + 80
-  const y = box.y + 80
+  // Near the top left of the map, or further down where the walkthrough bar stands over that.
+  const { x, y } = await page.locator('.react-flow').evaluate((map) => {
+    const box = map.getBoundingClientRect()
+    const at = [80, box.height / 2, box.height - 160].map((down) => ({ x: box.x + 80, y: box.y + down }))
+    return at.find((p) => map.contains(document.elementFromPoint(p.x, p.y)))!
+  })
   await page.mouse.move(x, y)
   await page.mouse.down({ button: 'middle' })
   await page.mouse.move(x + dx, y + dy, { steps: 4 })

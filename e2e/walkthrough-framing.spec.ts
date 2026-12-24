@@ -25,9 +25,10 @@ const STEP_SMALLEST = 0.49
 const settled = (page: Page) => expect(page.locator('.react-flow')).toHaveAttribute('data-camera', 'settled')
 
 /**
- * Where each part sits against the walkthrough bar and the rest of the map: how far its bottom edge reaches past the
- * top of the bar, as the bar is laid out (not drawn while it moves in), and whether it shows whole inside the map's
- * sides and below the notices. Missing parts are reported as `missing`.
+ * Where each part sits against the walkthrough bar and the rest of the map: how deep it reaches into the box of the
+ * bar, wherever the bar stands, as it is laid out (not drawn while it moves in), and whether it shows whole inside the
+ * map's sides and below the notices. A clear part has a depth under zero: the gap to the bar. Missing parts are reported
+ * as `missing`.
  */
 const against = (page: Page, ids: readonly string[]) =>
   page.evaluate((ids: readonly string[]) => {
@@ -35,6 +36,7 @@ const against = (page: Page, ids: readonly string[]) =>
     // The bar by its name, so a bar that does not say it covers the map is measured all the same.
     const bar = document.querySelector<HTMLElement>('section[aria-label^="Walkthrough:"]')
     const host = bar?.offsetParent as HTMLElement | null | undefined
+    const barLeft = bar && host ? host.getBoundingClientRect().left + host.clientLeft + bar.offsetLeft : Number.NaN
     const barTop = bar && host ? host.getBoundingClientRect().top + host.clientTop + bar.offsetTop : Number.NaN
     let top = map.top
     for (const n of document.querySelectorAll('[data-notices] > *')) {
@@ -44,7 +46,9 @@ const against = (page: Page, ids: readonly string[]) =>
     return ids.map((id) => {
       const r = document.querySelector(`.react-flow__node-card[data-id="${id}"]`)?.getBoundingClientRect()
       if (!r || Number.isNaN(barTop)) return { id, missing: true, under: 0, inside: false }
-      return { id, missing: false, under: r.bottom - barTop, inside: r.left >= map.left - 1 && r.right <= map.right + 1 && r.top >= top - 1 }
+      const across = Math.max(barLeft - r.right, r.left - barLeft - bar!.offsetWidth)
+      const down = Math.max(barTop - r.bottom, r.top - barTop - bar!.offsetHeight)
+      return { id, missing: false, under: -Math.max(across, down), inside: r.left >= map.left - 1 && r.right <= map.right + 1 && r.top >= top - 1 }
     })
   }, ids)
 

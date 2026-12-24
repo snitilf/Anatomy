@@ -84,8 +84,11 @@ for (const size of WINDOWS) {
             await menu.getByRole('combobox').fill('Play Approve and pay')
             await page.keyboard.press('Enter')
             await expect(page.getByRole('region', { name: 'Walkthrough: Approve and pay' })).toBeVisible()
-            // The bar tells the toaster how much of the bottom it holds.
-            await page.waitForFunction(() => document.documentElement.style.getPropertyValue('--toast-floor') !== '')
+            // At the bottom, the bar tells the toaster how much of the bottom it holds.
+            await page.waitForFunction(() => {
+              const place = document.querySelector<HTMLElement>('[data-covers-map]')?.dataset.place
+              return place !== undefined && (place.startsWith('top') || document.documentElement.style.getPropertyValue('--toast-floor') !== '')
+            })
           }
           await revise(page, testInfo, REFUND)
           await tidyLayout(page)
@@ -123,9 +126,9 @@ for (const size of WINDOWS) {
           // Centered on the map, not on the window: the sidebar takes one side of it.
           // The map is 1001 wide beside the default sidebar, so its middle is a half pixel and a box of an even width rounds to a whole one.
           expect(Math.abs((t.left + t.right) / 2 - (read.map.left + read.map.right) / 2), 'centered on the map').toBeLessThanOrEqual(0.5)
-          // Above every control at the bottom of the map and above the bar, never on them.
+          // Above every control at the bottom of the map, and never on one or on the bar.
           for (const control of read.controls) expect(overlap(t, control), 'not over a toolbar').toBe(false)
-          if (read.bar) expect(t.bottom, 'above the walkthrough bar').toBeLessThanOrEqual(read.bar.top)
+          if (read.bar) expect(overlap(t, read.bar), 'not over the walkthrough bar').toBe(false)
           // The room the fit keeps free at the bottom: no card is in it. A walkthrough bar takes the bottom of the map
           // over the cards, and walkthrough-framing.spec.ts checks the bar against the lit parts, so the cards are checked without it.
           if (!bar) for (const card of read.cards) expect(overlap(t, card), `not over the card ${card.id}`).toBe(false)

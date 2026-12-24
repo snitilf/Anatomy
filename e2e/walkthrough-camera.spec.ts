@@ -175,8 +175,8 @@ test.describe('with motion', () => {
 
 /**
  * The zoom, and where the parts of a step sit against the free part of the map: below the notices, above the bottom
- * controls with the toast slot and above the walkthrough bar. `off` is how far the middle of the parts that show whole
- * is from the middle of that area.
+ * controls with the toast slot and clear of the walkthrough bar, along the edge it stands at. `off` is how far the middle
+ * of the parts that show whole is from the middle of that area.
  */
 const placed = (page: Page, ids: readonly string[]) =>
   page.evaluate((ids: readonly string[]) => {
@@ -202,7 +202,9 @@ const placed = (page: Page, ids: readonly string[]) =>
     }
     const bar = document.querySelector<HTMLElement>('[data-covers-map]')!
     const host = bar.offsetParent as HTMLElement
-    bottom = Math.min(bottom, host.getBoundingClientRect().top + host.clientTop + bar.offsetTop - 16)
+    const barTop = host.getBoundingClientRect().top + host.clientTop + bar.offsetTop
+    if (bar.dataset.place?.startsWith('top')) top = Math.max(top, barTop + bar.offsetHeight + 16)
+    else bottom = Math.min(bottom, barTop - 16)
     const all = ids.map((id) => document.querySelector(`.react-flow__node-card[data-id="${id}"]`)!.getBoundingClientRect())
     const whole = all.filter((r) => r.left >= map.left - 1 && r.right <= map.right + 1 && r.top >= top - 1 && r.bottom <= bottom + 1)
     const mid = (low: number, high: number) => (low + high) / 2
