@@ -9,42 +9,13 @@ import { useUi, useUiApi } from '../app/ui'
 import type { Board } from '../board/schema'
 import { plural } from '../layer/round'
 import styles from './WalkList.module.css'
-
-/** A walkthrough of the list. */
-interface StartEntry {
-  key: string
-  /** The scenario id. */
-  id: string
-  title: string
-  steps: number
-  /** What it is about, in one sentence. */
-  says: string
-}
-
-/** The first sentence of a text. */
-function firstSentence(text: string): string {
-  const flat = text.replace(/\s+/g, ' ').trim()
-  const end = /[.!?](?=\s+[\p{Lu}\p{N}"'(])/u.exec(flat)
-  return end ? flat.slice(0, end.index + 1) : flat
-}
-
-function startEntries(board: Board): StartEntry[] {
-  return board.scenarios.map((s): StartEntry => ({
-    key: `walk:${s.id}`,
-    id: s.id,
-    title: s.title,
-    steps: s.steps.length,
-    says: firstSentence(s.summary ?? s.steps[0]?.caption ?? ''),
-  }))
-}
+import { startEntries, type StartEntry } from './startEntries'
 
 export interface WalkListProps {
   board: Board
   onPlay: (scenarioId: string, rowKey: string) => void
   /** Cap on the rows shown (5 in the panel), with a "Show all N" for the rest. */
   limit?: number | undefined
-  /** The Overview: a larger title and sentence. */
-  large?: boolean | undefined
 }
 
 /**
@@ -53,7 +24,7 @@ export interface WalkListProps {
  * a time, the first from the start, and which one is kept in the ui store, so the panel and the Overview agree. The one that
  * plays opens, says which step it is on, and has no Start.
  */
-export function WalkList({ board, onPlay, limit, large = false }: WalkListProps) {
+export function WalkList({ board, onPlay, limit }: WalkListProps) {
   const ui = useUiApi()
   const stored = useUi((u) => u.walkOpen)
   const walkthrough = useAppStore((s) => s.walkthrough)
@@ -80,7 +51,7 @@ export function WalkList({ board, onPlay, limit, large = false }: WalkListProps)
   const rows = entries.map((entry) => {
     const open = openId === entry.id
     return (
-      <li key={entry.id} className={clsx(styles.walk, open && rowStyles.open, open && styles.on, large && styles.large)}>
+      <li key={entry.id} className={clsx(styles.walk, open && rowStyles.open, open && styles.on)}>
         <button type="button" className={clsx(rowStyles.row, styles.name)} data-row={entry.key} aria-expanded={open} onClick={() => pick(entry)}>
           <span className={styles.title}>{entry.title}</span>
           <span className={rowStyles.meta}>

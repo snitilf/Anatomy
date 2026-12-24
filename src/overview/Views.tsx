@@ -8,13 +8,14 @@ import { Term } from '../app/Term'
 import { useUiApi } from '../app/ui'
 import { useWatched } from '../app/watched'
 import { WatchedPath } from '../app/WatchBadge'
-import type { Board } from '../board/schema'
+import type { Board, BoardItem } from '../board/schema'
 import { CameraSlotContext } from '../canvas/cameraContext'
 import { previewFeedback, unsentCount } from '../feedback/build'
+import { CaretRight } from '../icons/icons'
 import { shortDate } from '../inspector/names'
 import { plural, roundCounts } from '../layer/round'
 import { plainText } from '../text/markdown'
-import { WalkList } from '../scenarios/WalkList'
+import { startEntries } from '../scenarios/startEntries'
 import { useOverviewActions, type OverviewActions } from './actions'
 import styles from './Overview.module.css'
 import { openGroups, refEntries } from './lists'
@@ -67,7 +68,10 @@ export function GoalView({ board }: { board: Board }) {
       </p>
       {links.length > 0 && (
         <p className={styles.waiting} data-waiting="">
-          <span className={styles.label}>Waiting for you</span>
+          <span className={styles.name}>
+            <span className={styles.signal} aria-hidden="true" />
+            Waiting for you
+          </span>
           {links.map((l) => (
             <button key={l.key} type="button" className={styles.link} data-waiting-for={l.key} onClick={l.run}>
               {l.text}
@@ -76,44 +80,63 @@ export function GoalView({ board }: { board: Board }) {
         </p>
       )}
       {first && (
-        <button type="button" className={clsx(buttons.button, buttons.primary, styles.start)} onClick={() => actions.play(first.id)}>
-          Start the first walkthrough
-        </button>
+        <div className={styles.start}>
+          <button type="button" className={clsx(buttons.button, buttons.primary)} onClick={() => actions.play(first.id)}>
+            Start the first walkthrough
+          </button>
+          <p className={styles.quiet}>
+            <bdi>{first.title}</bdi> · {plural(first.steps.length, 'step', 'steps')}
+          </p>
+        </div>
       )}
       <MadeOf board={board} actions={actions} />
     </>
   )
 }
 
-/** Each group with its circle, its name, its own description, and its parts as links that open them on the map. */
+/** Links to parts or connections, in one line that wraps. */
+function Links({ list, actions }: { list: readonly { type: 'component' | 'relationship'; id: string; name: string }[]; actions: OverviewActions }) {
+  return (
+    <ul className={styles.links}>
+      {list.map((c) => (
+        <li key={c.id} dir="auto">
+          <About id={c.id} target={c} actions={actions}>
+            {c.name}
+          </About>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** Each group with its circle and its name, and beside them its own description and its parts, as links that open them on the map. */
 function MadeOf({ board, actions }: { board: Board; actions: OverviewActions }) {
+  const { components, groups } = board
   return (
     <section className={styles.made}>
-      <h2 className={styles.heading}>What it is made of</h2>
+      <div className={styles.head}>
+        <h2 className={styles.label}>What it is made of</h2>
+        <p className={styles.quiet}>
+          {plural(components.length, 'part', 'parts')}
+          {groups.length > 0 && ` in ${plural(groups.length, 'group', 'groups')}`}
+        </p>
+      </div>
       {madeOf(board).map((block) => (
-        <div key={block.key} className={clsx(styles.block, block.marker && styles.marked)} data-block={block.key}>
-          {block.marker && <GroupDot target={block.marker} className={styles.mark} />}
+        <div key={block.key} className={clsx(styles.pair, block.name === undefined && styles.alone)} data-block={block.key}>
           {block.name !== undefined && (
-            <h3 className={styles.name} dir="auto">
+            <h3 className={clsx(styles.name, styles.about)} dir="auto">
+              <span className={styles.slot}>{block.marker && <GroupDot target={block.marker} className={styles.dot} />}</span>
               {block.name}
             </h3>
           )}
-          {block.description !== undefined && (
-            <p className={styles.note} dir="auto">
-              {block.description}
-            </p>
-          )}
-          {block.parts.length > 0 && (
-            <ul className={styles.parts}>
-              {block.parts.map((part) => (
-                <li key={part.id} dir="auto">
-                  <About id={part.id} target={{ type: 'component', id: part.id }} actions={actions}>
-                    {part.label}
-                  </About>
-                </li>
-              ))}
-            </ul>
-          )}
+          <div className={styles.words}>
+            {block.description !== undefined && (
+              <p className={styles.note} dir="auto">
+                {block.description}
+              </p>
+            )}
+            {block.parts.length > 0 && <Links list={block.parts.map((c) => ({ type: 'component', id: c.id, name: c.label }))} actions={actions} />}
+          </div>
         </div>
       ))}
     </section>
@@ -128,8 +151,8 @@ export function ScopeView({ board }: { board: Board }) {
   const pair = (name: string, items: readonly string[]) =>
     items.length > 0 && (
       <div className={styles.pair}>
-        <h3 className={`${styles.name} ${styles.label}`}>{name}</h3>
-        <ul className={styles.bullets}>
+        <h3 className={styles.name}>{name}</h3>
+        <ul className={styles.items}>
           {items.map((text, i) => (
             <li key={i} dir="auto">
               {text}
@@ -155,7 +178,9 @@ export function ScopeView({ board }: { board: Board }) {
   )
 }
 
+/** Every walkthrough with what it is about and its own Start. The one that was started is open in the panel afterwards. */
 export function WalksView({ board }: { board: Board }) {
+  const ui = useUiApi()
   const actions = useOverviewActions()
   return (
     <>
@@ -165,13 +190,61 @@ export function WalksView({ board }: { board: Board }) {
       {board.scenarios.length === 0 ? (
         <p className={styles.quiet}>This board has no walkthroughs yet.</p>
       ) : (
-        <WalkList board={board} large onPlay={actions.play} />
+        <ul className={styles.list}>
+          {startEntries(board).map((w) => (
+            <li key={w.id} className={styles.pair} data-walk={w.id}>
+              <div>
+                <h3 className={styles.name} dir="auto">
+                  {w.title}
+                </h3>
+                <p className={styles.small}>{plural(w.steps, 'step', 'steps')}</p>
+              </div>
+              <div className={styles.play}>
+                <p className={styles.note} dir="auto">
+                  {w.says}
+                </p>
+                <button
+                  type="button"
+                  className={clsx(buttons.button, buttons.outline)}
+                  aria-label={`Start ${w.title}`}
+                  onClick={() => {
+                    ui.setWalkOpen(w.id)
+                    actions.play(w.id)
+                  }}
+                >
+                  Start
+                  <CaretRight size={14} />
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
       )}
     </>
   )
 }
 
-/** Every open item, under the name of what it is about. */
+/** How many of each kind are open, questions first. A kind with a meaning says it on the word, once for the page. */
+function Kinds({ items }: { items: readonly BoardItem[] }) {
+  const kinds = (['question', 'unknown', 'assumption'] as const)
+    .map((kind) => ({ kind, n: items.filter((i) => i.kind === kind).length }))
+    .filter(({ n }) => n > 0)
+  return (
+    <p className={styles.lede}>
+      {kinds.map(({ kind, n }, i) => {
+        const word = `${ITEM_LABEL[kind].toLowerCase()}${n === 1 ? '' : 's'}`
+        return (
+          <Fragment key={kind}>
+            {i > 0 && (i === kinds.length - 1 ? ' and ' : ', ')}
+            {n} {kind === 'question' ? word : <Term meaning={ITEM_MEANING[kind]}>{word}</Term>}
+          </Fragment>
+        )
+      })}
+    </p>
+  )
+}
+
+/** Every open item, beside the name of what it is about. */
 export function OpenView({ board }: { board: Board }) {
   const actions = useOverviewActions()
   const groups = useMemo(() => openGroups(board), [board])
@@ -180,7 +253,7 @@ export function OpenView({ board }: { board: Board }) {
       <h2 className={styles.title} tabIndex={-1}>
         Open items
       </h2>
-      {groups.length === 0 && <p className={styles.quiet}>Nothing is open.</p>}
+      {groups.length === 0 ? <p className={styles.quiet}>Nothing is open.</p> : <Kinds items={board.items} />}
       {groups.map((g) => (
         <section key={g.key} className={styles.pair} data-open-group={g.key} aria-label={g.name}>
           <h3 className={clsx(styles.name, styles.about)} dir="auto">
@@ -194,16 +267,11 @@ export function OpenView({ board }: { board: Board }) {
               g.name
             )}
           </h3>
-          <ul className={styles.bullets}>
+          <ul className={clsx(styles.items, styles.kinds)}>
             {g.items.map((item) => (
-              <li key={item.id} data-item-kind={item.kind} dir="auto">
-                {item.kind !== 'question' && (
-                  <span className={styles.kind}>
-                    <Term meaning={ITEM_MEANING[item.kind]}>{ITEM_LABEL[item.kind]}</Term>
-                    {': '}
-                  </span>
-                )}
-                {plainText(item.text)}
+              <li key={item.id} data-item-kind={item.kind}>
+                <span className={styles.kind}>{ITEM_LABEL[item.kind]}</span>
+                <span dir="auto">{plainText(item.text)}</span>
               </li>
             ))}
           </ul>
@@ -223,26 +291,32 @@ export function RefsView({ board }: { board: Board }) {
         References
       </h2>
       {entries.length === 0 && <p className={styles.quiet}>This board names no files.</p>}
-      <ul className={styles.refs}>
+      <ul className={styles.list}>
         {entries.map((e) => (
           <li key={e.key} className={styles.pair} data-ref={e.key}>
-            <p>
-              <span className={styles.name}>{e.label}</span>
-              {e.path && <code className={styles.path}>{e.path}</code>}
-            </p>
             <div>
-              {e.note && <p className={styles.note}>{e.note}</p>}
-              <p className={styles.cited}>
-                {'Cited by '}
-                {e.citedBy.map((c, i) => (
-                  <Fragment key={c.id}>
-                    {i > 0 && ', '}
-                    <About id={c.id} target={c} actions={actions}>
-                      {c.name}
-                    </About>
-                  </Fragment>
-                ))}
-              </p>
+              <h3 className={styles.name} dir="auto">
+                {e.label}
+              </h3>
+              {/* A path breaks after a folder, and inside a name only when the name alone is too long. */}
+              {e.path && (
+                <code className={styles.path}>
+                  {e.path.split(/(?<=\/)/).map((name, i) => (
+                    <span key={i}>{name}</span>
+                  ))}
+                </code>
+              )}
+            </div>
+            <div className={styles.words}>
+              {e.note && (
+                <p className={styles.note} dir="auto">
+                  {e.note}
+                </p>
+              )}
+              <div className={styles.cited}>
+                <span>Cited by</span>
+                <Links list={e.citedBy} actions={actions} />
+              </div>
             </div>
           </li>
         ))}

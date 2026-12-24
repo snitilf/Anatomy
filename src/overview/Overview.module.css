@@ -41,7 +41,7 @@
 
 /* ----- The list of views ----- */
 
-.list {
+.nav {
   position: sticky;
   top: max(var(--space-8), var(--notice-room, 0px));
   display: flex;
@@ -71,7 +71,7 @@
   }
 
   /* The row lies over the words that scroll under it, so it has the page's ground. */
-  .list {
+  .nav {
     z-index: 1;
     top: var(--notice-room, 0px);
     flex-flow: row wrap;
@@ -105,6 +105,11 @@
   overflow-wrap: anywhere;
 }
 
+/* A list starts a little further under the title than a line of words does. */
+.title + :not(p) {
+  margin-top: var(--space-6);
+}
+
 .title:focus,
 .title:focus-visible {
   outline: none;
@@ -125,11 +130,53 @@
   overflow-wrap: anywhere;
 }
 
+/* The line under the title of a list, and what stands in place of an empty one. */
+.lede,
+.quiet {
+  margin: 0;
+  color: var(--fg-2);
+}
+
+.lede {
+  margin-bottom: var(--space-6);
+}
+
+/* What waits for the user. The dot is amber, and the words say what it means. */
 .waiting {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-6);
-  margin: var(--space-4) 0 0;
+  margin: var(--space-6) 0 0;
+}
+
+.signal {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: var(--space-2);
+  border-radius: 50%;
+  background: var(--attention);
+  vertical-align: 0.05em;
+}
+
+/* The way in, and beside it where it leads. */
+.start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-6);
+}
+
+/* Wide, so it does not shrink under a press. */
+.start > button {
+  --held-by: 1;
+}
+
+.start > p {
+  min-width: 0;
+  color: var(--fg-3);
+  overflow-wrap: anywhere;
 }
 
 .label {
@@ -137,68 +184,26 @@
   font-weight: var(--weight-medium);
 }
 
-/* Wide, so it does not shrink under a press. */
-.start {
-  --held-by: 1;
-  margin-top: var(--space-6);
-}
-
 /* ----- What it is made of ----- */
 
 .made {
-  max-width: var(--measure);
   margin-top: var(--space-8);
-  padding-top: var(--space-6);
-  border-top: 1px solid var(--border);
 }
 
-.heading {
-  margin: 0 0 var(--space-4);
-  color: var(--fg-3);
-  font-size: var(--text-lg);
-  line-height: var(--leading-lg);
-  font-weight: var(--weight-medium);
-}
-
-.block + .block {
-  margin-top: var(--space-6);
-}
-
-/* The circle has its own column, so a name, its words and its parts start at one left edge. */
-.marked {
-  display: grid;
-  grid-template-columns: 8px minmax(0, 1fr);
-  align-items: baseline;
-  column-gap: var(--space-3);
-}
-
-.marked > :not(.mark) {
-  grid-column: 2;
-}
-
-.mark {
-  grid-row: 1;
-}
-
-.parts {
+/* The label of the section, and its count at the end of the line. */
+.head {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1) var(--space-6);
-  min-width: 0;
-  margin: var(--space-1) 0 0;
-  padding: 0;
-  list-style: none;
+  justify-content: space-between;
+  gap: 0 var(--space-6);
+  margin-bottom: var(--space-3);
+}
+
+.head > * {
+  margin: 0;
+  color: var(--fg-3);
   font-size: var(--text-md);
   line-height: var(--leading-md);
-}
-
-.parts > li {
-  min-width: 0;
-}
-
-.quiet {
-  margin: 0;
-  color: var(--fg-2);
 }
 
 /* ----- Text links ----- */
@@ -256,21 +261,35 @@
   vertical-align: 0.05em;
 }
 
-/* ----- A name and its text ----- */
+/* ----- The row of every page: a name, and beside it its words ----- */
+
+.list,
+.links,
+.items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
 
 .pair {
   display: grid;
-  grid-template-columns: minmax(var(--list), 33%) minmax(0, var(--measure));
+  grid-template-columns: minmax(0, 1fr) minmax(0, var(--measure));
   column-gap: var(--space-6);
+  row-gap: var(--space-2);
   align-items: baseline;
+  padding-block: var(--space-4);
+  border-top: 1px solid var(--border);
 }
 
 .pair > * {
   min-width: 0;
 }
 
-.pair + .pair {
-  margin-top: var(--space-6);
+/* Beside the sidebar, or at 200% zoom, a second column would cut its words: a name stands above them then. */
+@container view (width < 720px) {
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .name {
@@ -282,61 +301,21 @@
   overflow-wrap: anywhere;
 }
 
-.bullets {
-  margin: 0;
-  padding: 0 0 0 var(--space-4);
+/* The parts of a board with no groups have no name beside them. */
+.alone {
+  grid-template-columns: minmax(0, 1fr);
 }
 
-.bullets > li + li {
-  margin-top: var(--space-2);
-}
-
-.bullets > li::marker {
-  color: var(--fg-3);
-}
-
-.bullets > li {
+.items {
+  display: grid;
+  gap: var(--space-3);
   overflow-wrap: anywhere;
   text-wrap: pretty;
 }
 
-.kind {
-  color: var(--fg-2);
-}
-
-/* One line: the watched path gives way in its middle (WatchedPath). */
-.facts {
-  display: flex;
-  gap: var(--space-1);
-  margin: var(--space-8) 0 0;
-  color: var(--fg-3);
-  font-size: var(--text-md);
-  line-height: var(--leading-md);
-  white-space: nowrap;
-}
-
-/* ----- References ----- */
-
-.refs {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.refs > li + li {
-  margin-top: var(--space-6);
-}
-
-/* Beside the sidebar in a small window a second column would cut the names that cite a file: the entry is one column then. */
-@container view (width < 720px) {
-  .refs > li {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.refs p {
-  margin: 0;
-  overflow-wrap: anywhere;
+.words {
+  display: grid;
+  gap: var(--space-2);
 }
 
 .note {
@@ -346,14 +325,83 @@
   text-wrap: pretty;
 }
 
-.cited {
-  color: var(--fg-3);
+/* Links to parts, in one line that wraps. The lines touch, so there is no dead gap between two of them. */
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-6);
+  min-width: 0;
+}
+
+.links > li {
+  min-width: 0;
+}
+
+.links .link {
+  padding-block: 2px;
   font-size: var(--text-md);
   line-height: var(--leading-md);
 }
 
+.path > span {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.small,
 .path {
   display: block;
-  color: var(--fg-2);
+  margin: 0;
+  color: var(--fg-3);
   font-size: var(--text-sm);
+  line-height: var(--leading-md);
+}
+
+/* ----- On this board ----- */
+
+/* One line: the watched path gives way in its middle (WatchedPath). */
+.facts {
+  display: flex;
+  gap: var(--space-1);
+  margin: 0;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+  color: var(--fg-3);
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+  white-space: nowrap;
+}
+
+/* ----- Walkthroughs ----- */
+
+.play {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-6);
+  align-items: baseline;
+}
+
+/* ----- Open items ----- */
+
+/* The kind of an item has its own column, so all the words start at one left edge. */
+.kinds > li {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr);
+  column-gap: var(--space-3);
+}
+
+.kind {
+  color: var(--fg-3);
+}
+
+/* ----- References ----- */
+
+.cited {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--space-3);
+  color: var(--fg-3);
+  font-size: var(--text-md);
+  line-height: var(--space-6);
 }
