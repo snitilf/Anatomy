@@ -57,9 +57,10 @@ describe('the shortcut sheet', () => {
     expect(rows('Overview')).toEqual(['Goal1', 'Scope2', 'Walkthroughs3', 'Open items4', 'References5'])
   })
 
-  it('says what the pointer does: a drag moves the map and a scroll zooms it', () => {
+  it('says what the pointer does: a drag moves the map, a scroll zooms it, and with Shift it moves it sideways', () => {
     const hint = (label: string) => GESTURES.find((g) => g.label === label)!.hint
     expect(hint('Move the map')).toBe('Drag the background, or anywhere with Space held')
+    expect(hint('Move the map sideways')).toBe('Shift and scroll')
     expect(hint('Zoom')).toBe('Scroll or pinch')
   })
 
@@ -102,6 +103,6 @@ describe('the shortcut sheet', () => {
   it('lists what the mouse and trackpad do, and not a Shift click', () => {
     const sheet = renderSheet()
     for (const label of ['Move the map', 'Zoom', 'Move a part', 'Open a part']) expect(sheet.getByText(label)).toBeInTheDocument()
-    expect(sheet.queryByText(/shift/i, { selector: 'span' })).not.toBeInTheDocument()
+    expect(sheet.queryByText(/shift.?click|click.*shift/i, { selector: 'span' })).not.toBeInTheDocument()
   })
 })

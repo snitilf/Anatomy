@@ -9,8 +9,8 @@ const ROOM = 32
 const MAX_ZOOM = 2
 /** The least of the board that a drag leaves in view, in screen pixels (`KEEP_IN_VIEW`). */
 const KEEP = 160
-/** How far the lines of the far view may run outside the cards, in screen pixels. */
-const LINES = 60
+/** The room at the bottom that the bars and a toast take, and a margin. */
+const BARS = 120
 /** The room a toast takes above the bottom controls (`TOAST_ROOM`). */
 const TOAST_ROOM = 46
 /** The zoom bar keeps the bottom row of cards clear: the room at the bottom grows by this much. */
@@ -44,8 +44,6 @@ const BOARDS = [
     name: '1 part',
     file: (info: TestInfo) => partsBoard(info, 1),
     loose: false,
-    // It is centered on both axes, so the pointer cannot hold a point of it.
-    pointer: false,
   },
   {
     name: '6 parts',
@@ -148,11 +146,13 @@ const PLACES = [
 ] as const
 
 /**
- * Whether an axis of the view stands inside the content on both sides, so no limit holds the view on it. On an axis the limits
- * hold, a view is pulled back to them and the pointer is no longer the center of the zoom, by design.
+ * Whether more of the board shows on an axis of the view than a move must leave there, so no limit holds the view on it. Where a
+ * zoom would leave less, the limit wins and the pointer is no longer its center, by design.
  */
-const free = (v: View, axis: 'x' | 'y') =>
-  axis === 'x' ? v.content.left < -2 && v.content.right > v.width + 2 : v.content.top < -2 && v.content.bottom > v.height + 2
+const free = (v: View, axis: 'x' | 'y') => {
+  const [low, high, size] = axis === 'x' ? [v.content.left, v.content.right, v.width] : [v.content.top, v.content.bottom, v.height - BARS]
+  return Math.min(high, size) - Math.max(low, 0) > KEEP + 2
+}
 
 for (const board of BOARDS) {
   test.describe(board.name, () => {
@@ -160,7 +160,7 @@ for (const board of BOARDS) {
 
     // One test for each place of the pointer, so a slow machine has no one test that walks every place within its time.
     for (const kind of ['notch', 'pinch', 'cmd'] as const) {
-      for (const [fx, fy] of board.pointer === false ? [] : PLACES) {
+      for (const [fx, fy] of PLACES) {
         test(`${kind} zoom keeps the point under the pointer within 1 px, until a limit, at ${fx},${fy}`, async ({ page }, testInfo) => {
           await open(page, await board.file(testInfo))
           const mac = await isMac(page)
@@ -297,8 +297,7 @@ for (const board of BOARDS) {
           const { content: c, width } = await view(page)
           const shows = dx !== 0 ? Math.min(c.right, width) - Math.max(c.left, 0) : Math.min(c.bottom, bars) - Math.max(c.top, 0)
           const least = Math.min(KEEP, dx !== 0 ? c.right - c.left : c.bottom - c.top)
-          // The lines of the far view run around the outside of the cards and count as the board.
-          expect(shows, `${name}: what still shows`).toBeGreaterThanOrEqual(least - 1.5 - (board.loose ? LINES : 0))
+          expect(shows, `${name}: what still shows`).toBeGreaterThanOrEqual(least - 1.5)
           // Past the bars, the room of a toast is kept free too.
           expect(shows, `${name}: no more is held back`).toBeLessThanOrEqual(least + 1.5 + (name === 'down' ? TOAST_ROOM + 8 : 0))
         }
@@ -409,7 +408,7 @@ test.describe('with a mouse that has one wheel', () => {
 
   for (const tool of ['select', 'pen'] as const)
     test(`the middle button drags the map from anywhere, with the ${tool} tool`, async ({ page }) => {
-      await open(page, 'e2e/fixtures/six-parts.board.json')
+      await open(page, 'e2e/fixtures/refund-approval.board.json')
       if (tool === 'pen') await page.keyboard.press('p')
       for (const on of ['.react-flow__node-card', '[data-group-name]', '[data-label]', '.react-flow__pane']) {
         const spot = await page.evaluate((selector) => {

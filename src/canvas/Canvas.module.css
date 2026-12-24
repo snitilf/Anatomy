@@ -104,9 +104,11 @@
   cursor: grab;
 }
 
-/* A group in hand: the hand closes everywhere, and nothing under it is selected by the drag. */
+/* A group in hand, or the map under the middle button: the hand closes everywhere, and nothing under it is selected by the drag. */
 .canvas[data-carrying],
-.canvas[data-carrying] * {
+.canvas[data-carrying] *,
+.canvas :global([data-dragged]),
+.canvas :global([data-dragged]) * {
   cursor: grabbing !important;
   user-select: none;
 }

@@ -15,11 +15,8 @@ function recorder() {
     minZoom: 0.05,
     maxZoom: 2,
     fitZoom: 0.1,
-    extent: [
-      [-10000, -10000],
-      [10000, 10000],
-    ],
     bounds: { x: 0, y: 0, width: 9000, height: 3000 },
+    board: { x: 0, y: 0, width: 9000, height: 3000 },
   }
   const camera: Pick<Camera, 'limits' | 'size' | 'frame'> = {
     limits: () => limits,

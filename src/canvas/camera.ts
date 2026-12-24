@@ -1,4 +1,4 @@
-import type { ReactFlowInstance, Viewport } from '@xyflow/react'
+import type { CoordinateExtent, ReactFlowInstance, Viewport } from '@xyflow/react'
 import { union, type Rect } from '../layout/geometry'
 import { EASE_OUT } from '../app/curves'
 import type { Mark } from '../layer/model'
@@ -17,6 +17,7 @@ import {
   type Limits,
   type MapArea,
   type Size,
+  type ViewRange,
 } from './framing'
 
 // The map reads these with the rest of the camera. They sit apart because the first script needs them and the rest of this file loads with the map.
@@ -149,59 +150,32 @@ export function mayReachFar(base: Rect | undefined, map: MapArea, below = FAR_EN
 }
 
 /**
- * The zoom and pan limits for a map of this size. Zooming out stops where the whole content fits, and never below 100%
- * would be needed for a small board, so the map never shows more than its content needs. Panning stops `FIT_ROOM` screen
- * pixels past the content, so in board units `FIT_ROOM` over the zoom the view is at (`map.zoom`): a fitted view cannot be
- * panned, and a view zoomed in stops where the edge of the board is `FIT_ROOM` inside the edge of the map.
+ * The zoom limits for a map of this size. Zooming out stops where the whole content fits, and never below 100% would be
+ * needed for a small board, so the map never shows more than its content needs. `board` is the content without the lines of the
+ * far view (`fitBounds`), when `bounds` has them.
  */
-export function zoomLimits(bounds: Rect | undefined, map: MapArea, below = FAR_ENTER): Limits {
+export function zoomLimits(bounds: Rect | undefined, map: MapArea, below = FAR_ENTER, board = bounds): Limits {
   const box = bounds ?? { x: 0, y: 0, width: 1, height: 1 }
   // The zoom bar and any bottom overlays take the bottom strip, so the fit leaves room for them.
   const fitZoom = map.width > 0 && map.height > 0 ? boardFitZoom(box, map, below) : 1
-  const minZoom = Math.max(0.02, Math.min(fitZoom, 1))
-  // The zoom the view is at, which sets how many board units the room on screen and the room of the drawer are.
-  const zoom = Math.max(minZoom, map.zoom ?? minZoom)
-  // Panning stops `FIT_ROOM` screen pixels past the content. A walkthrough needs as much as a whole map there, to center a part at the edge.
-  const reach = map.playing ? 1 / Math.max(minZoom, STEP_MIN_ZOOM) : 0
-  const side = Math.max(FIT_ROOM / zoom, map.width * reach)
-  const end = Math.max(FIT_ROOM / zoom, map.height * reach)
-  return {
-    minZoom,
-    maxZoom: MAX_ZOOM,
-    fitZoom,
-    bounds: box,
-    // The sidebar drawer covers the right of the map, so the view may pan the content that far left of the map's edge: as many
-    // board units as the drawer is wide at the zoom of the view. React Flow and `clampViewport` read the same extent,
-    // so a part panned clear of the drawer stays where it is.
-    extent: [
-      [box.x - side, box.y - end],
-      [box.x + box.width + side + (map.right ?? 0) / zoom, box.y + box.height + end],
-    ],
-  }
+  return { minZoom: Math.max(0.02, Math.min(fitZoom, 1)), maxZoom: MAX_ZOOM, fitZoom, bounds: box, board: board ?? box }
 }
 
-/**
- * The pan extent for React Flow's own drag, which holds it in the whole map, under the notices and the bottom controls
- * too: it adds their room to the extent of the limits, so a drag rests where `clampViewport` does.
- */
-export function dragExtent({ extent: [[x0, y0], [x1, y1]], minZoom }: Limits, { top = 0, covered = 0, zoom = minZoom }: MapArea): Limits['extent'] {
-  const at = Math.max(minZoom, zoom)
+/** The pan extent that holds React Flow's own drag in a range, in board units at this zoom, which is how React Flow takes it. */
+export function dragExtent({ x, y }: ViewRange, zoom: number, map: Size): CoordinateExtent {
   return [
-    [x0, y0 - top / at],
-    [x1, y1 + covered / at],
+    [-x[1] / zoom, -y[1] / zoom],
+    [(map.width - x[0]) / zoom, (map.height - y[0]) / zoom],
   ]
 }
 
 /**
  * Where a view goes when the limits change under it, or `undefined` when it stays. A view that still shows the whole
  * content stays: a card dropped near the edge of a fitted map lands under the pointer, and when the hint goes from under a
- * fitted view, the view is not zoomed in. Only an empty margin is past the new limits, or the zoom is a little under the
- * lowest, and the reader's next move takes it in. At the same zoom the view moves only when the clamp would shift it on an
- * axis on which it no longer shows the content, and then it takes the clamped view on both axes. So a drop that pushes a
- * group past the top of the map does not slide the map sideways just because the content got a little narrower and is
- * centered again.
+ * fitted view, the view is not zoomed in. At the same zoom the view moves only when too little of the content is left on an
+ * axis on which not all of it shows.
  */
-export function backInLimits(now: Viewport, limits: Pick<Limits, 'minZoom' | 'maxZoom' | 'extent' | 'bounds'>, map: MapArea): Viewport | undefined {
+export function backInLimits(now: Viewport, limits: Pick<Limits, 'minZoom' | 'maxZoom' | 'bounds' | 'board'>, map: MapArea): Viewport | undefined {
   const next = clampViewport(now, limits, map)
   const b = limits.bounds
   const showsX = b.x * now.zoom + now.x >= 0 && (b.x + b.width) * now.zoom + now.x <= map.width
