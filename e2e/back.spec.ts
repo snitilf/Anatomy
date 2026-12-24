@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
+import { box } from './geometry.ts'
 import { drawerRested, open, settleMap } from './helpers.ts'
 import { bareSpot, middle } from './interaction.ts'
 import { expect, test } from './test.ts'
@@ -38,11 +39,9 @@ test('Back returns to the page a link left, as it was, with the words that were 
   await open(page, BOARD)
   const board = (await title(page).textContent())!
   await expect(back(page)).toHaveCount(0)
-  const at = (await title(page).boundingBox())!.y
 
   await pick(page, 'web-form')
   await expect(back(page)).toHaveAccessibleName('Back to Board')
-  expect((await title(page).boundingBox())!.y, 'the title does not move as Back comes').toBe(at)
   await composer(page).fill('half a thought')
   // A click may scroll its target into view first, so the place to come back to is read as the press lands.
   await scroller(page).evaluate((el) => el.addEventListener('pointerdown', () => (el.ownerDocument.body.dataset.left = String(el.scrollTop)), true))
@@ -66,6 +65,132 @@ test('Back returns to the page a link left, as it was, with the words that were 
   await back(page).click()
   await expect(title(page)).toHaveText(board)
   await expect(back(page)).toHaveCount(0)
+})
+
+/** Draws a circle around a card and shows its page. */
+async function circle(page: Page, id: string) {
+  const box = (await card(page, id).boundingBox())!
+  await page.keyboard.press('o')
+  await page.mouse.move(box.x - 12, box.y - 12)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width + 12, box.y + box.height + 12, { steps: 6 })
+  await page.mouse.up()
+  await page.keyboard.press('v')
+  await expect(title(page)).toHaveText('Circle')
+}
+
+/** The name of the page in the head of the panel, which shows once the title has scrolled away. */
+const shortName = (page: Page) => side(page).locator('[data-page-name]')
+const opacity = (target: Locator, pseudo?: string) => target.evaluate((el, p) => Number(getComputedStyle(el, p).opacity), pseudo)
+
+for (const pointer of ['fine', 'coarse'] as const)
+  test(`with a ${pointer} pointer, Back, the cross and the title have one place on every page, and none covers another`, async ({ page }) => {
+    if (pointer === 'coarse') {
+      const devtools = await page.context().newCDPSession(page)
+      await devtools.send('Emulation.setEmulatedMedia', { features: [{ name: 'pointer', value: 'coarse' }] })
+    }
+    await open(page, BOARD)
+    const seen: Record<string, number[]> = {}
+    const look = async (name: string) => {
+      const [b, x, t] = [await box(back(page)), await box(side(page).getByRole('button', { name: /^Close/ })), await box(title(page))]
+      expect(b.bottom, `${name}: Back ends over the title`).toBeLessThanOrEqual(t.top)
+      expect(x.bottom, `${name}: the cross ends over the title`).toBeLessThanOrEqual(t.top)
+      expect(b.right, `${name}: Back ends before the cross`).toBeLessThanOrEqual(x.left)
+      seen[name] = [b.left, b.top, x.left, x.top, t.top]
+    }
+    await pick(page, 'web-form')
+    await look('part')
+    await connections(page).locator('li > button').nth(1).click()
+    await drawerRested(page)
+    await look('connection')
+    await circle(page, 'web-form')
+    await look('circle')
+    expect(new Set(Object.values(seen).map((at) => at.join())).size, JSON.stringify(seen)).toBe(1)
+  })
+
+test('the name of a page takes the place of its title in the head as the page scrolls, and a new page starts without it', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 420 })
+  await open(page, BOARD)
+  await pick(page, 'create-endpoint')
+  expect(await opacity(shortName(page))).toBe(0)
+  const at = await box(back(page))
+  await scroller(page).evaluate((el) => (el.scrollTop = 120))
+  await expect(shortName(page)).toHaveText('Create endpoint')
+  await expect.poll(() => opacity(shortName(page))).toBe(1)
+  await expect.poll(() => opacity(scroller(page).locator('> div'), '::before')).toBe(1)
+  expect(await box(back(page)), 'Back stays').toEqual(at)
+  // A page that does not scroll takes nothing over from the one before.
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await circle(page, 'web-form')
+  await expect.poll(() => opacity(shortName(page))).toBe(0)
+  await expect.poll(() => opacity(scroller(page).locator('> div'), '::before')).toBe(0)
+})
+
+test('the name is in the head from the first frames of a page that comes back scrolled, while the old page still fades', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 420 })
+  await open(page, BOARD)
+  await pick(page, 'create-endpoint')
+  await scroller(page).evaluate((el) => (el.scrollTop = 120))
+  await connection(page).click()
+  await drawerRested(page)
+  await expect(title(page)).not.toHaveText('Create endpoint')
+  const fading = page.evaluate(
+    () =>
+      new Promise<number[]>((resolve) => {
+        const seen: number[] = []
+        const tick = () => {
+          const old = document.querySelector('#sidebar [class*="ghosts"] > *')
+          if (old && document.querySelector('#sidebar [data-scroll]')!.scrollTop > 0)
+            seen.push(Number(getComputedStyle(document.querySelector('[data-page-name]')!).opacity))
+          if (!old && seen.length > 0) resolve(seen)
+          else requestAnimationFrame(tick)
+        }
+        tick()
+      }),
+  )
+  await back(page).click()
+  // The first frame may still be the one in which the page is put to its place.
+  expect((await fading).slice(1).every((shown) => shown === 1)).toBe(true)
+})
+
+for (const width of [1440, 720])
+  test(`at ${width}, a link from the panel to the Overview has a way back there, in sight, to the page as it was`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 420 })
+    await open(page, BOARD)
+    await page.keyboard.press('ControlOrMeta+k')
+    await page.getByRole('combobox').fill('Create endpoint')
+    await page.keyboard.press('Enter')
+    await expect(title(page)).toHaveText('Create endpoint')
+    await drawerRested(page)
+    const link = side(page).locator('[data-overview-count]').first()
+    await link.scrollIntoViewIfNeeded()
+    const scrolled = await scroller(page).evaluate((el) => el.scrollTop)
+    expect(scrolled).toBeGreaterThan(0)
+    await link.click()
+    const onPage = overview(page).getByRole('button', { name: 'Back to Create endpoint' })
+    await expect(onPage).toBeInViewport({ ratio: 1 })
+    // It stays while the user looks at the other views, and the views stay on one line beside it.
+    await overview(page).getByRole('button', { name: 'Goal' }).click()
+    await expect(onPage).toBeInViewport({ ratio: 1 })
+    if (width === 720) {
+      const tops = await overview(page)
+        .locator('[data-overview-view]')
+        .evaluateAll((all) => all.map((el) => el.getBoundingClientRect().top))
+      expect(new Set(tops).size).toBe(1)
+    }
+    await onPage.click()
+    await expect(page.locator('main')).toHaveAttribute('data-view', 'map')
+    await expect(title(page)).toHaveText('Create endpoint')
+    await expect(title(page)).toBeFocused()
+    await expect.poll(() => scroller(page).evaluate((el) => el.scrollTop)).toBe(scrolled)
+  })
+
+test('the Overview has no way back when its own button opened it', async ({ page }) => {
+  await open(page, BOARD)
+  await pick(page, 'web-form')
+  await places(page).getByRole('button', { name: 'Overview' }).click()
+  await expect(overview(page)).toBeVisible()
+  await expect(overview(page).getByRole('button', { name: /^Back to/ })).toHaveCount(0)
 })
 
 test('Back returns from a part that a drawing touches to the drawing, with its note', async ({ page }) => {

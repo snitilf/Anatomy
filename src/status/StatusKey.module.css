@@ -1,6 +1,6 @@
-/* A quiet text button, the same size as the "Show all" button beside it. */
+/* A quiet text button. Its glyph stands on the left edge of the panel's text. */
 .trigger {
-  margin: 0 calc(var(--space-2) * -1) 0 auto;
+  margin-left: calc(var(--space-2) * -1 - 1px);
 }
 
 .trigger[data-popup-open] {

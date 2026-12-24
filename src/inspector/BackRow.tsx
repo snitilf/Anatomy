@@ -108,7 +108,7 @@ export function PanelHead({ board }: { board: Board }) {
       {close && (
         <>
           {/* New with each page, so it starts out of sight. */}
-          <span key={pageKey(here)} className={styles.here} aria-hidden="true">
+          <span key={pageKey(here)} className={styles.here} data-page-name="" aria-hidden="true">
             <CaretRight size={12} />
             <span className={styles.clip}>{placeName({ ...here, view: 'map' }, board, layer, 'map')}</span>
           </span>

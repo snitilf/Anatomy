@@ -178,6 +178,11 @@
   pointer-events: none;
 }
 
+/* The title in the picture is not the title of the page: with two of them the head would follow neither. */
+.ghosts h2 {
+  view-timeline: none;
+}
+
 /* A panel that is out of reach is out of sight. */
 .panel[inert] {
   visibility: hidden;
