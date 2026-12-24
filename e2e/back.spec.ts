@@ -255,31 +255,35 @@ test('a page whose drawing was deleted is passed over', async ({ page }) => {
   await expect(back(page)).toHaveAccessibleName('Back to Web form')
 })
 
-test('from the Overview, Back returns to the same section at the same place', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 360 })
-  await open(page, BOARD)
-  await places(page).getByRole('button', { name: 'Overview' }).click()
-  await overview(page)
-    .getByRole('button', { name: /^Open items/ })
-    .click()
-  const link = column(page).locator('[data-about-link]').last()
-  await link.scrollIntoViewIfNeeded()
-  const before = await readTo(page)
-  expect(before).toBeGreaterThan(0)
-  await link.click()
-  await expect(page.locator('main')).toHaveAttribute('data-view', 'map')
-  await expect(back(page)).toHaveAccessibleName('Back to Open items')
+for (const [section, file] of [
+  ['Open items', BOARD],
+  ['References', 'src/examples/claude-code-harness.board.json'],
+] as const)
+  test(`from ${section} of the Overview, Back returns to the same section at the same place`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 360 })
+    await open(page, file)
+    await places(page).getByRole('button', { name: 'Overview' }).click()
+    await overview(page)
+      .getByRole('button', { name: new RegExp(`^${section}`) })
+      .click()
+    const link = column(page).locator('[data-about-link]').last()
+    await link.scrollIntoViewIfNeeded()
+    const before = await readTo(page)
+    expect(before).toBeGreaterThan(0)
+    await link.click()
+    await expect(page.locator('main')).toHaveAttribute('data-view', 'map')
+    await expect(back(page)).toHaveAccessibleName(`Back to ${section}`)
 
-  await back(page).click()
-  await expect(overview(page)).toBeVisible()
-  await expect(column(page).getByRole('heading', { name: 'Open items' })).toBeFocused()
-  await expectReadTo(page, before)
+    await back(page).click()
+    await expect(overview(page)).toBeVisible()
+    await expect(column(page).getByRole('heading', { name: section })).toBeFocused()
+    await expectReadTo(page, before)
 
-  // The browser's Back goes to the view that was just left, and leaves the trail as it is.
-  await page.goBack()
-  await expect(page.locator('main')).toHaveAttribute('data-view', 'map')
-  await expect(back(page)).toHaveCount(0)
-})
+    // The browser's Back goes to the view that was just left, and leaves the trail as it is.
+    await page.goBack()
+    await expect(page.locator('main')).toHaveAttribute('data-view', 'map')
+    await expect(back(page)).toHaveCount(0)
+  })
 
 for (const [what, target] of [
   ['a part under "What it is made of"', (page: Page) => column(page).locator('[data-about-link]').last()],
