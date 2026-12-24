@@ -1,12 +1,11 @@
 import { clsx } from 'clsx'
-import { CaretRight, X } from '../icons/icons'
+import { CaretRight } from '../icons/icons'
 import type { IconComponent } from '../icons/Icon'
 import { Fragment, useId, useState, type ReactNode } from 'react'
 import buttons from '../app/buttons.module.css'
 import { Excerpt, Fold, MoreButton } from '../app/Fold'
 import { SourceNote } from '../app/SourceNote'
-import { Tip } from '../app/Tip'
-import { useAppStore } from '../app/store'
+import { useAppStore, useAppStoreApi } from '../app/store'
 import { useUiApi } from '../app/ui'
 import type { Source } from '../board/schema'
 import { plural } from '../layer/round'
@@ -15,41 +14,22 @@ import { Markdown } from '../text/markdown'
 import { explanationCut, type CutBlock } from './explanationClamp'
 import { useGroup } from './hooks'
 import { usePanel } from './panelContext'
+import { leaveView } from './trail'
 import styles from './view.module.css'
 
-/**
- * The title of a view, and beside it the way out of a view that is not the first. Focus moves to the title when the view
- * changes from inside the panel.
- */
+/** The title of a view. Focus moves to it when the view changes from inside the panel. */
 export function Heading({ children, icon: Icon }: { children: ReactNode; icon?: IconComponent | undefined }) {
-  const { headingRef, close } = usePanel()
+  const { headingRef } = usePanel()
   const heading = (
     <h2 className={styles.title} tabIndex={-1} ref={headingRef}>
       {children}
     </h2>
   )
-  const title = Icon ? (
+  if (!Icon) return heading
+  return (
     <div className={styles.titleRow}>
       <Icon className={styles.titleIcon} size={14} />
       {heading}
-    </div>
-  ) : (
-    heading
-  )
-  if (!close) return title
-  return (
-    <div className={styles.titleBar}>
-      {title}
-      <Tip label={close.label} keys="Esc">
-        <button
-          type="button"
-          className={clsx(buttons.button, buttons.quiet, buttons.large, buttons.icon, styles.close)}
-          aria-label={close.label}
-          onClick={close.go}
-        >
-          <X size={14} />
-        </button>
-      </Tip>
     </div>
   )
 }
@@ -230,12 +210,21 @@ export function Explanation({ source, extra }: { source: string; extra?: ReactNo
 /** One quiet line under a part or a connection: how many open items and references it has, each a link to its place on the Overview. */
 export function OverviewCounts({ id }: { id: string }) {
   const board = useAppStore((s) => s.board)
+  const store = useAppStoreApi()
   const ui = useUiApi()
   if (!board) return null
   const { open, refs } = ownCounts(board, id)
   if (open + refs === 0) return null
   const link = (view: 'open' | 'refs', text: string) => (
-    <button type="button" className={clsx(buttons.button, buttons.link, buttons.small)} data-overview-count={view} onClick={() => ui.showOverview(view, id)}>
+    <button
+      type="button"
+      className={clsx(buttons.button, buttons.link, buttons.small)}
+      data-overview-count={view}
+      onClick={() => {
+        leaveView(store, ui)
+        ui.showOverview(view, id)
+      }}
+    >
       {text}
     </button>
   )

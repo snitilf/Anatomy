@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { leaveOverview } from '../inspector/trail'
+import { leaveView } from '../inspector/trail'
 import { useAppDispatch, useAppStore, useAppStoreApi } from '../app/store'
 import { useUiApi } from '../app/ui'
 import { showView } from '../app/viewActions'
@@ -25,7 +25,7 @@ export function useOverviewActions(): OverviewActions {
   return useMemo<OverviewActions>(
     () => ({
       showOnMap(target) {
-        leaveOverview(store, ui)
+        leaveView(store, ui)
         showView(ui, boardId, 'map')
         dispatch({ type: 'select', selection: target })
         ui.setSidebarOpen(true)
@@ -36,12 +36,12 @@ export function useOverviewActions(): OverviewActions {
         })
       },
       play(scenarioId) {
-        leaveOverview(store, ui)
+        leaveView(store, ui)
         showView(ui, boardId, 'map')
         context().shell.playWalkthrough(scenarioId)
       },
       openReview() {
-        leaveOverview(store, ui)
+        leaveView(store, ui)
         showView(ui, boardId, 'map')
         ui.setSidebarOpen(true)
         ui.setTab('review')

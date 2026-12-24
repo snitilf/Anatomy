@@ -36,7 +36,7 @@ function mount(board: Board): AppStoreApi {
   return store
 }
 
-const EMPTY = 'Select a row to see it here.'
+const EMPTY = 'Notes on the whole board show here.'
 const now = new Date('2026-11-28T10:00:00.000Z')
 const section = (name: string) => document.querySelector<HTMLElement>(`section[aria-label="${name}"]`)
 const addNote = (store: AppStoreApi, id: string, text: string, kind: 'note' | 'question' = 'note') =>

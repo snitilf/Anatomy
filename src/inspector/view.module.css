@@ -56,19 +56,6 @@
   color: var(--yours);
 }
 
-/* The title and, at the right, the way out of the view. The button is 32px, as high as the first line of the title, and the
-   cross inside it ends on the content edge. */
-.titleBar {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  column-gap: var(--space-2);
-}
-
-.close {
-  margin-right: calc(var(--space-2) * -1);
-}
-
 .title {
   margin: 0;
   font-size: var(--text-xl);
@@ -76,6 +63,8 @@
   font-weight: var(--weight-strong);
   text-wrap: balance;
   color: var(--fg);
+  /* The head of the panel shows the name once the title has gone (Sidebar.module.css). */
+  view-timeline: --panel-title;
 }
 
 /* Focus moves here when the view changes, for a screen reader. The heading is not a control, so it shows no box. */

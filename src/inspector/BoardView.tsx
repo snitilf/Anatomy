@@ -169,7 +169,7 @@ function OverviewBoardView({ board, layer }: { board: Board; layer: Layer | unde
       </div>
       <RevisionChange target={{ type: 'board' }} />
       <NotesSection target={{ type: 'board' }} />
-      {!boardNotes && <p className={styles.empty}>Select a row to see it here.</p>}
+      {!boardNotes && <p className={styles.empty}>Notes on the whole board show here.</p>}
       {hasItems && (
         <div className={styles.foot}>
           <StatusKey />

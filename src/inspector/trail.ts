@@ -80,7 +80,7 @@ export function placeNow(state: AppState, ui: UiState): Place {
   }
 }
 
-const pageKey = ({ tab, selection }: Page) => (tab === 'review' ? 'review' : selection.type === 'board' ? 'board' : `${selection.type}:${selection.id}`)
+export const pageKey = ({ tab, selection }: Page) => (tab === 'review' ? 'review' : selection.type === 'board' ? 'board' : `${selection.type}:${selection.id}`)
 
 const samePage = (a: Page, b: Page) => a.view === b.view && pageKey(a) === pageKey(b) && (a.view === 'map' || a.overview === b.overview)
 
@@ -88,16 +88,20 @@ const samePage = (a: Page, b: Page) => a.view === b.view && pageKey(a) === pageK
 const stillThere = (place: Place, board: Board, layer: Layer | undefined) =>
   place.view === 'overview' || place.tab === 'review' || place.selection.type === 'board' || selectionExists(board, layer, place.selection)
 
-type Page = Pick<Place, 'view' | 'overview' | 'tab' | 'selection'>
+export type Page = Pick<Place, 'view' | 'overview' | 'tab' | 'selection'>
 
 /** Where Back goes from here: the index of the newest page that is there and is not the one in front, or -1. */
 export const backIndex = (places: readonly Place[], here: Page, board: Board, layer: Layer | undefined) =>
   places.findLastIndex((place) => stillThere(place, board, layer) && !samePage(place, here))
 
-/** What the Back button calls a page. */
-export function placeName(place: Place, board: Board, layer: Layer | undefined): string {
+/** The Overview was opened by a link on this page of the panel, so Back stands on the Overview. */
+export const isLinkedFrom = (place: Page, here: Page) => here.view === 'overview' && place.view === 'map' && pageKey(place) === pageKey(here)
+
+/** What the Back button calls a page. Beside the Overview, a page of the panel goes by its own name. */
+export function placeName(place: Page, board: Board, layer: Layer | undefined, from: View): string {
   // The first page of the Overview goes by the Overview's own name, which is what the user pressed to get there.
-  if (place.view === 'overview') return (place.overview !== 'goal' && OVERVIEW_VIEWS.find((v) => v.id === place.overview)?.label) || 'Overview'
+  if (place.view === 'overview' && from !== 'overview')
+    return (place.overview !== 'goal' && OVERVIEW_VIEWS.find((v) => v.id === place.overview)?.label) || 'Overview'
   if (place.tab === 'review') return 'Review'
   const s = place.selection
   if (s.type === 'component') return board.components.find((c) => c.id === s.id)?.label ?? 'Part'
@@ -139,8 +143,8 @@ export function endTrail(ui: UiApi) {
   trail.store.setState({ places: [] })
 }
 
-/** Call before a link of the Overview goes to the map, so Back returns to the Overview, also where the page in the panel stays. */
-export function leaveOverview(app: AppStore, ui: UiApi) {
+/** Call before a link goes to the other view, so Back returns to this one, also where the page in the panel stays. */
+export function leaveView(app: AppStore, ui: UiApi) {
   const trail = trailOf(ui)
   if (!idle(trail)) return
   trail.forced = true
