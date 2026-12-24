@@ -10,10 +10,15 @@ const WARM = 400
 /** Cut at the end, or by a whole line at least: the tails of letters may reach a few pixels past the box of a line. */
 const isCut = (el: Element) => el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight + 8
 
-/** The element with a whole text (`useCutTitle`) that holds this one, if its words are cut now. */
+const isShort = (host: HTMLElement) => [host, ...host.querySelectorAll('[data-cut]')].some((el) => el.matches('[data-cut]') && isCut(el))
+
+/** What the eye cannot see of this element: what a sign on it means (`data-tip`), and its whole text if that is cut now. */
+const wordsOf = (host: HTMLElement) => [host.dataset['tip'], isShort(host) && host.dataset['full']].filter(Boolean).join(': ')
+
+/** The element with a whole text (`useCutTitle`) that holds this one, if it has something to say. */
 function cutAt(target: EventTarget | null): HTMLElement | undefined {
   const host = target instanceof Element ? target.closest<HTMLElement>('[data-full]') : null
-  if (host && [host, ...host.querySelectorAll('[data-cut]')].some((el) => el.matches('[data-cut]') && isCut(el))) return host
+  if (host && wordsOf(host)) return host
 }
 
 /**
@@ -46,7 +51,7 @@ export default function CutTip() {
     const onFocus = ({ target }: FocusEvent) => focusWasMoved() && show(cutAt(target))
     // A press, a key and a scroll end it, and it stays away until the pointer goes to another name.
     const end = () => show(undefined)
-    const ends = ['pointerdown', 'keydown', 'scroll', 'focusout'] as const
+    const ends = ['pointerdown', 'keydown', 'scroll', 'wheel', 'focusout'] as const
     const passive = { capture: true, passive: true }
     window.addEventListener('pointermove', onMove, passive)
     window.addEventListener('focusin', onFocus, true)
@@ -63,7 +68,7 @@ export default function CutTip() {
       <Tooltip.Portal>
         <Tooltip.Positioner className={styles.positioner} anchor={host} side="top" align="start" sideOffset={4} collisionPadding={8}>
           <Tooltip.Popup className={styles.tip} role="tooltip">
-            {host?.dataset['full']}
+            {host && wordsOf(host)}
           </Tooltip.Popup>
         </Tooltip.Positioner>
       </Tooltip.Portal>

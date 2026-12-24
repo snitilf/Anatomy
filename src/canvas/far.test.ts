@@ -103,8 +103,8 @@ describe('saying what a view hides', () => {
   })
 
   it('reports hidden labels when a crowded map hides them or placement holds some back, and how to read them', () => {
-    expect(hiddenDetailText('title', true, 0)).toBe('Labels hidden. Click a line to read one.')
-    expect(hiddenDetailText('full', true, 3)).toBe('Labels hidden. Click a line to read one.')
+    expect(hiddenDetailText('title', true, 0)).toBe('Labels hidden. Point at a line to read one.')
+    expect(hiddenDetailText('full', true, 3)).toBe('Labels hidden. Point at a line to read one.')
     expect(hiddenDetailText('full', false, 2)).toBe('2 labels hidden. Point at a line to read one.')
     expect(hiddenDetailText('title', false, 1)).toBe('1 label hidden. Point at its line to read it.')
   })
