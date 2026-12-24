@@ -15,6 +15,9 @@ const scroller = (page: Page) => side(page).locator('[data-scroll]')
 const places = (page: Page) => page.getByRole('navigation', { name: 'Places' })
 const overview = (page: Page) => page.getByTestId('overview')
 const column = (page: Page) => page.locator('[data-overview-column]')
+/** How far the Overview is read, whichever of its two boxes is the one that scrolls. */
+const readTo = (page: Page) =>
+  page.evaluate(() => [...document.querySelectorAll('[data-testid="overview"], [data-overview-column]')].reduce((sum, el) => sum + el.scrollTop, 0))
 
 async function pick(page: Page, id: string) {
   await card(page, id).click()
@@ -133,7 +136,7 @@ test('from the Overview, Back returns to the same section at the same place', as
     .click()
   const link = column(page).locator('[data-about-link]').last()
   await link.scrollIntoViewIfNeeded()
-  const before = await column(page).evaluate((el) => el.scrollTop)
+  const before = await readTo(page)
   expect(before).toBeGreaterThan(0)
   await link.click()
   await expect(page.locator('main')).toHaveAttribute('data-view', 'map')
@@ -142,7 +145,7 @@ test('from the Overview, Back returns to the same section at the same place', as
   await back(page).click()
   await expect(overview(page)).toBeVisible()
   await expect(column(page).getByRole('heading', { name: 'Open items' })).toBeFocused()
-  await expect.poll(() => column(page).evaluate((el) => el.scrollTop)).toBe(before)
+  await expect.poll(() => readTo(page)).toBe(before)
 
   // The browser's Back goes to the view that was just left, and leaves the trail as it is.
   await page.goBack()
