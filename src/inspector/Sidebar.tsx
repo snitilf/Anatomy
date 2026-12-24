@@ -9,7 +9,7 @@ import { EASE_OUT } from '../app/curves'
 import { DUR } from '../app/motion'
 import type { Selection } from '../app/state'
 import { useAppDispatch, useAppStore, useAppStoreApi } from '../app/store'
-import { dockedOpen, SIDEBAR, useSidebarWidth, useUi, useUiApi } from '../app/ui'
+import { dockedOpen, SIDEBAR, useSidebarWidth, useUi, useUiApi, widestSidebar } from '../app/ui'
 import { onMid, useMid } from '../app/useMid'
 import { closeReview } from '../app/stepBack'
 import { prefersStillness, SIDEBAR_MOVES, type SidebarMove } from '../canvas/cameraContext'
@@ -232,7 +232,7 @@ function ResizeHandle() {
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     const d = drag.current
     if (!d || d.cancelled) return
-    const next = Math.round(Math.min(SIDEBAR.max, Math.max(SIDEBAR.min, d.width - (event.clientX - d.x))))
+    const next = Math.round(Math.min(widestSidebar(window.innerWidth), Math.max(SIDEBAR.min, d.width - (event.clientX - d.x))))
     if (next === d.last) return
     // In hand from the first change of width, so Escape can put the edge back.
     d.release ??= takeInHand(() => {
@@ -253,7 +253,7 @@ function ResizeHandle() {
   }
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const step = event.shiftKey ? 64 : 16
-    if (event.key === 'ArrowLeft') ui.setSidebarWidth(width + step)
+    if (event.key === 'ArrowLeft') ui.setSidebarWidth(Math.min(widestSidebar(window.innerWidth), width + step))
     else if (event.key === 'ArrowRight') ui.setSidebarWidth(width - step)
     else if (event.key === 'Home') ui.setSidebarWidth(SIDEBAR.max)
     else if (event.key === 'End') ui.setSidebarWidth(SIDEBAR.min)
@@ -267,7 +267,7 @@ function ResizeHandle() {
       aria-orientation="vertical"
       aria-label="Sidebar width"
       aria-valuemin={SIDEBAR.min}
-      aria-valuemax={SIDEBAR.max}
+      aria-valuemax={widestSidebar(window.innerWidth)}
       aria-valuenow={width}
       tabIndex={0}
       onPointerDown={onPointerDown}

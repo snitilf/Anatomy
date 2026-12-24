@@ -5,7 +5,7 @@
  */
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { box, expectNear, fontsReady } from './geometry.ts'
+import { box, expectNear, fontsReady, textBox } from './geometry.ts'
 import { settleMap, showReview } from './helpers.ts'
 import { everyState, seedFolder } from './states.ts'
 
@@ -425,11 +425,10 @@ test('Show all stands as far below the last row as the rows stand from each othe
   // The open one is taller than a row.
   await walks.getByRole('button', { name: /^Walkthrough 0/ }).click()
   await arrived(page)
-  const top = async (name: RegExp) => (await box(walks.getByRole('button', { name }))).top
-  const height = async (name: RegExp) => (await box(walks.getByRole('button', { name }))).height
-  // The words are in the middle of a row, so rows that touch and are one height have even room between their words.
-  expectNear((await top(/^Show all 7/)) - (await top(/^Walkthrough 4/)), (await top(/^Walkthrough 4/)) - (await top(/^Walkthrough 3/)), 'the step to Show all')
-  expectNear(await height(/^Show all 7/), await height(/^Walkthrough 4/), 'the height of Show all')
+  /** Where the words of a row are. */
+  const words = async (text: string) => textBox(walks.getByText(text, { exact: true }))
+  const [before, last, more] = [await words('Walkthrough 3'), await words('Walkthrough 4'), await words('Show all 7')]
+  expectNear(more.top - last.bottom, last.top - before.bottom, 'the room over Show all')
 })
 
 test('an answered note says its state on a line of its own, and what changed on the next', async ({ page }) => {

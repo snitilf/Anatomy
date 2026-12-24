@@ -16,6 +16,7 @@ import { selectionOfTarget } from '../notes/review'
 import { noteWhere, targetName } from '../notes/targets'
 import { StatusGlyph } from '../status/StatusGlyph'
 import { Group } from './bits'
+import { notesGroup } from './hooks'
 import { MARK_ICONS, NOTE_ICON } from './markIcons'
 import notes from './notes.module.css'
 import { usePanel } from './panelContext'
@@ -46,7 +47,7 @@ function DraftItem({ board, layer, draft }: { board: Board; layer: Layer; draft:
   function open() {
     // A saved note whose target left has its field here, in Review.
     if (note && lost) {
-      ui.setGroup('relinking', true)
+      ui.showGroup('relinking')
       showNote?.(note.id)
       return
     }
@@ -60,7 +61,7 @@ function DraftItem({ board, layer, draft }: { board: Board; layer: Layer; draft:
     // After the panel shows the target: the field of a saved note scrolls into view, and a new one takes the focus.
     requestAnimationFrame(() => {
       if (note) {
-        ui.setGroup(target.type === 'step' ? 'step-notes' : 'notes', true)
+        ui.showGroup(notesGroup(target))
         showNote?.(note.id)
       } else if (!mark) ui.askComposer({ key: draft.key })
     })

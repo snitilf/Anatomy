@@ -28,6 +28,8 @@ export interface UiState {
   drawerInstant: boolean
   /** Which sidebar groups the user opened or closed, by group name. A group that is not here follows its default. */
   groups: Record<string, boolean>
+  /** The groups that opened because of something in them, such as a new note. Not kept, and a choice of the user on the group ends it. */
+  shown: Record<string, true>
   /** The map or the Overview page. The URL hash is its source; `useViewSync` keeps the two together. */
   view: View
   /** The view of the Overview in front. The first one until the user picks, and again when another board opens. */
@@ -60,28 +62,30 @@ export interface UiState {
 }
 
 /** `width` is the old default, which an older version stored even when the user never set a width: it reads as not set. */
-export const SIDEBAR = { width: 320, min: 280, max: 520 } as const
+export const SIDEBAR = { width: 320, min: 280, max: 720 } as const
 const KEY = 'anatomy:sidebar'
 
 const clampWidth = (w: number) => Math.round(Math.min(SIDEBAR.max, Math.max(SIDEBAR.min, w)))
 
-/** The width of the sidebar that follows the window: 30.5 percent of it, from 384 to 480. */
-export const defaultSidebarWidth = (windowWidth: number) => Math.round(Math.min(480, Math.max(384, windowWidth * 0.305)))
+/** The width of the sidebar that follows the window: 30.5 percent of it, from 384 to 640. */
+export const defaultSidebarWidth = (windowWidth: number) => Math.round(Math.min(640, Math.max(384, windowWidth * 0.305)))
 
 /** Below this width the sidebar is a drawer over the map, and it keeps the old width of 320 until the user sets one. */
 const DRAWER_BELOW = 1100
 export const followedSidebarWidth = (windowWidth: number) => (windowWidth < DRAWER_BELOW ? SIDEBAR.width : defaultSidebarWidth(windowWidth))
+
+/** The widest the sidebar gets in a window: the map keeps 440px, the least room for its rail and a pill side by side (see Shell.module.css). */
+export const widestSidebar = (windowWidth: number) => Math.max(SIDEBAR.min, Math.min(SIDEBAR.max, windowWidth - 440))
 
 function subscribeWindowWidth(listener: () => void) {
   window.addEventListener('resize', listener)
   return () => window.removeEventListener('resize', listener)
 }
 
-/** The width of the sidebar on the screen: the user's, or the one that follows the window. */
+/** The width of the sidebar on the screen: the user's, or the one that follows the window. A window with no room for it shows less and keeps the choice. */
 export function useSidebarWidth(): number {
   const set = useUi((u) => u.sidebar.width)
-  const followed = useSyncExternalStore(subscribeWindowWidth, () => followedSidebarWidth(window.innerWidth))
-  return set ?? followed
+  return useSyncExternalStore(subscribeWindowWidth, () => Math.min(set ?? followedSidebarWidth(window.innerWidth), widestSidebar(window.innerWidth)))
 }
 
 function readSidebar(): UiState['sidebar'] {
@@ -138,6 +142,8 @@ export interface UiApi {
   /** Back to the width that follows the window, and the stored width is forgotten. */
   resetSidebarWidth(): void
   setGroup(name: string, open: boolean): void
+  /** Opens a group for something in it. What the user chose for the group stays as it is stored. */
+  showGroup(name: string): void
   setWalkOpen(id: string | null): void
   setTab(tab: UiState['tab']): void
   /** Only the state. The address is written by the shell. */
@@ -170,6 +176,7 @@ export function createUi(): UiApi {
     drawerByUser: false,
     drawerInstant: false,
     groups: typeof window === 'undefined' ? {} : readGroups(),
+    shown: {},
     view: typeof window === 'undefined' ? 'map' : viewFromHash(window.location.hash),
     overviewView: 'goal',
     overviewScroll: 0,
@@ -210,9 +217,13 @@ export function createUi(): UiApi {
     setSidebarWidth: (width) => setSidebar({ ...store.getState().sidebar, width: clampWidth(width) }),
     resetSidebarWidth: () => setSidebar({ open: store.getState().sidebar.open }),
     setGroup: (name, open) => {
-      store.setState((s) => ({ groups: { ...s.groups, [name]: open } }))
+      store.setState((s) => {
+        const { [name]: _chosen, ...shown } = s.shown
+        return { groups: { ...s.groups, [name]: open }, shown }
+      })
       writeSidebar(store.getState().sidebar, store.getState().groups)
     },
+    showGroup: (name) => store.setState((s) => ({ shown: { ...s.shown, [name]: true } })),
     setWalkOpen: (walkOpen) => store.setState({ walkOpen }),
     setTab: (tab) => store.setState({ tab }),
     setViewState: (view) => {

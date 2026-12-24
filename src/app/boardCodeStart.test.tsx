@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { IDBFactory } from 'fake-indexeddb'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { openBoardNotes } from '../test/boardNotes'
 import refundRaw from '../../e2e/fixtures/refund-approval.board.json?raw'
 
 // A start where the code that needs an open board has not loaded yet: the test setup loads it for every other test.
@@ -17,6 +18,7 @@ beforeEach(() => {
   vi.resetModules()
   globalThis.indexedDB = new IDBFactory()
   localStorage.clear()
+  openBoardNotes()
   sessionStorage.clear()
   persist.mockClear()
   Object.defineProperty(navigator, 'storage', { value: { persist }, configurable: true })

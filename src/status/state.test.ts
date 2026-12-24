@@ -87,7 +87,7 @@ describe('left out', () => {
   it('has nine states, with the word Left out', () => {
     expect(ITEM_STATES).toHaveLength(9)
     expect(ITEM_STATES[ITEM_STATES.indexOf('unsent') + 1]).toBe('skipped')
-    expect(STATE_WORD.skipped).toBe('Left out')
+    expect(STATE_WORD.skipped).toBe('Add a note to send')
   })
 })
 

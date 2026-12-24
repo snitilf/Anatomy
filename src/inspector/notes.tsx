@@ -17,19 +17,20 @@ import { changedFields } from '../layer/diff'
 import { newId } from '../layer/edits'
 import { markTitle } from '../layer/markWords'
 import { LAYER_LIMITS, type UserItem, type Note, type NoteStatus, type Response, type StepTarget, type Target } from '../layer/model'
+import { pendingAnswers, plural } from '../layer/round'
 import { noteStatus } from '../layer/status'
-import { isDraft, isNewDraft, useEditing, useFieldDraft } from '../app/drafts'
+import { isDraft, isNewDraft, useDrafts, useEditing, useFieldDraft } from '../app/drafts'
 import { noteWhere, sameTarget, targetName } from '../notes/targets'
 import { deletedMessage } from '../notes/deletedName'
 import { deletedToast } from '../notes/undoToast'
 import { selectionOfTarget } from '../notes/review'
 import { StatusGlyph, StatusWord } from '../status/StatusGlyph'
 import { Markdown, plainText } from '../text/markdown'
-import { noteState, STATE_WORD } from '../status/state'
+import { noteState, stateTextColor, STATE_WORD } from '../status/state'
 import { answerFor } from './answers'
 import { formatKeys } from '../commands/keys'
 import { Group, Joined, PartLink } from './bits'
-import { useHandFocusOn } from './hooks'
+import { notesGroup, useHandFocusOn } from './hooks'
 import { partName, shortDate } from './names'
 import styles from './notes.module.css'
 import view from './view.module.css'
@@ -50,7 +51,7 @@ export function AgentAnswer({ board, answer, onDismiss }: { board: Board; answer
       </span>
       <div className={styles.messageBody}>
         {answer.text !== '' && <Markdown source={answer.text} className={clsx(view.prose, styles.answerText)} />}
-        <p className={clsx(styles.meta, styles.answerMeta)}>
+        <div className={clsx(styles.meta, styles.answerMeta)}>
           <span aria-hidden="true">
             <StatusWord state={answer.status} />
           </span>
@@ -63,7 +64,7 @@ export function AgentAnswer({ board, answer, onDismiss }: { board: Board; answer
               />
             </span>
           )}
-        </p>
+        </div>
         {onDismiss && (
           <div className={styles.answerActions}>
             <button type="button" className={clsx(buttons.button, buttons.link, buttons.small, styles.textAction)} onClick={onDismiss}>
@@ -505,7 +506,7 @@ export function Composer({ target, onFocusChange }: { target: Target; onFocusCha
     // A note that was refused, over the limit, leaves the words in the field.
     if (!store.getState().layer?.notes.some((n) => n.id === id)) return
     // The new note shows in its group, even if the user had closed it.
-    ui.setGroup(target.type === 'step' ? 'step-notes' : 'notes', true)
+    ui.showGroup(notesGroup(target))
     noteAdded?.(id)
     setChosen(kind)
     held.drop(text)
@@ -598,11 +599,41 @@ export function Composer({ target, onFocusChange }: { target: Target; onFocusCha
   )
 }
 
+/** What a closed list of notes has that is new: the answers that wait for the user, and the notes that wait to be sent. */
+function NewInNotes({ notes }: { notes: readonly Note[] }) {
+  const { answers, unsent } = useAppStore(
+    useShallow(({ board, layer }) => {
+      if (!board || !layer) return { answers: 0, unsent: 0 }
+      const pending = new Set(pendingAnswers(layer).map((e) => e.item.id))
+      return {
+        answers: notes.filter((n) => pending.has(n.id)).length,
+        unsent: notes.filter((n) => noteState(board, layer, n) === 'unsent').length,
+      }
+    }),
+  )
+  return (
+    <>
+      {answers > 0 && <span style={stateTextColor('answered')}>{` · ${plural(answers, 'answer', 'answers')}`}</span>}
+      {unsent > 0 && <span style={stateTextColor('unsent')}>{` · ${unsent} not sent`}</span>}
+    </>
+  )
+}
+
 /** The notes on one target. The composer is pinned under the panel. A walkthrough step has its own group. */
 export function NotesSection({ target }: { target: Target }) {
+  const ui = useUiApi()
   const { board, notes, archive } = useAppStore(useShallow((s) => ({ board: s.board, notes: s.layer?.notes, archive: s.layer?.archive })))
-  if (!board || !notes || !archive) return null
-  const mine = notes.filter((n) => sameTarget(board, n.target, target))
+  // Beside the Overview the notes are all that the panel has.
+  const overview = useUi((u) => u.view === 'overview')
+  const { drafts } = useDrafts()
+  const mine = board && notes ? notes.filter((n) => sameTarget(board, n.target, target)) : []
+  const name = notesGroup(target)
+  // Words of the user that wait in the field of a note are never behind a closed row that does not say so.
+  const unfinished = drafts.some((d) => d.edit?.item === 'note' && mine.some((n) => n.id === d.edit?.id))
+  useEffect(() => {
+    if (unfinished) ui.showGroup(name)
+  }, [unfinished, ui, name])
+  if (!board || !archive) return null
   // An adopted note left the map for the archive and stays with its part, read only. A dismissed one is gone from it.
   const answered = archive.flatMap((e) =>
     e.type === 'note' && e.response.status === 'adopted' && sameTarget(board, e.item.target, target) ? [{ note: e.item, response: e.response }] : [],
@@ -611,7 +642,9 @@ export function NotesSection({ target }: { target: Target }) {
   if (mine.length + answered.length === 0) return null
   return (
     <Group
-      name={target.type === 'step' ? 'step-notes' : 'notes'}
+      name={name}
+      defaultOpen={target.type !== 'board' || overview}
+      closedSays={<NewInNotes notes={mine} />}
       title={target.type === 'step' ? `Notes on step ${target.step + 1}` : 'Notes'}
       count={mine.length + answered.length}
     >

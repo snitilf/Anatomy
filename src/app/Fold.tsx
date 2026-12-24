@@ -171,7 +171,7 @@ export function CappedList({
   const cut = rows.length > limit + 1
   const shown = cut ? limit : rows.length
   return (
-    <div>
+    <div className={styles.capped}>
       <ul {...listProps}>{rows.slice(0, shown)}</ul>
       {cut && (
         <>

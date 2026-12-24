@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { AppStoreContext, createAppStore } from '../app/store'
+import { openBoardNotes } from '../test/boardNotes'
 import { mergeLayers } from '../layer/merge'
 import type { Layer, Note } from '../layer/model'
 import { refundBoard } from '../test/testBoards'
@@ -8,6 +9,8 @@ import { Shellless } from '../test/Shellless'
 import { Sidebar } from './Sidebar'
 
 const at = '2026-01-01T00:00:00.000Z'
+
+beforeEach(openBoardNotes)
 const now = new Date(at)
 
 /** The sidebar of a board with one of each thing that has a field of its own. */

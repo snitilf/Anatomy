@@ -304,7 +304,8 @@ describe('the sidebar', () => {
     fireEvent.keyDown(edge, { key: 'ArrowLeft' })
     expect(edge).toHaveAttribute('aria-valuenow', '336')
     fireEvent.keyDown(edge, { key: 'Home' })
-    expect(edge).toHaveAttribute('aria-valuenow', '520')
+    // The most that leaves the map 440px.
+    expect(edge).toHaveAttribute('aria-valuenow', '584')
     fireEvent.doubleClick(edge)
     expect(edge).toHaveAttribute('aria-valuenow', '320')
     expect(JSON.parse(localStorage.getItem('anatomy:sidebar') ?? '{}').width).toBeUndefined()

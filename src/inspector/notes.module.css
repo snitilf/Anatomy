@@ -79,6 +79,7 @@
 }
 
 .text {
+  max-width: var(--measure);
   margin: 0;
   color: var(--fg);
   white-space: pre-wrap;
@@ -96,10 +97,10 @@
   line-height: var(--leading-sm);
 }
 
-/* The status and what changed start at one line height, so they share a baseline when they fit on one line. What does not
-   fit beside the status takes a line of its own under it, whole, from the status's left edge. */
+/* The state has a line of its own, and what changed starts under it on the same edge, however many parts it names. */
 .answerMeta {
-  align-items: flex-start;
+  display: grid;
+  justify-items: start;
 }
 
 .on {
@@ -180,6 +181,7 @@
 /* The answer is what the user reads to decide, so it is body text; its place under the status and --fg-2 still tell it
    apart from the user's own words. What it changed is a meta line. */
 .answerText {
+  max-width: var(--measure);
   margin: 0;
   color: var(--fg-2);
   font-size: var(--text-md);
