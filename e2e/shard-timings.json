@@ -84,6 +84,7 @@
  "e2e/two-windows.spec.ts": 7.69,
  "e2e/view-switch.spec.ts": 1.98,
  "e2e/walk.spec.ts": 2.81,
+ "e2e/walkthrough-box.spec.ts": 8.6,
  "e2e/walkthrough-camera.spec.ts": 6.52,
  "e2e/walkthrough-framing.spec.ts": 5.47,
  "e2e/walkthrough-glide.spec.ts": 6.38,
