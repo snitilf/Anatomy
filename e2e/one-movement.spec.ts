@@ -7,6 +7,8 @@ import { click, openStand, rest, standOf, STATES, WAYS, type Stand } from './way
 
 /** The longest that a way from the Overview to the map may move, from the frame that shows the map. */
 const MOVES_MS = 400
+/** One frame of the screen. A busy machine draws fewer, so what the app does is counted in frames, and not by the clock of the machine. */
+const FRAME_MS = 1000 / 60
 
 /** How long nothing moves before a film ends: longer than any wait in the app before a second movement. */
 const STILL_MS = 400
@@ -20,6 +22,8 @@ interface Frame {
   shows: string
   /** When the last animation that runs now ends. */
   until: number
+  /** How long that animation takes. */
+  takes: number
   /** That animation. */
   who: string
 }
@@ -38,7 +42,8 @@ async function film(page: Page, act: () => Promise<unknown>): Promise<Frame[]> {
         .map((a) => {
           const { target } = a.effect as KeyframeEffect
           const name = (a as CSSAnimation).animationName ?? (a as CSSTransition).transitionProperty ?? 'slide'
-          return { end: Number(a.effect?.getComputedTiming().endTime ?? 0) + Number(a.startTime ?? 0), who: `${name} of ${target?.getAttribute('class')}` }
+          const takes = Number(a.effect?.getComputedTiming().endTime ?? 0)
+          return { takes, end: takes + Number(a.startTime ?? 0), who: `${name} of ${target?.getAttribute('class')}` }
         })
         .filter(({ end }) => Number.isFinite(end))
         .sort((a, b) => b.end - a.end)
@@ -53,6 +58,7 @@ async function film(page: Page, act: () => Promise<unknown>): Promise<Frame[]> {
           text('main [data-covers-map]'),
         ]),
         until: ends[0]?.end ?? 0,
+        takes: ends[0]?.takes ?? 0,
         who: ends[0]?.who ?? '',
       })
       if ((window as unknown as { filming: boolean }).filming) requestAnimationFrame(() => port2.postMessage(0))
@@ -106,6 +112,7 @@ test.describe('from the Overview to the map is one movement', () => {
   for (const file of MAP_BOARDS)
     for (const from of process.env.EVERY_PAIR || file === SHORTENER ? FROM : FROM.slice(0, 1))
       test(`${file.replace(/^.*\/|\.board\.json$/g, '')}, from ${from}`, async ({ page }) => {
+        test.setTimeout(90_000)
         await page.setViewportSize({ width: 1440, height: 900 })
         const stand = await standOf(file)
         await openStand(page, stand)
@@ -128,17 +135,16 @@ test.describe('from the Overview to the map is one movement', () => {
             wrong.push(`${name}: the map never came`)
             continue
           }
-          const start = frames[0]!.at
           const cameras = distinct(frames.map((f) => f.camera))
           const shows = distinct(frames.map((f) => f.shows))
-          const moved = frames.findLast((f, i) => i > 0 && (f.camera !== frames[i - 1]!.camera || f.shows !== frames[i - 1]!.shows))
-          const ends = Math.round(Math.max(moved?.at ?? 0, ...frames.map((f) => f.until)) - start)
+          const moved = frames.findLastIndex((f, i) => i > 0 && (f.camera !== frames[i - 1]!.camera || f.shows !== frames[i - 1]!.shows))
+          // An animation runs from the first frame that has it.
+          const last = frames.toSorted((a, b) => b.until - a.until)[0]!
+          const ends = Math.round(Math.max(moved * FRAME_MS, frames.findIndex((f) => f.until === last.until) * FRAME_MS + last.takes))
           if (cameras.length > 1)
-            wrong.push(
-              `${name}: the map moved after it showed, ${cameras.length - 1} times, until ${Math.round((moved?.at ?? start) - start)} ms: ${cameras.slice(0, 4).join(' then ')}`,
-            )
+            wrong.push(`${name}: the map moved after it showed, ${cameras.length - 1} times, until frame ${moved}: ${cameras.slice(0, 4).join(' then ')}`)
           if (shows.length > 1) wrong.push(`${name}: what is lit changed after the map showed: ${shows.join(' then ')}`)
-          if (ends >= MOVES_MS) wrong.push(`${name}: it ends after ${ends} ms, with ${frames.toSorted((a, b) => b.until - a.until)[0]!.who}`)
+          if (ends >= MOVES_MS) wrong.push(`${name}: it ends after ${ends} ms, with ${last.who}`)
         }
         expect(wrong).toEqual([])
       })

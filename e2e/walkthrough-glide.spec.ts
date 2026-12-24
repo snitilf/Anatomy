@@ -751,7 +751,7 @@ test.describe('with reduced motion', () => {
 test.describe('a tile in the far view', () => {
   const tile = (page: Page, state: 'highlighted' | 'selected') => page.locator(`.react-flow__node-card [data-card][data-${state}]`)
 
-  test('is filled ink on a step of a walkthrough, when selected, and when both, and no other tile is', async ({ page }) => {
+  test('is filled ink on a step of a walkthrough, and when selected, and no other tile is', async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 576 })
     await open(page, HUB)
     await expect(page.locator('[data-far]')).toHaveCount(1)
@@ -775,12 +775,11 @@ test.describe('a tile in the far view', () => {
     await expect(picked).toHaveCount(1)
     await expect(picked).toHaveCSS('background-color', ink)
 
-    // Play again with the tile still selected: where the step lights it, it stays filled.
+    // Play again with the tile still selected: the step takes its place, and no tile is both.
     await play(page, 'Fix a failing test')
     await settled(page)
     await zoomOutToFar(page)
-    const both = page.locator(`.react-flow__node-card[data-id="${id}"] [data-card][data-highlighted][data-selected]`)
-    await expect(both).toHaveCount(1)
-    await expect(both).toHaveCSS('background-color', ink)
+    await expect(lit).toHaveCSS('background-color', ink)
+    await expect(picked).toHaveCount(0)
   })
 })

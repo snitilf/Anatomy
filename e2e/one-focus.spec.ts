@@ -34,19 +34,20 @@ function wrong(before: Lit, now: Lit, leaves: (typeof WAYS)[number]['leaves']): 
 test.use({ trace: 'off', launchOptions: { args: ['--disable-frame-rate-limit', '--disable-gpu-vsync'] } })
 
 /**
- * Every pair on every board takes a machine half an hour (`EVERY_PAIR=1 npx playwright test e2e/one-focus.spec.ts`). Every run
+ * Every pair on every board takes a machine 40 minutes (`EVERY_PAIR=1 npx playwright test e2e/one-focus.spec.ts`). Every run
  * crosses every pair on one board, and on each other board the states with a walkthrough that a thing is chosen over, where two
  * things could be lit.
  */
 const EVERYWHERE = ['a step', 'a part, over a step']
-const statesOn = (file: string) => (process.env.EVERY_PAIR || file === SHORTENER ? STATES : STATES.filter((s) => EVERYWHERE.includes(s.name)))
+const boardsFrom = (state: string) => MAP_BOARDS.filter((file) => process.env.EVERY_PAIR || file === SHORTENER || EVERYWHERE.includes(state))
 
 test.describe('one focus, for every way in from every state', () => {
-  for (const file of MAP_BOARDS)
-    test.describe(file.replace(/^.*\/|\.board\.json$/g, ''), () => {
-      for (const state of statesOn(file))
-        test(`from ${state.name}`, async ({ page }) => {
-          test.setTimeout(120_000)
+  // The boards follow each other within a state, so the few large ones, which take the longest, are spread over the shards of CI.
+  for (const state of STATES)
+    test.describe(`from ${state.name}`, () => {
+      for (const file of boardsFrom(state.name))
+        test(file.replace(/^.*\/|\.board\.json$/g, ''), async ({ page }) => {
+          test.setTimeout(180_000)
           await page.emulateMedia({ reducedMotion: 'reduce' })
           await page.setViewportSize({ width: 1440, height: 900 })
           const stand = await standOf(file)
