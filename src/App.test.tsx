@@ -23,6 +23,7 @@ const refund = JSON.parse(refundRaw) as {
   title: string
   components: { id: string; label: string; explanation?: string; source: { kind: SourceKind } }[]
   relationships: { id: string; from: string; to: string; kind: string; label: string; source: { kind: SourceKind } }[]
+  items: { kind: string }[]
 }
 
 const key = (k: string, mods: { meta?: boolean; shift?: boolean } = {}, target: Element = document.body) =>
@@ -96,12 +97,17 @@ describe('App', () => {
     const page = within(await screen.findByTestId('overview'))
     fireEvent.click(within(page.getByRole('navigation', { name: 'Overview' })).getByRole('button', { name: /^Open items/ }))
     const group = page.getByRole('region', { name: 'Payout ledger' })
-    // A question has no prefix. An unknown starts with its kind as a word with a meaning, which a key can reach.
+    // Each item stands beside its kind. What a kind means is said once, over the list, on a word that a key can reach.
     const items = within(group).getAllByRole('listitem')
     expect(items.map((i) => i.dataset.itemKind)).toEqual(['question', 'unknown'])
-    expect(items[0]!.textContent).not.toMatch(/^(Question|Unknown|Assumption)/)
-    const word = within(items[1]!).getByText('Unknown')
-    expect(word).toHaveAttribute('data-term')
+    expect(items.map((i) => i.firstElementChild!.textContent)).toEqual(['Question', 'Unknown'])
+    expect(group.querySelector('[data-term]')).toBeNull()
+    for (const kind of ['unknown', 'assumption'] as const) {
+      const n = refund.items.filter((i) => i.kind === kind).length
+      const word = page.getByText(n === 1 ? kind : `${kind}s`)
+      expect(word).toHaveAttribute('data-term')
+      expect(word.closest('p')).toHaveTextContent(`${n} ${kind}`)
+    }
     fireEvent.click(within(group).getByRole('button', { name: 'Payout ledger' }))
     await waitFor(() => expect(screen.queryByTestId('overview')).not.toBeInTheDocument())
     expect(within(screen.getByTestId('inspector')).getByRole('heading', { name: 'Payout ledger' })).toBeInTheDocument()

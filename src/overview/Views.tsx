@@ -118,7 +118,7 @@ function MadeOf({ board, actions }: { board: Board; actions: OverviewActions }) 
         <h2 className={styles.label}>What it is made of</h2>
         <p className={styles.quiet}>
           {plural(components.length, 'part', 'parts')}
-          {groups.length > 0 && ` in ${plural(groups.length, 'group', 'groups')}`}
+          {groups.length > 0 && `, ${plural(groups.length, 'group', 'groups')}`}
         </p>
       </div>
       {madeOf(board).map((block) => (

@@ -230,7 +230,7 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .link:hover {
+  :where(:root:not([data-scrolled-under])) .link:hover {
     text-decoration-color: var(--fg);
   }
 }
@@ -289,6 +289,11 @@
 @container view (width < 720px) {
   .pair {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Under a name with a dot the words start where the name does. */
+  .about + * {
+    padding-left: var(--space-4);
   }
 }
 
@@ -349,6 +354,13 @@
   overflow-wrap: anywhere;
 }
 
+@media (pointer: coarse) {
+  .links .link,
+  .waiting .link {
+    padding-block: var(--space-3);
+  }
+}
+
 .small,
 .path {
   display: block;
@@ -395,13 +407,19 @@
   color: var(--fg-3);
 }
 
+/* A question is the one kind that somebody has to answer. */
+[data-item-kind='question'] > .kind {
+  color: var(--fg);
+}
+
 /* ----- References ----- */
 
 .cited {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   column-gap: var(--space-3);
+  align-items: baseline;
   color: var(--fg-3);
   font-size: var(--text-md);
-  line-height: var(--space-6);
+  line-height: var(--leading-md);
 }

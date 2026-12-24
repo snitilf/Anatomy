@@ -1,6 +1,6 @@
 import { expect, test } from './test.ts'
 import { open, showSidebar } from './helpers.ts'
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 
 /** The Overview's measures: a list of 160px, a gap of 48px and one column beside it, in a frame of at most 1136px. */
 const BOARDS = ['e2e/fixtures/sixty-parts.board.json', 'e2e/fixtures/url-shortener.board.json', 'src/examples/claude-code-harness.board.json']
@@ -103,3 +103,53 @@ test('keyboard focus on a list row draws a ring', async ({ page }) => {
   const ring = await row.evaluate((el) => getComputedStyle(el).outlineStyle + getComputedStyle(el).boxShadow)
   expect(ring).not.toMatch(/^none(none)?$/)
 })
+
+/** Where a row starts: its first name, its words beside it, and the ends of its hairline, from the left of the column. */
+const rowPlaces = (overview: Locator) =>
+  overview.locator('[data-overview-column]').evaluate((column) => {
+    const from = column.getBoundingClientRect()
+    const inkLeft = (el: Element) => {
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      return Math.round(range.getBoundingClientRect().left - from.left)
+    }
+    const names = [...column.querySelectorAll('h3')].filter((h) => h.getBoundingClientRect().height > 0)
+    return names.map((h) => {
+      const row = h.closest('[data-block], [data-walk], [data-open-group], [data-ref]') ?? h.parentElement!
+      const box = row.getBoundingClientRect()
+      return {
+        name: inkLeft(h.querySelector('button') ?? h),
+        words: inkLeft(row.lastElementChild!),
+        beside: row.lastElementChild!.getBoundingClientRect().top < h.getBoundingClientRect().bottom,
+        line: [Math.round(box.left - from.left), Math.round(from.right - box.right), Number.parseFloat(getComputedStyle(row).borderTopWidth)],
+      }
+    })
+  })
+
+const PAGES = ['Goal', 'On this board', 'Walkthroughs', 'Open items', 'References']
+
+for (const file of BOARDS) {
+  test(`every page stands on one grid: the words of a row start at one left edge, and its hairline spans the column: ${file}`, async ({ page }) => {
+    const overview = await overviewOf(page, file, 1440)
+    const wide: Awaited<ReturnType<typeof rowPlaces>> = []
+    for (const name of PAGES) {
+      await overview.getByRole('navigation', { name: 'Overview' }).getByRole('button', { name }).click()
+      wide.push(...(await rowPlaces(overview)))
+    }
+    expect(wide.length).toBeGreaterThan(0)
+    expect(new Set(wide.map((r) => r.words)).size).toBe(1)
+    for (const r of wide) {
+      expect(r.beside).toBe(true)
+      expect(r.line).toEqual([0, 0, 1])
+    }
+    // With little room the words stand under their name, and start where it does.
+    await page.setViewportSize({ width: 720, height: 450 })
+    for (const name of PAGES) {
+      await overview.getByRole('navigation', { name: 'Overview' }).getByRole('button', { name }).click()
+      for (const r of await rowPlaces(overview)) {
+        expect(r.beside, name).toBe(false)
+        expect(Math.abs(r.words - r.name), name).toBeLessThanOrEqual(1)
+      }
+    }
+  })
+}
