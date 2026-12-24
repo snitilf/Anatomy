@@ -17,23 +17,23 @@ export function Dialogs() {
               Cancel
             </button>
             <button type="button" className={clsx(buttons.button, styles.danger)} onClick={confirmDelete}>
-              Delete board
+              Delete
             </button>
           </div>
         </Modal>
       )}
       {leaving !== undefined && (
         <Modal title={`Leave ${leaving} without saving?`} onCancel={() => resolveLeaving(false)}>
-          <p className={styles.text}>Your changes are only on this page and will be lost.</p>
+          <p className={styles.text}>Your changes will be lost.</p>
           <div className={styles.actions}>
             <button type="button" className={buttons.button} onClick={() => resolveLeaving(false)}>
               Stay
             </button>
             <button type="button" className={buttons.button} onClick={exportNow}>
-              Download a copy
+              Download
             </button>
             <button type="button" className={clsx(buttons.button, styles.danger)} onClick={() => resolveLeaving(true)}>
-              Leave without saving
+              Leave
             </button>
           </div>
         </Modal>

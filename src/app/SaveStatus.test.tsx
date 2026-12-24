@@ -71,7 +71,7 @@ describe('the save status', () => {
     view.rerender(tree(failed('failed', true)))
     expect(screen.getByRole('alert')).toHaveTextContent('Not saved. The browser could not save.')
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
-    expect(screen.getByRole('button', { name: 'Download a copy' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Download' })).toBeInTheDocument()
 
     // A failure that needs the person first.
     view.rerender(tree(failed('unavailable')))

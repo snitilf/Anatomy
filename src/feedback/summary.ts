@@ -16,12 +16,8 @@ export function summarize(feedback: Pick<Feedback, 'items' | 'withdrawn'>): { la
 
 /** Why a mark is left out, for a tooltip. */
 export const SKIP_REASON_TEXT: Record<SkipReason, string> = {
-  'touches-nothing': 'It has no note and touches nothing.',
+  'touches-nothing': 'No note, and touches nothing.',
 }
 
 /** The line of the Send menu about the marks a send leaves out. */
-export function leftOutLine(reasons: SkipReason[]): string {
-  const [only] = reasons
-  if (reasons.length === 1 && only) return `1 item left out. ${SKIP_REASON_TEXT[only]}`
-  return `${reasons.length} items left out. They say nothing your agent can use.`
-}
+export const leftOutLine = (count: number): string => `${count} left out. ${SKIP_REASON_TEXT['touches-nothing']}`

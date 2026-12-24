@@ -284,7 +284,7 @@ function ShellBody() {
       copyPrompt: () => {
         // The copy runs first, inside the click, where the browser still allows it.
         void copyPromptAndFiles(copyText(FIRST_BOARD_PROMPT), writeFolderFile).then((copied) => {
-          if (!copied) toast('Could not copy. Open How to make a board and copy the prompt there.')
+          if (!copied) toast('Could not copy. Copy it under How to make a board.')
         })
       },
     }),

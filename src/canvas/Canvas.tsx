@@ -941,7 +941,7 @@ export function Canvas() {
     if (!roomMade) return
     camera.zoom('fit')
     // A frame later, so it comes once the new board is drawn.
-    const frame = window.requestAnimationFrame(() => deletedToast('Layout tidied to make room for new parts', dispatch, store, () => camera.fitAfterLayout()))
+    const frame = window.requestAnimationFrame(() => deletedToast('Layout tidied for new parts', dispatch, store, () => camera.fitAfterLayout()))
     return () => window.cancelAnimationFrame(frame)
   }, [board, roomMade, camera, dispatch, store])
   const framedFor = useRef(board)

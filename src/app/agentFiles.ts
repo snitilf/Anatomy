@@ -46,7 +46,7 @@ export async function writeAgentFiles(write: WorkspaceApi['writeFolderFile']): P
 export async function copyPromptAndFiles(copy: Promise<boolean>, write: WorkspaceApi['writeFolderFile'], options: ExternalToast = {}): Promise<boolean> {
   const [copied, written] = await Promise.all([copy, writeAgentFiles(write)])
   if (copied) {
-    toast(written ? 'Prompt copied. Agent files added to .anatomy/.' : 'Prompt copied. Anatomy could not add the agent files to .anatomy/.', {
+    toast(written ? 'Prompt copied. Agent files added to .anatomy/.' : 'Prompt copied. Could not add the agent files to .anatomy/.', {
       id: 'copy-prompt',
       ...options,
     })

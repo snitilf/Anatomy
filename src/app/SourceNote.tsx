@@ -1,8 +1,7 @@
 import { FileText, Lightbulb, Quotes, Robot } from '../icons/icons'
 import type { IconComponent } from '../icons/Icon'
 import type { SourceKind } from '../board/schema'
-import { Term } from './Term'
-import { SOURCE_LABEL, SOURCE_MEANING } from './labels'
+import { SOURCE_LABEL } from './labels'
 
 const ICON: Record<SourceKind, IconComponent> = {
   'agent-explanation': Robot,
@@ -17,7 +16,7 @@ export function SourceNote({ kind, className }: { kind: SourceKind; className?: 
   return (
     <span className={className} data-source={kind}>
       <Icon size={16} />
-      <Term meaning={SOURCE_MEANING[kind]}>{SOURCE_LABEL[kind]}</Term>
+      {SOURCE_LABEL[kind]}
     </span>
   )
 }

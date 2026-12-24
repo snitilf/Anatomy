@@ -298,7 +298,7 @@ describe('a recent folder opened while notes are not saved', () => {
 })
 
 describe('a save into a folder that is gone', () => {
-  it('says so, and keeps Try again and Download a copy', async () => {
+  it('says so, and keeps Try again and Download', async () => {
     let missing = false
     const open = { ...project('shop'), gone: async () => missing }
     const write = open.write.bind(open)
@@ -316,7 +316,7 @@ describe('a save into a folder that is gone', () => {
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('The folder is not at /shop any more.')
     expect(within(alert).getByRole('button', { name: 'Try again' })).toBeInTheDocument()
-    expect(within(alert).getByRole('button', { name: 'Download a copy' })).toBeInTheDocument()
+    expect(within(alert).getByRole('button', { name: 'Download' })).toBeInTheDocument()
   })
 })
 

@@ -30,7 +30,7 @@ export function Notices() {
       omitted: openErrors.omitted,
       folder: folder?.state === 'open' ? folder.name : undefined,
     })
-    void copyText(text).then((ok) => (ok ? toast('Problems copied') : toast.error('Could not copy the problems')))
+    void copyText(text).then((ok) => (ok ? toast('Copied') : toast.error('Could not copy')))
   }
   return (
     <>
@@ -59,7 +59,7 @@ export function Notices() {
             <div className={styles.actions}>
               <button type="button" className={clsx(buttons.button, buttons.small)} onClick={copyProblems}>
                 <Copy size={14} />
-                Copy problems for your agent
+                Copy for your agent
               </button>
             </div>
           </div>

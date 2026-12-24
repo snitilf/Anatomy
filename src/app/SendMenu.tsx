@@ -80,7 +80,7 @@ export function SendMenu({ className }: { className?: string | undefined }) {
   const [busy, setBusy] = useState(false)
   const sendRef = useRef<HTMLButtonElement>(null)
   const sentRef = useRef<HTMLDivElement>(null)
-  const headingRef = useRef<HTMLHeadingElement>(null)
+  const headingRef = useRef<HTMLParagraphElement>(null)
 
   const inFolder = origin === 'folder' && folder?.state === 'open'
   const prompt = inFolder ? SEND_PROMPT : downloadedPrompt(board?.title ?? '')
@@ -165,7 +165,7 @@ export function SendMenu({ className }: { className?: string | undefined }) {
     <div className={styles.skipped}>
       <p className={styles.sentLine}>
         <StatusGlyph state="skipped" withWord />
-        {leftOutLine(skipped.map((s) => s.reason))}
+        {leftOutLine(skipped.length)}
       </p>
       {firstSkipped && (
         <button
@@ -187,13 +187,11 @@ export function SendMenu({ className }: { className?: string | undefined }) {
     body = (
       <>
         <div ref={sentRef} className={styles.sentHead} role="status" tabIndex={-1}>
-          <p className={styles.heading}>{outcome.copied ? 'Prompt copied. Paste it to your agent.' : 'Copy this prompt and give it to your agent.'}</p>
+          <p className={styles.heading}>{outcome.copied ? 'Prompt copied. Paste it to your agent.' : 'Copy this prompt for your agent.'}</p>
           <p className={styles.sentLine}>
             <StatusGlyph state="sent" />
-            <span className={styles.sentWhat}>
-              <span>{outcome.count === 1 ? 'Sent 1 item' : `Sent ${outcome.count} items`}</span>
-              {outcome.downloaded ? <span>Downloaded feedback.json.</span> : <span className={styles.path}>.anatomy/feedback.json</span>}
-            </span>
+            {outcome.count === 1 ? 'Sent 1 item' : `Sent ${outcome.count} items`}
+            {outcome.downloaded && '. feedback.json is in your downloads.'}
           </p>
         </div>
         <PromptBox prompt={outcome.prompt} />
@@ -222,22 +220,22 @@ export function SendMenu({ className }: { className?: string | undefined }) {
       <>
         {again > 0 ? (
           <>
-            <p className={styles.heading}>Waiting for the agent.</p>
-            <p className={styles.line}>Give it this prompt if you have not yet.</p>
+            <p ref={headingRef} className={styles.heading} tabIndex={-1}>
+              {again === 1 ? 'Waiting for 1 answer.' : `Waiting for ${again} answers.`}
+            </p>
+            <p className={styles.line}>Paste this to your agent if you have not yet.</p>
           </>
         ) : (
           <>
-            <p className={styles.nothing}>Nothing new to send.</p>
+            <p ref={headingRef} className={styles.heading} tabIndex={-1}>
+              Nothing new to send.
+            </p>
             {lastSent && <p className={styles.line}>Last sent {WHEN.format(new Date(lastSent))}.</p>}
           </>
         )}
         {lastSent && <PromptBox prompt={prompt} />}
         {again > 0 && (
-          <div className={styles.foot}>
-            <p className={styles.sentLine}>
-              <StatusGlyph state="sent" />
-              {again === 1 ? '1 item has no answer yet.' : `${again} items have no answer yet.`}
-            </p>
+          <div className={styles.actions}>
             <button type="button" className={clsx(buttons.button, buttons.small)} disabled={busy} onClick={() => send()}>
               {inFolder ? 'Send again' : 'Download again'}
             </button>
@@ -260,14 +258,14 @@ export function SendMenu({ className }: { className?: string | undefined }) {
         {again > 0 && (
           <p className={styles.sentLine}>
             <StatusGlyph state="sent" />
-            {again === 1 ? 'Includes 1 item sent before that has no answer yet.' : `Includes ${again} items sent before that have no answer yet.`}
+            {`Includes ${again} already sent, not answered.`}
           </p>
         )}
         {skippedLine}
         <div className={styles.foot}>
-          <p className={styles.line}>{inFolder ? 'Writes .anatomy/feedback.json and copies a prompt.' : 'Downloads feedback.json.'}</p>
+          <p className={styles.line}>Copies a prompt for your agent.</p>
           <button ref={sendRef} type="button" className={clsx(buttons.button, buttons.primary, buttons.large)} disabled={busy} onClick={() => send()}>
-            {inFolder ? 'Send' : 'Download and copy'}
+            {inFolder ? 'Send' : 'Download'}
           </button>
         </div>
       </>
@@ -276,7 +274,7 @@ export function SendMenu({ className }: { className?: string | undefined }) {
 
   // Sent, and the agent has not written back: the button says so until it does, or until there is something new to send.
   const waiting = waitingForAgent({ sent: layer.sent, revision: board.revision, unanswered: again, unsent: count })
-  const label = count > 0 ? `${view.label}, ${count} new` : waiting ? `${view.label}, waiting for the agent` : view.label
+  const label = count > 0 ? `${view.label}, ${count} new` : waiting ? `${view.label}, waiting for agent` : view.label
   return (
     // The library gives focus back to a button or a field, but not to a line of the map.
     <Popover.Root open={open} onOpenChange={setOpen} onOpenChangeComplete={(next) => !next && requestAnimationFrame(focusIfNone)}>
@@ -292,7 +290,7 @@ export function SendMenu({ className }: { className?: string | undefined }) {
               aria-keyshortcuts={ariaShortcut('Mod+Enter')}
             >
               {waiting && <StatusGlyph state="sent" />}
-              {waiting ? 'Waiting for the agent' : view.label}
+              {waiting ? 'Waiting for agent' : view.label}
               {count > 0 && ' '}
               {count > 0 && <span className={styles.badge}>{count}</span>}
             </button>
@@ -302,11 +300,6 @@ export function SendMenu({ className }: { className?: string | undefined }) {
       <Popover.Portal>
         <Popover.Positioner className={styles.positioner} side="bottom" align="end" sideOffset={4} collisionPadding={8}>
           <Popover.Popup className={styles.panel} aria-label="Send to agent" initialFocus={() => sendRef.current ?? headingRef.current ?? true}>
-            {outcome?.kind !== 'sent' && (
-              <h2 ref={headingRef} className={styles.heading} tabIndex={-1}>
-                Send to agent
-              </h2>
-            )}
             {body}
           </Popover.Popup>
         </Popover.Positioner>

@@ -180,7 +180,7 @@ export const COMMANDS: readonly Command[] = [
   {
     id: 'menu',
     group: 'Help',
-    label: 'Command menu',
+    label: 'Search',
     icon: MagnifyingGlass,
     keys: ['Mod+K'],
     unlisted: true,
@@ -191,7 +191,7 @@ export const COMMANDS: readonly Command[] = [
     // On the map the slash opens the menu, and a text field keeps it for typing.
     id: 'menu.slash',
     group: 'Help',
-    label: 'Open command menu',
+    label: 'Search with a slash',
     icon: MagnifyingGlass,
     keys: ['/'],
     unlisted: true,
@@ -269,7 +269,7 @@ export const COMMANDS: readonly Command[] = [
       if (!board || !layer) return
       const { tidyLayout, deletedToast } = boardCode()
       if (tidyLayout(layer, board) === layer) {
-        toast('The layout is already tidy')
+        toast('Already tidy')
         return
       }
       // The board takes a new shape, so it is framed whole once the map has drawn it, and again when the tidy is undone.
@@ -299,18 +299,18 @@ export const COMMANDS: readonly Command[] = [
   {
     id: 'download',
     group: 'Board',
-    label: 'Download a copy',
+    label: 'Download',
     icon: DownloadSimple,
-    keywords: ['export', 'save'],
+    keywords: ['copy', 'export', 'save'],
     visible: hasBoard,
     run: (c) => c.workspace.exportNow(),
   },
   {
     id: 'start',
     group: 'Board',
-    label: 'Start screen',
+    label: 'Home',
     icon: House,
-    keywords: ['close', 'home', 'boards'],
+    keywords: ['close', 'start screen', 'boards', 'your maps'],
     visible: hasBoard,
     run: (c) =>
       c.workspace.leave(() => {
@@ -325,6 +325,7 @@ export const COMMANDS: readonly Command[] = [
       }),
   },
   {
+    // A board can have a part called Overview, Map or Review, and its row stands under the same heading, so these say Go to.
     id: 'view.overview',
     group: 'Go to',
     label: 'Go to Overview',
@@ -441,7 +442,7 @@ export const COMMANDS: readonly Command[] = [
     run: (c) => {
       const name = c.state.board && boardCode().trailOf(c.state.board, c.state.selection)?.last.label
       if (name === undefined) return
-      void copyText(name).then((ok) => (ok ? toast('Name copied') : toast.error('Could not copy the name')))
+      void copyText(name).then((ok) => (ok ? toast('Copied') : toast.error('Could not copy')))
     },
   },
   {
@@ -455,10 +456,10 @@ export const COMMANDS: readonly Command[] = [
     visible: (c) => onMap(c) && !playing(c) && (selected(c)?.type === 'component' || focusedPart()),
     run: (c) => c.camera?.moveMode(),
   },
-  walk('target', 'target', 'Go to target', ArrowRight, 'Alt+ArrowRight', ['next', 'outgoing', 'forward']),
-  walk('source', 'source', 'Go to source', ArrowLeft, 'Alt+ArrowLeft', ['previous', 'incoming', 'back']),
-  walk('next', 'next', 'Next sibling', ArrowDown, 'Alt+ArrowDown', ['sideways', 'same source']),
-  walk('previous', 'previous', 'Previous sibling', ArrowUp, 'Alt+ArrowUp', ['sideways', 'same source']),
+  walk('target', 'target', 'Next part', ArrowRight, 'Alt+ArrowRight', ['target', 'outgoing', 'forward']),
+  walk('source', 'source', 'Previous part', ArrowLeft, 'Alt+ArrowLeft', ['source', 'incoming', 'back']),
+  walk('next', 'next', 'Next alongside', ArrowDown, 'Alt+ArrowDown', ['sibling', 'sideways', 'same source']),
+  walk('previous', 'previous', 'Previous alongside', ArrowUp, 'Alt+ArrowUp', ['sibling', 'sideways', 'same source']),
   {
     id: 'selection.delete',
     group: 'Selection',
@@ -490,13 +491,13 @@ export const COMMANDS: readonly Command[] = [
     run: (c) => {
       const s = selected(c)
       if (!s) return
-      // A bundle has no note field, so its message points to a line and offers no action.
+      // A bundle has no note field, so its message offers no action.
       if (s.type === 'bundle') {
-        toast('Your agent made these connections. Select one to add a note.', { id: 'cannot-delete' })
+        toast('Only your agent can delete these connections', { id: 'cannot-delete' })
         return
       }
       const what = s.type === 'component' ? 'part' : 'connection'
-      toast(`Your agent made this ${what}. Add a note to ask for a change.`, {
+      toast(`Only your agent can delete this ${what}`, {
         id: 'cannot-delete',
         action: { label: 'Add a note', onClick: () => commandById('note.add').run(c) },
       })
@@ -505,10 +506,10 @@ export const COMMANDS: readonly Command[] = [
   {
     id: 'sidebar.toggle',
     group: 'View',
-    label: 'Show or hide sidebar',
+    label: 'Sidebar',
     icon: SidebarSimple,
     keys: [']'],
-    keywords: ['panel', 'details'],
+    keywords: ['panel', 'details', 'show', 'hide'],
     visible: hasBoard,
     run: (c) => {
       if (onMid()) boardCode().boardFocus[c.ui.drawer ? 'leaveDrawer' : 'enterDrawer']()
@@ -540,9 +541,9 @@ export const COMMANDS: readonly Command[] = [
   {
     id: 'zoom.bundle',
     group: 'View',
-    label: 'Zoom to bundle',
+    label: 'Zoom to selection',
     icon: FrameCorners,
-    keywords: ['fit', 'ends', 'selection', 'connections'],
+    keywords: ['fit', 'ends', 'bundle', 'connections'],
     visible: (c) => onMap(c) && !playing(c) && selected(c)?.type === 'bundle',
     run: (c) => {
       const s = selected(c)
@@ -608,7 +609,7 @@ export function boardCommands(c: CommandContext): Command[] {
   const out: Command[] = EXAMPLES.map((example) => ({
     id: `example.${example.id}`,
     group: 'Board',
-    label: `Open example: ${example.title}`,
+    label: `Example: ${example.title}`,
     icon: BookOpen,
     searchOnly: true,
     run: (ctx) => void openExample(example, (fileName, text) => ctx.workspace.openText(fileName, text)),
@@ -618,8 +619,9 @@ export function boardCommands(c: CommandContext): Command[] {
     out.push({
       id: `play.${scenario.id}`,
       group: 'Walkthrough',
-      label: `Play: ${scenario.title}`,
+      label: scenario.title,
       icon: Play,
+      keywords: ['play', 'start'],
       run: (ctx) => ctx.shell.playWalkthrough(scenario.id),
     })
   }

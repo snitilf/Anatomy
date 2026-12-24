@@ -37,7 +37,7 @@ export function SaveStatus() {
           </button>
         )}
         <button type="button" className={clsx(buttons.button, buttons.quiet, buttons.small)} onClick={exportNow}>
-          Download a copy
+          Download
         </button>
       </div>
     )

@@ -130,9 +130,9 @@ function MenuBody({ onClose }: { onClose: () => void }) {
   }
   return (
     <>
-      <Cmdk.Input className={styles.input} name="command-search" value={search} onValueChange={setSearch} placeholder="Type a command or search parts" />
+      <Cmdk.Input className={styles.input} name="command-search" value={search} onValueChange={setSearch} placeholder="Search commands and parts" />
       <Cmdk.List className={styles.list}>
-        <Cmdk.Empty className={styles.empty}>Nothing matches "{search.trim()}".</Cmdk.Empty>
+        <Cmdk.Empty className={styles.empty}>No match.</Cmdk.Empty>
         {name !== undefined && here.length > 0 && (
           <Cmdk.Group heading={name} className={styles.group} data-selection="">
             {here.map((c) => (
