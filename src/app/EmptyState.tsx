@@ -28,9 +28,9 @@ export function EmptyState() {
   const boards = wayFromLocalhost() === undefined ? saved.filter((board) => !isExampleBoard(board.id) || unread.has(board.id)) : saved
   const count = folders.length + boards.length
   const maps = count > 0
-  // How wide the wall is: up to three maps keep the width of the welcome, and a single one takes two places of it.
+  // How wide the wall is: lists of up to three maps keep the width of the welcome, and a single map is a card as wide as the wall.
   let wall: 'one' | 'few' | 'many' | undefined
-  if (maps) wall = count === 1 ? 'one' : count > 3 ? 'many' : 'few'
+  if (maps) wall = count === 1 ? 'one' : Math.max(folders.length, boards.length) > 3 ? 'many' : 'few'
 
   return (
     <div className={styles.page} data-wall={wall}>

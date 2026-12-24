@@ -150,7 +150,8 @@
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  /* The cards take the whole width, also when they are fewer than its places, so the wall has no hole beside them. */
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
   gap: var(--space-6);
   margin: 0;
   padding: 0;
@@ -158,11 +159,9 @@
   min-width: 0;
 }
 
-/* One map takes two of the three places, so it does not sit alone in a corner. */
-@media (width >= 700px) {
-  .page[data-wall='one'] .grid > li {
-    grid-column: span 2;
-  }
+/* On the wide wall a short list keeps the size that the cards of the long one have. */
+.page[data-wall='many'] .grid:not(:has(> :nth-child(4))) {
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
 }
 
 .examples {
@@ -306,21 +305,16 @@
 
 .section[data-small] .preview {
   flex: none;
-  width: calc(var(--space-12) * 2);
-  padding: var(--space-1);
+  width: 44%;
+  padding: var(--space-3);
   align-self: stretch;
-  aspect-ratio: auto;
   border-right: 1px solid var(--border);
   border-bottom: 0;
 }
 
-.section[data-small] [data-outline-bars] {
-  display: none;
-}
-
 .section[data-small] .cardBody {
   justify-content: center;
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-3);
 }
 
 .section[data-small] .cardBody > span {
