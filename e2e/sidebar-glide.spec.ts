@@ -129,6 +129,14 @@ for (const [name, setUp] of [
   })
 }
 
+test('the map and the sidebar move together on a slow machine', async ({ page }) => {
+  await open(page, REFUND)
+  // A sixth of the speed, so the frame in which the panel comes or goes is a long one.
+  const session = await page.context().newCDPSession(page)
+  await session.send('Emulation.setCPUThrottlingRate', { rate: 6 })
+  for (const what of ['closing', 'opening']) expectOneMovement(await film(page, toggle(page)), what)
+})
+
 test('a sidebar that turns round on its way takes the map back with it', async ({ page }) => {
   await open(page, REFUND)
   const before = await look(page)
