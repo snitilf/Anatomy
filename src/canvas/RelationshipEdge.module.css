@@ -147,11 +147,15 @@
 
 .pill[data-hidden]:hover,
 .pill[data-hidden][data-lit='at'] {
-  width: calc(var(--label-width, 150px) * var(--label-scale, 1));
-  max-width: none;
   z-index: 2;
   opacity: 1;
   pointer-events: all;
+}
+
+/* A lit one is as wide as the place it was given. The pointer alone changes no size. */
+.pill[data-hidden][data-lit='at'] {
+  width: calc(var(--label-width, 150px) * var(--label-scale, 1));
+  max-width: none;
 }
 
 /*
