@@ -1,4 +1,5 @@
 import { clsx } from 'clsx'
+import { useEffect, useRef } from 'react'
 import { useStore } from 'zustand'
 import { useShallow } from 'zustand/react/shallow'
 import buttons from '../app/buttons.module.css'
@@ -74,6 +75,8 @@ export function Back({ onPage = false, className }: { onPage?: boolean; classNam
       const scroller = document.querySelector('#sidebar [data-scroll]')
       reopen(scroller, place.open)
       scroller?.scrollTo?.({ top: place.scroll })
+      // From the Overview the panel may still show this page, so nothing in it has changed that would move the focus.
+      scroller?.querySelector('h2')?.focus({ preventScroll: true })
       arrived()
     })
   }
@@ -103,11 +106,24 @@ export function Back({ onPage = false, className }: { onPage?: boolean; classNam
  * Once the title has scrolled away, the name of the page stands beside Back. The board is the first page and has neither.
  */
 export function PanelHead({ board }: { board: Board }) {
-  const { close } = usePanel()
+  const { close, headingRef, scrollRef } = usePanel()
   const layer = useAppStore((s) => s.layer)
   const here = usePage()
+  const head = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const scroller = scrollRef?.current
+    if (!scroller) return
+    // A new page starts at its top, which scrolls too, so the head never keeps what the page before had.
+    const follow = () => {
+      const title = headingRef.current
+      head.current?.toggleAttribute('data-scrolled', scroller.scrollTop > 0)
+      head.current?.toggleAttribute('data-titled', !!title && title.getBoundingClientRect().bottom <= scroller.getBoundingClientRect().top)
+    }
+    scroller.addEventListener('scroll', follow, { passive: true })
+    return () => scroller.removeEventListener('scroll', follow)
+  }, [headingRef, scrollRef])
   return (
-    <div className={styles.headRow}>
+    <div ref={head} className={styles.headRow}>
       <Back />
       {close && (
         <>

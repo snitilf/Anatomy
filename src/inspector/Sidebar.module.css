@@ -54,6 +54,7 @@
  * The arrow starts on the left edge of the text, and the cross ends on its right edge.
  */
 .headRow {
+  position: relative;
   display: flex;
   flex: none;
   align-items: center;
@@ -91,6 +92,7 @@
   line-height: var(--leading-sm);
   font-weight: var(--weight-medium);
   opacity: 0;
+  transition: opacity var(--dur-quick) var(--ease-out);
 }
 
 .here svg {
@@ -107,45 +109,20 @@
   display: none;
 }
 
-/* The line between the head and what has scrolled under it. It is part of the page, so a new page starts without it. */
-.content::before {
+/* The line between the head and what has scrolled under it. */
+.headRow::after {
   content: '';
-  position: sticky;
-  z-index: 1;
-  top: 0;
-  display: block;
+  position: absolute;
+  inset: auto 0 0;
   height: 1px;
-  margin: 0 calc(var(--scrollbar) - var(--space-6)) -1px calc(-1 * var(--space-6));
   background: var(--border);
   opacity: 0;
+  transition: opacity var(--dur-quick) var(--ease-out);
 }
 
-/* Both follow the scrolling itself, and have no time of their own. */
-.panel {
-  timeline-scope: --panel-title;
-}
-
-@supports (animation-timeline: --panel-title) {
-  .here {
-    animation: show linear both;
-    animation-timeline: --panel-title;
-    animation-range: exit 40% exit 100%;
-  }
-
-  .content::before {
-    animation: show linear both;
-    animation-timeline: scroll();
-    animation-range: 0 var(--space-2);
-  }
-}
-
-@keyframes show {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
+.headRow[data-scrolled]::after,
+.headRow[data-titled] .here {
+  opacity: 1;
 }
 
 .scroll {
@@ -176,11 +153,6 @@
   z-index: 1;
   overflow: hidden;
   pointer-events: none;
-}
-
-/* The title in the picture is not the title of the page: with two of them the head would follow neither. */
-.ghosts h2 {
-  view-timeline: none;
 }
 
 /* A panel that is out of reach is out of sight. */

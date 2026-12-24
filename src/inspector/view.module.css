@@ -63,8 +63,6 @@
   font-weight: var(--weight-strong);
   text-wrap: balance;
   color: var(--fg);
-  /* The head of the panel shows the name once the title has gone (Sidebar.module.css). */
-  view-timeline: --panel-title;
 }
 
 /* Focus moves here when the view changes, for a screen reader. The heading is not a control, so it shows no box. */

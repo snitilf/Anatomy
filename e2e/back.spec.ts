@@ -117,13 +117,13 @@ test('the name of a page takes the place of its title in the head as the page sc
   await scroller(page).evaluate((el) => (el.scrollTop = 120))
   await expect(shortName(page)).toHaveText('Create endpoint')
   await expect.poll(() => opacity(shortName(page))).toBe(1)
-  await expect.poll(() => opacity(scroller(page).locator('> div'), '::before')).toBe(1)
+  await expect.poll(() => opacity(shortName(page).locator('xpath=..'), '::after')).toBe(1)
   expect(await box(back(page)), 'Back stays').toEqual(at)
   // A page that does not scroll takes nothing over from the one before.
   await page.setViewportSize({ width: 1440, height: 900 })
   await circle(page, 'web-form')
   await expect.poll(() => opacity(shortName(page))).toBe(0)
-  await expect.poll(() => opacity(scroller(page).locator('> div'), '::before')).toBe(0)
+  await expect.poll(() => opacity(shortName(page).locator('xpath=..'), '::after')).toBe(0)
 })
 
 test('the name is in the head from the first frames of a page that comes back scrolled, while the old page still fades', async ({ page }) => {
@@ -136,12 +136,12 @@ test('the name is in the head from the first frames of a page that comes back sc
   await expect(title(page)).not.toHaveText('Create endpoint')
   const fading = page.evaluate(
     () =>
-      new Promise<number[]>((resolve) => {
-        const seen: number[] = []
+      new Promise<boolean[]>((resolve) => {
+        const seen: boolean[] = []
         const tick = () => {
           const old = document.querySelector('#sidebar [class*="ghosts"] > *')
           if (old && document.querySelector('#sidebar [data-scroll]')!.scrollTop > 0)
-            seen.push(Number(getComputedStyle(document.querySelector('[data-page-name]')!).opacity))
+            seen.push(document.querySelector('[data-page-name]')!.parentElement!.hasAttribute('data-titled'))
           if (!old && seen.length > 0) resolve(seen)
           else requestAnimationFrame(tick)
         }
@@ -150,7 +150,9 @@ test('the name is in the head from the first frames of a page that comes back sc
   )
   await back(page).click()
   // The first frame may still be the one in which the page is put to its place.
-  expect((await fading).slice(1).every((shown) => shown === 1)).toBe(true)
+  expect((await fading).slice(1)).not.toContain(false)
+  await expect(shortName(page)).toHaveText('Create endpoint')
+  await expect.poll(() => opacity(shortName(page))).toBe(1)
 })
 
 for (const width of [1440, 720])
