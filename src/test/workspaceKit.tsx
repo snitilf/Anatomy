@@ -116,7 +116,7 @@ export const addThere = (folder: ReturnType<typeof repo>, change: (layer: Layer)
 export const plus = (text: string, id: string) => (layer: Layer) => ({ ...layer, notes: [...layer.notes, noteOf(text, id)] })
 export const bad = '{ not json'
 export const copyOf = async (text: string) => copyFile(await versionOfText(text))
-export const notice = async () => screen.queryByText(`layer.json could not be read, so it was kept as ${await copyOf(bad)} and a new one starts.`)
+export const notice = async () => screen.queryByText(`Could not read layer.json. It is kept as ${await copyOf(bad)}.`)
 
 export async function page(folder = repo()) {
   const store = createAppStore()
@@ -139,7 +139,7 @@ export const answer = (name: string) => fireEvent.click(within(question()!).getB
 /** Answers the question that comes up while the work cannot be saved. */
 export const leaveAnyway = async () => {
   await waitFor(() => expect(question()).not.toBeNull(), { timeout: 3000 })
-  answer('Leave without saving')
+  answer('Leave')
 }
 
 /** A folder with a saved layer, and a page whose next save of it fails until `heal`. */

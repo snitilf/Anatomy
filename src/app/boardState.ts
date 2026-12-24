@@ -213,8 +213,8 @@ export function reduceBoard(state: AppState, action: BoardAction): AppState {
       const history = placed.untidied ? remember(emptyHistory, placed.untidied) : emptyHistory
       // A copy that a notice names stays in the folder, and so does what is in it.
       const copies = sameBoard ? state.warnings.filter((w) => w.path === '' && w.message.includes(`${KEPT_DIR}/copy.`)) : []
-      // A retired field is for the board tool to say: the reader can do nothing about it.
-      const warnings = action.warnings.filter((w) => w.code !== 'retired-field')
+      // A retired field, or an answer that names an unknown part, is for the board tool to say: the reader can do nothing about it.
+      const warnings = action.warnings.filter((w) => w.code !== 'retired-field' && w.code !== 'changed-not-on-board')
       const next: AppState = { board, layer, warnings: [...warnings, ...copies], history }
       if (placed.untidied) next.roomMade = true
       if (state.place !== undefined) next.place = state.place

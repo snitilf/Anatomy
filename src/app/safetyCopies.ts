@@ -36,8 +36,8 @@ const day = (date: Date) => date.toLocaleString(undefined, { dateStyle: 'medium'
 /** The words of the offer and of its action. */
 export function offerNotice(copy: SafetyCopy, format: (date: Date) => string = day): { message: string; label: string } {
   return copy.here
-    ? { message: `Notes for this board were found in Anatomy's safety copies, from ${format(copy.savedAt)}.`, label: 'Bring them back' }
-    : { message: `Notes for this board exist in another folder: ${shown(copy.folder)}.`, label: 'Copy them here' }
+    ? { message: `Found notes for this board from ${format(copy.savedAt)}.`, label: 'Bring them back' }
+    : { message: `Found notes for this board in another folder: ${shown(copy.folder)}.`, label: 'Copy them here' }
 }
 
 /**
@@ -67,7 +67,7 @@ export async function findOffer(copies: SafetyCopies, board: Board): Promise<{ c
 }
 
 /** What the page says when the copy could not be merged whole, so it was kept as a file instead. */
-export const keptRestore = (copy: CopyFile) => `Not all notes from the safety copy could be brought back. The copy is kept as ${copy}.`
+export const keptRestore = (copy: CopyFile) => `Could not bring back all notes. The copy is kept as ${copy}.`
 
 /** The part of `sessionStorage` that this needs. */
 export interface TabStore {

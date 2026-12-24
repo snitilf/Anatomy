@@ -56,7 +56,7 @@ const totals = new Map<string, { seeds: number; copies: number; most: number }>(
 /** How many copies the runs that start with a full kept folder removed to make room. */
 let pruned = 0
 const STEPS = 40
-const OUTSIDE = /^Another program changed layer\.json\. Your notes from before are kept as (kept\/copy\.[0-9a-f]{16}\.json)\.$/
+const OUTSIDE = /^Another program changed layer\.json\. Your earlier notes are kept as (kept\/copy\.[0-9a-f]{16}\.json)\.$/
 
 /** Where the users put the cards, and how large they made them: one text for each card and value. */
 const layoutOf = (layer: Layer | undefined): Set<string> =>

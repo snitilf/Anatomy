@@ -7,7 +7,7 @@ import { bus, card, card2, desk, newNote, now, pass, refundRaw, SEEN, setUpWindo
 // a sync service. No window saved that version, so the notes that it lacks are not deleted by anybody.
 setUpWindows()
 
-const outside = (copy: string) => `Another program changed layer.json. Your notes from before are kept as ${copy}.`
+const outside = (copy: string) => `Another program changed layer.json. Your earlier notes are kept as ${copy}.`
 const copyOf = async (text: string) => copyFile(await versionOfText(text))
 
 describe('an older layer.json that a program outside Anatomy puts back', () => {

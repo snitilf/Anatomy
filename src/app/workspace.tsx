@@ -40,7 +40,7 @@ interface Job {
 type LayerFileCode = BoardCode['layerFile']
 
 /** Said when the board code cannot load, for example because the local server stopped. The next try loads it again. */
-const CODE_FAILED = 'Anatomy could not load what opens a board. Try again.'
+const CODE_FAILED = 'Could not open the board. Try again.'
 
 /** The store of this tab, or one that keeps nothing where the browser blocks it. */
 function tabStore(): TabStore {
@@ -79,6 +79,11 @@ const BROWSER: Sink = { kind: 'browser' }
 
 /** Said once when the server of the folder bridge stops answering. It goes by itself when the server is back. */
 const STOPPED_NOTICE = 'Anatomy stopped. Start it again and keep this page open.'
+
+const DOWNLOAD_FAILED = 'Could not download. Try again.'
+
+/** Said in place of a board whose notes in this browser cannot be read. The board stays in the lists, with its Download. */
+const unreadNotes = (title: string) => `Could not read your notes on "${title}", so it was not opened. Download it to keep them.`
 
 /** A save that takes longer than this is no reason to make the user wait for what they opened. */
 const SLOW_SAVE_MS = 1000
@@ -297,7 +302,7 @@ export function WorkspaceProvider({
         }
       } else {
         const store = storeRef.current
-        if (!store) throw new StorageError('unavailable', 'This browser does not allow local storage here.')
+        if (!store) throw new StorageError('unavailable', 'This browser blocks storage here.')
         const done = persistedRef.current
         if (done?.sink !== job.sink || done.board !== job.board) {
           await store.saveBoard(job.board)
@@ -523,7 +528,7 @@ export function WorkspaceProvider({
         try {
           raw = await store.loadBoard(id)
         } catch (error) {
-          if (gen === generation.current && !options.quiet) notice(`That board could not be read from this browser. ${asStorageError(error).message}`)
+          if (gen === generation.current && !options.quiet) notice(`Could not read that board. ${asStorageError(error).message}`)
           return
         }
         if (gen !== generation.current) return
@@ -531,14 +536,12 @@ export function WorkspaceProvider({
       const stored = checkStored(code, raw)
       if (!stored.ok) {
         if (raw !== undefined || !options.quiet) {
-          notice(`The board "${id}" saved in this browser could not be read, so it was not opened. Download it under Recent to keep a copy.`)
+          notice(`Could not read "${id}", so it was not opened. Download it to keep a copy.`)
         }
         return
       }
       if (stored.layerProblem) {
-        notice(
-          `The notes saved in this browser for "${stored.board.title}" could not be read, so the board was not opened. Download it under Recent to keep them.`,
-        )
+        notice(unreadNotes(stored.board.title))
         return
       }
       const layer = stored.layer ?? emptyLayer(stored.board.id)
@@ -630,7 +633,7 @@ export function WorkspaceProvider({
       try {
         script = await loading
       } catch {
-        if (gen === generation.current) notice(`Anatomy could not read the folder ${plain(target.name)}.`)
+        if (gen === generation.current) notice(`Could not read the folder ${plain(target.name)}.`)
         return
       }
       if (gen !== generation.current) return
@@ -656,7 +659,7 @@ export function WorkspaceProvider({
       } catch (error) {
         if (error instanceof FileTooLargeError) tooLarge = error
         else {
-          if (gen === generation.current && !(await sayGone())) notice(`Anatomy could not read the folder ${plain(target.name)}.`)
+          if (gen === generation.current && !(await sayGone())) notice(`Could not read the folder ${plain(target.name)}.`)
           return
         }
       }
@@ -839,7 +842,7 @@ export function WorkspaceProvider({
         }
         if (gen !== generation.current) return
         if (!found) {
-          notice(`Anatomy could not read ${FILES.layer} in ${plain(target.name)}, so the board was not opened.`)
+          notice(`Could not read ${FILES.layer} in ${plain(target.name)}, so the board was not opened.`)
           return
         }
       } while (!clear() || persistedRef.current !== held)
@@ -1005,7 +1008,7 @@ export function WorkspaceProvider({
           } else if (opened === 'stopped') notice(STOPPED_NOTICE)
           else return openFolderNow(opened.folder)
         })
-        .catch(() => notice(`Anatomy could not open ${plain(row.name)}.`))
+        .catch(() => notice(`Could not open ${plain(row.name)}.`))
     },
     [appStore, notice, openFolderNow, recent],
   )
@@ -1019,7 +1022,7 @@ export function WorkspaceProvider({
           // The title that said this folder is gone has nothing left to say.
           setFolder((now) => (row && now?.state === 'gone' && now.name === row.name && now.path === row.path ? undefined : now))
         })
-        .catch(() => notice('Anatomy could not remove that folder from the list.'))
+        .catch(() => notice('Could not remove that folder from the list.'))
     },
     [notice, recent],
   )
@@ -1071,7 +1074,7 @@ export function WorkspaceProvider({
         take(open)
         return
       }
-      const unread = `The notes this browser keeps for "${action.board.title}" could not be read, so it was not opened. Download it under Recent to keep them.`
+      const unread = unreadNotes(action.board.title)
       /** What this browser keeps for the board, or nothing when it or its notes could not be read, which is said: the board never replaces them. */
       const load = async (from: BoardStore) => {
         try {
@@ -1105,7 +1108,7 @@ export function WorkspaceProvider({
           }
           if (gen !== generation.current) return
         } while (!clear())
-        if (kept?.raw !== undefined && !kept.stored.ok) notice(`What this browser had saved for "${id}" could not be read, so it opened without it.`)
+        if (kept?.raw !== undefined && !kept.stored.ok) notice(`Could not read the saved copy of "${id}", so it opened without it.`)
         take(kept?.stored.ok ? kept.stored : undefined)
         if (kept?.stored.ok && kept.stored.upgraded) alsoNotice(kept.stored.upgraded)
       })()
@@ -1151,7 +1154,7 @@ export function WorkspaceProvider({
         downloadText(`anatomy-${id}-${stamp(now)}.json`, serializeExport({ ...file, board: raw.board as Board, layer: layer as Layer }))
         toast('Downloaded')
       }
-      void download().catch(() => notice('The file could not be made. Try again.'))
+      void download().catch(() => notice(DOWNLOAD_FAILED))
     },
     [notice],
   )
@@ -1177,7 +1180,7 @@ export function WorkspaceProvider({
         )
         return refreshList()
       })
-      .catch((error: unknown) => notice(`The board could not be deleted. ${asStorageError(error).message}`))
+      .catch((error: unknown) => notice(`Could not delete the board. ${asStorageError(error).message}`))
   }, [appStore, deleting, dispatch, markPersisted, notice, refreshList])
 
   const exportNow = useCallback(() => {
@@ -1189,7 +1192,7 @@ export function WorkspaceProvider({
       downloadText(`anatomy-${b.id}-${stamp(now)}.json`, serializeExport(makeExport(b, l, now)))
       toast('Downloaded')
     } catch {
-      notice('The export file could not be made. Try again.')
+      notice(DOWNLOAD_FAILED)
     }
   }, [appStore, notice])
 

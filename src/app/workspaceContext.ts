@@ -155,11 +155,11 @@ export function storageProblem(error: StorageError): string {
     case 'unavailable':
       return 'This browser blocks storage here'
     case 'blocked':
-      return 'Another tab is holding this storage'
+      return 'Another Anatomy tab is using browser storage'
     case 'failed':
       return error.cause instanceof FileChangedError ? `Another program keeps changing ${FILES.layer}` : 'The browser could not save'
     case 'folder':
-      return 'Anatomy could not write to the folder'
+      return 'Could not write to the folder'
     case 'stopped':
       return 'Anatomy stopped. Start it again'
     case 'gone':

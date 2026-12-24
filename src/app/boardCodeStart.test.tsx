@@ -110,7 +110,7 @@ describe('a start before the board code has loaded', () => {
     const { page, memory, kit } = await fresh()
     page(memory.memoryFolderAccess(undefined))
     fireEvent.click(screen.getByRole('button', { name: 'Open the file' }))
-    expect(await screen.findByText('Anatomy could not load what opens a board. Try again.')).not.toBeNull()
+    expect(await screen.findByText('Could not open the board. Try again.')).not.toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Open the file' }))
     await kit.opened()
     expect(attempts).toBe(2)

@@ -30,7 +30,7 @@ export function createMemoryFolder(
     )
     if (!go) {
       const cause = new Error(`The folder holds ${MAX_COPIES} kept copies already.`)
-      throw new StorageError('folder', 'Anatomy could not write to the folder.', { cause })
+      throw new StorageError('folder', 'Could not write to the folder.', { cause })
     }
     for (const file of go) files.delete(file)
   }
