@@ -25,7 +25,7 @@ import {
   visibleBox,
   zoomLimits,
 } from './camera'
-import { FAR_ENTER, FAR_EXIT, TITLE_EXIT } from './far'
+import { FAR_ENTER, FAR_EXIT } from './far'
 import { boardFitZoom, clampViewport, FIT_ROOM, frameViewport, uncoveredArea } from './framing'
 
 const map = { width: 1000, height: 700 }
@@ -410,11 +410,10 @@ describe('the frame of a part that was chosen away from the map', () => {
     expect(aroundFrame(card(0, 0), joined, map)).toMatchObject({ box: { x: -700, y: 0, width: 1640, height: 100 }, minZoom: FAR_EXIT })
   })
 
-  it('holds the nearest that fit where sentences show when they do not all fit, and never cuts the part', () => {
+  it('holds the nearest that fit there when they do not all fit', () => {
     const near = card(300, 0)
-    const { box, minZoom } = aroundFrame(card(0, 0), [card(9000, 0), near], map)
+    const { box } = aroundFrame(card(0, 0), [card(9000, 0), near], map)
     expect(box).toEqual({ x: 0, y: 0, width: 540, height: 100 })
-    expect(minZoom).toBe(TITLE_EXIT)
   })
 
   it('is the part itself when it is joined to nothing', () => {

@@ -38,7 +38,7 @@ async function film(page: Page, act: () => Promise<unknown>): Promise<Frame[]> {
         .map((a) => {
           const { target } = a.effect as KeyframeEffect
           const name = (a as CSSAnimation).animationName ?? (a as CSSTransition).transitionProperty ?? 'slide'
-          return { end: Number(a.effect?.getComputedTiming().endTime ?? 0) + Number(a.startTime ?? 0), who: `${name} of ${target?.className}` }
+          return { end: Number(a.effect?.getComputedTiming().endTime ?? 0) + Number(a.startTime ?? 0), who: `${name} of ${target?.getAttribute('class')}` }
         })
         .filter(({ end }) => Number.isFinite(end))
         .sort((a, b) => b.end - a.end)
