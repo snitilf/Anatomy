@@ -20,7 +20,8 @@
  */
 :global(.react-flow__node[data-joined]) .area {
   outline: 1px solid var(--group-line);
-  outline-offset: calc(-1px - round(nearest, calc(1px * var(--label-scale, 1)), 1px));
+  outline-width: round(nearest, calc(1px * var(--label-scale, 1)), 1px);
+  outline-offset: calc(-2 * round(nearest, calc(1px * var(--label-scale, 1)), 1px));
 }
 
 .name {
