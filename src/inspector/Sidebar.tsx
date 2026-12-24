@@ -301,6 +301,9 @@ function DrawerFollowsSelection() {
 /** The picture of a panel that is sliding out. There is never more than one. */
 let leaving: HTMLElement | undefined
 
+/** What the map is to be told of a panel that closes, said once the panel is off the page. */
+let gone: (() => void) | undefined
+
 function dropLeaving() {
   leaving?.remove()
   leaving = undefined
@@ -319,7 +322,7 @@ function slideOut(panel: HTMLElement) {
   const host = panel.parentElement
   const main = panel.closest('main')
   if (!host || !mayMove(panel)) {
-    queueMicrotask(() => say(main, 0))
+    gone = () => say(main, 0)
     return
   }
   const ghost = picture(panel)
@@ -345,8 +348,7 @@ function slideOut(panel: HTMLElement) {
   if (scroller) scroller.scrollTop = scrolled
   leaving = ghost
   const slide = ghost.animate([{ translate: from }, { translate: '100% 0' }], { duration: DUR.base, easing: EASE_OUT, fill: 'both' })
-  // Said after the commit, when the map has its new width.
-  queueMicrotask(() => say(main, DUR.base, slide))
+  gone = () => say(main, DUR.base, slide)
   slide.onfinish = () => ghost.remove()
   slide.oncancel = () => ghost.remove()
 }
@@ -377,6 +379,10 @@ function useSlideIn(open: boolean, mid: boolean) {
   const view = useUi((u) => u.view)
   const last = useRef({ open, boardId, view })
   useLayoutEffect(() => {
+    // A panel that closed in this change is off the page by now, so the map has its new width. The map hears it here, in the
+    // change itself: told any later, it may first be measured, and a fitted view then goes to its end with no glide.
+    gone?.()
+    gone = undefined
     const opened = open && !last.current.open && last.current.boardId === boardId && last.current.view === view
     last.current = { open, boardId, view }
     // It may be on its way out: then it turns round from where it is.
