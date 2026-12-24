@@ -13,7 +13,7 @@
 
 /*
  * The pointer on a line or on its words lights both (`data-pointed`, see pointing.ts): the line in the hue of the group it
- * leads to, like a selected one, and the words in full ink. The line keeps its width, which says that it is selected.
+ * leads to, like a selected one, and the words in full ink. The line keeps its width: a wider one is selected.
  * What is lit comes and goes at once, and so does what the pointer has just left.
  */
 .line[data-pointed] :global(.react-flow__edge-path) {
