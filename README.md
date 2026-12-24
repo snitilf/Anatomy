@@ -176,27 +176,27 @@ The zip holds the built app, `serve.mjs` to run it with Node, `launch.mjs` for t
 | `@xyflow/react` | 13.1.0 | Canvas for cards and connections (React Flow, MIT core) |
 | `zod` | 4.6.7 | Runtime validation of board files |
 | `zustand` | 5.1.0 | App state store |
-| `@base-ui/react` | 1.9.0 | Accessible menus, popovers, tabs, and tooltips |
+| `@base-ui/react` | 1.10.0 | Accessible menus, popovers, tabs, and tooltips |
 | `cmdk` | 1.1.1 | The command menu and the searchable part pickers |
 | `sonner` | 2.0.8 | Short confirmations |
 | `clsx` | 2.1.1 | Conditional class names |
 | `@phosphor-icons/core` | 2.1.1 | Icons: the paths the app draws, copied into `src/icons` |
 | `@dagrejs/dagre` | 3.1.3 | Layered layout of the cards |
 | `perfect-freehand` | 1.2.3 | Smooth outlines for pen lines on the whiteboard |
-| `@fontsource-variable/inter` | 5.3.1 | Inter, bundled with the app so no font loads from the network; Apple devices use SF Pro, their system font |
-| `typescript` | 7.0.2 | Type checking, strict mode |
-| `vite` | 8.4.2 | Dev server and build |
+| `@fontsource-variable/inter` | 5.3.2 | Inter, bundled with the app so no font loads from the network; Apple devices use SF Pro, their system font |
+| `typescript` | 7.1.2 | Type checking, strict mode |
+| `vite` | 8.4.4 | Dev server and build |
 | `@vitejs/plugin-react` | 6.3.1 | React support for Vite |
 | `vitest` | 5.1.2 | Unit tests |
-| `jsdom` | 31.2.0 | Browser environment for tests |
+| `jsdom` | 31.3.0 | Browser environment for tests |
 | `@testing-library/react` | 16.3.3 | Component tests |
 | `@testing-library/jest-dom` | 8.0.0 | DOM assertions for tests |
-| `oxlint` | 1.97.0 | Linting |
-| `oxfmt` | 0.82.0 | Formatting |
-| `knip` | 6.55.0 | Finds unused files, exports, and dependencies |
+| `oxlint` | 1.98.0 | Linting |
+| `oxfmt` | 0.83.0 | Formatting |
+| `knip` | 6.56.2 | Finds unused files, exports, and dependencies |
 | `ajv` | 8.20.0 | Tests the exported JSON Schema with an independent validator |
 | `fake-indexeddb` | 6.2.9 | IndexedDB in unit tests |
-| `@playwright/test` | 1.66.0 | Browser tests |
+| `@playwright/test` | 1.66.1 | Browser tests |
 | `@axe-core/playwright` | 4.14.1 | Accessibility checks in the browser tests |
 
 </details>
