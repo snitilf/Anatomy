@@ -33,8 +33,18 @@ export function BackRow({ scrollRef, onArrive }: { scrollRef: React.RefObject<HT
   const before = places[index]
   const name = before && placeName(before, board, layer)
 
+  /** The step that was playing when the page was left plays again, and one that was started since ends. */
+  function restoreWalk({ walkthrough }: Place) {
+    const playing = store.getState().walkthrough
+    if (walkthrough) {
+      if (playing?.id !== walkthrough.id) context().shell.playWalkthrough(walkthrough.id)
+      dispatch({ type: 'walkthroughMoved', index: walkthrough.step })
+    } else if (playing) dispatch({ type: 'walkthroughStopped' })
+  }
+
   /** The page is on the screen again one frame after it is asked for, before it is painted: then its folds and its place. */
   function toOverview(place: Place, arrived: () => void) {
+    restoreWalk(place)
     dispatch({ type: 'select', selection: place.selection })
     ui.setTab(place.tab)
     ui.showOverview(place.overview)
@@ -47,11 +57,7 @@ export function BackRow({ scrollRef, onArrive }: { scrollRef: React.RefObject<HT
 
   function toMap(place: Place, arrived: () => void) {
     showView(ui, boardId, 'map')
-    const playing = store.getState().walkthrough
-    if (place.walkthrough) {
-      if (playing?.id !== place.walkthrough.id) context().shell.playWalkthrough(place.walkthrough.id)
-      dispatch({ type: 'walkthroughMoved', index: place.walkthrough.step })
-    } else if (playing) dispatch({ type: 'walkthroughStopped' })
+    restoreWalk(place)
     ui.setSidebarOpen(true)
     ui.setTab(place.tab)
     dispatch({ type: 'select', selection: place.selection })

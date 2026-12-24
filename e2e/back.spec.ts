@@ -179,3 +179,23 @@ test('another board starts with no trail', async ({ page }) => {
   await expect(title(page)).toContainText('Anatomy')
   await expect(back(page)).toHaveCount(0)
 })
+
+test('Back to the Overview ends the walkthrough that the Overview started', async ({ page }) => {
+  await open(page, BOARD)
+  await places(page).getByRole('button', { name: 'Overview' }).click()
+  await overview(page)
+    .getByRole('button', { name: /^Walkthroughs/ })
+    .click()
+  await column(page)
+    .getByRole('button', { name: /^Start/ })
+    .click()
+  const walk = page.getByRole('region', { name: /^Walkthrough:/ })
+  await expect(walk).toBeVisible()
+  await expect(back(page)).toHaveAccessibleName('Back to Walkthroughs')
+
+  await back(page).click()
+  await expect(column(page).getByRole('heading', { name: 'Walkthroughs' })).toBeFocused()
+  await places(page).getByRole('button', { name: 'Map' }).click()
+  await expect(card(page, 'web-form')).toBeVisible()
+  await expect(walk).toHaveCount(0)
+})

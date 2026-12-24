@@ -99,7 +99,8 @@ export const backIndex = (places: readonly Place[], here: Page, board: Board, la
 
 /** What the Back button calls a page. */
 export function placeName(place: Place, board: Board, layer: Layer | undefined): string {
-  if (place.view === 'overview') return OVERVIEW_VIEWS.find((v) => v.id === place.overview)?.label ?? 'Overview'
+  // The first page of the Overview goes by the Overview's own name, which is what the user pressed to get there.
+  if (place.view === 'overview') return (place.overview !== 'goal' && OVERVIEW_VIEWS.find((v) => v.id === place.overview)?.label) || 'Overview'
   if (place.tab === 'review') return 'Review'
   const s = place.selection
   if (s.type === 'component') return board.components.find((c) => c.id === s.id)?.label ?? 'Part'
