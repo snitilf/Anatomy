@@ -192,9 +192,9 @@
   opacity: 0;
 }
 
-/* The labels go at once. One that had no free place, or another one, would fade out over the cards of its old place. */
+/* The labels go at once, with reduced motion too: a fade would show one that had no free place over the cards of its old place. */
 .canvas[data-far] [data-label]:not([data-selected]) {
-  transition: none;
+  visibility: hidden;
 }
 
 .canvas[data-far] g[data-ends]:not([data-active], [data-selected]) * {

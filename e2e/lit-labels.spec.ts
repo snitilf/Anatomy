@@ -137,25 +137,28 @@ test('on a crowded map, a card under the pointer shows no label that has no free
   expect(found.slice(0, 20), `${found.length} lit labels cover something or show with no place`).toEqual([])
 })
 
-test('the labels are gone at once when the far view starts, also one that had no free place', async ({ page }) => {
-  await page.setViewportSize({ width: 900, height: 640 })
-  await open(page, 'src/examples/how-an-llm-works.board.json')
-  await page.locator('.react-flow__node-card[data-id="fine-tuning"]').dispatchEvent('click')
-  await zoomTo(page, 0.55)
-  const shown = await page.evaluate(async () => {
-    const map = document.querySelector('.react-flow')!
-    const r = map.getBoundingClientRect()
-    const painted = () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)))
-    const at = { clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 }
-    if (document.querySelector('[data-far]')) throw new Error('the far view is there already')
-    for (let i = 0; i < 40 && !document.querySelector('[data-far]'); i++) {
-      map.dispatchEvent(new WheelEvent('wheel', { ...at, deltaY: 4, metaKey: true, bubbles: true, cancelable: true }))
-      await painted()
-    }
-    if (!document.querySelector('[data-far]')) throw new Error('the far view did not start')
-    return [...document.querySelectorAll('[data-label]:not([data-selected])')]
-      .filter((l) => getComputedStyle(l).visibility === 'visible' && getComputedStyle(l).opacity !== '0')
-      .map((l) => l.textContent)
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+  test(`the labels are gone at once when the far view starts, also one that had no free place, motion: ${reducedMotion}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion })
+    await page.setViewportSize({ width: 900, height: 640 })
+    await open(page, 'src/examples/how-an-llm-works.board.json')
+    await page.locator('.react-flow__node-card[data-id="fine-tuning"]').dispatchEvent('click')
+    await zoomTo(page, 0.55)
+    const shown = await page.evaluate(async () => {
+      const map = document.querySelector('.react-flow')!
+      const r = map.getBoundingClientRect()
+      const painted = () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)))
+      const at = { clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 }
+      if (document.querySelector('[data-far]')) throw new Error('the far view is there already')
+      for (let i = 0; i < 40 && !document.querySelector('[data-far]'); i++) {
+        map.dispatchEvent(new WheelEvent('wheel', { ...at, deltaY: 4, metaKey: true, bubbles: true, cancelable: true }))
+        await painted()
+      }
+      if (!document.querySelector('[data-far]')) throw new Error('the far view did not start')
+      return [...document.querySelectorAll('[data-label]:not([data-selected])')]
+        .filter((l) => getComputedStyle(l).visibility === 'visible' && getComputedStyle(l).opacity !== '0')
+        .map((l) => l.textContent)
+    })
+    expect(shown).toEqual([])
   })
-  expect(shown).toEqual([])
-})
+}
