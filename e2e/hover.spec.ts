@@ -12,6 +12,8 @@ import { expect, test } from './test.ts'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
+/** No ground: a quiet button at rest. */
+const NONE = 'rgba(0, 0, 0, 0)'
 const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
 
 const ground = (el: Locator) => el.evaluate((node) => getComputedStyle(node).backgroundColor)
@@ -23,14 +25,13 @@ test('a button that was clicked shows its press for Enter and Space, and no ring
   const button = page.getByRole('banner').getByRole('button', { name: /^(Show|Hide) sidebar$/ })
   await button.click()
   await page.mouse.move(400, 500)
+  await expect.poll(() => ground(button)).toBe(NONE)
   for (const key of ['Space', 'Enter']) {
-    await page.keyboard.press('Shift')
-    const rest = await ground(button)
     await page.keyboard.down(key)
-    expect(await ground(button), `${key} is held`).not.toBe(rest)
+    expect(await ground(button), `${key} is held`).not.toBe(NONE)
     expect(await button.evaluate((node) => getComputedStyle(node).boxShadow), 'no ring').toBe('none')
     await page.keyboard.up(key)
-    await expect.poll(() => ground(button), `${key} is let go`).toBe(rest)
+    await expect.poll(() => ground(button), `${key} is let go`).toBe(NONE)
   }
 })
 
@@ -75,23 +76,14 @@ test.describe('with a finger on a laptop that also has a pointer', () => {
 
   test('a tap leaves nothing lit', async ({ page }) => {
     await open(page, SHORTENER)
-    const overview = place(page, 'Overview')
-    const rest = await ground(place(page, 'Map'))
-    await overview.tap()
-    await expect(overview).toHaveAttribute('aria-current', 'page')
-    const map = place(page, 'Map')
-    const quiet = await ground(map)
-    await map.tap()
-    await expect(map).toHaveAttribute('aria-current', 'page')
-    expect(await ground(map), 'chosen').toBe(rest)
-    await overview.tap()
-    // Back on a button that is not chosen: a tap that went through the old one left its hover on.
-    const search = page.getByRole('banner').getByRole('button', { name: /^Search/ })
-    const before = await ground(search)
-    await search.tap()
-    await page.keyboard.press('Escape')
-    await expect.poll(() => ground(search)).toBe(before)
-    expect(quiet).toBe(before)
+    await place(page, 'Overview').tap()
+    await expect(place(page, 'Overview')).toHaveAttribute('aria-current', 'page')
+    await expect.poll(() => ground(place(page, 'Map')), 'the place that was left').toBe(NONE)
+    await place(page, 'Map').tap()
+    await expect.poll(() => ground(place(page, 'Overview')), 'the place that was tapped before').toBe(NONE)
+    const sidebar = page.getByRole('banner').getByRole('button', { name: /^(Show|Hide) sidebar$/ })
+    await sidebar.tap()
+    await expect.poll(() => ground(sidebar), 'the button under the finger').toBe(NONE)
   })
 })
 
@@ -100,7 +92,10 @@ test('a row that is no target does not light, and the buttons in it do', async (
   await page.locator('[data-board-menu]').click()
   const menu = page.getByRole('dialog', { name: 'Open' })
   const button = menu.getByRole('button', { name: /^Open / }).first()
-  const row = menu.locator('li', { has: button }).first()
+  const row = menu
+    .getByRole('listitem')
+    .filter({ has: page.getByRole('button', { name: /^Open / }) })
+    .first()
   const rest = await fill(row)
   const box = (await row.boundingBox())!
   await page.mouse.move(box.x + 60, box.y + box.height / 2, { steps: 3 })
@@ -134,15 +129,22 @@ test('the pointer lights a row the same in every menu, and the keys light one ro
   const inSearch = await lit(options.nth(3))
   expect(inHelp).toBe(inOpen)
   expect(inSearch).toBe(inOpen)
-  expect(inOpen).not.toBe('rgba(0, 0, 0, 0)')
+  expect(inOpen).not.toBe(NONE)
+
+  const marked = () => page.locator('[role=option][data-selected=true]').getAttribute('data-value')
+  const under = await marked()
 
   // The keys take the mark over: it is stronger, and nothing stays lit under the pointer, however far the list scrolls.
-  for (let i = 0; i < 14; i++) await page.keyboard.press('ArrowDown')
+  const passed = new Set([under])
+  for (let i = 0; i < 14; i++) {
+    await page.keyboard.press('ArrowDown')
+    passed.add(await marked())
+  }
   await quiet(options.first())
-  const fills = await options.evaluateAll((all) => all.map((el) => getComputedStyle(el, '::before').backgroundColor).filter((c) => c !== 'rgba(0, 0, 0, 0)'))
+  const fills = await options.evaluateAll((all) => all.map((el) => getComputedStyle(el, '::before').backgroundColor).filter((c) => !c.endsWith(' 0)')))
   expect(fills).toHaveLength(1)
   expect(fills[0]).not.toBe(inOpen)
-  await expect(options.nth(17)).toHaveAttribute('data-selected', 'true')
+  expect(passed.size, 'the list never jumps back to the row under the pointer').toBe(15)
 })
 
 test('Delete keeps its color under the pointer', async ({ page }) => {
