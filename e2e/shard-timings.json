@@ -55,6 +55,8 @@
  "e2e/menus-copy.spec.ts": 4.01,
  "e2e/mid-width.spec.ts": 4.34,
  "e2e/notice-still.spec.ts": 4.2,
+ "e2e/one-focus.spec.ts": 24,
+ "e2e/one-movement.spec.ts": 10,
  "e2e/open-lines.spec.ts": 2.2,
  "e2e/overview-rhythm.spec.ts": 3.16,
  "e2e/overview.spec.ts": 3.48,

@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import type { Page } from '@playwright/test'
 import { pixel } from './geometry.ts'
-import { nextFrame, open, settleMap, showSidebar, toFar, viewport, fitBoard, walkStart } from './helpers.ts'
+import { nextFrame, open, settleMap, showSidebar, toFar, viewport, zoomOut, walkStart } from './helpers.ts'
 import { expect, test } from './test.ts'
 
 const EXAMPLES = [
@@ -176,7 +176,7 @@ test.describe('far-view group names keep clear of tiles, tags, counts, and bundl
     for (let step = 1; step <= 6; step++) {
       await expect(walkBar(page).getByText(new RegExp(`^Step ${step} of 6$`))).toBeVisible()
       await settleMap(page, 250, 3000)
-      await fitBoard(page)
+      await zoomOut(page)
       await expect(page.locator('[data-detail]')).toHaveAttribute('data-detail', 'far')
       await expectClearNames(page, `step ${step}`)
       if (step < 6) await page.keyboard.press('ArrowRight')
@@ -272,7 +272,7 @@ async function openLitStep(page: Page, step = 2) {
     await page.keyboard.press('ArrowRight')
     await expect(walkBar(page).getByText(new RegExp(`^Step ${at} of 4$`))).toBeVisible()
   }
-  await fitBoard(page)
+  await zoomOut(page)
   await expect(page.locator('[data-detail]')).toHaveAttribute('data-detail', 'far')
 }
 
@@ -299,7 +299,7 @@ test('far view: the tags of a lit step never cover each other, a group name, or 
     if (step > 2) {
       await page.keyboard.press('ArrowRight')
       await expect(walkBar(page).getByText(new RegExp(`^Step ${step} of 4$`))).toBeVisible()
-      await fitBoard(page)
+      await zoomOut(page)
     }
     await expect(page.locator('[data-detail]')).toHaveAttribute('data-detail', 'far')
     const result = await settledTags(page)
@@ -322,7 +322,7 @@ test('far view: a pointer resting on a tile never changes which tags stay up', a
   await expect(walkBar(page).getByText(/^Step 1 of 4$/)).toBeVisible()
   await page.keyboard.press('ArrowRight')
   await expect(walkBar(page).getByText(/^Step 2 of 4$/)).toBeVisible()
-  await fitBoard(page)
+  await zoomOut(page)
   await settledTags(page)
   await page.mouse.move(20, 300)
   const after = await settledTags(page)

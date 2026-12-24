@@ -320,9 +320,19 @@ test('the step of a walkthrough comes back as it was', async ({ page }) => {
   const step = await walk.getByText(/^Step \d of \d$/).textContent()
   await settleMap(page, 300, 3000)
 
+  // A part on the map puts the walkthrough aside, and Back goes on with it.
   await pick(page, 'create-endpoint')
-  await walk.getByRole('button', { name: 'Next' }).click()
+  await expect(walk.getByRole('button', { name: 'Continue' })).toBeVisible()
   await back(page).click()
+  await expect(walk.getByRole('button', { name: 'Next' })).toBeVisible()
+  await expect(walk.getByText(step!)).toBeVisible()
+
+  // A part on the Overview ends it, and Back brings the Overview and the step under it back.
+  await places(page).getByRole('button', { name: 'Overview' }).click()
+  await column(page).locator('[data-about-link]').first().click()
+  await expect(walk).toHaveCount(0)
+  await back(page).click()
+  await places(page).getByRole('button', { name: 'Map' }).click()
   await expect(walk.getByText(step!)).toBeVisible()
 })
 
