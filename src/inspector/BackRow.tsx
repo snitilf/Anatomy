@@ -8,7 +8,7 @@ import { showView } from '../app/viewActions'
 import { useCommands } from '../commands/context'
 import { ArrowLeft } from '../icons/icons'
 import styles from './Sidebar.module.css'
-import { backIndex, overviewScrollers, placeName, reopen, takePlace, trailStore, type Place } from './trail'
+import { backIndex, placeName, reopen, takePlace, trailStore, type Place } from './trail'
 
 /**
  * The way back to the page the panel showed before, as an arrow and that page's name. Its row is on every page, so the title
@@ -42,14 +42,13 @@ export function BackRow({ scrollRef, onArrive }: { scrollRef: React.RefObject<HT
     } else if (playing) dispatch({ type: 'walkthroughStopped' })
   }
 
-  /** The page is on the screen again one frame after it is asked for, before it is painted: then its folds and its place. */
+  /** The page is on the screen again one frame after it is asked for, before it is painted: then what it takes from it. */
   function toOverview(place: Place, arrived: () => void) {
     restoreWalk(place)
     dispatch({ type: 'select', selection: place.selection })
     ui.setTab(place.tab)
-    ui.showOverview(place.overview)
+    ui.showOverview(place.overview, undefined, place.overviewScroll)
     requestAnimationFrame(() => {
-      overviewScrollers().forEach((el, i) => (el.scrollTop = place.overviewScroll[i] ?? 0))
       document.querySelector<HTMLElement>('[data-overview-column] :is(h1, h2)')?.focus({ preventScroll: true })
       arrived()
     })

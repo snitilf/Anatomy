@@ -24,8 +24,7 @@ import { OVERVIEW_VIEWS } from '../overview/lists'
 export interface Place {
   view: View
   overview: OverviewView
-  /** How far the Overview page was scrolled, one number for each part of it that can scroll. */
-  overviewScroll: number[]
+  overviewScroll: UiState['overviewScroll']
   tab: UiState['tab']
   selection: Selection
   walkthrough: AppState['walkthrough']
@@ -63,8 +62,6 @@ function trailOf(ui: UiApi): Trail {
 
 export const trailStore = (ui: UiApi) => trailOf(ui).store
 
-export const overviewScrollers = () => [...document.querySelectorAll<HTMLElement>('[data-testid="overview"], [data-overview-column]')]
-
 /** Everything in the panel that opens and closes in place, in the order of the page. */
 export const folds = (scroller: Element | null | undefined) => [...(scroller?.querySelectorAll<HTMLElement>('[aria-expanded]') ?? [])]
 
@@ -74,7 +71,7 @@ export function placeNow(state: AppState, ui: UiState): Place {
   return {
     view: ui.view,
     overview: ui.overviewView,
-    overviewScroll: overviewScrollers().map((el) => el.scrollTop),
+    overviewScroll: ui.overviewScroll,
     tab: ui.tab,
     selection: state.selection ?? { type: 'board' },
     walkthrough: state.walkthrough,
@@ -99,8 +96,7 @@ export const backIndex = (places: readonly Place[], here: Page, board: Board, la
 
 /** What the Back button calls a page. */
 export function placeName(place: Place, board: Board, layer: Layer | undefined): string {
-  // The first page of the Overview goes by the Overview's own name, which is what the user pressed to get there.
-  if (place.view === 'overview') return (place.overview !== 'goal' && OVERVIEW_VIEWS.find((v) => v.id === place.overview)?.label) || 'Overview'
+  if (place.view === 'overview') return OVERVIEW_VIEWS.find((v) => v.id === place.overview)?.label ?? 'Overview'
   if (place.tab === 'review') return 'Review'
   const s = place.selection
   if (s.type === 'component') return board.components.find((c) => c.id === s.id)?.label ?? 'Part'

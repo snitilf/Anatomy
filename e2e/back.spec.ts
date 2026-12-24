@@ -15,9 +15,10 @@ const scroller = (page: Page) => side(page).locator('[data-scroll]')
 const places = (page: Page) => page.getByRole('navigation', { name: 'Places' })
 const overview = (page: Page) => page.getByTestId('overview')
 const column = (page: Page) => page.locator('[data-overview-column]')
-/** How far the Overview is read, whichever of its two boxes is the one that scrolls. */
-const readTo = (page: Page) =>
-  page.evaluate(() => [...document.querySelectorAll('[data-testid="overview"], [data-overview-column]')].reduce((sum, el) => sum + el.scrollTop, 0))
+/** How far the Overview is read: its page is what scrolls. */
+const readTo = (page: Page) => overview(page).evaluate((el) => el.scrollTop)
+/** Within a pixel of the place that was left. */
+const expectReadTo = (page: Page, place: number) => expect.poll(async () => Math.abs((await readTo(page)) - place)).toBeLessThanOrEqual(1)
 
 async function pick(page: Page, id: string) {
   await card(page, id).click()
@@ -145,13 +146,37 @@ test('from the Overview, Back returns to the same section at the same place', as
   await back(page).click()
   await expect(overview(page)).toBeVisible()
   await expect(column(page).getByRole('heading', { name: 'Open items' })).toBeFocused()
-  await expect.poll(() => readTo(page)).toBe(before)
+  await expectReadTo(page, before)
 
   // The browser's Back goes to the view that was just left, and leaves the trail as it is.
   await page.goBack()
   await expect(page.locator('main')).toHaveAttribute('data-view', 'map')
   await expect(back(page)).toHaveCount(0)
 })
+
+for (const [what, target] of [
+  ['a part under "What it is made of"', (page: Page) => column(page).locator('[data-about-link]').last()],
+  ['the button of the first walkthrough', (page: Page) => column(page).getByRole('button', { name: 'Start the first walkthrough' })],
+] as const)
+  test(`from the first page of the Overview, Back returns there after ${what}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 360 })
+    await open(page, BOARD)
+    await places(page).getByRole('button', { name: 'Overview' }).click()
+    // A place that is not the top, with the target in sight.
+    await overview(page).evaluate((el) => (el.scrollTop = 40))
+    await target(page).scrollIntoViewIfNeeded()
+    const before = await readTo(page)
+    expect(before).toBeGreaterThan(0)
+    await target(page).click()
+    await expect(page.locator('main')).toHaveAttribute('data-view', 'map')
+    await expect(back(page)).toHaveAccessibleName('Back to Goal')
+
+    await back(page).click()
+    await expect(column(page).getByRole('heading', { level: 1 })).toBeFocused()
+    await expectReadTo(page, before)
+    await places(page).getByRole('button', { name: 'Map' }).click()
+    await expect(page.getByRole('region', { name: /^Walkthrough:/ })).toHaveCount(0)
+  })
 
 test('the step of a walkthrough comes back as it was', async ({ page }) => {
   await open(page, BOARD)
