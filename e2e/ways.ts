@@ -591,7 +591,7 @@ export const WAYS: readonly Way[] = [
       await page.keyboard.type('Half')
       await click(page, '.react-flow__pane')
       await review(page)
-      await click(page, `${side} section[aria-label="Drafts"] li button`, new RegExp(s.names[s.a]!.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
+      await click(page, `${side} section[aria-label="Drafts"] li button`, new RegExp(`^Half\\s*${s.names[s.a]!.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`))
     }),
   },
   {

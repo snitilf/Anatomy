@@ -479,6 +479,9 @@ export function Camera({
     const ended = shown.current !== undefined && !store.getState().walkthrough
     shown.current = ended ? undefined : (playing ?? shown.current)
     if (arrived) {
+      // A glide that the reader left in the middle is over when they come back.
+      const going = camera.heading()
+      if (going) camera.pull(going)
       if (playing && !again) fit(false, true, true)
       else if (thing && thing !== was.thing) frameThing(thing)
       else if (ended && !thing) fit(false, true)
@@ -489,7 +492,7 @@ export function Camera({
     if (playing === was.playing || (!playing && thing)) return
     // A step that comes back from aside keeps its bar where it was. A walkthrough that ends frames the whole board.
     fit(true, true, !again)
-  }, [playing, thing, inFront, fit, frameThing, keepMiddle, store])
+  }, [playing, thing, inFront, fit, frameThing, keepMiddle, camera, store])
 
   // The docked sidebar opening or closing: the view goes where it would end up, in step with the panel.
   useEffect(() => {

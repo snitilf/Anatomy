@@ -1,11 +1,15 @@
 /// <reference lib="dom" />
 import type { Page } from '@playwright/test'
 import { MAP_BOARDS } from './helpers.ts'
+import { SHORTENER } from './states.ts'
 import { expect, test } from './test.ts'
 import { click, openStand, rest, standOf, STATES, WAYS, type Stand } from './ways.ts'
 
 /** The longest that a way from the Overview to the map may move, from the frame that shows the map. */
 const MOVES_MS = 400
+
+/** How long nothing moves before a film ends: longer than any wait in the app before a second movement. */
+const STILL_MS = 400
 
 /** What one frame shows, read after it was painted. */
 interface Frame {
@@ -16,6 +20,8 @@ interface Frame {
   shows: string
   /** When the last animation that runs now ends. */
   until: number
+  /** That animation. */
+  who: string
 }
 
 /** Films every frame of what `act` does, until nothing has moved for a while. The first frame is the one before it. */
@@ -27,7 +33,15 @@ async function film(page: Page, act: () => Promise<unknown>): Promise<Frame[]> {
     const ids = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)].map((el) => el.dataset.id ?? el.dataset.mark).sort()
     // A message is read after the frame that asked for it is painted, so this is what the reader sees and nothing before it.
     port1.onmessage = () => {
-      const ends = document.getAnimations().map((a) => Number(a.effect?.getComputedTiming().endTime ?? 0) + Number(a.startTime ?? 0))
+      const ends = document
+        .getAnimations()
+        .map((a) => {
+          const { target } = a.effect as KeyframeEffect
+          const name = (a as CSSAnimation).animationName ?? (a as CSSTransition).transitionProperty ?? 'slide'
+          return { end: Number(a.effect?.getComputedTiming().endTime ?? 0) + Number(a.startTime ?? 0), who: `${name} of ${target?.className}` }
+        })
+        .filter(({ end }) => Number.isFinite(end))
+        .sort((a, b) => b.end - a.end)
       frames.push({
         at: performance.now(),
         view: document.querySelector('main')?.dataset.view ?? '',
@@ -38,7 +52,8 @@ async function film(page: Page, act: () => Promise<unknown>): Promise<Frame[]> {
           text('aside[data-testid="inspector"]:not([inert]) h2'),
           text('main [data-covers-map]'),
         ]),
-        until: Math.max(0, ...ends.filter(Number.isFinite)),
+        until: ends[0]?.end ?? 0,
+        who: ends[0]?.who ?? '',
       })
       if ((window as unknown as { filming: boolean }).filming) requestAnimationFrame(() => port2.postMessage(0))
     }
@@ -47,7 +62,12 @@ async function film(page: Page, act: () => Promise<unknown>): Promise<Frame[]> {
   })
   await rest(page)
   await act()
-  await page.waitForTimeout(700)
+  await page.waitForFunction((ms) => {
+    const all = (window as unknown as { frames: Frame[] }).frames
+    const last = all.at(-1)!
+    const change = all.findLast((f, i) => i > 0 && (f.view !== all[i - 1]!.view || f.camera !== all[i - 1]!.camera || f.shows !== all[i - 1]!.shows))
+    return change !== undefined && last.at - Math.max(change.at, ...all.map((f) => f.until)) > ms
+  }, STILL_MS)
   return page.evaluate(() => {
     const made = window as unknown as { filming: boolean; frames: Frame[] }
     made.filming = false
@@ -74,6 +94,9 @@ const LAST: Record<string, (page: Page, stand: Stand) => Promise<unknown>> = {
 /** The page of the Overview that each way starts on. */
 const PAGE: Record<string, string> = { 'an open item on the Overview': '4', 'Start on the Overview': '3' }
 
+/** What the map was on before the Overview. Every board starts from the first, and one board from each. */
+const FROM = ['the Overview, over a part over a step', 'the Overview, over a part', 'the Overview, over a step']
+
 test.use({ trace: 'off' })
 
 test.describe('from the Overview to the map is one movement', () => {
@@ -81,7 +104,7 @@ test.describe('from the Overview to the map is one movement', () => {
     expect(WAYS.map((w) => w.name)).toEqual(expect.arrayContaining(Object.keys(LAST)))
   })
   for (const file of MAP_BOARDS)
-    for (const from of ['the Overview, over a part', 'the Overview, over a step', 'the Overview, over a part over a step'])
+    for (const from of process.env.EVERY_PAIR || file === SHORTENER ? FROM : FROM.slice(0, 1))
       test(`${file.replace(/^.*\/|\.board\.json$/g, '')}, from ${from}`, async ({ page }) => {
         await page.setViewportSize({ width: 1440, height: 900 })
         const stand = await standOf(file)
@@ -99,7 +122,7 @@ test.describe('from the Overview to the map is one movement', () => {
             await page.keyboard.press('ControlOrMeta+k')
             await page.getByRole('dialog', { name: 'Command menu' }).getByRole('combobox').fill(stand.names[stand.a]!)
           }
-          await page.waitForTimeout(400)
+          await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'))
           const frames = arrival(await film(page, () => press(page, stand)))
           if (frames.length === 0) {
             wrong.push(`${name}: the map never came`)
@@ -111,9 +134,11 @@ test.describe('from the Overview to the map is one movement', () => {
           const moved = frames.findLast((f, i) => i > 0 && (f.camera !== frames[i - 1]!.camera || f.shows !== frames[i - 1]!.shows))
           const ends = Math.round(Math.max(moved?.at ?? 0, ...frames.map((f) => f.until)) - start)
           if (cameras.length > 1)
-            wrong.push(`${name}: the map moved after it showed, ${cameras.length - 1} times, until ${Math.round((moved?.at ?? start) - start)} ms`)
+            wrong.push(
+              `${name}: the map moved after it showed, ${cameras.length - 1} times, until ${Math.round((moved?.at ?? start) - start)} ms: ${cameras.slice(0, 4).join(' then ')}`,
+            )
           if (shows.length > 1) wrong.push(`${name}: what is lit changed after the map showed: ${shows.join(' then ')}`)
-          if (ends >= MOVES_MS) wrong.push(`${name}: it ends after ${ends} ms`)
+          if (ends >= MOVES_MS) wrong.push(`${name}: it ends after ${ends} ms, with ${frames.toSorted((a, b) => b.until - a.until)[0]!.who}`)
         }
         expect(wrong).toEqual([])
       })

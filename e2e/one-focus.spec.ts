@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { MAP_BOARDS } from './helpers.ts'
+import { SHORTENER } from './states.ts'
 import { expect, test } from './test.ts'
 import { after, closeLayers, haves, lit, openStand, rest, standOf, STATES, toView, WAYS, type Lit } from './ways.ts'
 
@@ -32,10 +33,18 @@ function wrong(before: Lit, now: Lit, leaves: (typeof WAYS)[number]['leaves']): 
 // And the frames follow each other as fast as they are drawn, so that the whole table is a matter of minutes.
 test.use({ trace: 'off', launchOptions: { args: ['--disable-frame-rate-limit', '--disable-gpu-vsync'] } })
 
+/**
+ * Every pair on every board takes a machine half an hour (`EVERY_PAIR=1 npx playwright test e2e/one-focus.spec.ts`). Every run
+ * crosses every pair on one board, and on each other board the states with a walkthrough that a thing is chosen over, where two
+ * things could be lit.
+ */
+const EVERYWHERE = ['a step', 'a part, over a step']
+const statesOn = (file: string) => (process.env.EVERY_PAIR || file === SHORTENER ? STATES : STATES.filter((s) => EVERYWHERE.includes(s.name)))
+
 test.describe('one focus, for every way in from every state', () => {
   for (const file of MAP_BOARDS)
     test.describe(file.replace(/^.*\/|\.board\.json$/g, ''), () => {
-      for (const state of STATES)
+      for (const state of statesOn(file))
         test(`from ${state.name}`, async ({ page }) => {
           test.setTimeout(120_000)
           await page.emulateMedia({ reducedMotion: 'reduce' })
