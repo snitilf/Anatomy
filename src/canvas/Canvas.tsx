@@ -767,6 +767,8 @@ export function Canvas() {
       return moveIn(zoomAround(view, zoom, point), 0, undefined, zoom < view.zoom ? fresh(zoom) : current(zoom))
     }
     const glide: CameraApi['glide'] = (duration, ease, run) => {
+      // A map that has its new size already gives up the room that its old size kept.
+      measureMap()
       gliding.current = { duration, ease }
       try {
         run()

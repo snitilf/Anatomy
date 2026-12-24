@@ -47,14 +47,12 @@
   grid-template-columns: minmax(0, 1fr) var(--sidebar-width);
 }
 
-/* While the docked panel slides in, the map keeps its width under it and its controls stand where they will be, so no
- * empty strip shows beside the panel and the map is laid out once, when the panel has landed. */
-.main[data-sidebar-coming][data-view='map'] {
+/* While the docked panel slides in, the map itself keeps its width under it, so no empty strip shows beside the panel and
+ * the map is laid out again once, when the panel has landed. Its box takes the new width at once, so the controls stand
+ * where they will be and the camera reads the room they will leave. */
+.main[data-sidebar-coming][data-view='map'] .canvas > :first-child {
+  width: calc(100% + var(--sidebar-width));
   --cover-right: var(--sidebar-width);
-}
-
-.main[data-sidebar-coming][data-view='map'] .canvas {
-  margin-right: calc(-1 * var(--sidebar-width));
 }
 
 /* Mid width: the sidebar is a drawer over the right of the map. The map keeps the whole panel. It leaves 440px, the least room
