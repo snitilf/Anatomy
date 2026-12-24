@@ -31,7 +31,7 @@ export function Tip({
 }) {
   const [open, setOpen] = useState(false)
   /** The lines of words that stand on the control. */
-  const [seen, setSeen] = useState<string[]>([])
+  const [seen, setSeen] = useState<(string | null)[]>([])
   if (holdWhile && open) setOpen(false)
   // Escape closes the tooltip and goes on to what is under it, so one press does both, whoever else takes the key.
   useEffect(() => {
@@ -52,7 +52,7 @@ export function Tip({
         // Focus that the app moved, such as back to a button whose menu closed, is no question about the button.
         if (next && details.reason === 'trigger-focus' && !focusWasMoved()) return
         if (next && holdWhile) return
-        const words = (next && (details.trigger as HTMLElement | undefined)?.innerText?.split('\n')) || seen
+        const words = next && details.trigger ? wordsOn(details.trigger) : seen
         if (words.includes(label) && (!keys || words.includes(keys))) return
         setSeen(words)
         setOpen(next)
@@ -70,6 +70,12 @@ export function Tip({
     </Tooltip.Root>
   )
 }
+
+/** The words drawn on a control, each as it stands in the page. A word kept for a screen reader alone is a pixel wide, and is not one. */
+const wordsOn = (control: Element) =>
+  [control as HTMLElement, ...control.querySelectorAll<HTMLElement>('*')]
+    .filter((el) => el.offsetWidth > 1)
+    .flatMap((el) => [...el.childNodes].map((node) => (node.nodeType === Node.TEXT_NODE ? node.textContent : '')))
 
 /**
  * The control under a tooltip, with every prop the tooltip gives it but the open state. A tooltip that shows must never

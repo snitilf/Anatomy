@@ -102,7 +102,7 @@ export function HowToDialog({ open, onClose }: { open: boolean; onClose: () => v
           <h2 id="howto-title" className={styles.title}>
             How to make a board
           </h2>
-          <Tip label="Close" container={dialog}>
+          <Tip label="Close" keys="Esc" container={dialog}>
             <button type="button" className={clsx(buttons.button, buttons.quiet, buttons.icon)} onClick={onClose} aria-label="Close">
               <X size={14} />
             </button>

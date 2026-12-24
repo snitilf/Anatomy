@@ -7,7 +7,8 @@ import styles from './Tip.module.css'
 const WAIT = 450
 const WARM = 400
 
-const isCut = (el: Element) => el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight + 1
+/** Cut at the end, or by a whole line at least: the tails of letters may reach a few pixels past the box of a line. */
+const isCut = (el: Element) => el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight + 8
 
 /** The element with a whole text (`useCutTitle`) that holds this one, if its words are cut now. */
 function cutAt(target: EventTarget | null): HTMLElement | undefined {

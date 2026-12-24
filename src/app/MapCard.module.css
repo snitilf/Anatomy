@@ -175,15 +175,10 @@ button.card:active:is(:hover, :where([data-input='key']) :focus-visible) {
 
 /* Delete is a step below: the third color of ink at rest, and the danger color when the pointer or the keyboard reaches it. */
 .item .delete {
+  --lit-ink: var(--danger);
   color: var(--fg-3);
 }
 
 .item .delete:not(:disabled, [aria-disabled='true']):focus-visible {
   color: var(--danger);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .item .delete:not(:disabled, [aria-disabled='true']):hover {
-    color: var(--danger);
-  }
 }

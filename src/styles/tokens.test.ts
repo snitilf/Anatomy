@@ -604,7 +604,7 @@ describe('grounds, wells, fields, and tracks', () => {
     // The view that shows, the row the keys are on, and the tool in use. A pointer hover is --hover; these stay.
     const current = [
       paintedWith('src/app/rows.module.css', ".row[aria-current]:not([aria-current='false'])::before {", 'background'),
-      paintedWith('src/app/rows.module.css', ":where([data-input='key']) .row:is([data-highlighted], [data-selected='true'])::before {", 'background'),
+      paintedWith('src/app/rows.module.css', ".row:is([data-highlighted], [data-selected='true']):not(:hover)::before {", 'background'),
       paintedWith('src/whiteboard/Toolbar.module.css', ".button[aria-pressed='true'] {", 'background'),
     ]
     // Under the pointer the same row has the hover of every row, so a pointer says one thing in every list.

@@ -262,7 +262,11 @@
 }
 
 .bar[data-tight] .searchWord {
-  display: none;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 /* 2: the shortcut goes. The button is its icon. */

@@ -63,12 +63,13 @@
 }
 
 /* An item that the pointer and the keys share, so one is lit at a time: `data-highlighted` in a menu, `data-selected` in a
- * list with a search. Under the pointer it is the hover of every row. The keys have no other sign, so there it is stronger. */
+ * list with a search. Under the pointer it is the hover of every row. Elsewhere the keys put it there, and it is their only
+ * sign, so it is stronger. */
 .row:is([data-highlighted], [data-selected='true'])::before {
   background: var(--hover);
 }
 
-:where([data-input='key']) .row:is([data-highlighted], [data-selected='true'])::before {
+.row:is([data-highlighted], [data-selected='true']):not(:hover)::before {
   background: var(--accent-tint);
 }
 

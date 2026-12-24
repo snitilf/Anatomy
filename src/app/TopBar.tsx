@@ -89,7 +89,6 @@ export function TopBar() {
             className={clsx(buttons.button, buttons.quiet, styles.search)}
             onClick={menu.run}
             data-command={menu.command.id}
-            aria-label="Search"
             aria-description="Opens the command menu"
             aria-keyshortcuts={ariaShortcut(menu.command.keys?.[0])}
             aria-haspopup="dialog"
