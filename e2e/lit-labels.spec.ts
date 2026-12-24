@@ -38,6 +38,16 @@ function coveredBy(page: Page, lights: Lights) {
     const next = () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)))
     const overlap = (a: DOMRect, b: DOMRect) =>
       Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5
+    // What follows the pointer waits until it has settled. That wait is not read here, and there are many things to light.
+    const { setTimeout: wait } = window
+    window.setTimeout = ((run: () => void, ms?: number) => wait(run, ms === 100 ? 0 : ms)) as typeof setTimeout
+    let moves = 0
+    const pointAt = async (el: Element) => {
+      const { x, y } = el.getBoundingClientRect()
+      el.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse', clientX: x + 3 + (moves++ % 2), clientY: y + 3 }))
+      await new Promise((resolve) => wait(resolve, 0))
+      await next()
+    }
     const boxes = (all: string) => [...document.querySelectorAll(all)].map((el) => el.getBoundingClientRect())
     const found: string[] = []
     const look = (what: string, lit: (label: Element) => boolean) => {
@@ -57,7 +67,7 @@ function coveredBy(page: Page, lights: Lights) {
         for (const other of labels.slice(i + 1)) if (hits(other.boxes)) found.push(`${what}: “${label.words}” covers “${other.words}”`)
       }
     }
-    const byItself = (l: Element) => l.matches('[data-highlighted], [data-selected], [data-active], [data-hover]')
+    const byItself = (l: Element) => l.matches('[data-highlighted], [data-selected], [data-active], [data-pointed]')
     if (lights === 'step') {
       look('the step', byItself)
       return found
@@ -70,18 +80,18 @@ function coveredBy(page: Page, lights: Lights) {
         await next()
         look(`part ${id} selected`, byItself)
       } else if (kind === 'line') {
-        line?.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, relatedTarget: document.body }))
-        await next()
+        if (!line) continue
+        await pointAt(line)
+        if (!line.matches('[data-pointed]')) found.push(`line ${id} does not light`)
         look(`line ${id} under the pointer`, byItself)
-        line?.dispatchEvent(new PointerEvent('pointerout', { bubbles: true, relatedTarget: document.body }))
       } else if (card) {
-        const r = card.getBoundingClientRect()
-        card.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: r.x + 3, clientY: r.y + 3 }))
-        await next()
+        await pointAt(card)
+        if (!card.matches('[data-pointed]')) found.push(`card ${id} does not light`)
         look(`card ${id} under the pointer`, (l) => (l.getAttribute('data-ends') ?? '').split(' ').includes(id))
       }
     }
-    map.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: 1, clientY: 1 }))
+    await pointAt(map)
+    window.setTimeout = wait
     return found
   }, lights)
 }

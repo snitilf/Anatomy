@@ -75,13 +75,15 @@ test.describe('bundles in the far view', () => {
     await open(page, SIXTY)
     await expect(farOn(page)).toHaveCount(1)
     const { unit, at } = await pickMany(page)
-    const before = await unit.locator('path[data-bundle]').evaluate((p) => Number.parseFloat(getComputedStyle(p).strokeWidth))
+    const look = () => unit.locator('path[data-bundle]').evaluate((p) => ({ width: getComputedStyle(p).strokeWidth, ink: getComputedStyle(p).stroke }))
+    const before = await look()
     await page.mouse.move(at.x, at.y)
     await expect(tag(page)).toBeVisible()
     await expect(tag(page)).toHaveText(/^.+ (→|←|↔) .+, \d+ connections$/)
-    // The width eases, so it is read until it is there.
-    const after = () => unit.locator('path[data-bundle]').evaluate((p) => Number.parseFloat(getComputedStyle(p).strokeWidth))
-    await expect.poll(after).toBeGreaterThan(before)
+    // It takes another ink at the same width: a wider line is a selected one.
+    const after = await look()
+    expect(after.ink).not.toBe(before.ink)
+    expect(after.width).toBe(before.width)
     // The tag stays inside the map.
     const map = (await page.locator('.react-flow').boundingBox())!
     const box = (await tag(page).boundingBox())!

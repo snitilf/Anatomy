@@ -124,11 +124,8 @@ test('toasts, hover, and bundle highlights still render', async ({ page }) => {
   await open(page, SHORTENER)
   const card = page.locator('.react-flow__node-card').first()
   await card.hover()
-  const rules = await page
-    .locator('[data-hover-scope] > style')
-    .first()
-    .evaluate((el) => el.textContent ?? '')
-  expect(rules).toContain('[data-ends~=')
+  // The lines follow once the pointer has settled.
+  await expect(page.locator('[data-hover-scope] > style').first()).toContainText('[data-ends~=')
   // The step back is a short transition, so wait until the other lines have moved.
   await expect
     .poll(async () => new Set(await page.locator('[data-hover-scope] [data-ends]').evaluateAll((els) => els.map((el) => getComputedStyle(el).opacity))).size)
@@ -153,12 +150,11 @@ test('a bundle highlight renders', async ({ page }) => {
     return undefined
   })
   expect(at).toBeDefined()
-  const before = await unit.locator('path[data-bundle]').evaluate((p) => Number.parseFloat(getComputedStyle(p).strokeWidth))
+  const ink = () => unit.locator('path[data-bundle]').evaluate((p) => getComputedStyle(p).stroke)
+  const before = await ink()
   await page.mouse.move(at!.x, at!.y)
   await expect(page.locator('[data-bundle-tip][data-show]')).toBeVisible()
-  // The width eases, so it is read until it is there.
-  const after = () => unit.locator('path[data-bundle]').evaluate((p) => Number.parseFloat(getComputedStyle(p).strokeWidth))
-  await expect.poll(after).toBeGreaterThan(before)
+  expect(await ink()).not.toBe(before)
   await page.mouse.click(at!.x, at!.y)
   // The selected bundle is lifted by the style rule of the canvas.
   await expect(page.locator('[data-hover-scope] > style').nth(1)).toBeAttached()

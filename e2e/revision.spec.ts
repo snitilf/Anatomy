@@ -200,7 +200,8 @@ for (const file of BOARDS) {
     // The removed part is a faint ghost where it was.
     const ghost = page.getByRole('img', { name: `${removed.label}, removed in revision ${revision}` })
     await expect(ghost).toBeVisible()
-    await expectShut(ghost, 'removed')
+    // It takes no pointer, so its word is always open.
+    await expect(word(ghost).getByText('Removed', { exact: true })).toBeVisible()
     // It fades from a card into its ghost, so its look is read at the end of the fade.
     await expect.poll(() => ghost.evaluate((n) => Number(getComputedStyle(n.querySelector('[data-ghost]')!).opacity))).toBeLessThan(0.7)
     expect(await ghost.evaluate((n) => (n as HTMLElement).style.transform)).toBe(`translate(${before[removed.id]!.x}px, ${before[removed.id]!.y}px)`)

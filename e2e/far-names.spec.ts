@@ -42,7 +42,7 @@ function inspectFarNames(page: Page): Promise<FarNameCheck> {
 
     const all = [...document.querySelectorAll<HTMLElement>('button[data-far-label]')].map((el) => ({
       el,
-      label: el.getAttribute('title') ?? '',
+      label: el.getAttribute('data-full') ?? '',
       box: el.getBoundingClientRect(),
       // A name left off the map takes no room on it.
       hidden: getComputedStyle(el).opacity === '0',
@@ -225,7 +225,7 @@ function inspectTags(page: Page) {
       .map((el) => ({ label: el.textContent ?? '', box: el.getBoundingClientRect() }))
     const names = [...document.querySelectorAll<HTMLElement>('button[data-far-label]')]
       .filter((el) => getComputedStyle(el).opacity !== '0')
-      .map((el) => ({ label: el.getAttribute('title') ?? '', box: el.getBoundingClientRect() }))
+      .map((el) => ({ label: el.getAttribute('data-full') ?? '', box: el.getBoundingClientRect() }))
     const problems: string[] = []
     for (const [i, tag] of tags.entries()) {
       for (const other of tags.slice(i + 1)) if (hit(tag.box, other.box)) problems.push(`tag ${tag.label} covers tag ${other.label}`)
