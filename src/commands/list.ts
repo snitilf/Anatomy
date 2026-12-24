@@ -458,8 +458,8 @@ export const COMMANDS: readonly Command[] = [
   },
   walk('target', 'target', 'Next part', ArrowRight, 'Alt+ArrowRight', ['target', 'outgoing', 'forward']),
   walk('source', 'source', 'Previous part', ArrowLeft, 'Alt+ArrowLeft', ['source', 'incoming', 'back']),
-  walk('next', 'next', 'Next alongside', ArrowDown, 'Alt+ArrowDown', ['sibling', 'sideways', 'same source']),
-  walk('previous', 'previous', 'Previous alongside', ArrowUp, 'Alt+ArrowUp', ['sibling', 'sideways', 'same source']),
+  walk('next', 'next', 'Next branch', ArrowDown, 'Alt+ArrowDown', ['sibling', 'alongside', 'sideways', 'same source']),
+  walk('previous', 'previous', 'Previous branch', ArrowUp, 'Alt+ArrowUp', ['sibling', 'alongside', 'sideways', 'same source']),
   {
     id: 'selection.delete',
     group: 'Selection',
