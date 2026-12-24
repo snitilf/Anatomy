@@ -477,8 +477,8 @@ const NOTCH_MS = 120
 /**
  * How far a wheel event asks to zoom, in octaves, in or out, and whether it is a strong step, which is eased so the map does
  * not jump. A trackpad sends small steps, which are taken at once. A mouse wheel notch is strong, however small its delta:
- * Chrome, Edge, and Safari say so in `wheelDeltaY`, a multiple of 120 that is not three times the delta as a trackpad's is,
- * and a browser that counts in lines or pages does too. Only the vertical part counts.
+ * the event says so, either by a delta counted in lines or pages, or by a `wheelDeltaY` that is a multiple of 120 and not
+ * three times the delta, as a trackpad's is. Only the vertical part counts.
  */
 function wheelZoom(event: WheelEvent, mac: boolean): { octaves: number; strong: boolean } {
   const { wheelDeltaY = 0 } = event as WheelEvent & { wheelDeltaY?: number }
