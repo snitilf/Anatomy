@@ -5,6 +5,7 @@ import { useCommands } from '../commands/context'
 import { formatKeys, isMac } from '../commands/keys'
 import { COMMANDS } from '../commands/list'
 import type { Command } from '../commands/types'
+import { closeOnBackdrop } from './backdrop'
 import buttons from './buttons.module.css'
 import { GESTURES } from './gestures'
 import { handBack, keepTab } from './dialogFocus'
@@ -120,9 +121,7 @@ export function ShortcutsDialog({ open, onClose }: ShortcutsDialogProps) {
         if (closedByProp.current) closedByProp.current = false
         else onClose()
       }}
-      onClick={(event) => {
-        if (event.target === dialog.current) onClose()
-      }}
+      {...closeOnBackdrop(onClose)}
     >
       <div className={styles.head}>
         <h2 id="shortcuts-title" className={styles.title}>
