@@ -29,7 +29,7 @@ test('an item shows the same glyph on the map, in Send, and on the Overview', as
   await page.keyboard.press('Escape')
 })
 
-test('a mark that Send leaves out reads Left out, and the sidebar, Send and Overview numbers agree', async ({ page }) => {
+test('a drawing with no words says what to do, and the sidebar, Send and Overview numbers agree', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   const AT = '2026-11-14T00:00:00.000Z'
   const text = await readFile('e2e/fixtures/refund-approval.board.json', 'utf8')
@@ -81,9 +81,9 @@ test('a mark that Send leaves out reads Left out, and the sidebar, Send and Over
 
   await send.click()
   const popover = page.getByRole('dialog', { name: 'Send to agent' })
-  await expect(popover).toContainText('1 left out. No note, and touches nothing.')
+  await expect(popover).toContainText('1 drawing needs a note.')
   await popover.getByRole('button', { name: 'Show' }).click()
-  await expect(sidebar.locator('dl > div', { has: page.getByText('Status', { exact: true }) })).toContainText('Left out')
+  await expect(sidebar.locator('dl > div', { has: page.getByText('Status', { exact: true }) })).toContainText('Add a note to send')
 
   await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
   await expect(overview()).toContainText('2 notes of yours not sent')

@@ -171,7 +171,7 @@ test('with no map, the page welcomes: the examples first, then how to map a proj
   await fitsEverySize(page)
 })
 
-test('with one map, the page is a wall: the command beside the title, one card of two places, then the examples', async ({ page }) => {
+test('with one map, the page is a wall: the command beside the title, one card as wide as the wall, then the examples', async ({ page }) => {
   await launch(page, await project('shop'))
   await homePage(page)
   await expect(main(page)).toContainText('To add one, run')
@@ -179,13 +179,61 @@ test('with one map, the page is a wall: the command beside the title, one card o
   await expect(page.getByTestId('start-steps')).toHaveCount(0)
   await expect(cards(page)).toHaveCount(1)
   await expect(drawn(cards(page).first())).toBeVisible()
-  // The column is 960px with three places and two gaps of 24px, and a single map takes two of them.
-  await expect.poll(() => widthOf(cards(page).first())).toBe(632)
+  await expect.poll(() => widthOf(cards(page).first())).toBe(960)
+  // It is a map to pick, and not a poster: the examples are on the screen with it.
+  expect((await cards(page).first().boundingBox())!.height).toBeLessThan(420)
   await expect(main(page).getByRole('heading', { level: 2 })).toHaveText(['Examples'])
   // The examples step back: a row each that opens one, and no Play beside it.
   await expect(main(page).getByRole('region', { name: 'Examples' }).getByRole('button')).toHaveCount(3)
   await expect(main(page).getByRole('button', { name: /^Play / })).toHaveCount(0)
   await fitsEverySize(page)
+})
+
+test('the cards leave no hole beside them, and the way to add a map ends where they end', async ({ page }) => {
+  for (const [i, folder] of ['one', 'two', 'three', 'four'].entries()) {
+    await launch(page, await project(folder))
+    await homePage(page)
+    await expect(cards(page)).toHaveCount(i + 1)
+    for (const width of [1211, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 900 })
+      const ends = await main(page).evaluate((el) => {
+        const right = (of: Element) => of.getBoundingClientRect().right
+        const add = [...el.querySelectorAll('p')].find((p) => p.textContent?.startsWith('To add one'))!
+        const top = el.querySelector('[data-card]')!.getBoundingClientRect().top
+        const row = [...el.querySelectorAll('[data-card]')].filter((c) => c.getBoundingClientRect().top === top)
+        return { add: right(add), wall: right(el.querySelector('[data-card]')!.parentElement!), last: right(row.at(-1)!) }
+      })
+      expect(Math.abs(ends.last - ends.wall), `${i + 1} maps at ${width}: the first row fills the wall`).toBeLessThanOrEqual(1)
+      expect(Math.abs(ends.add - ends.wall), `${i + 1} maps at ${width}: the line ends with the wall`).toBeLessThanOrEqual(1)
+    }
+  }
+})
+
+test('the drawing of a small example has the same room on every side', async ({ page }) => {
+  await launch(page, await project('shop'))
+  await homePage(page)
+  const pictures = main(page).getByRole('region', { name: 'Examples' }).locator('[data-testid^="example-preview-"]')
+  await expect(pictures).toHaveCount(3)
+  for (const width of [1211, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 })
+    for (let i = 0; i < 3; i++) {
+      const picture = pictures.nth(i)
+      await expect(picture.locator('svg')).toBeVisible()
+      const room = await picture.evaluate((el) => {
+        const [out, inside] = [el.getBoundingClientRect(), el.querySelector('svg')!.getBoundingClientRect()]
+        const style = getComputedStyle(el)
+        return {
+          left: inside.left - out.left - parseFloat(style.borderLeftWidth),
+          right: out.right - inside.right - parseFloat(style.borderRightWidth),
+          top: inside.top - out.top - parseFloat(style.borderTopWidth),
+          bottom: out.bottom - inside.bottom - parseFloat(style.borderBottomWidth),
+          width: inside.width,
+        }
+      })
+      for (const side of ['left', 'right', 'top', 'bottom'] as const) expect(Math.abs(room[side] - 12), `${side} at ${width}`).toBeLessThanOrEqual(1)
+      expect(room.width, `the drawing at ${width}`).toBeGreaterThan(100)
+    }
+  }
 })
 
 test('a card says which map it is, and Tab goes from the first to the last, where Enter opens one', async ({ page }) => {
@@ -220,30 +268,42 @@ test('a map, an example and the command answer a press, and let go when the poin
   await holdEach(page)
 })
 
-test('every row of the Open menu has a glyph in one column, and its words start on one edge', async ({ page }) => {
-  for (const folder of ['alpha', 'beta']) await launch(page, await project(folder))
+test('the title menu lists the other folders, the examples, the copy and Home, each one row to press on one edge', async ({ page }) => {
+  for (const folder of ['alpha', 'beta', 'gamma']) await launch(page, await project(folder))
   await homePage(page)
-  await card(page, 'beta').click()
+  await card(page, 'gamma').click()
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
   const menu = page.getByRole('dialog', { name: 'Open' })
-  // An example that was opened is a board this browser keeps, which the menu lists under Recent.
+  // An example that was opened is a board this browser keeps. Its row under Examples is the way back to it.
   await page.locator('[data-board-menu]').click()
   await menu.getByRole('button', { name: 'Anatomy itself' }).click()
-  await expect(page.getByRole('complementary').getByRole('heading', { level: 2 })).toContainText('Anatomy')
+  await expect(page.getByRole('complementary').getByRole('heading', { level: 2 })).toContainText('board becomes a map')
+  await homePage(page)
+  await card(page, 'gamma').click()
+  await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
   await page.locator('[data-board-menu]').click()
-  for (const heading of ['Recent folders', 'Recent', 'Examples']) await expect(menu.getByRole('heading', { name: heading, exact: true })).toBeVisible()
+  await expect(menu.getByRole('heading')).toHaveText(['Recent folders', 'Examples'])
+  // The open folder is not in the list, and a row has no button in it: the row is the button.
+  const words = await menu.getByRole('button').evaluateAll((all) => all.map((b) => b.querySelector('[data-cut]')?.textContent ?? b.textContent))
+  expect(words).toEqual(['beta', 'alpha', ...(await exampleNames(page)), 'Download a copy', 'Home'])
 
   const rows = await menu.evaluate((panel) =>
-    [...panel.querySelectorAll('li')].map((row) => {
-      const glyph = row.querySelector('svg')?.getBoundingClientRect()
-      const words = row.querySelector('[data-cut]')!.getBoundingClientRect()
-      return `${Math.round(glyph?.left ?? -1)} ${Math.round(words.left)} ${glyph ? Math.round((glyph.top + glyph.bottom - words.top - words.bottom) / 2) : 'none'}`
+    [...panel.querySelectorAll('button')].map((row) => {
+      const glyph = row.querySelector('svg')!.getBoundingClientRect()
+      const words = document.createRange()
+      words.selectNodeContents(row.querySelector('[data-cut]') ?? row.lastChild!)
+      const at = words.getBoundingClientRect()
+      return `${Math.round(glyph.left)} ${Math.round(at.left)} ${Math.abs(Math.round((glyph.top + glyph.bottom - at.top - at.bottom) / 2))}`
     }),
   )
-  expect(rows.length).toBeGreaterThan(4)
   expect([...new Set(rows)], 'the glyph, the words and the middle of the two are the same in every row').toHaveLength(1)
-  expect(rows[0]).toMatch(/^\d+ \d+ 0$/)
+  await menu.getByRole('button', { name: 'Open alpha' }).click()
+  await expect(page.getByRole('heading', { level: 2, name: 'The map of alpha' })).toBeVisible()
 })
+
+/** The names of the examples in the title menu, in its order. */
+const exampleNames = (page: Page) =>
+  page.getByRole('dialog', { name: 'Open' }).getByRole('region', { name: 'Examples' }).locator('[data-cut]').allTextContents()
 
 test('the way to add a map stands on the baseline of "Your maps", wherever the two share a row', async ({ page }) => {
   await launch(page, await project('alpha'))
@@ -279,7 +339,7 @@ test('the way to add a map stands on the baseline of "Your maps", wherever the t
   expect(shared).toContain(1211)
 })
 
-test('thirty maps stand on one wall, newest first, and the Open menu keeps its five', async ({ page }) => {
+test('thirty maps stand on one wall, newest first, and the title menu keeps the newest', async ({ page }) => {
   test.slow()
   const names = Array.from({ length: 31 }, (_, i) => `project-${String(i).padStart(2, '0')}`)
   for (const folder of names) await launch(page, await project(folder))
@@ -301,7 +361,7 @@ test('thirty maps stand on one wall, newest first, and the Open menu keeps its f
   await card(page, 'project-30').click()
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
   await page.locator('[data-board-menu]').click()
-  await expect(page.getByRole('dialog', { name: 'Open' }).getByRole('button', { name: /^Open project-/ })).toHaveCount(5)
+  await expect(page.getByRole('dialog', { name: 'Open' }).getByRole('button', { name: /^Open project-/ })).toHaveCount(4)
 })
 
 test('a folder with no board yet says so above the maps, and is not a card of its own', async ({ page }) => {
