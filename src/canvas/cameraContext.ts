@@ -19,6 +19,8 @@ export interface Camera {
   limits(): Limits
   /** The size of the map, and how much of its top and bottom overlays cover. */
   size(): Size & { top: number; bottom?: number; right?: number; playing?: boolean }
+  /** Where a view goes that the limits have moved past (`backInLimits`), or nothing when it stays. */
+  inside(viewport: Viewport): Viewport | undefined
   /**
    * Returns where the camera goes, after the limits. `within` is a box that counts as content already, for a move that
    * follows a drop before the map has drawn the new layout: the pan limits then reach past it.

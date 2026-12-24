@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { putBackInHand } from '../app/inHand'
 import { useAppDispatch, useAppStoreApi } from '../app/store'
 import { useUiApi } from '../app/ui'
@@ -6,7 +6,7 @@ import { useWorkspace } from '../app/workspaceContext'
 import { CameraSlotContext } from '../canvas/cameraContext'
 import { CommandsContext } from './context'
 import { editsText, isSingleKey, matches, sequenceOf, stepSequence, typedKey, type Keys } from './keys'
-import { COMMANDS, isEnabled } from './list'
+import { COMMANDS, commandById, isEnabled } from './list'
 import { loadedBoardCode } from '../app/boardCode'
 import type { Command, CommandContext, ShellActions } from './types'
 
@@ -91,6 +91,15 @@ export function CommandsProvider({ shell, children }: { shell: ShellActions; chi
     [context],
   )
 
+  const [pressed] = useState(pressedMarks)
+  const press = useCallback(
+    (id: string) => {
+      pressed.show(id)
+      run(commandById(id))
+    },
+    [pressed, run],
+  )
+
   // A walk step keeps its trail. A selection made any other way starts the walk over.
   useEffect(
     () => store.subscribe((state, before) => (state.selection !== before.selection ? loadedBoardCode()?.noteSelection(state.selection) : undefined)),
@@ -101,7 +110,6 @@ export function CommandsProvider({ shell, children }: { shell: ShellActions; chi
   const armed = useRef<{ key: string; at: number } | undefined>(undefined)
 
   useEffect(() => {
-    const pressed = pressedMarks()
     const take = (event: KeyboardEvent) => {
       event.preventDefault()
       // The map must not also act on the key, such as an arrow key that would move the focused card.
@@ -170,8 +178,8 @@ export function CommandsProvider({ shell, children }: { shell: ShellActions; chi
       document.removeEventListener('keydown', onKey, true)
       pressed.clear()
     }
-  }, [context])
+  }, [context, pressed])
 
-  const api = useMemo(() => ({ context, run }), [context, run])
+  const api = useMemo(() => ({ context, run, press }), [context, run, press])
   return <CommandsContext.Provider value={api}>{children}</CommandsContext.Provider>
 }

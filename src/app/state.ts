@@ -52,7 +52,7 @@ export interface AppState {
   revisionNotice?: true
   /** The latest file the agent wrote could not be opened, so this board stays open. */
   boardProblem?: BoardProblemNotice
-  /** The walkthrough that is playing, and the step it shows. */
+  /** The walkthrough that the user is in, and its step. `playingOf` says whether the map shows it. */
   walkthrough?: { id: string; step: number }
   /** The key of the project folder that is open, or none for the browser. Drafts are kept by it. */
   place?: string
@@ -121,12 +121,23 @@ export type Action =
   | { type: 'dismissErrors' }
   /** Takes every notice away, or the one that says this. */
   | { type: 'dismissWarnings'; message?: string }
-  | { type: 'select'; selection: Selection | undefined }
+  /** Chosen on the map or in the panel beside it, it puts a walkthrough aside. Chosen anywhere else, it stands `alone`: a walkthrough ends. */
+  | { type: 'select'; selection: Selection | undefined; alone?: true }
   | { type: 'walkthroughStarted'; id: string }
   | { type: 'walkthroughMoved'; index: number }
   | { type: 'walkthroughNext' }
   | { type: 'walkthroughPrevious' }
   | { type: 'walkthroughStopped' }
+
+/** Whether a thing is chosen, which the whole board is not. */
+export const isThing = (selection: Selection | undefined) => selection !== undefined && selection.type !== 'board'
+
+/**
+ * The walkthrough whose step the map shows. The map has one focus: nothing, one chosen thing or one step. A thing that is
+ * chosen puts the walkthrough aside, which keeps its place and has no light until nothing is chosen any more.
+ */
+export const playingOf = (state: { selection?: Selection | undefined; walkthrough?: AppState['walkthrough'] | undefined }) =>
+  isThing(state.selection) ? undefined : state.walkthrough
 
 export const initialState: AppState = { warnings: [], history: emptyHistory }
 

@@ -5,6 +5,7 @@ import { useShallow } from 'zustand/react/shallow'
 import buttons from '../app/buttons.module.css'
 import { focusByHand } from '../app/drawerFocus'
 import { Kbd } from '../app/Kbd'
+import { isThing } from '../app/state'
 import { useAppStore } from '../app/store'
 import { Tip } from '../app/Tip'
 import { useUi } from '../app/ui'
@@ -33,19 +34,36 @@ function IconStep({ view, label, disabled }: { view: CommandView; label: string;
   )
 }
 
+/** Which step of how many. */
+function Count({ at, of }: { at: number; of: number }) {
+  return (
+    <p className={styles.count} aria-live="polite">
+      <span className="sr-only">
+        Step {at} of {of}
+      </span>
+      <span aria-hidden="true">
+        {at} / {of}
+      </span>
+    </p>
+  )
+}
+
 /**
  * The walkthrough, one step at a time, as a compact bar over the map: at the bottom, until it would
  * hide something of a step there and the camera puts it in another place (`walkPlace.ts`).
  * The controls are its bottom row and its bottom edge stays, so Next stays under the pointer when the caption changes length.
  * On the last step, the place of the title offers the board's next walkthrough, so the bar keeps its height.
+ * A thing chosen on the map puts the walkthrough aside: the bar is then one line in the same place, which says where the
+ * user was, and a click on it goes back to the step. Its button is the main button, still under the pointer.
  * The bar says it covers the map (`data-covers-map`), so the camera keeps the parts of a step above it.
  * Playing moves the highlight on the map. It runs nothing.
  */
 export function WalkthroughBar() {
-  const { board, walkthrough } = useAppStore(useShallow((s) => ({ board: s.board, walkthrough: s.walkthrough })))
+  const { board, walkthrough, aside } = useAppStore(useShallow((s) => ({ board: s.board, walkthrough: s.walkthrough, aside: isThing(s.selection) })))
   const next = useCommand('walkthrough.next')
   const previous = useCommand('walkthrough.previous')
   const close = useCommand('walkthrough.close')
+  const resume = useCommand('goto.board')
   const { context } = useCommands()
   const offScreen = useUi((u) => u.offScreen)
   const nextButton = useRef<HTMLButtonElement>(null)
@@ -74,7 +92,8 @@ export function WalkthroughBar() {
   useLayoutEffect(() => {
     const [el, now, all] = [bar.current, words.current, longest.current]
     if (!running || !el || !now || !all) return
-    const measure = () => el.style.setProperty('--tallest', `${el.offsetHeight - now.offsetHeight + all.offsetHeight}px`)
+    // One line has no words to measure, and it hangs as low as the step did.
+    const measure = () => now.hidden || el.style.setProperty('--tallest', `${el.offsetHeight - now.offsetHeight + all.offsetHeight}px`)
     measure()
     const watch = new ResizeObserver(measure)
     watch.observe(all)
@@ -112,9 +131,22 @@ export function WalkthroughBar() {
   const total = step.scenario.steps.length
   const last = step.index === total - 1
   const following = last ? board.scenarios[board.scenarios.findIndex((s) => s.id === step.scenario.id) + 1] : undefined
+  const main = aside ? resume : last ? close : next
+  const word = aside ? 'Continue' : last ? 'Done' : 'Next'
+  const goOn = () => {
+    resume.run()
+    // The line goes with what was chosen, and gives the focus to the map. A press on the line goes on with the walkthrough.
+    queueMicrotask(() => focusByHand(nextButton.current))
+  }
   return (
-    <section ref={bar} className={styles.bar} aria-label={`Walkthrough: ${step.scenario.title}`} data-covers-map="">
-      <p ref={words} className={styles.caption} aria-live="polite" aria-atomic="true">
+    <section
+      ref={bar}
+      className={clsx(styles.bar, aside && styles.aside)}
+      aria-label={`Walkthrough: ${step.scenario.title}`}
+      data-covers-map=""
+      onClick={aside ? goOn : undefined}
+    >
+      <p ref={words} className={styles.caption} aria-live="polite" aria-atomic="true" hidden={aside}>
         {step.caption}
       </p>
       {/* Every caption of the walkthrough on top of each other, never seen: as tall as the longest. */}
@@ -124,7 +156,7 @@ export function WalkthroughBar() {
         ))}
       </div>
       <div className={styles.controls}>
-        {following ? (
+        {following && !aside ? (
           <button
             type="button"
             className={clsx(buttons.button, buttons.quiet, buttons.small, styles.following)}
@@ -136,46 +168,36 @@ export function WalkthroughBar() {
         ) : (
           <p className={styles.title}>{step.scenario.title}</p>
         )}
-        <p className={styles.count} aria-live="polite">
-          <span className="sr-only">
-            Step {step.index + 1} of {total}
-          </span>
-          <span aria-hidden="true">
-            {step.index + 1} / {total}
-          </span>
-        </p>
+        <Count at={step.index + 1} of={total} />
         {/* The key cap is the button: it shows the key that does the same. */}
-        <Tip label="Close" side="top">
-          <button
-            type="button"
-            className={clsx(buttons.button, buttons.quiet, buttons.small, styles.esc)}
-            aria-label="Close walkthrough"
-            aria-keyshortcuts={ariaShortcut(close.command.keys?.[0])}
-            data-command={close.command.id}
-            onClick={() => close.run()}
-          >
-            <Kbd hidden>Esc</Kbd>
-          </button>
-        </Tip>
-        <IconStep view={previous} label="Previous" disabled={step.index === 0} />
+        {!aside && (
+          <Tip label="Close" side="top">
+            <button
+              type="button"
+              className={clsx(buttons.button, buttons.quiet, buttons.small, styles.esc)}
+              aria-label="Close walkthrough"
+              aria-keyshortcuts={ariaShortcut(close.command.keys?.[0])}
+              data-command={close.command.id}
+              onClick={() => close.run()}
+            >
+              <Kbd hidden>Esc</Kbd>
+            </button>
+          </Tip>
+        )}
+        {!aside && <IconStep view={previous} label="Previous" disabled={step.index === 0} />}
         {/* One button for the main action, so it keeps its place and its focus from the first step to the last. */}
-        <Tip label={last ? 'Done' : 'Next'} keys={(last ? close : next).shortcut} side="top">
+        <Tip label={word} keys={main.shortcut} side="top">
           <button
             ref={nextButton}
             type="button"
             className={clsx(buttons.button, buttons.primary, buttons.small, styles.main)}
-            onClick={() => (last ? close : next).run()}
-            aria-keyshortcuts={ariaShortcut((last ? close : next).command.keys?.[0])}
-            data-command={(last ? close : next).command.id}
+            // The whole line goes on, and its button is part of it.
+            onClick={aside ? undefined : main.run}
+            aria-keyshortcuts={ariaShortcut(main.command.keys?.[0])}
+            data-command={main.command.id}
           >
-            {last ? (
-              'Done'
-            ) : (
-              <>
-                Next
-                <CaretRight size={14} />
-              </>
-            )}
+            {word}
+            {word === 'Next' && <CaretRight size={14} />}
           </button>
         </Tip>
         {offScreen && (

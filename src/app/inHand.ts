@@ -9,6 +9,9 @@ export function takeInHand(cancel: () => void): () => void {
   }
 }
 
+/** Whether a gesture holds something now. */
+export const somethingInHand = () => putBack !== undefined
+
 /** Puts back the thing in hand, before Escape does anything else. False when nothing is in hand. */
 export function putBackInHand(): boolean {
   // Putting a thing back may also let it go, so what was in hand is read first.

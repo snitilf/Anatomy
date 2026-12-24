@@ -7,7 +7,7 @@ import { useAppStore, useAppStoreApi } from '../app/store'
 import { useUi, useUiApi } from '../app/ui'
 import { closeReview } from '../app/stepBack'
 import { anythingToReview, roundCounts, roundLine } from '../layer/round'
-import { loadReview } from './loadReview'
+import { reviewFooterScript, reviewScript } from './loadReview'
 
 /** The words of the field that the focus is in, or in whose form it is. */
 function wordsInUse(): string | undefined {
@@ -40,7 +40,9 @@ export function ReviewButton() {
   const typed = useSyncExternalStore(onFocusMoved, wordsInUse)
   const shown = anything || drafts.some((d) => d.text !== typed)
   useEffect(() => {
-    if (shown) void loadReview()
+    if (!shown) return
+    void reviewScript.load()
+    void reviewFooterScript.load()
   }, [shown])
   if (!shown) return null
   const showing = tab === 'review'

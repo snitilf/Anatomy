@@ -4,7 +4,8 @@
  * a key or a link on the Overview. It is never stored.
  *
  * Escape, the Close cross and a click on the empty map end the trail, because the user is done. A change of view alone, by
- * the Map and Overview buttons or the browser's Back, is no page of the panel and leaves the trail as it is.
+ * the Map and Overview buttons or the browser's Back, is no page of the panel and leaves the trail as it is. A walkthrough
+ * that ends without being closed keeps its place in the trail, so Back brings the step back.
  */
 import { createStore, type StoreApi } from 'zustand/vanilla'
 import { selectionExists } from '../app/boardState'
@@ -82,13 +83,17 @@ export function placeNow(state: AppState, ui: UiState): Place {
 
 export const pageKey = ({ tab, selection }: Page) => (tab === 'review' ? 'review' : selection.type === 'board' ? 'board' : `${selection.type}:${selection.id}`)
 
-const samePage = (a: Page, b: Page) => a.view === b.view && pageKey(a) === pageKey(b) && (a.view === 'map' || a.overview === b.overview)
+/** With nothing chosen, the map shows the board or a step of a walkthrough, which are two pages. */
+const samePage = (a: Page, b: Page) =>
+  a.view === b.view &&
+  pageKey(a) === pageKey(b) &&
+  (a.view === 'map' ? pageKey(a) !== 'board' || a.walkthrough?.id === b.walkthrough?.id : a.overview === b.overview)
 
 /** A page whose thing is gone, such as a deleted drawing or a part that a new revision removed, is passed over. */
 const stillThere = (place: Place, board: Board, layer: Layer | undefined) =>
   place.view === 'overview' || place.tab === 'review' || place.selection.type === 'board' || selectionExists(board, layer, place.selection)
 
-export type Page = Pick<Place, 'view' | 'overview' | 'tab' | 'selection'>
+export type Page = Pick<Place, 'view' | 'overview' | 'tab' | 'selection' | 'walkthrough'>
 
 /** The name of a drawing that has no words is only its kind. */
 const wordless = ({ selection: s, tab }: Page, layer: Layer | undefined) => {
@@ -126,7 +131,7 @@ export function placeName(place: Page, board: Board, layer: Layer | undefined, f
     const pair = bundleGroups(board).find((p) => p.a === s.a && p.b === s.b)
     return pair ? bundleWords(board, pair).title : 'Connections'
   }
-  return 'Board'
+  return board.scenarios.find((w) => w.id === place.walkthrough?.id)?.title ?? 'Board'
 }
 
 /** The page that this turn leaves is added once the turn is over and the new page is known. */
@@ -146,13 +151,13 @@ function leave(trail: Trail, app: AppStore, ui: UiApi, place: Place) {
 
 const idle = (trail: Trail) => !trail.ended && !trail.leaving && !trail.store.getState().restoring
 
-/** The user is done with what they were reading: Back has nothing to go back to. */
-export function endTrail(ui: UiApi) {
+/** The user is done with what they were reading: Back has nothing to go back to, but a page that is to be `kept`. */
+export function endTrail(ui: UiApi, kept?: Place) {
   const trail = trailOf(ui)
   trail.leaving = trail.forced = undefined
   trail.ended = true
   queueMicrotask(() => (trail.ended = undefined))
-  trail.store.setState({ places: [] })
+  trail.store.setState({ places: kept ? [kept] : [] })
 }
 
 /** Call before a link goes to the other view, so Back returns to this one, also where the page in the panel stays. */
@@ -190,10 +195,9 @@ export function watchTrail(app: AppStore, ui: UiApi): () => void {
   const stopApp = app.subscribe((state, before) => {
     if (state.board?.id !== before.board?.id) return endTrail(ui)
     if (trail.store.getState().restoring) return
-    // A walkthrough that is closed ends the trail as the Close cross does, and so does a click on the map under a tool.
-    const closed = before.walkthrough !== undefined && state.walkthrough === undefined && state.board === before.board
+    // A click on the map under a tool ends the trail as the Close cross does.
     const cleared = state.selection?.type === 'board' && before.selection !== state.selection && ui.store.getState().tool !== 'select'
-    if (closed || cleared) endTrail(ui)
+    if (cleared) endTrail(ui)
     else if (state.selection !== before.selection && idle(trail)) leave(trail, app, ui, placeNow(before, ui.store.getState()))
   })
   const stopUi = ui.store.subscribe((state, before) => {

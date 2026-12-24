@@ -10,6 +10,8 @@ export interface CommandsApi {
   /** The context as it is now. Commands read it when they run. */
   context(): CommandContext
   run(command: Command): void
+  /** Runs the command with this ID as its key does: the buttons that stand for it show the press. */
+  press(id: string): void
 }
 
 export const CommandsContext = createContext<CommandsApi | undefined>(undefined)

@@ -29,7 +29,7 @@ import { dropRemovedPlaces, holdPlaces, placeRevision, tidyLayout, type PlacedRe
 import { share } from '../layer/share'
 import { emptyLayer, type Layer } from '../layer/model'
 import { carryOver, emptyHistory, remember, stepBack, stepForward } from './history'
-import { initialState, type Action, type AppState, type BoardAction, type LayerAction, type Selection } from './state'
+import { initialState, isThing, type Action, type AppState, type BoardAction, type LayerAction, type Selection } from './state'
 
 /**
  * The part of the reducer that works on an open board. It loads with the code of the board (`boardCode`), so the start screen
@@ -277,12 +277,16 @@ export function reduceBoard(state: AppState, action: BoardAction): AppState {
       return action.problem ? { ...rest, boardProblem: action.problem } : rest
     }
     case 'select': {
-      const { selection: _dropped, ...rest } = state
-      return action.selection ? { ...rest, selection: action.selection } : rest
+      const { selection: _dropped, walkthrough, ...rest } = state
+      return {
+        ...rest,
+        ...(action.selection ? { selection: action.selection } : {}),
+        ...(walkthrough && !action.alone ? { walkthrough } : {}),
+      }
     }
     case 'walkthroughStarted': {
       if (!state.board?.scenarios.some((s) => s.id === action.id)) return state
-      return { ...state, walkthrough: { id: action.id, step: 0 } }
+      return { ...state, walkthrough: { id: action.id, step: 0 }, ...(isThing(state.selection) ? { selection: { type: 'board' } } : {}) }
     }
     case 'walkthroughMoved':
       return withStep(state, action.index)

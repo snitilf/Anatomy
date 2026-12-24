@@ -48,6 +48,7 @@ import type { Walk } from './walk'
 import type { Deleted } from '../notes/deletedName'
 import { boardCode } from '../app/boardCode'
 import { ESCAPE } from './escape'
+import { playingOf } from '../app/state'
 import { dockedOpen, sidebarShown } from '../app/ui'
 import { onMid } from '../app/useMid'
 import type { Tool } from '../whiteboard/tools'
@@ -56,7 +57,8 @@ import type { Command, CommandContext } from './types'
 const hasBoard = (c: CommandContext) => c.state.board !== undefined
 /** A part or a line is selected, so it has a name and a place on the map. */
 const onTrail = (c: CommandContext) => c.state.board !== undefined && boardCode().trailOf(c.state.board, c.state.selection) !== undefined
-const playing = (c: CommandContext) => c.state.walkthrough !== undefined
+/** The map shows a step. A walkthrough that is put aside for a chosen thing leaves the thing its commands. */
+const playing = (c: CommandContext) => playingOf(c.state) !== undefined
 /** The map is the view in front: the Overview page covers it and takes its own keys. */
 const onMap = (c: CommandContext) => c.ui.view === 'map'
 const selected = (c: CommandContext) => (c.state.selection && c.state.selection.type !== 'board' ? c.state.selection : undefined)
@@ -162,7 +164,7 @@ const tool = (id: Tool, label: string, icon: Command['icon'], key: string, keywo
   icon,
   keys: [key],
   keywords: ['whiteboard', 'draw', ...keywords],
-  visible: (c) => hasBoard(c) && !playing(c) && onMap(c),
+  visible: (c) => hasBoard(c) && c.state.walkthrough === undefined && onMap(c),
   checked: (c) => c.ui.tool === id,
   run: (c) => c.uiApi.setTool(id),
 })
@@ -364,11 +366,7 @@ export const COMMANDS: readonly Command[] = [
       const { anythingToReview, draftScope, readDrafts } = boardCode()
       return anythingToReview(c.state.board, c.state.layer, c.state.changes) || readDrafts(draftScope(c.state.place, c.state.board.id)).length > 0
     },
-    run: (c) => {
-      showView(c.uiApi, c.state.board?.id, 'map')
-      c.uiApi.setSidebarOpen(true)
-      c.uiApi.setTab('review')
-    },
+    run: (c) => boardCode().showReview(c),
   },
   {
     id: 'review.next',
@@ -399,6 +397,7 @@ export const COMMANDS: readonly Command[] = [
     label: 'Next step',
     icon: CaretRight,
     keys: ['ArrowRight'],
+    sheetKeys: () => ['ArrowRight', 'Space'],
     repeat: true,
     visible: playing,
     run: (c) => c.dispatch({ type: 'walkthroughNext' }),
@@ -522,8 +521,10 @@ export const COMMANDS: readonly Command[] = [
     label: 'Fit board',
     icon: CornersOut,
     keys: ['Shift+Digit1'],
+    // A short press of Space is the main thing to do now, which the map gives out itself (`mainCommand`).
+    sheetKeys: () => ['Shift+Digit1', 'Space'],
     visible: (c) => hasBoard(c) && onMap(c),
-    run: (c) => c.camera?.zoom('fit'),
+    run: (c) => boardCode().putAllAway(c),
   },
   {
     id: 'zoom.selection',
@@ -633,7 +634,7 @@ export function boardCommands(c: CommandContext): Command[] {
       label: part.label,
       icon: ArrowRight,
       searchOnly: true,
-      run: (ctx) => ctx.dispatch({ type: 'select', selection: { type: 'component', id: part.id } }),
+      run: (ctx) => boardCode().showOnMap(ctx, { type: 'component', id: part.id }),
     })
   }
   for (const r of board.relationships) {
@@ -646,7 +647,7 @@ export function boardCommands(c: CommandContext): Command[] {
       meta: `${names.get(r.from) ?? r.from} to ${names.get(r.to) ?? r.to}`,
       icon: LineSegment,
       searchOnly: true,
-      run: (ctx) => ctx.dispatch({ type: 'select', selection: { type: 'relationship', id: r.id } }),
+      run: (ctx) => boardCode().showOnMap(ctx, { type: 'relationship', id: r.id }),
     })
   }
   return out

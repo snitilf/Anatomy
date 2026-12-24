@@ -26,7 +26,7 @@ function HistoryButton({ view }: { view: CommandView }) {
   )
 }
 
-function ZoomButton({ view, zoom, disabled }: { view: CommandView; zoom: ZoomCommand; disabled?: boolean }) {
+function ZoomButton({ view, zoom, disabled, onClick }: { view: CommandView; zoom: ZoomCommand; disabled?: boolean; onClick?: () => void }) {
   const camera = useCamera()
   const Icon = view.command.icon
   return (
@@ -36,7 +36,7 @@ function ZoomButton({ view, zoom, disabled }: { view: CommandView; zoom: ZoomCom
         className={styles.button}
         data-zoom={zoom}
         data-command={view.command.id}
-        onClick={() => camera.zoom(zoom, true)}
+        onClick={onClick ?? (() => camera.zoom(zoom, true))}
         disabled={disabled}
         aria-label={view.label}
         aria-keyshortcuts={ariaShortcut(view.command.keys?.[0])}
@@ -87,7 +87,7 @@ export function ZoomBar() {
           <ZoomButton view={zoomIn} zoom="in" disabled={atMax} />
           <span className={styles.divider} aria-hidden="true" />
         </span>
-        <ZoomButton view={fit} zoom="fit" />
+        <ZoomButton view={fit} zoom="fit" onClick={fit.run} />
       </div>
     </div>
   )

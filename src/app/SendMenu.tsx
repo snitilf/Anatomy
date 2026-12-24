@@ -4,7 +4,7 @@ import { Copy } from '../icons/icons'
 import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { CameraSlotContext } from '../canvas/cameraContext'
-import { useCommand } from '../commands/context'
+import { useCommand, useCommands } from '../commands/context'
 import { ariaShortcut } from '../commands/keys'
 import { buildFeedback, previewFeedback, serializeFeedback, unsentCount, type FeedbackDraft } from '../feedback/build'
 import { leftOutLine, summarize } from '../feedback/summary'
@@ -19,6 +19,7 @@ import { copyText } from './clipboard'
 import { downloadText } from './download'
 import { focusIfNone } from './drawerFocus'
 import styles from './SendMenu.module.css'
+import { showOnMap } from './stepBack'
 import { useAppDispatch, useAppStore, useAppStoreApi } from './store'
 import { Tip } from './Tip'
 import { useUi, useUiApi } from './ui'
@@ -58,6 +59,7 @@ function PromptBox({ prompt }: { prompt: string }) {
  */
 export function SendMenu({ className }: { className?: string | undefined }) {
   const view = useCommand('send')
+  const { context } = useCommands()
   const open = useUi((u) => u.sendOpen)
   const uiApi = useUiApi()
   const store = useAppStoreApi()
@@ -173,7 +175,7 @@ export function SendMenu({ className }: { className?: string | undefined }) {
           className={clsx(buttons.button, buttons.link, buttons.small)}
           onClick={() => {
             setOpen(false)
-            dispatch({ type: 'select', selection: { type: 'mark', id: firstSkipped } })
+            showOnMap(context(), { type: 'mark', id: firstSkipped })
           }}
         >
           Show

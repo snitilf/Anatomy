@@ -3,7 +3,7 @@ import { union, type Rect } from '../layout/geometry'
 import { EASE_OUT } from '../app/curves'
 import type { Mark } from '../layer/model'
 import { markBounds } from '../whiteboard/geometry'
-import { FAR_ENTER, FAR_EXIT } from './far'
+import { FAR_ENTER, FAR_EXIT, TITLE_EXIT } from './far'
 import {
   boardFitZoom,
   clampViewport,
@@ -59,6 +59,28 @@ export function stepFrame(parts: readonly Rect[], map: MapArea): Frame | undefin
     if (!best || count > best.count) best = { box, count }
   }
   return best && { box: best.box, padding: 0.25, minZoom: STEP_MIN_ZOOM, maxZoom: best.count < parts.length ? STEP_MIN_ZOOM : FIT_MAX_ZOOM }
+}
+
+const middleOf = (r: Rect) => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 })
+
+/**
+ * How the map frames a part that was chosen away from it: with every part it is joined to, when they all fit at a size where
+ * cards show their names. When they do not, with the nearest ones that fit where cards show their sentences, because a part
+ * on its own in an empty map says nothing about where it stands.
+ */
+export function aroundFrame(part: Rect, joined: readonly Rect[], map: MapArea): Frame {
+  const area = uncoveredArea(map)
+  const fits = (box: Rect, zoom: number) => box.width * zoom <= area.width - STEP_ROOM * 2 && box.height * zoom <= area.height - STEP_ROOM * 2
+  const all = union([part, ...joined]) ?? part
+  if (fits(all, STEP_MIN_ZOOM)) return { box: all, padding: 0.25, minZoom: STEP_MIN_ZOOM, maxZoom: FIT_MAX_ZOOM }
+  const { x, y } = middleOf(part)
+  const away = (r: Rect) => Math.hypot(middleOf(r).x - x, middleOf(r).y - y)
+  let box = part
+  for (const near of [...joined].sort((a, b) => away(a) - away(b))) {
+    const wider = union([box, near])
+    if (wider && fits(wider, TITLE_EXIT)) box = wider
+  }
+  return { box, padding: 0.25, minZoom: TITLE_EXIT, maxZoom: FIT_MAX_ZOOM }
 }
 
 /**

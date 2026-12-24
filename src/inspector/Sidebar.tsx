@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { useStore } from 'zustand'
 import { useShallow } from 'zustand/react/shallow'
 import { takeQuiet } from '../app/drawerFocus'
@@ -7,7 +7,9 @@ import { takeInHand } from '../app/inHand'
 import { lastInputWasKeyboard } from '../app/inputMode'
 import { EASE_OUT } from '../app/curves'
 import { DUR } from '../app/motion'
-import type { Selection } from '../app/state'
+import { toast } from '../app/toast'
+import { useOnDemand } from '../app/onDemand'
+import { isThing, type Selection } from '../app/state'
 import { useAppDispatch, useAppStore, useAppStoreApi } from '../app/store'
 import { dockedOpen, SIDEBAR, useSidebarWidth, useUi, useUiApi, widestSidebar } from '../app/ui'
 import { onMid, useMid } from '../app/useMid'
@@ -32,11 +34,11 @@ import styles from './Sidebar.module.css'
 import { usePlayingStepTarget } from './walkthroughStep'
 import { MarkView } from './YoursViews'
 
-import { loadReview } from './loadReview'
+import { reviewFooterScript, reviewScript } from './loadReview'
 
 /** Review is not in the first script: it loads when the bar shows its button, or when it is first opened. */
-const Review = lazy(() => loadReview().then((m) => ({ default: m.Review })))
-const ReviewFooter = lazy(() => loadReview().then((m) => ({ default: m.ReviewFooter })))
+const { Component: Review } = reviewScript
+const { Component: ReviewFooter } = reviewFooterScript
 
 const selectionKey = (s: Selection | undefined) => (s && s.type !== 'board' ? `${s.type}:${s.id}` : 'board')
 
@@ -107,7 +109,9 @@ function Body() {
       if (store.getState().board === undefined) return
       if (ui.store.getState().tab === 'review') fromReview.current = true
       else focusNext.current = true
-      dispatch({ type: 'select', selection: next })
+      // Review and the Overview are not the map, so what is chosen there ends a walkthrough.
+      const { tab, view } = ui.store.getState()
+      dispatch({ type: 'select', selection: next, ...(isThing(next) && (tab === 'review' || view === 'overview') ? { alone: true } : {}) })
     },
     [dispatch, store, ui],
   )
@@ -182,9 +186,15 @@ function Body() {
     [reviewing, canClose, ui, store, choose],
   )
   const panel = useMemo(() => ({ choose, headingRef, scrollRef, recentNoteId, noteAdded, close }), [choose, recentNoteId, noteAdded, close])
+  const failed = () => {
+    toast.error('Review could not load.')
+    closeReview(ui, store.getState().selection)
+  }
+  useOnDemand(reviewScript, reviewing, failed)
+  useOnDemand(reviewFooterScript, reviewing, () => undefined)
   // A page that Back returns to arrives from the left.
   const restoring = useStore(trailStore(ui), (s) => s.restoring)
-  const content = <Suspense fallback={null}>{reviewing ? <Review /> : <Details />}</Suspense>
+  const content = reviewing ? <Review /> : <Details />
   // A new revision ends the walkthrough. While the user writes on a step, the field stays on that step.
   const playing = usePlayingStepTarget()
   const [writingOn, setWritingOn] = useState<StepTarget>()
@@ -197,9 +207,7 @@ function Body() {
         {content}
       </ViewSwap>
       {reviewing ? (
-        <Suspense fallback={null}>
-          <ReviewFooter />
-        </Suspense>
+        <ReviewFooter />
       ) : (
         target && (
           <Composer
@@ -281,20 +289,19 @@ function ResizeHandle() {
 }
 
 /**
- * At mid width a part chosen anywhere opens the drawer. The board does not, and neither does a choice during a walkthrough,
- * where the bar has the step, or one made quietly: a card picked up to drag it, or a mark just drawn.
+ * At mid width a part chosen anywhere opens the drawer. The board does not, and neither does a choice made quietly: a card
+ * picked up to drag it, or a mark just drawn.
  */
 function DrawerFollowsSelection() {
   const ui = useUiApi()
   const key = useAppStore((s) => selectionKey(s.selection))
-  const playing = useAppStore((s) => s.walkthrough !== undefined)
   const previous = useRef(key)
   useEffect(() => {
     if (previous.current === key) return
     previous.current = key
-    if (takeQuiet(key) || key === 'board' || playing) return
+    if (takeQuiet(key) || key === 'board') return
     ui.setSidebarOpen(true)
-  }, [key, playing, ui])
+  }, [key, ui])
   return null
 }
 

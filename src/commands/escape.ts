@@ -4,12 +4,13 @@
  */
 import { Chats, Cursor, SidebarSimple, X } from '../icons/icons'
 import { boardCode } from '../app/boardCode'
+import { isThing, playingOf } from '../app/state'
 import { sidebarShown } from '../app/ui'
 import { onMid } from '../app/useMid'
 import type { Command, CommandContext } from './types'
 
 const hasBoard = (c: CommandContext) => c.state.board !== undefined
-const playing = (c: CommandContext) => c.state.walkthrough !== undefined
+const playing = (c: CommandContext) => playingOf(c.state) !== undefined
 const shown = (c: CommandContext) => sidebarShown(c.ui, onMid())
 
 export const ESCAPE: readonly Command[] = [
@@ -46,7 +47,7 @@ export const ESCAPE: readonly Command[] = [
     keys: ['Escape'],
     sheet: false,
     visible: (c) => hasBoard(c) && (c.ui.view === 'map' || shown(c)),
-    enabled: (c) => !playing(c) && c.state.selection !== undefined && c.state.selection.type !== 'board',
+    enabled: (c) => isThing(c.state.selection),
     run: (c) => c.shell.toBoard(),
   },
   {

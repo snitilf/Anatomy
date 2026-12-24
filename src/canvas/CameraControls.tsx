@@ -1,13 +1,14 @@
 import { useOnViewportChange, useOptionsStore, useReactFlow, useReactFlowStoreApi, useViewportStore, type Viewport } from '@xyflow/react'
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { useAppStore } from '../app/store'
+import { isThing, type Selection } from '../app/state'
+import { useAppStore, useAppStoreApi } from '../app/store'
 import { useUi, useUiApi } from '../app/ui'
 import { onSmall } from '../app/useMid'
 import { hasRememberedView, writeHash } from '../app/view'
 import type { Rect } from '../layout/geometry'
 import {
-  backInLimits,
+  aroundFrame,
   comingSidebar,
   easeOut,
   easeOutCubic,
@@ -170,6 +171,8 @@ export function KeepSelectionInView({
  * parts and the room alone, so a restart shows the same view; a step that names no parts is the whole board. A step's
  * view follows the room while the reader leaves it alone. A resize of the map fits a view the reader has not moved
  * again, and otherwise keeps the middle of the view, once nothing is held.
+ * A map that comes to the front from the Overview is in its place before it shows, with no glide: on the thing that was
+ * chosen there, on the step that plays, or where the reader left it.
  * Once the first frame is placed, the map carries `data-opened="map"` or `data-opened="overview"`, the view the board opened on, and it keeps that
  * for good. A board opened on a view the reader chose before has it as soon as the map exists, since its first frame
  * waits for a map that is in front.
@@ -195,13 +198,20 @@ export function Camera({
   const camera = useCamera()
   const flow = useReactFlow()
   const ui = useUiApi()
+  const store = useAppStoreApi()
   const boardId = useAppStore((s) => s.board?.id)
+  const inFront = useUi((u) => u.view === 'map')
+  const thing = useAppStore((s) => (isThing(s.selection) ? s.selection : undefined))
   const map = useOptionsStore((s) => s.domNode)
   const width = useViewportStore((s) => s.width)
   const height = useViewportStore((s) => s.height)
   const drawer = useUi((u) => u.drawer)
-  const latest = useRef({ playing, shownStep })
+  const latest = useRef({ playing, shownStep, inFront })
+  /** The walkthrough step that was framed last. It stays through the time that a chosen thing puts it aside. */
   const shown = useRef<object | undefined>(undefined)
+  /** What the map was on when it was last in front. */
+  const seen = useRef<{ playing: object | undefined; thing: Selection | undefined }>({ playing, thing })
+  const behind = useRef(false)
   /** Where the step that shows was framed. A view still there is the step's to move again, any other is the reader's. */
   const stepView = useRef<Viewport | undefined>(undefined)
   const framed = useRef<{ width: number; height: number } | undefined>(undefined)
@@ -214,7 +224,7 @@ export function Camera({
   const settleTimer = useRef<number | undefined>(undefined)
 
   useEffect(() => {
-    latest.current = { playing, shownStep }
+    latest.current = { playing, shownStep, inFront }
   })
 
   // A board with a view on record opens on it and nothing can change that, but a map behind the Overview is never given a
@@ -370,12 +380,46 @@ export function Camera({
   )
 
   /** Frames the step again in the room as it is now, unless the reader has moved the view. Returns whether it did. */
-  const reframe = useCallback(() => {
-    const view = stepView.current
-    if (!latest.current.playing || !view || !same(camera.heading() ?? flow.getViewport(), view)) return false
-    fit(true, true)
-    return true
-  }, [fit, camera, flow])
+  const reframe = useCallback(
+    (animate = true) => {
+      const view = stepView.current
+      if (!latest.current.playing || !view || !same(camera.heading() ?? flow.getViewport(), view)) return false
+      fit(animate, true)
+      return true
+    },
+    [fit, camera, flow],
+  )
+
+  const joinedTo = useCallback(
+    (part: Selection) => {
+      const id = part.type === 'component' ? part.id : undefined
+      const lines = store.getState().board?.relationships ?? []
+      return lines.filter((r) => r.from === id || r.to === id).map((r) => (r.from === id ? r.to : r.from))
+    },
+    [store],
+  )
+  /** Puts the map on a thing that was chosen away from it, at once: a part with the parts it is joined to, or both ends of a line. */
+  const frameThing = useCallback(
+    (chosen: Selection) => {
+      const part = chosen.type === 'component' ? rectOf(chosen.id) : undefined
+      const box = part ?? camera.boxOf(chosen)
+      if (!box) return
+      camera.frame(
+        part
+          ? aroundFrame(
+              part,
+              joinedTo(chosen)
+                .map(rectOf)
+                .filter((r): r is Rect => r !== undefined),
+              camera.size(),
+            )
+          : stepFrame([box], camera.size()),
+      )
+      settle(false)
+      framed.current = map ? landedSize(map) : undefined
+    },
+    [camera, map, rectOf, settle, joinedTo],
+  )
 
   // The first frame waits for the map to have a size.
   useEffect(() => {
@@ -385,6 +429,7 @@ export function Camera({
     // A walkthrough that started with the board, before the map had a size, is framed now, at once: the opening has no glide.
     shown.current = latest.current.playing
     if (shown.current) fit(false, true, true)
+    else if (thing) frameThing(thing)
     // In a very small window, a board opened for the first time whose whole is in the far view opens on the Overview, which
     // lists everything grouped. A view the reader has chosen before wins, and the Map tab still shows the far view.
     const overview = onSmall() && boardId !== undefined && !shown.current && !hasRememberedView(boardId) && flow.getViewport().zoom < FAR_ENTER
@@ -397,33 +442,54 @@ export function Camera({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only the first frame decides
   }, [map, width, height, fit])
 
-  useEffect(() => {
-    // Until the first frame, a step waits for it: the first frame frames the step that plays then.
-    if (!started.current || shown.current === playing) return
-    shown.current = playing
-    // A walkthrough that ends frames the whole board.
-    fit(true, true, true)
-  }, [playing, fit])
-
   // A notice that comes or goes, a drawer, or a bar that changes height moves the middle of the free room.
   useEffect(() => {
+    if (!latest.current.inFront) return
     if (!busy.current) reframe()
     else waiting.current = true
   }, [room.top, room.bottom, room.right, drawer, reframe])
 
   // A new size of the map, such as the sidebar opening, closing, or changing width, keeps what is in the middle of the
   // view where it was. The zoom stays unless the new limits ask for another one. A view still fitted is fitted again.
-  const keepMiddle = useCallback(() => {
-    if (!map) return
-    const now = landedSize(map)
-    const before = framed.current
-    framed.current = now
-    if (reframe() || !before || sameSize(before, now)) return
-    // A view the reader has not moved since it was fitted is fitted again, or already was.
-    if (camera.refit()) return
-    const view = camera.heading() ?? flow.getViewport()
-    camera.move({ x: view.x + (now.width - before.width) / 2, y: view.y + (now.height - before.height) / 2, zoom: view.zoom })
-  }, [camera, flow, map, reframe])
+  const keepMiddle = useCallback(
+    (animate = true) => {
+      // Behind the Overview the map has another width, which nobody sees.
+      if (!map || !latest.current.inFront) return
+      const now = landedSize(map)
+      const before = framed.current
+      framed.current = now
+      if (reframe(animate) || !before || sameSize(before, now)) return
+      // A view the reader has not moved since it was fitted is fitted again, or already was.
+      if (camera.refit()) return
+      const view = camera.heading() ?? flow.getViewport()
+      camera.move({ x: view.x + (now.width - before.width) / 2, y: view.y + (now.height - before.height) / 2, zoom: view.zoom })
+    },
+    [camera, flow, map, reframe],
+  )
+
+  useEffect(() => {
+    behind.current ||= !inFront
+    // Until the first frame, a step waits for it: the first frame frames the step that plays then.
+    if (!started.current || !inFront) return
+    const arrived = behind.current
+    const was = seen.current
+    behind.current = false
+    seen.current = { playing, thing }
+    const again = playing === shown.current
+    const ended = shown.current !== undefined && !store.getState().walkthrough
+    shown.current = ended ? undefined : (playing ?? shown.current)
+    if (arrived) {
+      if (playing && !again) fit(false, true, true)
+      else if (thing && thing !== was.thing) frameThing(thing)
+      else if (ended && !thing) fit(false, true)
+      else keepMiddle(false)
+      return
+    }
+    // The map stays where it is for a thing that is chosen, whether that puts the walkthrough aside or ends it.
+    if (playing === was.playing || (!playing && thing)) return
+    // A step that comes back from aside keeps its bar where it was. A walkthrough that ends frames the whole board.
+    fit(true, true, !again)
+  }, [playing, thing, inFront, fit, frameThing, keepMiddle, store])
 
   // The docked sidebar opening or closing: the view goes where it would end up, in step with the panel.
   useEffect(() => {
@@ -435,7 +501,7 @@ export function Camera({
       // The map sets off now and waits for no frame. A fitted view is fitted again as soon as the map reports its new size,
       // and by then the glide must be on its way, or there is nothing left to glide.
       // The middle of the map moves, so the walkthrough bar goes along with the panel.
-      glideWith([slide, glideBar(duration)], duration, keepMiddle)
+      glideWith([slide, glideBar(duration)], duration, () => keepMiddle())
     }
     main.addEventListener(SIDEBAR_MOVES, move)
     return () => main.removeEventListener(SIDEBAR_MOVES, move)
@@ -514,7 +580,8 @@ export function KeepInLimits({ limits, opening }: { limits: Limits; opening: () 
     const resized = judged.current !== undefined && (judged.current.width !== size.width || judged.current.height !== size.height)
     judged.current = { width: size.width, height: size.height }
     if (resized) return
-    const next = backInLimits(now, limits, size)
+    // `limits` says that they changed. They are those of the last render, and the view may have another zoom by now.
+    const next = camera.inside(now)
     if (next) camera.pull(next, prefersStillness() ? 0 : GLIDE_MS)
   }, [limits, flow, camera, opening, hidden])
   return null

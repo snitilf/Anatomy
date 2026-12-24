@@ -20,7 +20,8 @@ function usePage(): Page {
   const overview = useUi((u) => u.overviewView)
   const tab = useUi((u) => u.tab)
   const selection = useAppStore((s) => s.selection) ?? { type: 'board' }
-  return { view, overview, tab, selection }
+  const walkthrough = useAppStore((s) => s.walkthrough)
+  return { view, overview, tab, selection, walkthrough }
 }
 
 /**

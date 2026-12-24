@@ -1,11 +1,12 @@
-import { endTrail } from '../inspector/trail'
+import type { CommandContext } from '../commands/types'
+import { endTrail, leaveView, placeNow } from '../inspector/trail'
 import { focusByHand, focusIfNone, leaveDrawer, mapItself, panelHeading } from './drawerFocus'
-import type { Selection } from './state'
+import { lastInputWasKeyboard } from './inputMode'
+import { isThing, type Selection } from './state'
 import type { Dispatch } from './store'
 import { sidebarShown, type UiApi } from './ui'
 import { onMid } from './useMid'
-
-const somethingPicked = (s: Selection | undefined) => s !== undefined && s.type !== 'board'
+import { showView } from './viewActions'
 
 /**
  * Clears the selection, for Escape and for a click beside a part. A drawer that opened by itself goes with what it opened
@@ -29,7 +30,7 @@ export function closeReview(ui: UiApi, selection: Selection | undefined) {
   const { drawer, drawerByUser } = ui.store.getState()
   endTrail(ui)
   ui.setTab('details')
-  if (!onMid() || !drawer || drawerByUser || somethingPicked(selection)) return
+  if (!onMid() || !drawer || drawerByUser || isThing(selection)) return
   leaveDrawer()
   ui.setSidebarOpen(false)
 }
@@ -45,4 +46,47 @@ export function closeDrawer(ui: UiApi) {
   leaveDrawer()
   focusIfNone()
   ui.setSidebarOpen(false)
+}
+
+/**
+ * Puts everything away and shows the whole board: the walkthrough ends, nothing is chosen, Review closes, and the map is
+ * framed, in one movement. Words in a note field are kept as a draft. Back still leads to the place in the walkthrough.
+ */
+export function putAllAway({ state, store, ui, uiApi, dispatch, camera }: CommandContext) {
+  const left = state.walkthrough && store ? placeNow(state, ui) : undefined
+  const glides = !lastInputWasKeyboard()
+  if (onMid() && ui.drawer && !ui.drawerByUser) {
+    leaveDrawer()
+    uiApi.setSidebarOpen(false)
+  }
+  uiApi.setTab('details')
+  if (left || isThing(state.selection)) dispatch({ type: 'select', selection: { type: 'board' }, alone: true })
+  endTrail(uiApi, left)
+  focusIfNone()
+  // The box and the drawer cover the map, so the board is framed once React has drawn it without them, before the screen shows it.
+  queueMicrotask(() => camera?.zoom('fit', glides))
+}
+
+/** Brings the map to the front, from a link of the Overview or from the search over it. Back returns to the page it was on. */
+function toMap({ state, store, uiApi }: CommandContext) {
+  if (store) leaveView(store, uiApi)
+  showView(uiApi, state.board?.id, 'map')
+  uiApi.setSidebarOpen(true)
+}
+
+/** Shows a thing that was chosen away from the map. From the Overview the map comes to the front, with the panel on the thing. */
+export function showOnMap(c: CommandContext, selection: Selection) {
+  if (c.ui.view !== 'map') toMap(c)
+  c.dispatch({ type: 'select', selection, alone: true })
+  c.uiApi.setTab('details')
+}
+
+/** Shows Review in the panel beside the map. From the Overview, what was on the map before is not what the user asked for. */
+export function showReview(c: CommandContext) {
+  if (c.ui.view !== 'map') {
+    toMap(c)
+    c.dispatch({ type: 'select', selection: { type: 'board' }, alone: true })
+  }
+  c.uiApi.setSidebarOpen(true)
+  c.uiApi.setTab('review')
 }

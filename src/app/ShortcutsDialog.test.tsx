@@ -59,8 +59,14 @@ describe('the shortcut sheet', () => {
 
   it('says what the pointer does: a drag moves the map and a scroll zooms it', () => {
     const hint = (label: string) => GESTURES.find((g) => g.label === label)!.hint
-    expect(hint('Move the map')).toBe('Drag the background, or anywhere with Space')
+    expect(hint('Move the map')).toBe('Drag the background, or anywhere with Space held')
     expect(hint('Zoom')).toBe('Scroll or pinch')
+  })
+
+  it('says what a short press of Space does: the next step, or the whole board', () => {
+    const sheet = renderSheet()
+    expect(sheet.getByText('Fit board').parentElement!.textContent).toBe('Fit boardShift1orSpace')
+    expect(sheet.getByText('Next step').parentElement!.textContent).toBe('Next step→orSpace')
   })
 
   it('shows one redo key for this platform, never both', () => {

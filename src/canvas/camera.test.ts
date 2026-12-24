@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import {
+  aroundFrame,
   backInLimits,
   bannerCover,
   covers,
@@ -24,7 +25,7 @@ import {
   visibleBox,
   zoomLimits,
 } from './camera'
-import { FAR_ENTER, FAR_EXIT } from './far'
+import { FAR_ENTER, FAR_EXIT, TITLE_EXIT } from './far'
 import { boardFitZoom, clampViewport, FIT_ROOM, frameViewport, uncoveredArea } from './framing'
 
 const map = { width: 1000, height: 700 }
@@ -398,6 +399,26 @@ describe('the parts of a step that are off the screen', () => {
   it('goes to the missing parts at the smallest zoom of a step when the whole step cannot fit', () => {
     const parts = [card(0, 0), card(9000, 0)]
     expect(revealFrame(parts, [parts[1]!], map)).toMatchObject({ box: parts[1], minZoom: FAR_EXIT, maxZoom: FAR_EXIT })
+  })
+})
+
+describe('the frame of a part that was chosen away from the map', () => {
+  const card = (x: number, y: number) => ({ x, y, width: 240, height: 100 })
+
+  it('holds every part it is joined to when they fit where cards show their names', () => {
+    const joined = [card(-700, 0), card(700, 0)]
+    expect(aroundFrame(card(0, 0), joined, map)).toMatchObject({ box: { x: -700, y: 0, width: 1640, height: 100 }, minZoom: FAR_EXIT })
+  })
+
+  it('holds the nearest that fit where sentences show when they do not all fit, and never cuts the part', () => {
+    const near = card(300, 0)
+    const { box, minZoom } = aroundFrame(card(0, 0), [card(9000, 0), near], map)
+    expect(box).toEqual({ x: 0, y: 0, width: 540, height: 100 })
+    expect(minZoom).toBe(TITLE_EXIT)
+  })
+
+  it('is the part itself when it is joined to nothing', () => {
+    expect(aroundFrame(card(0, 0), [], map).box).toEqual(card(0, 0))
   })
 })
 

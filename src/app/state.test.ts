@@ -8,7 +8,7 @@ import { readLayer } from '../layer/upgrade'
 import { HISTORY_LIMIT } from './history'
 import { bundleGroups } from '../canvas/bundles'
 import { bundleSelection } from './boardState'
-import { initialState, reducer, type Action, type AppState } from './state'
+import { initialState, playingOf, reducer, type Action, type AppState } from './state'
 
 const opened = (): AppState => reducer(initialState, { type: 'boardOpened', board: refundBoard(), warnings: [] })
 const run = (state: AppState, ...actions: Action[]) => actions.reduce(reducer, state)
@@ -323,6 +323,27 @@ describe('reducer: scenarios', () => {
 
   it('stops the scenario', () => {
     expect(reducer(playing(), { type: 'walkthroughStopped' }).walkthrough).toBeUndefined()
+  })
+
+  const part = { type: 'component', id: refundBoard().components[0]!.id } as const
+
+  it('is put aside by a thing chosen on the map, and goes on where it was when that goes', () => {
+    const at = reducer(playing(), { type: 'walkthroughNext' })
+    const aside = reducer(at, { type: 'select', selection: part })
+    expect(aside.walkthrough).toBe(at.walkthrough)
+    expect(playingOf(aside)).toBeUndefined()
+    expect(playingOf(reducer(aside, { type: 'select', selection: { type: 'board' } }))).toBe(at.walkthrough)
+  })
+
+  it('ends when a thing is chosen away from the map', () => {
+    expect(reducer(playing(), { type: 'select', selection: part, alone: true })).toMatchObject({ selection: part })
+    expect(reducer(playing(), { type: 'select', selection: part, alone: true }).walkthrough).toBeUndefined()
+  })
+
+  it('takes the place of what was chosen when it starts', () => {
+    const state = run(opened(), { type: 'select', selection: part }, { type: 'walkthroughStarted', id: 'approve-and-pay' })
+    expect(state.selection).toEqual({ type: 'board' })
+    expect(playingOf(state)).toEqual({ id: 'approve-and-pay', step: 0 })
   })
 
   it('stops the scenario when another board opens', () => {
