@@ -3,7 +3,7 @@ import { request } from 'node:http'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { networkInterfaces, tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 
 const root = process.cwd()
 /** The text of a file of the repository. A missing file reads as a marker, so the test that needs it fails by itself and the others still run. */
@@ -244,9 +244,16 @@ describe('scripts/release/serve.mjs', () => {
     }
   })
 
+  const running: ReturnType<typeof spawn>[] = []
+  /** Stops every server, also when its test failed or timed out. */
+  afterEach(() => {
+    for (const child of running.splice(0)) child.kill()
+  })
+
   /** Starts the server the way the instructions do, on a free port, and waits for the address it prints. */
-  async function start() {
-    const child = spawn(process.execPath, ['serve.mjs', '0'], { cwd: base, env })
+  async function start(cwd = base) {
+    const child = spawn(process.execPath, ['serve.mjs', '0'], { cwd, env })
+    running.push(child)
     let out = ''
     let problem = ''
     child.stderr.on('data', (chunk: Buffer) => (problem += chunk.toString()))
@@ -259,65 +266,53 @@ describe('scripts/release/serve.mjs', () => {
       child.once('error', reject)
       child.once('exit', () => reject(new Error(`the server stopped: ${out}${problem}`)))
     })
-    return { url, stop: () => void child.kill() }
+    return url
   }
 
   it('serves the page, a script, a font, and the install manifest with their types, on the loopback address', async () => {
-    const server = await start()
-    try {
-      const page = await fetch(`${server.url}/`)
-      expect(page.status).toBe(200)
-      expect(page.headers.get('content-type')).toContain('text/html')
-      expect(await page.text()).toContain('<title>Anatomy</title>')
-      expect((await fetch(`${server.url}/assets/app.js`)).headers.get('content-type')).toContain('text/javascript')
-      expect((await fetch(`${server.url}/assets/font.woff2`)).headers.get('content-type')).toBe('font/woff2')
-      expect((await fetch(`${server.url}/manifest.webmanifest`)).headers.get('content-type')).toBe('application/manifest+json')
-    } finally {
-      server.stop()
-    }
+    const url = await start()
+    const page = await fetch(`${url}/`)
+    expect(page.status).toBe(200)
+    expect(page.headers.get('content-type')).toContain('text/html')
+    expect(await page.text()).toContain('<title>Anatomy</title>')
+    expect((await fetch(`${url}/assets/app.js`)).headers.get('content-type')).toContain('text/javascript')
+    expect((await fetch(`${url}/assets/font.woff2`)).headers.get('content-type')).toBe('font/woff2')
+    expect((await fetch(`${url}/manifest.webmanifest`)).headers.get('content-type')).toBe('application/manifest+json')
   })
 
   it('serves the page with the token of the bridge and a policy that lets it call its own server, and the file on disk keeps connect-src none', async () => {
-    const server = await start()
-    try {
-      const page = await fetch(`${server.url}/`)
-      const html = await page.text()
-      expect(html.match(/<meta name="anatomy-bridge" content="[0-9a-f]{64}">/g)).toHaveLength(1)
-      expect(html).toContain('connect-src &#39;self&#39;')
-      expect(html).not.toContain('&#39;none&#39;; ')
-      expect(page.headers.get('x-frame-options')).toBe('DENY')
-      expect(page.headers.get('cache-control')).toBe('no-store')
-      // The same file asked for by its own name is the same page, and no other file carries the token.
-      expect(await (await fetch(`${server.url}/index.html`)).text()).toContain('anatomy-bridge')
-      expect(await (await fetch(`${server.url}/assets/app.js`)).text()).toBe('export {}')
-      // The build on disk is never changed.
-      const disk = readFileSync(join(base, 'dist', 'index.html'), 'utf8')
-      expect(disk).toBe(PAGE)
-      expect(disk).toContain('&#39;none&#39;')
-      expect(disk).not.toContain('anatomy-bridge')
-    } finally {
-      server.stop()
-    }
+    const url = await start()
+    const page = await fetch(`${url}/`)
+    const html = await page.text()
+    expect(html.match(/<meta name="anatomy-bridge" content="[0-9a-f]{64}">/g)).toHaveLength(1)
+    expect(html).toContain('connect-src &#39;self&#39;')
+    expect(html).not.toContain('&#39;none&#39;; ')
+    expect(page.headers.get('x-frame-options')).toBe('DENY')
+    expect(page.headers.get('cache-control')).toBe('no-store')
+    // The same file asked for by its own name is the same page, and no other file carries the token.
+    expect(await (await fetch(`${url}/index.html`)).text()).toContain('anatomy-bridge')
+    expect(await (await fetch(`${url}/assets/app.js`)).text()).toBe('export {}')
+    // The build on disk is never changed.
+    const disk = readFileSync(join(base, 'dist', 'index.html'), 'utf8')
+    expect(disk).toBe(PAGE)
+    expect(disk).toContain('&#39;none&#39;')
+    expect(disk).not.toContain('anatomy-bridge')
   })
 
   it('answers the bridge with the token of the page it served, and refuses the bridge without it', async () => {
-    const server = await start()
-    try {
-      const token = /name="anatomy-bridge" content="([0-9a-f]{64})"/.exec(await (await fetch(`${server.url}/`)).text())?.[1]
-      expect(token).toBeDefined()
-      expect((await fetch(`${server.url}/__anatomy/bridge`)).status).toBe(403)
-      expect((await fetch(`${server.url}/__anatomy/bridge`, { headers: { 'x-anatomy-bridge': 'wrong' } })).status).toBe(403)
-      expect((await fetch(`${server.url}/__anatomy/bridge`, { headers: { 'x-anatomy-bridge': token as string } })).status).toBe(204)
-      // The bridge answers before the method check of the file server.
-      expect((await fetch(`${server.url}/__anatomy/bridge`, { method: 'OPTIONS' })).status).toBe(405)
-    } finally {
-      server.stop()
-    }
+    const url = await start()
+    const token = /name="anatomy-bridge" content="([0-9a-f]{64})"/.exec(await (await fetch(`${url}/`)).text())?.[1]
+    expect(token).toBeDefined()
+    expect((await fetch(`${url}/__anatomy/bridge`)).status).toBe(403)
+    expect((await fetch(`${url}/__anatomy/bridge`, { headers: { 'x-anatomy-bridge': 'wrong' } })).status).toBe(403)
+    expect((await fetch(`${url}/__anatomy/bridge`, { headers: { 'x-anatomy-bridge': token as string } })).status).toBe(204)
+    // The bridge answers before the method check of the file server.
+    expect((await fetch(`${url}/__anatomy/bridge`, { method: 'OPTIONS' })).status).toBe(405)
   })
 
   it('serves nothing to another host name, so a page that rebinds its name to 127.0.0.1 never reads the token', async () => {
-    const server = await start()
-    const { port } = new URL(server.url)
+    const url = await start()
+    const { port } = new URL(url)
     const get = (host: string, path = '/') =>
       new Promise<{ status: number; body: string }>((resolve, reject) => {
         request({ host: '127.0.0.1', port, path, headers: { host }, setHost: false }, (res) => {
@@ -328,19 +323,15 @@ describe('scripts/release/serve.mjs', () => {
           .once('error', reject)
           .end()
       })
-    try {
-      for (const host of [`evil.example:${port}`, `localhost.:${port}`, `[::1]:${port}`, `127.0.0.1:${Number(port) + 1}`, '127.0.0.1']) {
-        for (const path of ['/', '/index.html', '/assets/app.js']) {
-          const reply = await get(host, path)
-          expect(reply.status, `${host} ${path}`).toBe(403)
-          expect(reply.body).not.toContain('anatomy-bridge')
-        }
+    for (const host of [`evil.example:${port}`, `localhost.:${port}`, `[::1]:${port}`, `127.0.0.1:${Number(port) + 1}`, '127.0.0.1']) {
+      for (const path of ['/', '/index.html', '/assets/app.js']) {
+        const reply = await get(host, path)
+        expect(reply.status, `${host} ${path}`).toBe(403)
+        expect(reply.body).not.toContain('anatomy-bridge')
       }
-      expect((await get(`localhost:${port}`)).body).toContain('anatomy-bridge')
-      expect((await get(`127.0.0.1:${port}`)).body).toContain('anatomy-bridge')
-    } finally {
-      server.stop()
     }
+    expect((await get(`localhost:${port}`)).body).toContain('anatomy-bridge')
+    expect((await get(`127.0.0.1:${port}`)).body).toContain('anatomy-bridge')
   })
 
   it('does not serve a page that cannot take the token', async () => {
@@ -351,47 +342,30 @@ describe('scripts/release/serve.mjs', () => {
       '<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="default-src \'self\'"><meta http-equiv="Content-Security-Policy" content="connect-src https://x.example"></head></html>',
     )
     for (const file of SERVER) cpSync(join(root, 'scripts/release', file), join(broken, file))
-    const child = spawn(process.execPath, ['serve.mjs', '0'], { cwd: broken, env })
-    let out = ''
-    const url = await new Promise<string>((resolve, reject) => {
-      child.stdout.on('data', (chunk: Buffer) => {
-        out += chunk.toString()
-        const found = /http:\/\/127\.0\.0\.1:\d+/.exec(out)
-        if (found) resolve(found[0])
-      })
-      child.once('exit', () => reject(new Error(`the server stopped: ${out}`)))
-    })
-    try {
-      expect((await fetch(`${url}/`)).status).toBe(500)
-    } finally {
-      child.kill()
-    }
+    const url = await start(broken)
+    expect((await fetch(`${url}/`)).status).toBe(500)
   })
 
   it('listens on the loopback address only, so another address of this computer is refused', async () => {
-    const server = await start()
-    try {
-      const { port } = new URL(server.url)
-      const others = Object.values(networkInterfaces())
-        .flat()
-        .filter((entry) => entry && entry.family === 'IPv4' && !entry.internal)
-      // The IPv6 loopback address is another address too: a server bound to 127.0.0.1 only does not answer there. This holds on every computer.
-      await expect(fetch(`http://[::1]:${port}/`, { signal: AbortSignal.timeout(3000) })).rejects.toThrow()
-      for (const entry of others) {
-        await expect(fetch(`http://${entry?.address}:${port}/`, { signal: AbortSignal.timeout(3000) })).rejects.toThrow()
-      }
-      expect(text('scripts/release/serve.mjs')).toContain("const HOST = '127.0.0.1'")
-    } finally {
-      server.stop()
+    const url = await start()
+    const { port } = new URL(url)
+    const others = Object.values(networkInterfaces())
+      .flat()
+      .filter((entry) => entry && entry.family === 'IPv4' && !entry.internal)
+    // The IPv6 loopback address is another address too: a server bound to 127.0.0.1 only does not answer there. This holds on every computer.
+    await expect(fetch(`http://[::1]:${port}/`, { signal: AbortSignal.timeout(3000) })).rejects.toThrow()
+    for (const entry of others) {
+      await expect(fetch(`http://${entry?.address}:${port}/`, { signal: AbortSignal.timeout(3000) })).rejects.toThrow()
     }
+    expect(text('scripts/release/serve.mjs')).toContain("const HOST = '127.0.0.1'")
   })
 
   it('answers 404 for a path that a URL parser would read as another host', async () => {
-    const server = await start()
+    const url = await start()
     // `fetch` would rewrite these paths, so they go out raw, as a browser or a script could send them.
     const status = (path: string) =>
       new Promise<number>((resolve, reject) => {
-        const { hostname, port } = new URL(server.url)
+        const { hostname, port } = new URL(url)
         request({ host: hostname, port, path }, (res) => {
           res.resume()
           resolve(res.statusCode ?? 0)
@@ -399,36 +373,24 @@ describe('scripts/release/serve.mjs', () => {
           .once('error', reject)
           .end()
       })
-    try {
-      for (const path of ['//evil/index.html', '/\\evil', '/%2e%2e/index.html', '/%2e%2e%2findex.html']) {
-        expect(await status(path), path).toBe(404)
-      }
-    } finally {
-      server.stop()
+    for (const path of ['//evil/index.html', '/\\evil', '/%2e%2e/index.html', '/%2e%2e%2findex.html']) {
+      expect(await status(path), path).toBe(404)
     }
   })
 
   it('answers 404 for a missing file and for a path that leaves the build folder', async () => {
-    const server = await start()
-    try {
-      expect((await fetch(`${server.url}/nothing.js`)).status).toBe(404)
-      // `fetch` would tidy a plain `..`, so these go through as encoded text.
-      for (const path of ['/%2e%2e/secret.txt', '/assets/%2e%2e/%2e%2e/secret.txt', '/..%5csecret.txt', '/a%00b', '/%E0%A4%A']) {
-        const response = await fetch(`${server.url}${path}`)
-        expect(response.status, path).toBe(404)
-        expect(await response.text(), path).not.toContain('outside the build')
-      }
-    } finally {
-      server.stop()
+    const url = await start()
+    expect((await fetch(`${url}/nothing.js`)).status).toBe(404)
+    // `fetch` would tidy a plain `..`, so these go through as encoded text.
+    for (const path of ['/%2e%2e/secret.txt', '/assets/%2e%2e/%2e%2e/secret.txt', '/..%5csecret.txt', '/a%00b', '/%E0%A4%A']) {
+      const response = await fetch(`${url}${path}`)
+      expect(response.status, path).toBe(404)
+      expect(await response.text(), path).not.toContain('outside the build')
     }
   })
 
   it('refuses a method that changes anything', async () => {
-    const server = await start()
-    try {
-      expect((await fetch(`${server.url}/`, { method: 'POST', body: 'x' })).status).toBe(405)
-    } finally {
-      server.stop()
-    }
+    const url = await start()
+    expect((await fetch(`${url}/`, { method: 'POST', body: 'x' })).status).toBe(405)
   })
 })
