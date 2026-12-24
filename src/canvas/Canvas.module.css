@@ -127,8 +127,8 @@
 /*
  * A label that has no room at the scale it is drawn at is not drawn, and the line stays (D241). The map gives that scale
  * in tenths in `data-label-step`, and each label lists the tenths at which it has no room in `data-no-room`, worked out
- * once per build. A lit label (`data-lit`) comes back in a place that is free at this scale (litLabels.ts). Steps 10 to 23 are `LABEL_STEPS` in
- * labelPlacement.ts.
+ * once per build. A lit label (`data-lit`) comes back in a place that is free at this scale (litLabels.ts). Steps 10 to 23
+ * are `LABEL_STEPS` in labelPlacement.ts.
  */
 .canvas [data-label-step='10'] [data-no-room~='10']:not([data-lit]),
 .canvas [data-label-step='11'] [data-no-room~='11']:not([data-lit]),

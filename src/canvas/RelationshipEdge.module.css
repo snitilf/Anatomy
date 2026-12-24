@@ -149,15 +149,12 @@
   overflow-wrap: anywhere;
 }
 
-/* A lit label names itself too, even where the layout had no free place for it (litLabels.ts), as wide as the place it was given. */
+/* A lit label names itself too, even where the layout had no free place for it (litLabels.ts). It is as wide as the
+   place it was given, and the pointer alone changes no size. */
 .pill[data-hidden][data-lit='at'] {
   z-index: 2;
   opacity: 1;
   pointer-events: all;
-}
-
-/* A lit one is as wide as the place it was given. The pointer alone changes no size. */
-.pill[data-hidden][data-lit='at'] {
   width: calc(var(--label-width, 150px) * var(--label-scale, 1));
   max-width: none;
 }
