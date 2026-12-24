@@ -1,16 +1,17 @@
 import { clsx } from 'clsx'
 import { Play } from '../icons/icons'
-import { lazy, Suspense, useId } from 'react'
+import { Suspense, useId } from 'react'
 import { useCommands } from '../commands/context'
 import buttons from './buttons.module.css'
 import { ChunkBoundary } from './ChunkBoundary'
 import styles from './EmptyState.module.css'
 import { EXAMPLES, openExample, type Example } from './examples'
+import { lazyOrNothing } from './orNothing'
 import { useWorkspace } from './workspaceContext'
 
 // The outlines and the code that draw them load on their own script, right after the start screen first paints. A card still works without them.
-const ExampleDrawing = lazy(() => import('./ExampleMap').then((m) => ({ default: m.ExampleDrawing })))
-const MapCounts = lazy(() => import('./ExampleMap').then((m) => ({ default: m.MapCounts })))
+const ExampleDrawing = lazyOrNothing(() => import('./ExampleMap').then((m) => m.ExampleDrawing))
+const MapCounts = lazyOrNothing(() => import('./ExampleMap').then((m) => m.MapCounts))
 
 /** Whether the example has a walkthrough to play. The count is in the index of examples, so the button never appears late. */
 const hasWalkthrough = (example: Example) => example.walkthroughs > 0
