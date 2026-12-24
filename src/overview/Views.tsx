@@ -170,10 +170,12 @@ export function ScopeView({ board }: { board: Board }) {
       {includes.length + excludes.length === 0 && <p className={styles.quiet}>The board does not say what it covers.</p>}
       {pair('Covered', includes)}
       {pair('Left out', excludes)}
-      <p className={styles.facts}>
-        <span>{[`Revision ${board.revision}`, sent ? `last sent ${sent}` : 'not sent yet', ...(watched === undefined ? [] : ['watching'])].join(', ')}</span>
-        {watched !== undefined && <WatchedPath folder={watched} />}
-      </p>
+      <div className={styles.foot}>
+        <p className={styles.facts}>
+          <span>{[`Revision ${board.revision}`, sent ? `last sent ${sent}` : 'not sent yet', ...(watched === undefined ? [] : ['watching'])].join(', ')}</span>
+          {watched !== undefined && <WatchedPath folder={watched} />}
+        </p>
+      </div>
     </>
   )
 }

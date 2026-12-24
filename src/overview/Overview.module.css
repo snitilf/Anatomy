@@ -373,13 +373,16 @@
 
 /* ----- On this board ----- */
 
+.foot {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
 /* One line: the watched path gives way in its middle (WatchedPath). */
 .facts {
   display: flex;
   gap: var(--space-1);
   margin: 0;
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--border);
   color: var(--fg-3);
   font-size: var(--text-md);
   line-height: var(--leading-md);

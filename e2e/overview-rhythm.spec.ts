@@ -108,9 +108,9 @@ test('keyboard focus on a list row draws a ring', async ({ page }) => {
 const rowPlaces = (overview: Locator) =>
   overview.locator('[data-overview-column]').evaluate((column) => {
     const from = column.getBoundingClientRect()
-    const inkLeft = (el: Element) => {
+    const inkLeft = (node: Node) => {
       const range = document.createRange()
-      range.selectNodeContents(el)
+      range.selectNode(node)
       return Math.round(range.getBoundingClientRect().left - from.left)
     }
     const names = [...column.querySelectorAll('h3')].filter((h) => h.getBoundingClientRect().height > 0)
@@ -118,8 +118,9 @@ const rowPlaces = (overview: Locator) =>
       const row = h.closest('[data-block], [data-walk], [data-open-group], [data-ref]') ?? h.parentElement!
       const box = row.getBoundingClientRect()
       return {
-        name: inkLeft(h.querySelector('button') ?? h),
-        words: inkLeft(row.lastElementChild!),
+        // The words of the name: the circle of a group stands before them.
+        name: inkLeft(h.lastChild!),
+        words: inkLeft(row.lastElementChild!.firstChild!),
         beside: row.lastElementChild!.getBoundingClientRect().top < h.getBoundingClientRect().bottom,
         line: [Math.round(box.left - from.left), Math.round(from.right - box.right), Number.parseFloat(getComputedStyle(row).borderTopWidth)],
       }
