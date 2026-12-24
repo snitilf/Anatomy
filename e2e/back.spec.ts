@@ -169,7 +169,7 @@ for (const [what, target] of [
     expect(before).toBeGreaterThan(0)
     await target(page).click()
     await expect(page.locator('main')).toHaveAttribute('data-view', 'map')
-    await expect(back(page)).toHaveAccessibleName('Back to Goal')
+    await expect(back(page)).toHaveAccessibleName('Back to Overview')
 
     await back(page).click()
     await expect(column(page).getByRole('heading', { level: 1 })).toBeFocused()
