@@ -183,8 +183,8 @@ export function Camera({
   playing: object | undefined
   /** The room the overlays take at each side of the map. */
   room: { top?: number; bottom?: number; right?: number }
-  /** The step that shows: the parts the camera frames, and all that the step lights. */
-  step: { focusParts: readonly string[]; lit: ReadonlySet<string> } | undefined
+  /** The step that shows: its number, the parts the camera frames, and all that the step lights. */
+  step: { index: number; focusParts: readonly string[]; lit: ReadonlySet<string> } | undefined
   dragging: boolean
   rectOf: (id: string) => Rect | undefined
 }) {
@@ -267,7 +267,9 @@ export function Camera({
         (id) => lit.get(id)?.spot,
       )
       const from = bar.getBoundingClientRect()
-      const current = PLACES.find((p) => p === bar.dataset.place) ?? 'bottom'
+      const was = PLACES.find((p) => p === bar.dataset.place) ?? 'bottom'
+      // The first step starts from home, so a walkthrough opens on the same view every time it is played.
+      const current = walked.index === 0 ? 'bottom' : was
       bar.style.setProperty('--notice-room', `${noticeRoom(map)}px`)
       const covers = {} as Record<Place, Cover>
       for (const place of PLACES) {
@@ -279,7 +281,7 @@ export function Camera({
       const place = choosePlace(current, covers, bar.offsetWidth * bar.offsetHeight)
       bar.dataset.place = place
       const to = bar.getBoundingClientRect()
-      if (place === current || lastInputWasKeyboard() || prefersStillness() || typeof bar.animate !== 'function') return
+      if (place === was || lastInputWasKeyboard() || prefersStillness() || typeof bar.animate !== 'function') return
       bar.animate([{ translate: `${from.x - to.x}px ${from.y - to.y}px` }, { translate: '0 0' }], { duration: DUR.long, easing: EASE_OUT })
     },
     [camera, map, lit, rectOf],
