@@ -65,6 +65,7 @@ export function TopBar() {
   useFold(barRef)
   const title = useAppStore((s) => s.board?.title)
   const open = useSidebarShown()
+  const sidebarName = open ? 'Hide sidebar' : 'Show sidebar'
   const menu = useCommand(BAR_COMMANDS.search)
   const sidebar = useCommand(BAR_COMMANDS.sidebar)
   const hasBoard = title !== undefined
@@ -82,12 +83,13 @@ export function TopBar() {
         )}
       </div>
       <div className={styles.end}>
-        <Tip label="Command menu" keys={menu.shortcut}>
+        <Tip label="Search" keys={menu.shortcut}>
           <button
             type="button"
             className={clsx(buttons.button, buttons.quiet, styles.search)}
             onClick={menu.run}
             data-command={menu.command.id}
+            aria-label="Search"
             aria-description="Opens the command menu"
             aria-keyshortcuts={ariaShortcut(menu.command.keys?.[0])}
             aria-haspopup="dialog"
@@ -105,14 +107,14 @@ export function TopBar() {
         {code && <code.SendMenu className={styles.send} />}
         <div className={styles.cluster}>
           {hasBoard && (
-            <Tip label={open ? 'Hide sidebar' : 'Show sidebar'} keys={sidebar.shortcut}>
+            <Tip label={sidebarName} keys={sidebar.shortcut}>
               <button
                 type="button"
                 className={clsx(buttons.button, buttons.quiet, buttons.icon, styles.iconButton)}
                 onClick={sidebar.run}
                 data-command={sidebar.command.id}
                 aria-keyshortcuts={ariaShortcut(sidebar.command.keys?.[0])}
-                aria-label={open ? 'Hide sidebar' : 'Show sidebar'}
+                aria-label={sidebarName}
                 aria-pressed={open}
                 aria-controls={open ? 'sidebar' : undefined}
               >

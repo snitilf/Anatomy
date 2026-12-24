@@ -108,6 +108,7 @@ function Places() {
             aria-current={place === view ? 'page' : undefined}
             className={clsx(buttons.button, buttons.quiet, styles.tab)}
             data-place={place}
+            aria-label={label}
             data-command={command}
             onClick={() => place !== view && showView(ui, boardId, place)}
             onKeyDown={(event) => onKeyDown(event, index)}
