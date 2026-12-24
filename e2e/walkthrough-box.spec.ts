@@ -83,8 +83,10 @@ test('the box goes with the map and the side panel when the panel closes and ope
   await page.keyboard.press('ArrowRight')
   await expect(page.locator('.react-flow')).toHaveAttribute('data-camera', 'settled')
   await settleMap(page, 300)
+  // The glide is short, and a busy machine may draw no frame of it. Every round must agree, and one must show it on its way.
   let between = 0
-  for (const name of ['Hide sidebar', 'Show sidebar']) between += expectTogether(await film(page, () => page.getByRole('button', { name }).click()))
+  for (let round = 0; round < 5 && between === 0; round++)
+    for (const name of ['Hide sidebar', 'Show sidebar']) between += expectTogether(await film(page, () => page.getByRole('button', { name }).click()))
   expect(between, 'it glides').toBeGreaterThan(0)
 })
 
