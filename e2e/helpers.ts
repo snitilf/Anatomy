@@ -175,8 +175,9 @@ export async function open(page: Page, file: string) {
 
 /**
  * Waits for the fonts, then until the map has stopped moving: the viewport transform, the number of cards, and where the
- * cards sit are all unchanged across the animation frames of a quiet window. Capped, so a map that never rests fails
- * on the assertion that follows rather than hanging here.
+ * cards sit are all unchanged across the animation frames of a quiet window, and nothing on the map glides. A card that
+ * lands has its new place written at once and is drawn on its way there, so the written place alone does not show rest.
+ * Capped, so a map that never rests fails on the assertion that follows rather than hanging here.
  */
 export function settleMap(page: Page, quietMs = 150, capMs = 2000) {
   return page.evaluate(
@@ -186,13 +187,17 @@ export function settleMap(page: Page, quietMs = 150, capMs = 2000) {
         const nodes = [...document.querySelectorAll<HTMLElement>('.react-flow__node')]
         return `${document.querySelector<HTMLElement>('.react-flow__viewport')?.style.transform ?? ''}|${nodes.length}|${nodes.map((n) => n.style.transform).join(';')}`
       }
+      const gliding = () =>
+        (document.querySelector('.react-flow')?.getAnimations({ subtree: true }) ?? []).some(
+          (a) => a instanceof CSSTransition && a.transitionProperty === 'transform',
+        )
       await new Promise<void>((resolve) => {
         const start = performance.now()
         let last = look()
         let since = start
         const tick = (now: number) => {
           const seen = look()
-          if (seen !== last) {
+          if (seen !== last || gliding()) {
             last = seen
             since = now
           }
