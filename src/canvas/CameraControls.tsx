@@ -51,7 +51,8 @@ const sameSize = (a: { width: number; height: number } | undefined, b: { width: 
 function withSlide(slide: Animation, duration: number) {
   slide.currentTime = 0
   return (time: number) => {
-    slide.currentTime = time * duration
+    // A glide that another replaces still runs once more, and a time would bring a cancelled animation back to life.
+    if (slide.playState !== 'idle') slide.currentTime = time * duration
     return easeOut(time)
   }
 }
