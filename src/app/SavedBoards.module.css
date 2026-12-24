@@ -12,11 +12,6 @@
   cursor: default;
 }
 
-/* So it does not light up either. */
-.item::before {
-  display: none;
-}
-
 .glyph {
   align-self: flex-start;
   margin-block: calc((var(--leading-md) - var(--glyph)) / 2);

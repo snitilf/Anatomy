@@ -27,15 +27,13 @@ button.card {
   cursor: pointer;
   transition:
     background-color var(--dur-quick) var(--ease-out),
-    border-color var(--dur-quick) var(--ease-out),
-    box-shadow var(--dur-quick) var(--ease-out);
+    border-color var(--dur-quick) var(--ease-out);
 }
 
-/* A folder that is not there, or may not be read, has no map to light up. */
-@media (hover: hover) {
-  button.card:not([data-lost]):hover {
-    border-color: var(--border-strong);
-    box-shadow: var(--shadow-float);
+/* Hover is the edge alone, as on a card of the map. A folder that may not be read still opens its question, so it lights too. */
+@media (hover: hover) and (pointer: fine) {
+  button.card:hover {
+    border-color: var(--card-edge);
   }
 }
 

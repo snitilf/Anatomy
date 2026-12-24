@@ -562,7 +562,7 @@
     text-decoration-color: var(--fg);
   }
 
-  .danger:hover {
+  .danger.danger:hover {
     background: var(--danger-tint);
     color: var(--danger);
   }

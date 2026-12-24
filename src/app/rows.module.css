@@ -8,7 +8,8 @@
  * stays on the content edge. Hover fills at once, with no transition. Chosen is stronger.
  * A press lays a second layer over the fill that is there, and only that layer eases.
  * The leading glyph slot is 12px and the row's gap is 8px, so a row's text starts `--row-lead` in from its padding edge.
- * A second target in a row is a text link, never a second fill.
+ * A row lights only for its own target: the row itself when it is a button or an item, or the one button in it that reaches
+ * over the whole row (`data-reach`). A second target in a row is a text link, never a second fill, and the row is dark under it.
  */
 
 .row {
@@ -49,22 +50,29 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .row:where(:not(:disabled, [aria-disabled='true'])):hover::before {
+  .row:where(button):where(:not(:disabled, [aria-disabled='true'])):hover::before,
+  .row:has(> [data-reach]:hover)::before {
     background: var(--hover);
   }
 }
 
-.row:where(:not(:disabled, [aria-disabled='true'])):active:is(:hover, :where([data-input='key']) :focus-visible)::before {
+.row:where(button, [role]):where(:not(:disabled, [aria-disabled='true'])):active:is(:hover, :where([data-input='key']) :focus-visible)::before,
+.row:has(> [data-reach]:active:is(:hover, :where([data-input='key']) :focus-visible))::before {
   box-shadow: inset 0 0 0 100px var(--hover);
   transition-duration: var(--dur-press);
 }
 
-/* A menu item that the pointer and the keys share. */
-.row[data-highlighted]::before {
+/* An item that the pointer and the keys share, so one is lit at a time: `data-highlighted` in a menu, `data-selected` in a
+ * list with a search. Under the pointer it is the hover of every row. The keys have no other sign, so there it is stronger. */
+.row:is([data-highlighted], [data-selected='true'])::before {
   background: var(--hover);
 }
 
-.row:is([aria-current]:not([aria-current='false']), [data-picked='true'], [data-selected='true'])::before {
+:where([data-input='key']) .row:is([data-highlighted], [data-selected='true'])::before {
+  background: var(--accent-tint);
+}
+
+.row[aria-current]:not([aria-current='false'])::before {
   background: var(--accent-tint);
 }
 

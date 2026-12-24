@@ -28,7 +28,7 @@ function Row({ command, ctx, onRun, inContext = false }: { command: Command; ctx
       <Icon className={rows.icon} size={14} />
       <span className={styles.label}>{inContext ? (command.contextLabel ?? command.label) : command.label}</span>
       {command.meta && (
-        <span className={styles.meta} title={command.meta}>
+        <span className={styles.meta} data-full={command.meta} data-cut="">
           {command.meta}
         </span>
       )}

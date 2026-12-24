@@ -210,16 +210,14 @@
   cursor: pointer;
   transition:
     background-color var(--dur-quick) var(--ease-out),
-    border-color var(--dur-quick) var(--ease-out),
-    box-shadow var(--dur-quick) var(--ease-out);
+    border-color var(--dur-quick) var(--ease-out);
 }
 
 /* Play is part of the card: the card stays lit with the pointer on it. */
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .card:hover,
   .item:has(.offer:hover) .card {
-    border-color: var(--border-strong);
-    box-shadow: var(--shadow-float);
+    border-color: var(--card-edge);
   }
 }
 
@@ -235,7 +233,7 @@
 }
 
 /* A card under the pointer, or with the keyboard on it, inks the picture of its map: an example's and a map's of the user. */
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .card:hover,
   .item:has(.offer:hover) .card,
   button.inked:not([data-lost]):hover {

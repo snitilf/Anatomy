@@ -126,7 +126,8 @@ test.describe('the inspector Connections list', () => {
             return [
               {
                 text: label.textContent ?? '',
-                title: label.getAttribute('title'),
+                native: label.getAttribute('title'),
+                full: label.getAttribute('data-full'),
                 textLeft: first?.left ?? 0,
                 textRight: Math.max(...rects.map((r) => r.right)),
                 clipLeft: clipBox.left + Number.parseFloat(style.paddingLeft) + Number.parseFloat(style.borderLeftWidth),
@@ -141,15 +142,15 @@ test.describe('the inspector Connections list', () => {
         for (const label of found) {
           const where = `${file} at ${size.name}: "${label.text}"`
           expect(label.textLeft, `${where} starts inside its box`).toBeGreaterThanOrEqual(label.clipLeft - 0.5)
+          expect(label.native, `${where} has no tooltip of the browser`).toBeNull()
           if (!label.clipped) {
-            // A label shown whole ends on the panel's right edge, and has no tooltip to repeat it.
+            // A label shown whole ends on the panel's right edge.
             expectEdge(label.textRight, edges.right, `${where}: its right edge`)
-            expect(label.title, `${where} has no tooltip`).toBeNull()
             continue
           }
           clipped++
           expect(label.ellipsis, `${where} ends in an ellipsis`).toBe('ellipsis')
-          expect(label.title, `${where} has the whole label as its tooltip`).toBe(label.text)
+          expect(label.full, `${where} has the whole label for its tooltip`).toBe(label.text)
         }
       }
       expect(clipped, 'at least one label is long enough to be cut').toBeGreaterThan(0)

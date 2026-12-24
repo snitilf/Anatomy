@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
 import type { Locator, Page } from '@playwright/test'
-import { open, showSidebar } from './helpers.ts'
+import { open, quiet, showSidebar } from './helpers.ts'
+import { bareSpot } from './interaction.ts'
 import { openStates } from './states.ts'
 import { expect, test } from './test.ts'
 
@@ -59,11 +60,14 @@ test('a list that scrolls under a still pointer lights nothing until the pointer
     }
   })
   await page.mouse.move(at.x, at.y)
-  for (let i = 0; i < 12; i++) {
+  const first = panel.getByRole('button').first()
+  const before = (await first.boundingBox())!.y
+  for (let i = 0; i < 8; i++) {
     await page.mouse.wheel(0, 35)
-    await page.waitForTimeout(150)
+    await quiet(first)
     expect(await lit(), `after ${i + 1} steps`).toBe(0)
   }
+  expect((await first.boundingBox())!.y, 'the list did scroll').toBeLessThan(before - 100)
 })
 
 test.describe('with a finger on a laptop that also has a pointer', () => {
@@ -104,4 +108,56 @@ test('a row that is no target does not light, and the buttons in it do', async (
   const quiet = await ground(button)
   await button.hover()
   await expect.poll(() => ground(button)).not.toBe(quiet)
+})
+
+test('the pointer lights a row the same in every menu, and the keys light one row at a time', async ({ page }) => {
+  await open(page, SHORTENER)
+  const banner = page.getByRole('banner')
+  const lit = async (row: Locator) => {
+    const box = (await row.boundingBox())!
+    await page.mouse.move(box.x + 40, box.y + box.height / 2, { steps: 3 })
+    return fill(row)
+  }
+  await page.locator('[data-board-menu]').click()
+  const inOpen = await lit(
+    page
+      .getByRole('dialog', { name: 'Open' })
+      .getByRole('button', { name: /Claude Code harness/ })
+      .last(),
+  )
+  await page.keyboard.press('Escape')
+  await banner.getByRole('button', { name: /^Help/ }).click()
+  const inHelp = await lit(page.getByRole('menuitem').last())
+  await page.keyboard.press('Escape')
+  await banner.getByRole('button', { name: /^Search/ }).click()
+  const options = page.getByRole('option')
+  const inSearch = await lit(options.nth(3))
+  expect(inHelp).toBe(inOpen)
+  expect(inSearch).toBe(inOpen)
+  expect(inOpen).not.toBe('rgba(0, 0, 0, 0)')
+
+  // The keys take the mark over: it is stronger, and nothing stays lit under the pointer, however far the list scrolls.
+  for (let i = 0; i < 14; i++) await page.keyboard.press('ArrowDown')
+  await quiet(options.first())
+  const fills = await options.evaluateAll((all) => all.map((el) => getComputedStyle(el, '::before').backgroundColor).filter((c) => c !== 'rgba(0, 0, 0, 0)'))
+  expect(fills).toHaveLength(1)
+  expect(fills[0]).not.toBe(inOpen)
+  await expect(options.nth(17)).toHaveAttribute('data-selected', 'true')
+})
+
+test('Delete keeps its color under the pointer', async ({ page }) => {
+  await open(page, SHORTENER)
+  await page.keyboard.press('o')
+  const at = await bareSpot(page)
+  await page.mouse.move(at.x, at.y)
+  await page.mouse.down()
+  await page.mouse.move(at.x + 60, at.y + 40, { steps: 4 })
+  await page.mouse.up()
+  const button = page.getByTestId('inspector').getByRole('button', { name: 'Delete' })
+  const ink = (el: Locator) => el.evaluate((node) => getComputedStyle(node).color)
+  const rest = await ink(button)
+  const quietGround = await ground(button)
+  await button.hover()
+  await expect.poll(() => ground(button)).not.toBe(quietGround)
+  expect(await ink(button)).toBe(rest)
 })
