@@ -16,7 +16,7 @@ import type { Board } from '../board/schema'
 import { bundleWords } from '../canvas/bundleWords'
 import { bundleGroups } from '../canvas/bundles'
 import { findItem } from '../layer/edits'
-import { MARK_WORDS } from '../layer/markWords'
+import { markTitle } from '../layer/markWords'
 import type { Layer } from '../layer/model'
 import { OVERVIEW_VIEWS } from '../overview/lists'
 
@@ -90,9 +90,21 @@ const stillThere = (place: Place, board: Board, layer: Layer | undefined) =>
 
 export type Page = Pick<Place, 'view' | 'overview' | 'tab' | 'selection'>
 
-/** Where Back goes from here: the index of the newest page that is there and is not the one in front, or -1. */
+/** The name of a drawing that has no words is only its kind. */
+const wordless = ({ selection: s, tab }: Page, layer: Layer | undefined) => {
+  const found = tab === 'details' && s.type === 'mark' && layer ? findItem(layer, s.id) : undefined
+  return found?.type === 'mark' && found.item.note === undefined ? found.item.kind : undefined
+}
+
+/** One drawing with no words after another: Back would name the page that it stands on. */
+const soundsLike = (place: Page, here: Page, layer: Layer | undefined) => {
+  const kind = place.view === 'map' ? wordless(place, layer) : undefined
+  return kind !== undefined && kind === wordless(here, layer)
+}
+
+/** Where Back goes from here: the index of the newest page that is there, is not the one in front and does not have its name, or -1. */
 export const backIndex = (places: readonly Place[], here: Page, board: Board, layer: Layer | undefined) =>
-  places.findLastIndex((place) => stillThere(place, board, layer) && !samePage(place, here))
+  places.findLastIndex((place) => stillThere(place, board, layer) && !samePage(place, here) && !soundsLike(place, here, layer))
 
 /** The Overview was opened by a link on this page of the panel, so Back stands on the Overview. */
 export const isLinkedFrom = (place: Page, here: Page) => here.view === 'overview' && place.view === 'map' && pageKey(place) === pageKey(here)
@@ -108,7 +120,7 @@ export function placeName(place: Page, board: Board, layer: Layer | undefined, f
   if (s.type === 'relationship') return board.relationships.find((r) => r.id === s.id)?.label ?? 'Connection'
   if (s.type === 'mark') {
     const found = layer && findItem(layer, s.id)
-    return found?.type === 'mark' ? MARK_WORDS[found.item.kind] : 'Drawing'
+    return found?.type === 'mark' ? markTitle(found.item) : 'Drawing'
   }
   if (s.type === 'bundle') {
     const pair = bundleGroups(board).find((p) => p.a === s.a && p.b === s.b)

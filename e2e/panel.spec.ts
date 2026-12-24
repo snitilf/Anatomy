@@ -5,7 +5,7 @@
  */
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { box, expectNear, fontsReady } from './geometry.ts'
+import { box, expectNear, fontsReady, textBox } from './geometry.ts'
 import { settleMap, showReview } from './helpers.ts'
 import { everyState, seedFolder } from './states.ts'
 
@@ -161,7 +161,7 @@ test('a width that the window cannot follow stays inside the least and the most'
   await openStates(page, { width: 1100, height: 800 })
   expectNear((await box(panel(page))).width, 384, 'at the narrow end')
   await page.setViewportSize({ width: 2400, height: 900 })
-  await expect.poll(async () => Math.round((await box(panel(page))).width)).toBe(480)
+  await expect.poll(async () => Math.round((await box(panel(page))).width)).toBe(640)
 })
 
 test('the first view says what waits and lists the walkthroughs, with no outline of parts', async ({ page }) => {
@@ -356,3 +356,103 @@ test('a change of view made with the keyboard does not animate at all', async ({
   expect(Math.max(...log.map((f) => f.ghosts))).toBe(0)
   await expect(side.getByRole('region', { name: 'Waiting for you' })).toBeVisible()
 })
+
+test('the panel takes 30.5 percent of the window from 384 to 640, and the user can drag it to 720', async ({ page }) => {
+  await openStates(page, { width: 1280, height: 800 })
+  for (const [width, wide] of [
+    [1280, 390],
+    [1440, 439],
+    [1920, 586],
+    [2560, 640],
+  ] as const) {
+    await page.setViewportSize({ width, height: 900 })
+    await expect.poll(async () => (await box(panel(page))).width, { message: `${width} wide` }).toBe(wide)
+  }
+  const handle = page.getByRole('separator', { name: 'Sidebar width' })
+  await expect(handle).toHaveAttribute('aria-valuemax', '720')
+  const at = await box(handle)
+  await page.mouse.move(at.left + at.width / 2, 400)
+  await page.mouse.down()
+  await page.mouse.move(at.left - 600, 400, { steps: 5 })
+  await page.mouse.up()
+  await expect.poll(async () => (await box(panel(page))).width).toBe(720)
+  // A width that the user chose stays when the window changes.
+  await page.setViewportSize({ width: 1920, height: 900 })
+  await expect.poll(async () => (await box(panel(page))).width).toBe(720)
+})
+
+test('the notes on the board are closed at first and say what is new, and what the user opened stays open', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const { text, layer } = await everyState()
+  const base = { target: { type: 'board' }, targetFingerprint: 'any', createdAt: '2026-11-14T00:00:00.000Z', updatedAt: '2026-11-14T00:00:00.000Z' }
+  layer.notes = [
+    { id: 'note-board01', kind: 'note', text: 'Not sent yet', ...base },
+    { id: 'note-board02', kind: 'question', text: 'Answered already', ...base },
+  ]
+  layer.answers = [{ id: 'note-board02', response: { respondsTo: 'feedback-state01', status: 'answered', text: 'It is so.', changed: [] } }]
+  await seedFolder(page, text, layer)
+  await page.goto('/')
+  await settleMap(page)
+  const notes = panel(page).getByRole('region', { name: 'Notes', exact: true })
+  const row = notes.getByRole('button', { name: /^Notes/ })
+  await expect(row).toHaveAttribute('aria-expanded', 'false')
+  await expect(row).toContainText('2')
+  await expect(row).toContainText('1 not sent')
+  await expect(row).toContainText('1 answer')
+  await expect(notes.getByText('Not sent yet')).toHaveCount(0)
+  await expect(
+    panel(page)
+      .getByRole('region', { name: 'Walkthroughs' })
+      .getByRole('button', { name: /^Walkthroughs/ }),
+  ).toHaveAttribute('aria-expanded', 'true')
+  await row.click()
+  await expect(notes.getByText('Not sent yet')).toBeVisible()
+  await page.reload()
+  await settleMap(page)
+  await expect(row).toHaveAttribute('aria-expanded', 'true')
+})
+
+test('Show all stands as far below the last row as the rows stand from each other', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  const { board, layer } = await everyState()
+  const full = board as typeof board & { scenarios: { id: string; title: string }[] }
+  const [first] = full.scenarios
+  full.scenarios = Array.from({ length: 7 }, (_, i) => ({ ...first!, id: `walk-${i}`, title: `Walkthrough ${i}` }))
+  await seedFolder(page, JSON.stringify(full), layer)
+  await page.goto('/')
+  await settleMap(page)
+  const walks = panel(page).getByRole('region', { name: 'Walkthroughs' })
+  // The open one is taller than a row.
+  await walks.getByRole('button', { name: /^Walkthrough 0/ }).click()
+  await arrived(page)
+  /** Where the words of a row are. */
+  const words = async (text: string) => textBox(walks.getByText(text, { exact: true }))
+  const [before, last, more] = [await words('Walkthrough 3'), await words('Walkthrough 4'), await words('Show all 7')]
+  expectNear(more.top - last.bottom, last.top - before.bottom, 'the room over Show all')
+})
+
+for (const parts of [1, 6])
+  test(`an answered note says its state on a line of its own, and what changed on the next, with ${parts} changed`, async ({ page }) => {
+    const { board, text, layer } = await everyState()
+    layer.answers.find((a) => a.id === 'note-state03')!.response.changed = board.components.slice(0, parts).map((c) => c.id)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await seedFolder(page, text, layer)
+    await page.goto('/')
+    await settleMap(page)
+    await card(page, 'link-store').click()
+    await arrived(page)
+    const line = panel(page).getByText('Changed:')
+    await expect(line.getByRole('button')).toHaveCount(parts)
+    const [above, under] = [await box(panel(page).locator('p svg[data-state="adopted"]').locator('..')), await box(line)]
+    expect(under.top).toBeGreaterThanOrEqual(above.bottom - 0.5)
+    expectNear(under.left, above.left, 'the left edge')
+    // The names go on after "Changed:" as text does, and what does not fit wraps to its left edge.
+    const word = await textBox(line)
+    const names = await line
+      .getByRole('button')
+      .locator('span')
+      .evaluateAll((all) => all.flatMap((el) => [...el.getClientRects()].map(({ left, top }) => ({ left, top }))))
+    expectNear(names[0]!.top, word.top, 'the first name is on the line of "Changed:"')
+    expect(names[0]!.left, 'the first name is after "Changed:"').toBeGreaterThan(word.left + 40)
+    if (parts > 1) expectNear(Math.min(...names.map((n) => n.left)), word.left, 'the next line')
+  })

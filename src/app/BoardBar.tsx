@@ -9,6 +9,7 @@ import buttons from './buttons.module.css'
 import { OpenMenu } from './OpenMenu'
 import { SaveStatus } from './SaveStatus'
 import { SelectionTrail } from './SelectionTrail'
+import { shortTitle } from './shortTitle'
 import { useAppStore } from './store'
 import { Tip } from './Tip'
 import styles from './TopBar.module.css'
@@ -19,16 +20,22 @@ import { useWorkspace } from './workspaceContext'
 
 // The part of the top bar that shows only with a board. It is part of the board code (`boardScript`), so the start screen does not carry it.
 
+interface NameTriggerProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  title: string
+  source: string
+  /** Whether the bar shows only a part of the title. */
+  cut: boolean
+  onMeasured: (cut: boolean) => void
+}
+
 /** The trigger of the board menu: the mark, the name of the board and a chevron. It passes the props the popover gives it to the button. */
-const NameTrigger = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement> & { title: string; source: string }>(function NameTrigger(
-  { title: boardTitle, source, ...props },
-  ref,
-) {
+const NameTrigger = forwardRef<HTMLButtonElement, NameTriggerProps>(function NameTrigger({ title: boardTitle, source, cut, onMeasured, ...props }, ref) {
   const name = useRef<HTMLSpanElement>(null)
-  const [cut, setCut] = useState(false)
+  const shown = shortTitle(boardTitle)
+  // The words are cut to a length, and the bar cuts them again where it has no room.
   const measure = () => {
     const el = name.current
-    setCut(!!el && el.scrollWidth > el.clientWidth + 0.5)
+    onMeasured(shown !== boardTitle || (!!el && el.scrollWidth > el.clientWidth + 0.5))
   }
   return (
     <Tip label={cut ? `${boardTitle} (${source})` : source} side="bottom">
@@ -37,14 +44,17 @@ const NameTrigger = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButto
         ref={ref}
         type="button"
         className={clsx(buttons.button, buttons.quiet, styles.name)}
+        aria-label={boardTitle}
         aria-description={`From ${source}`}
         data-board-menu=""
         onPointerEnter={measure}
         onFocus={measure}
       >
-        <BrandMark />
-        <span ref={name} className={styles.nameText} data-cut dir="auto">
-          {boardTitle}
+        <span className={styles.wordmark}>
+          <BrandMark />
+          <span ref={name} className={styles.nameText} data-cut dir="auto">
+            {shown}
+          </span>
         </span>
         <CaretDown className={styles.chevron} size={12} />
       </button>
@@ -55,8 +65,9 @@ const NameTrigger = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButto
 /** The name of the board. It opens every way to open a board, and its hint says where the board comes from: a folder, a file or an example. */
 function BoardMenu({ title }: { title: string }) {
   const { folder, origin } = useWorkspace()
+  const [cut, setCut] = useState(false)
   const source = origin === 'folder' && folder ? folder.name : origin === 'example' ? 'Example' : 'Local file'
-  return <OpenMenu trigger={<NameTrigger title={title} source={source} />} />
+  return <OpenMenu title={cut ? title : undefined} trigger={<NameTrigger title={title} source={source} cut={cut} onMeasured={setCut} />} />
 }
 
 const PLACES: readonly { view: View; label: string; Icon: IconComponent; command: 'view.map' | 'view.overview' }[] = [

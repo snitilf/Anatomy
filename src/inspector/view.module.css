@@ -73,6 +73,7 @@
 }
 
 .lead {
+  max-width: var(--measure);
   margin: 0;
   color: var(--fg-2);
   text-wrap: pretty;
@@ -333,6 +334,7 @@
 }
 
 .prose {
+  max-width: var(--measure);
   color: var(--fg-2);
   text-wrap: pretty;
 }
@@ -482,20 +484,6 @@
   outline: none;
   border-color: var(--focus);
   box-shadow: var(--ring);
-}
-
-.notice {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-  margin: 0;
-  color: var(--fg-2);
-  text-wrap: pretty;
-}
-
-.notice svg {
-  flex: none;
-  margin-top: 2px;
 }
 
 /* The review's one line of summary. */

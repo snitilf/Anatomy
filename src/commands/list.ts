@@ -96,7 +96,7 @@ export const reviewRow = (id: string) => document.querySelector<HTMLElement>(`[d
 export function frontReviewCard(c: CommandContext, id: string) {
   // A closed sidebar opens for the step, and so does an Answers group the user closed, so the card is shown and can take the focus.
   if (!sidebarShown(c.ui, onMid())) c.uiApi.setSidebarOpen(true)
-  if (c.ui.groups.answers === false) c.uiApi.setGroup('answers', true)
+  c.uiApi.showGroup('answers')
   requestAnimationFrame(() =>
     requestAnimationFrame(() => {
       const row = reviewRow(id)
@@ -299,9 +299,9 @@ export const COMMANDS: readonly Command[] = [
   {
     id: 'download',
     group: 'Board',
-    label: 'Download',
+    label: 'Download a copy',
     icon: DownloadSimple,
-    keywords: ['copy', 'export', 'save'],
+    keywords: ['export', 'save'],
     visible: hasBoard,
     run: (c) => c.workspace.exportNow(),
   },

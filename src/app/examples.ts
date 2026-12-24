@@ -24,7 +24,7 @@ export interface Example {
 export const EXAMPLES: readonly Example[] = [
   {
     id: 'claude-code',
-    title: 'How the Claude Code harness works',
+    title: 'How Claude Code works',
     description: 'What happens between your prompt and a change in your repository.',
     fileName: 'claude-code-harness.board.json',
     boardId: 'claude-code-harness',
@@ -42,7 +42,7 @@ export const EXAMPLES: readonly Example[] = [
   },
   {
     id: 'llm',
-    title: 'How a large language model like Opus 5.5 works',
+    title: 'How a language model works',
     description: 'How a model like Opus 5.5 turns a prompt into an answer.',
     fileName: 'how-an-llm-works.board.json',
     boardId: 'how-an-llm-works',

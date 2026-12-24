@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createUi, defaultSidebarWidth, followedSidebarWidth, sidebarShown } from './ui'
+import { createUi, defaultSidebarWidth, followedSidebarWidth, sidebarShown, widestSidebar } from './ui'
 import { MID } from './useMid'
 import { stubMatchMedia } from '../test/matchMedia'
 
@@ -26,6 +26,17 @@ describe('sidebar groups', () => {
     expect(again.sidebar.width).toBe(420)
   })
 
+  it('opens a group for something in it without a change to what the user chose, until the user chooses again', () => {
+    const ui = createUi()
+    ui.setGroup('notes', false)
+    ui.showGroup('notes')
+    ui.setSidebarWidth(420)
+    expect(ui.store.getState().shown).toEqual({ notes: true })
+    expect(createUi().store.getState()).toMatchObject({ groups: { notes: false }, shown: {} })
+    ui.setGroup('notes', false)
+    expect(ui.store.getState().shown).toEqual({})
+  })
+
   it('ignores a stored value that is not a choice', () => {
     window.localStorage.setItem('anatomy:sidebar', JSON.stringify({ open: true, width: 360, groups: { parts: 'no', notes: false } }))
     expect(createUi().store.getState().groups).toEqual({ notes: false })
@@ -38,7 +49,8 @@ describe('the width of the sidebar', () => {
   it('follows the window until the user sets one', () => {
     expect(defaultSidebarWidth(1440)).toBe(439)
     expect(defaultSidebarWidth(1211)).toBe(384)
-    expect(defaultSidebarWidth(2400)).toBe(480)
+    expect(defaultSidebarWidth(1920)).toBe(586)
+    expect(defaultSidebarWidth(2560)).toBe(640)
     const ui = createUi()
     expect(ui.store.getState().sidebar.width).toBeUndefined()
     ui.setSidebarOpen(false)
@@ -56,7 +68,13 @@ describe('the width of the sidebar', () => {
     createUi().setSidebarWidth(420)
     expect(createUi().store.getState().sidebar.width).toBe(420)
     createUi().setSidebarWidth(9000)
-    expect(createUi().store.getState().sidebar.width).toBe(520)
+    expect(createUi().store.getState().sidebar.width).toBe(720)
+  })
+
+  it('leaves the map 440px in a window with no room for the widest sidebar', () => {
+    expect(widestSidebar(1440)).toBe(720)
+    expect(widestSidebar(1100)).toBe(660)
+    expect(widestSidebar(640)).toBe(280)
   })
 
   it('reads the old default of 320 as not set, and keeps any other stored width', () => {

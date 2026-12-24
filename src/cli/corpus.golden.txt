@@ -142,7 +142,7 @@ schemaVersion: This board uses schema version 2. This app supports version 1.
 ## file over the size limit
 $ validate (exit 1)
 .anatomy/board.json: invalid, 1 error
-(file): The file is 1,002,604 bytes. The limit is 1,000,000 bytes.
+(file): The file is 1,002,598 bytes. The limit is 1,000,000 bytes.
 
 ## missing title
 $ validate (exit 1)

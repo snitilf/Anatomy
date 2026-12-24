@@ -96,24 +96,6 @@ test.describe('with a finger on a laptop that also has a pointer', () => {
   })
 })
 
-test('a row that is no target does not light, and the buttons in it do', async ({ page }) => {
-  await open(page, SHORTENER)
-  await page.locator('[data-board-menu]').click()
-  const menu = page.getByRole('dialog', { name: 'Open' })
-  const button = menu.getByRole('button', { name: /^Open / }).first()
-  const row = menu
-    .getByRole('listitem')
-    .filter({ has: page.getByRole('button', { name: /^Open / }) })
-    .first()
-  const rest = await fill(row)
-  const box = (await row.boundingBox())!
-  await page.mouse.move(box.x + 60, box.y + box.height / 2, { steps: 3 })
-  expect(await fill(row)).toBe(rest)
-  const quiet = await ground(button)
-  await button.hover()
-  await expect.poll(() => ground(button)).not.toBe(quiet)
-})
-
 test('the pointer lights a row the same in every menu, and the keys light one row at a time', async ({ page }) => {
   await open(page, SHORTENER)
   const banner = page.getByRole('banner')
@@ -126,7 +108,7 @@ test('the pointer lights a row the same in every menu, and the keys light one ro
   const inOpen = await lit(
     page
       .getByRole('dialog', { name: 'Open' })
-      .getByRole('button', { name: /Claude Code harness/ })
+      .getByRole('button', { name: /How Claude Code works/ })
       .last(),
   )
   await page.keyboard.press('Escape')

@@ -210,7 +210,7 @@ test('Back returns from a part that a drawing touches to the drawing, with its n
 
   await side(page).getByRole('button', { name: 'Web form' }).click()
   await expect(title(page)).toHaveText('Web form')
-  await expect(back(page)).toHaveAccessibleName('Back to Drawing')
+  await expect(back(page)).toHaveAccessibleName('Back to look at this')
   await back(page).click()
   await expect(title(page)).toHaveText('Drawing')
   await expect(side(page).getByRole('textbox', { name: 'Note' })).toHaveValue('look at this')
@@ -332,7 +332,7 @@ test('another board starts with no trail', async ({ page }) => {
   await expect(back(page)).toBeVisible()
   await page.getByRole('banner').locator('[aria-haspopup]').first().click()
   await page.getByRole('button', { name: 'Anatomy itself' }).click()
-  await expect(title(page)).toContainText('Anatomy')
+  await expect(title(page)).toHaveText('How a board becomes a map')
   await expect(back(page)).toHaveCount(0)
 })
 

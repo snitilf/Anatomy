@@ -295,19 +295,13 @@ test.describe('with a fine pointer', () => {
     await expectSizes(popover(page))
   })
 
-  test('the Open menu: its rows are 32 high, and a saved board has small buttons', async ({ page }) => {
+  test('the menu of the title: its rows are 32 high', async ({ page }) => {
     await open(page, REFUND)
     await page.getByRole('banner').locator('[data-board-menu]').click()
     const menu = page.getByRole('dialog', { name: 'Open' })
     await expect(menu).toBeVisible()
     await settled(menu)
-    expect((await menu.getByRole('button', { name: /^Home/ }).boundingBox())!.height).toBe(32)
-    // The board is kept in this browser, so the menu lists it.
-    const saved = menu.getByRole('button', { name: /^Open Refund approval/ })
-    await expect(saved).toBeVisible()
-    expect((await saved.boundingBox())!.height).toBe(24)
-    expect((await menu.getByRole('button', { name: /^Download Refund approval/ }).boundingBox())!.height).toBe(24)
-    expect((await menu.getByRole('button', { name: /^Delete Refund approval/ }).boundingBox())!.height).toBe(24)
+    for (const row of await menu.getByRole('button').all()) expect((await row.boundingBox())!.height).toBe(32)
     await expectSizes(menu)
   })
 

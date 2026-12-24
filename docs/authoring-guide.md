@@ -90,6 +90,7 @@ Do not promise a guarantee that the material does not state, such as "never fail
 ## 5. Writing rules
 
 Write plain English with short, active sentences.
+Keep the board's `title` to at most 6 words, and put the detail in `goal`.
 Keep each `label` at most 60 characters.
 Keep each `summary` to one or two sentences, and use the schema for every other length.
 In `explanation` fields, use only paragraphs, lists, bold, italics, and inline code.

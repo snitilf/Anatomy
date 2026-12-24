@@ -101,9 +101,8 @@ test.describe('the mark of Anatomy', () => {
     await expect(banner.getByText('Anatomy', { exact: true })).toHaveCount(0)
     await expect(page).toHaveTitle(/Anatomy/)
     const m = (await mark.boundingBox())!
-    // 16 px on whole pixels: at 18 or 20 px the flat top and the baseline of the drawing fall between pixels.
-    expect(m.width).toBe(16)
-    expect(m.height).toBe(16)
+    // A whole number of px, on whole pixels: else the flat top and the foot of the drawing fall between pixels.
+    expect(m.height).toBe(12)
     expect(m.x).toBe(Math.round(m.x))
     expect(m.y).toBe(Math.round(m.y))
     // One flat ink, the text color: never a second part.
@@ -116,7 +115,7 @@ test.describe('the mark of Anatomy', () => {
     expect([onBoard.x, onBoard.y]).toEqual([m.x, m.y])
   })
 
-  test('is 16 px in the text color inside the Open menu trigger', async ({ page }) => {
+  test('is one size in the text color inside the name of the board', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto('/')
     await page.getByRole('button', { name: /^Anatomy itself$/ }).click()
@@ -124,8 +123,7 @@ test.describe('the mark of Anatomy', () => {
     const mark = page.getByRole('banner').getByTestId('brand-mark')
     await expect(mark).toBeVisible()
     const m = (await mark.boundingBox())!
-    expect(m.width).toBe(16)
-    expect(m.height).toBe(16)
+    expect(m.height).toBe(12)
     const colors = await markColors(mark)
     expect(colors.shapes).toEqual([{ tag: 'path', fill: colors.fg, stroke: 'none' }])
   })

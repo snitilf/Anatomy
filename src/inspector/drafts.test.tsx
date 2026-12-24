@@ -1,5 +1,6 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { openBoardNotes } from '../test/boardNotes'
 import { AppStoreContext, createAppStore } from '../app/store'
 import { mergeLayers } from '../layer/merge'
 import { LAYER_LIMITS, type Layer } from '../layer/model'
@@ -14,7 +15,10 @@ const part = refundBoard().components[0]!.id
 const scope = draftScope(undefined, refundBoard().id)
 const words = () => readDrafts(scope).map((d) => d.text)
 
-beforeEach(() => window.localStorage.clear())
+beforeEach(() => {
+  window.localStorage.clear()
+  openBoardNotes()
+})
 
 function sidebar() {
   const store = createAppStore()
@@ -237,6 +241,19 @@ describe('a new note that is not added', () => {
 })
 
 describe('a change to a note that is not saved', () => {
+  it('is in view after a reload, also where the notes of the board are closed', () => {
+    const t = editing()
+    const { board, layer } = t.state()
+    cleanup()
+    window.localStorage.removeItem('anatomy:sidebar')
+    const again = sidebar()
+    act(() => again.dispatch({ type: 'boardOpened', board: board!, layer: layer!, warnings: [], now }))
+    expect(screen.getByRole('textbox', { name: 'Edit note' })).toHaveValue('typed words')
+    // It stays open once the words are saved.
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(screen.getByText('typed words')).toBeVisible()
+  })
+
   it('is in the field again with the note on redo, and is not saved unseen', () => {
     const t = editing()
     act(() => t.dispatch({ type: 'undo' }))

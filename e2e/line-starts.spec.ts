@@ -243,12 +243,12 @@ for (const size of SIZES) {
   })
 }
 
-/* What an answer changed stands beside "Done" when it fits there, and else takes a line of its own under it, whole. */
-for (const [how, changed, beside] of [
-  ['one short name stays on the line', (board: Raw) => [board.components[0]!.id], true],
-  ['long names take their own line', undefined, false],
+/* The state of an answer has a line of its own, and what it changed starts under it on the same edge, for one short name as for long ones. */
+for (const [how, changed] of [
+  ['one short name', (board: Raw) => [board.components[0]!.id]],
+  ['long names', undefined],
 ] as const)
-  test(`after Done, ${how}`, async ({ page }) => {
+  test(`under Done, ${how} on a line below it`, async ({ page }) => {
     const { text, layer, adopted } = await seeded('src/examples/anatomy.board.json', changed)
     await seedFolder(page, text, layer)
     await page.goto('/')
@@ -256,10 +256,8 @@ for (const [how, changed, beside] of [
     await pickPart(page, adopted)
     const meta = page.getByTestId('inspector').locator('p', { hasText: 'Changed:' })
     const at = await meta.evaluate((line) => {
-      const [status, names] = [...line.children].map((el) => el.getBoundingClientRect())
-      return { beside: names!.top < status!.bottom, indent: Math.round(names!.left - status!.left), lines: Math.round(names!.height / status!.height) }
+      const [status, names] = [line.previousElementSibling!, line].map((el) => el.getBoundingClientRect())
+      return { gap: Math.round(names!.top - status!.bottom), indent: Math.round(names!.left - status!.left) }
     })
-    expect(at.beside).toBe(beside)
-    if (beside) expect(at.lines).toBe(1)
-    else expect(at.indent, 'it starts at the left edge of Done').toBe(0)
+    expect(at).toEqual({ gap: 0, indent: 0 })
   })

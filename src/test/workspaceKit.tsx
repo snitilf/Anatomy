@@ -6,6 +6,7 @@ import refundRaw from '../../e2e/fixtures/refund-approval.board.json?raw'
 import { emptyLayer, serializeLayer, type Layer } from '../layer/model'
 import { StorageError } from '../workspace/db'
 import { copyFile, FILES, versionOfText, type FileName, type FileVersion, type Folder } from '../workspace/folder'
+import { openBoardNotes } from './boardNotes'
 import { bridge } from './folderBridge'
 import { otherBoard } from './otherBoard'
 import { PickAgain } from './PickAgain'
@@ -33,6 +34,7 @@ export function installDialogStubs() {
 export function resetBrowserStorage() {
   bridge.access = undefined
   localStorage.clear()
+  openBoardNotes()
   globalThis.indexedDB = new IDBFactory()
 }
 

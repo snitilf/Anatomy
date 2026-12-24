@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { openBoardNotes } from '../test/boardNotes'
 import { AppStoreContext, createAppStore } from '../app/store'
 import type { Target } from '../layer/model'
 import { clone, refundBoard } from '../test/testBoards'
@@ -59,7 +60,10 @@ function show(store: ReturnType<typeof createAppStore>, target: Target) {
 }
 
 describe('an answered note stays with its target', () => {
-  beforeEach(() => window.localStorage.clear())
+  beforeEach(() => {
+    window.localStorage.clear()
+    openBoardNotes()
+  })
 
   it.each(['part', 'line', 'board'])('lists the adopted note on a %s, read only, as You and Agent', (key) => {
     const { store, targets } = adopted()

@@ -1,4 +1,4 @@
-import { boardAdvice, explanationAdvice, feedbackAdvice, firstBoardAdvice, revisionAdvice } from '../board/advice.ts'
+import { boardAdvice, explanationAdvice, feedbackAdvice, firstBoardAdvice, revisionAdvice, titleAdvice } from '../board/advice.ts'
 import { withoutRetiredFields } from '../board/retiredFields.ts'
 import { board as boardSchema, LIMITS } from '../board/schema.ts'
 import { inSchemaOrder } from '../board/shape.ts'
@@ -356,6 +356,7 @@ function runCommand(args: readonly string[], io: CliIo): CliResult {
       ...result.warnings,
       ...boardAdvice(current),
       ...explanationAdvice(current),
+      ...titleAdvice(current),
       ...firstBoardAdvice(current),
     ]
   } else {

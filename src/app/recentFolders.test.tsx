@@ -320,26 +320,34 @@ describe('a save into a folder that is gone', () => {
   })
 })
 
-describe('a recent folder that is gone, chosen in the Open menu over a board', () => {
-  it('says so in a notice, and leaves the board open', async () => {
-    const open = project('shop')
-    const found = recents(['blog', { opens: 'gone' }])
-    page({ picked: open, list: found.list })
+describe('the folders in the menu of the title', () => {
+  const inMenu = async () => {
     await screen.findAllByRole('heading', { name: refund.title })
     press(boardMenu())
-    fireEvent.click(await screen.findByRole('button', { name: 'Open blog' }))
+    return within(await screen.findByRole('dialog', { name: 'Open' }))
+  }
+
+  it('are the others that open: not the open one, not one that is gone, and not one that is older than the list', async () => {
+    const { list: rows } = recents(['shop'], ['blog', { path: '/code/blog' }], ['lost', { gone: true }], ['docs', { older: true }])
+    page({ picked: { ...project('shop'), path: '/shop/' }, list: rows })
+    const menu = await inMenu()
+    expect(menu.getAllByRole('button', { name: /^Open / }).map((row) => row.getAttribute('aria-label'))).toEqual(['Open blog'])
+    expect(menu.getByRole('button', { name: 'Open blog' })).toHaveAccessibleDescription('/code/blog')
+    // The home page keeps every one.
+    fireEvent.click(menu.getByRole('button', { name: 'Home' }))
+    for (const name of ['shop', 'blog', 'docs']) expect(await main().findByRole('button', { name: `Open ${name}` })).toBeInTheDocument()
+    expect(main().getByText('Anatomy could not find the folder at /lost.')).toBeInTheDocument()
+  })
+
+  it('have no heading when there is no other', async () => {
+    page({ picked: { ...project('shop'), path: '/shop' }, list: recents(['shop']).list })
+    expect((await inMenu()).getAllByRole('heading').map((h) => h.textContent)).toEqual(['Examples'])
+  })
+
+  it('say in a notice that one is gone, and leave the board open', async () => {
+    page({ picked: project('shop'), list: recents(['blog', { opens: 'gone' }]).list })
+    fireEvent.click((await inMenu()).getByRole('button', { name: 'Open blog' }))
     expect(await screen.findByText('Anatomy could not find the folder at /blog.')).toBeInTheDocument()
     expect(screen.getAllByRole('heading', { name: refund.title })).not.toHaveLength(0)
-  })
-})
-
-describe('a folder older than the list of recent folders', () => {
-  it('is a map of the home page and is not in the Open menu', async () => {
-    const found = recents(['blog'], ['docs', { older: true }])
-    page({ picked: project('shop'), list: found.list })
-    await screen.findAllByRole('heading', { name: refund.title })
-    press(boardMenu())
-    expect(await screen.findByRole('button', { name: 'Open blog' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Open docs' })).toBeNull()
   })
 })

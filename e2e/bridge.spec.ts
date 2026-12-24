@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { ticketStore } from '../scripts/release/tickets.mjs'
 import { openRemembered } from './helpers.ts'
+import { openBoardNotes } from '../src/test/boardNotes.ts'
 import { expect, test } from './test.ts'
 import type { Page, TestInfo } from '@playwright/test'
 
@@ -161,6 +162,7 @@ test.describe('a server that restarted', () => {
   const notSaved = (page: Page) => page.getByRole('alert').filter({ hasText: 'Not saved' })
 
   test('what the user adds while the server is stopped is written when it is back, with no reload', async ({ page }, testInfo) => {
+    await page.addInitScript(openBoardNotes)
     const { layer, run } = await withServer(page, testInfo)
     run.stop()
     await addNote(page, 'BRAVO while stopped')
@@ -203,7 +205,7 @@ test.describe('a server that restarted', () => {
     expect(await bar.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
     run.restart()
     await expect(notSaved(page)).toBeHidden()
-    await expect(name).toContainText('URL shortener: create and open a short link')
+    await expect(name).toHaveText('URL shortener: create and…')
   })
 
   test('a page that closes with unsaved work asks first', async ({ page }, testInfo) => {
@@ -261,6 +263,7 @@ test.describe('notes from a safety copy', () => {
   }
 
   test('brings a note back with one click after layer.json was deleted', async ({ page }, testInfo) => {
+    await page.addInitScript(openBoardNotes)
     const { project } = await makeProject(testInfo)
     const layer = join(project, '.anatomy', 'layer.json')
     await openOnServer(page, project)

@@ -197,6 +197,23 @@ export function explanationAdvice(board: Board): BoardProblem[] {
   ]
 }
 
+/** The most words of a title that a reader takes in at a glance, and that the bar of the app has room for. */
+const TITLE_WORDS = 6
+
+/** A warning for a long title. Kept apart from `boardAdvice` for the same reason: boards of the test fixtures have long ones. */
+export function titleAdvice(board: Board): BoardProblem[] {
+  const words = board.title.trim().split(/\s+/).length
+  if (words <= TITLE_WORDS) return []
+  return [
+    {
+      path: 'title',
+      code: 'long-title',
+      message: `The title has ${words} words, and the app cuts a long one.`,
+      hint: `Use at most ${TITLE_WORDS} words, and put the detail in "goal".`,
+    },
+  ]
+}
+
 /** The other warnings for a board that passed `parseBoard`. */
 export function boardAdvice(board: Board): BoardProblem[] {
   return [...unconnected(board), ...guarantees(board), ...adoptedWithoutChanges(board)]

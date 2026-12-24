@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { putBackInHand, takeInHand } from '../app/inHand'
+import { openBoardNotes } from '../test/boardNotes'
 import { AppStoreContext, createAppStore } from '../app/store'
 import { createUi, useUiApi, type UiApi } from '../app/ui'
 import { MID } from '../app/useMid'
@@ -20,7 +21,10 @@ const midWidth = () => {
   window.matchMedia = stubMatchMedia((query) => query === MID).matchMedia
 }
 
-beforeEach(() => window.localStorage.clear())
+beforeEach(() => {
+  window.localStorage.clear()
+  openBoardNotes()
+})
 afterEach(() => {
   window.matchMedia = realMatchMedia
 })

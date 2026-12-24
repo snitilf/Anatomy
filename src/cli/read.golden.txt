@@ -1,6 +1,6 @@
 ## base board: outline
 (exit 0)
-shop  rev 3  "How an order moves through the shop"
+shop  rev 3  "How the shop handles an order"
 groups  frontend "Frontend"  backend "Backend"
 components 6
 cart  "Cart"  frontend
@@ -22,7 +22,7 @@ place-order  "Place an order"  3 steps
 
 ## compact JSON with a byte order mark: outline
 (exit 0)
-shop  rev 3  "How an order moves through the shop"
+shop  rev 3  "How the shop handles an order"
 groups  frontend "Frontend"  backend "Backend"
 components 6
 cart  "Cart"  frontend
@@ -44,7 +44,7 @@ place-order  "Place an order"  3 steps
 
 ## old lesson field: outline
 (exit 0)
-shop  rev 3  "How an order moves through the shop"
+shop  rev 3  "How the shop handles an order"
 groups  frontend "Frontend"  backend "Backend"
 components 6
 cart  "Cart"  frontend
@@ -66,7 +66,7 @@ place-order  "Place an order"  3 steps
 
 ## part with no connection: outline
 (exit 0)
-shop  rev 3  "How an order moves through the shop"
+shop  rev 3  "How the shop handles an order"
 groups  frontend "Frontend"  backend "Backend"
 components 7
 cart  "Cart"  frontend
@@ -89,7 +89,7 @@ place-order  "Place an order"  3 steps
 
 ## guarantee words: outline
 (exit 0)
-shop  rev 3  "How an order moves through the shop"
+shop  rev 3  "How the shop handles an order"
 groups  frontend "Frontend"  backend "Backend"
 components 6
 cart  "Cart"  frontend
@@ -111,7 +111,7 @@ place-order  "Place an order"  3 steps
 
 ## changed ID not on the board: outline
 (exit 0)
-shop  rev 3  "How an order moves through the shop"
+shop  rev 3  "How the shop handles an order"
 groups  frontend "Frontend"  backend "Backend"
 components 6
 cart  "Cart"  frontend
@@ -133,7 +133,7 @@ place-order  "Place an order"  3 steps
 
 ## adopted with no changed IDs: outline
 (exit 0)
-shop  rev 3  "How an order moves through the shop"
+shop  rev 3  "How the shop handles an order"
 groups  frontend "Frontend"  backend "Backend"
 components 6
 cart  "Cart"  frontend
@@ -155,7 +155,7 @@ place-order  "Place an order"  3 steps
 
 ## feedback answered in full: outline
 (exit 0)
-shop  rev 4  "How an order moves through the shop"
+shop  rev 4  "How the shop handles an order"
 groups  frontend "Frontend"  backend "Backend"
 components 6
 cart  "Cart"  frontend
@@ -181,7 +181,7 @@ feedback-k2m9x0q4z7ab  board shop  base rev 3 (board now rev 4)  no open items, 
 
 ## feedback not answered yet: outline
 (exit 0)
-shop  rev 3  "How an order moves through the shop"
+shop  rev 3  "How the shop handles an order"
 groups  frontend "Frontend"  backend "Backend"
 components 6
 cart  "Cart"  frontend
@@ -211,7 +211,7 @@ Answer each item with an apply operation: {"op": "respond", "for": "<id>", "stat
 
 ## feedback forgotten in the next revision: outline
 (exit 0)
-shop  rev 4  "How an order moves through the shop"
+shop  rev 4  "How the shop handles an order"
 groups  frontend "Frontend"  backend "Backend"
 components 6
 cart  "Cart"  frontend
@@ -241,7 +241,7 @@ Answer each item with an apply operation: {"op": "respond", "for": "<id>", "stat
 
 ## feedback with old respondsTo: outline
 (exit 0)
-shop  rev 4  "How an order moves through the shop"
+shop  rev 4  "How the shop handles an order"
 groups  frontend "Frontend"  backend "Backend"
 components 6
 cart  "Cart"  frontend
@@ -271,7 +271,7 @@ Answer each item with an apply operation: {"op": "respond", "for": "<id>", "stat
 
 ## feedback partly answered, revision not raised: outline
 (exit 0)
-shop  rev 3  "How an order moves through the shop"
+shop  rev 3  "How the shop handles an order"
 groups  frontend "Frontend"  backend "Backend"
 components 6
 cart  "Cart"  frontend
@@ -300,7 +300,7 @@ Answer each item with an apply operation: {"op": "respond", "for": "<id>", "stat
 
 ## connections with no explanation: outline
 (exit 0)
-shop  rev 3  "How an order moves through the shop"
+shop  rev 3  "How the shop handles an order"
 groups  frontend "Frontend"  backend "Backend"
 components 6
 cart  "Cart"  frontend
@@ -322,7 +322,7 @@ place-order  "Place an order"  3 steps
 
 ## revision not above the last version: outline
 (exit 0)
-shop  rev 3  "How an order moves through the shop"
+shop  rev 3  "How the shop handles an order"
 groups  frontend "Frontend"  backend "Backend"
 components 6
 cart  "Cart"  frontend
@@ -344,7 +344,7 @@ place-order  "Place an order"  3 steps
 
 ## more warnings than the report shows: outline
 (exit 0)
-shop  rev 4  "How an order moves through the shop"
+shop  rev 4  "How the shop handles an order"
 groups  frontend "Frontend"  backend "Backend"
 components 6
 cart  "Cart"  frontend
@@ -374,7 +374,7 @@ Answer each item with an apply operation: {"op": "respond", "for": "<id>", "stat
 
 ## huge feedback item IDs: outline
 (exit 0)
-shop  rev 4  "How an order moves through the shop"
+shop  rev 4  "How the shop handles an order"
 groups  frontend "Frontend"  backend "Backend"
 components 6
 cart  "Cart"  frontend
@@ -402,7 +402,7 @@ Answer each item with an apply operation: {"op": "respond", "for": "<id>", "stat
 
 ## feedback for another board: outline
 (exit 0)
-shop  rev 4  "How an order moves through the shop"
+shop  rev 4  "How the shop handles an order"
 groups  frontend "Frontend"  backend "Backend"
 components 6
 cart  "Cart"  frontend
@@ -432,7 +432,7 @@ Answer each item with an apply operation: {"op": "respond", "for": "<id>", "stat
 
 ## feedback file that is not feedback: outline
 (exit 0)
-shop  rev 4  "How an order moves through the shop"
+shop  rev 4  "How the shop handles an order"
 groups  frontend "Frontend"  backend "Backend"
 components 6
 cart  "Cart"  frontend
@@ -691,7 +691,7 @@ Unknown ID "zzzzzz".
 
 ## base board: outline --json
 (exit 0)
-{"file":".anatomy/board.json","id":"shop","revision":3,"title":"How an order moves through the shop","groups":[{"id":"frontend","label":"Frontend"},{"id":"backend","label":"Backend"}],"components":[{"id":"cart","label":"Cart","group":"frontend"},{"id":"checkout","label":"Checkout page","group":"frontend"},{"id":"api","label":"API","group":"backend"},{"id":"payment","label":"Payment","group":"backend"},{"id":"database","label":"Database","group":"backend"},{"id":"warehouse","label":"Warehouse queue","group":"backend"}],"connections":[{"id":"cart-to-checkout","from":"cart","to":"checkout","kind":"sends-data-to","label":"items"},{"id":"checkout-to-api","from":"checkout","to":"api","kind":"calls","label":"place order"},{"id":"api-to-payment","from":"api","to":"payment","kind":"calls","label":"charge"},{"id":"api-to-database","from":"api","to":"database","kind":"stores-in","label":"order"},{"id":"api-to-warehouse","from":"api","to":"warehouse","kind":"triggers","label":"paid order"}],"items":{"question":["q-timeout"]},"scenarios":[{"id":"place-order","title":"Place an order","steps":3}]}
+{"file":".anatomy/board.json","id":"shop","revision":3,"title":"How the shop handles an order","groups":[{"id":"frontend","label":"Frontend"},{"id":"backend","label":"Backend"}],"components":[{"id":"cart","label":"Cart","group":"frontend"},{"id":"checkout","label":"Checkout page","group":"frontend"},{"id":"api","label":"API","group":"backend"},{"id":"payment","label":"Payment","group":"backend"},{"id":"database","label":"Database","group":"backend"},{"id":"warehouse","label":"Warehouse queue","group":"backend"}],"connections":[{"id":"cart-to-checkout","from":"cart","to":"checkout","kind":"sends-data-to","label":"items"},{"id":"checkout-to-api","from":"checkout","to":"api","kind":"calls","label":"place order"},{"id":"api-to-payment","from":"api","to":"payment","kind":"calls","label":"charge"},{"id":"api-to-database","from":"api","to":"database","kind":"stores-in","label":"order"},{"id":"api-to-warehouse","from":"api","to":"warehouse","kind":"triggers","label":"paid order"}],"items":{"question":["q-timeout"]},"scenarios":[{"id":"place-order","title":"Place an order","steps":3}]}
 
 ## base board: stale
 (exit 0)
@@ -709,7 +709,7 @@ No part cites those files (1 path read).
 
 ## example board: outline
 (exit 0)
-anatomy-app  rev 4  "Anatomy: how a board becomes a map"
+anatomy-app  rev 4  "How a board becomes a map"
 groups  project "Project files"  opening "Opening a board"  reading "Reading the map"  marking "Marking and answering"
 components 12
 feedback-file  "Feedback file"  project

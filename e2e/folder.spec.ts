@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises'
+import { openBoardNotes } from '../src/test/boardNotes.ts'
 import { expect, test } from './test.ts'
 import { cardTransform, drag, grabbable, openKept, settleMap, standInFolder, storedLayer } from './helpers.ts'
 import type { Page } from '@playwright/test'
@@ -79,6 +80,8 @@ test('Copy prompt says so when the agent files could not be written', async ({ p
 })
 
 test.describe('notes are never replaced unseen', () => {
+  test.beforeEach(({ context }) => context.addInitScript(openBoardNotes))
+
   type Files = Record<string, { text: string; lastModified: number }>
   const filesOf = (page: Page) => page.evaluate((key) => (JSON.parse(localStorage.getItem(key) ?? '{}') as { files: Files }).files, KEY)
   const notesIn = async (page: Page, file: string) => {
@@ -217,7 +220,8 @@ test.describe('notes are never replaced unseen', () => {
     await expect.poll(() => notesIn(page, 'layer.json')).toEqual(['In the folder'])
 
     await page.locator('[data-board-menu]').click()
-    await page.getByRole('dialog', { name: 'Open' }).getByRole('button', { name: 'Open First board' }).click()
+    await page.getByRole('dialog', { name: 'Open' }).getByRole('button', { name: 'Home' }).click()
+    await page.getByRole('button', { name: 'Open First board' }).click()
     await expect(notes().getByText('In this browser')).toBeVisible()
     await expect(page.locator('[data-save-state="saved"]')).toBeAttached()
     await page.reload()
@@ -259,7 +263,7 @@ test.describe('notes are never replaced unseen', () => {
     await dialog.getByRole('button', { name: 'Download' }).click()
     expect((await download).suggestedFilename()).toMatch(/^anatomy-first-board-/)
     await dialog.getByRole('button', { name: 'Leave' }).click()
-    await expect(inspector(page).getByRole('heading', { name: /how a board becomes a map/ })).toBeVisible()
+    await expect(inspector(page).getByRole('heading', { name: /How a board becomes a map/ })).toBeVisible()
     expect(await notesIn(page, 'layer.json')).toEqual(['Saved'])
   })
 

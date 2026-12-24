@@ -53,7 +53,7 @@ for (const size of SMALL) {
   test(`at ${size.width}x${size.height} no screen scrolls sideways`, async ({ page }) => {
     await page.setViewportSize(size)
     await page.goto('/')
-    await expect(page.getByRole('button', { name: /^How the Claude Code harness/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: /^How Claude Code works/ })).toBeVisible()
     await expectNoSideScroll(page, 'the start screen')
 
     await open(page, REFUND)

@@ -518,7 +518,7 @@ describe('a layer file that somebody else writes', () => {
       const newer = { ...NOTHING, format: 'anatomy-layer-99', notes: [noteOf('From a newer Anatomy', 'note-bbbbbb')] }
       await savedElsewhere(newer)
       act(() => openBoardText(refundRaw, 'again.board.json'))
-      await screen.findByText(`Could not read your notes on "${refund.title}", so it was not opened. Download it to keep them.`)
+      await screen.findByText(`Could not read your notes on "${refund.title}", so it was not opened.`)
       await saved()
       expect(onPage('In the folder')).not.toBeNull()
       expect(await keptHere()).toEqual(newer)

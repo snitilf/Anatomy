@@ -15,7 +15,7 @@ import { useWorkspace } from './workspaceContext'
  * is to say about the folder or the address stands first.
  */
 export function EmptyState() {
-  const { saved, unavailable, folder, folderPath, recentFolders, listed } = useWorkspace()
+  const { saved, unread, unavailable, folder, folderPath, recentFolders, listed } = useWorkspace()
   const lead = useLead()
   const title = useRef<HTMLHeadingElement>(null)
   // Until both lists are read, it is not known which page this is, so neither is drawn.
@@ -23,13 +23,14 @@ export function EmptyState() {
 
   // The folder that the page is about has no board yet, and the lead says it.
   const folders = recentFolders.filter((row) => !(folder?.state === 'missing' && folderPath !== undefined && row.path === normalPath(folderPath)))
-  // An example has a card of its own, which opens it with its notes. At `localhost` its own work is what is kept here.
-  const boards = wayFromLocalhost() === undefined ? saved.filter((board) => !isExampleBoard(board.id)) : saved
+  // An example has a card of its own, which opens it with its notes. When they cannot be read, its board here is the way to save or
+  // delete them. At `localhost` its own work is what is kept here.
+  const boards = wayFromLocalhost() === undefined ? saved.filter((board) => !isExampleBoard(board.id) || unread.has(board.id)) : saved
   const count = folders.length + boards.length
   const maps = count > 0
-  // How wide the wall is: up to three maps keep the width of the welcome, and a single one takes two places of it.
+  // How wide the wall is: lists of up to three maps keep the width of the welcome, and a single map is a card as wide as the wall.
   let wall: 'one' | 'few' | 'many' | undefined
-  if (maps) wall = count === 1 ? 'one' : count > 3 ? 'many' : 'few'
+  if (maps) wall = count === 1 ? 'one' : Math.max(folders.length, boards.length) > 3 ? 'many' : 'few'
 
   return (
     <div className={styles.page} data-wall={wall}>

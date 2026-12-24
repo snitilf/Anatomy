@@ -3,6 +3,7 @@ import { cp, mkdir, readdir, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { BrowserContext, Page, TestInfo } from '@playwright/test'
 import { cardTransform, drag, grabbable, nextFrame, openRemembered, settleMap, viewport } from './helpers.ts'
+import { openBoardNotes } from '../src/test/boardNotes.ts'
 import { expect, test } from './test.ts'
 
 // Two windows on one folder on disk, through the bridge of the preview server.
@@ -15,6 +16,7 @@ const notes = (page: Page) => panel(page).getByRole('region', { name: 'Notes' })
 const composer = (page: Page) => panel(page).getByRole('textbox', { name: /^Add a (note|question)$/ })
 
 async function windows(context: BrowserContext, testInfo: TestInfo) {
+  await context.addInitScript(openBoardNotes)
   const project = testInfo.outputPath('project')
   await mkdir(join(project, '.anatomy'), { recursive: true })
   await cp(FIXTURE, join(project, '.anatomy', 'board.json'))

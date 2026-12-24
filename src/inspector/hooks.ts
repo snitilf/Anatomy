@@ -2,15 +2,18 @@ import type { RefObject } from 'react'
 import { useAppStore } from '../app/store'
 import { useUi, useUiApi } from '../app/ui'
 import { useCommands } from '../commands/context'
+import type { Target } from '../layer/model'
 import { flowRows, type Side } from './flowRows'
 
 /** Whether a group is open. The choice is kept per group name in this browser. */
 export function useGroup(name: string, defaultOpen: boolean): readonly [boolean, () => void] {
   const ui = useUiApi()
-  const stored = useUi((u) => u.groups[name])
-  const open = stored ?? defaultOpen
+  const open = useUi((u) => u.shown[name] ?? u.groups[name] ?? defaultOpen)
   return [open, () => ui.setGroup(name, !open)] as const
 }
+
+/** The name that the choice of the user on a list of notes is kept by. The notes on the board start closed, so they have one of their own. */
+export const notesGroup = (target: Target) => (target.type === 'step' ? 'step-notes' : target.type === 'board' ? 'board-notes' : 'notes')
 
 /** The plain inputs and outputs a part lists that no connection names. They read as prose, in the explanation. */
 export function usePlainInputsOutputs(partId: string): Record<Side, string[]> {

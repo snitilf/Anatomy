@@ -169,7 +169,9 @@ describe('review step commands', () => {
     closed.ctx.uiApi.setGroup('answers', false)
     closed.ctx.ui = closed.ctx.uiApi.store.getState()
     commandById('review.previous').run(closed.ctx)
-    expect(closed.ctx.uiApi.store.getState().groups.answers).toBe(true)
+    expect(closed.ctx.uiApi.store.getState().shown.answers).toBe(true)
+    // Their own choice is still what is kept.
+    expect(closed.ctx.uiApi.store.getState().groups.answers).toBe(false)
   })
 })
 

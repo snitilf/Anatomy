@@ -8,10 +8,10 @@ import { box, fontsReady, rested, textBox, textLeft } from './geometry.ts'
 
 /*
  * Menus, popovers, and copy.
- * The Open menu holds one row rhythm, the Help menu's, and one title edge across every group (D-3, D-4);
- * it takes the width of its longest row, between 320 and 560 px, so a Recent title keeps one line and is cut with an
- * ellipsis when it cannot (Map 5); a Recent entry names its revision and the day it was saved, without this year's
- * noise; Delete sits below Open and says its consequence on hover; the Send popover's caption and button share one footer
+ * The menu of the title holds one row rhythm, the Help menu's, and one text edge across every group (D-3, D-4);
+ * it takes the width of its longest row, between 320 and 560 px, and says the whole title when the bar cuts it; a board that
+ * this browser keeps has a card on the home page, which names its revision and the day it was saved, without this year's
+ * noise, and where Delete sits below Download and says its consequence on hover; the Send popover's caption and button share one footer
  * row, centers aligned (D-7); and a connection in the command menu is titled by the connection, with the two parts it
  * joins at the right, so the row never reads "may this tool call run?: Agent loop to Permission check".
  *
@@ -24,15 +24,16 @@ const BOARDS = [
   { name: 'worst-text', file: 'e2e/fixtures/worst-text.board.json' },
 ] as const
 
+const REFUND = 'e2e/fixtures/refund-approval.board.json'
+
 const WIDTHS = [
   { name: 'wide', width: 1440, height: 900 },
   { name: 'one-column', width: 1024, height: 768 },
 ] as const
 
-// The Recent meta spells its day in English and counts the year in local time, so the browser's are pinned here.
+// The card of a kept board spells its day in English and counts the year in local time, so the browser's are pinned here.
 test.use({ locale: 'en-US', timezoneId: 'America/New_York' })
 
-const RECENT = 'section[aria-labelledby="open-saved"]'
 const EXAMPLES = 'section[aria-labelledby="open-examples"]'
 
 /** A measured value sits at `expected`, within 1 px: every defect these checks catch is a full pixel or more. */
@@ -48,25 +49,26 @@ function expectSame(actual: number, expected: number, what: string) {
 /** A popover eases open and follows its anchor, so geometry is read once its box has come to rest. */
 const settled = (panel: Locator) => rested(panel)
 
-/**
- * Opens the Open menu and waits until the browser has kept every one of `titles`: the save lands a moment after a
- * board opens, and the Recent section lists it as soon as it does, with the menu open or not.
- */
-async function openMenuWith(page: Page, titles: readonly string[]): Promise<Locator> {
+/** Opens the board file, then the menu of its title. */
+async function openMenu(page: Page, file: string): Promise<Locator> {
+  await open(page, file)
   await page.getByRole('banner').locator('[data-board-menu]').click()
   const menu = page.getByRole('dialog', { name: 'Open' })
   await expect(menu).toBeVisible()
-  for (const title of titles) await expect(menu.locator(RECENT).getByText(title, { exact: true })).toBeVisible()
   await settled(menu)
   await fontsReady(page)
   return menu
 }
 
-/** Opens the board file, then the Open menu once its Recent section lists the board. */
-async function openMenu(page: Page, file: string): Promise<Locator> {
+/** The card on the home page of a board that this browser keeps. */
+async function keptCard(page: Page, file: string): Promise<Locator> {
   const { title } = JSON.parse(await readFile(file, 'utf8')) as BoardFile
-  await open(page, file)
-  return openMenuWith(page, [title])
+  const menu = await openMenu(page, file)
+  await menu.getByRole('button', { name: 'Home' }).click()
+  const card = page.locator('[data-card]').filter({ hasText: title })
+  await expect(card).toBeVisible()
+  await page.mouse.move(0, 0)
+  return card
 }
 
 /** The gap between the Help menu's own rows: the reference rhythm for every menu. */
@@ -88,76 +90,51 @@ interface BoardFile {
   relationships: { id: string; from: string; to: string; label: string }[]
 }
 
-test('the Open menu keeps the Help menu row rhythm, and every title shares one edge', async ({ page }) => {
+test('the menu of the title keeps the Help menu row rhythm, and every row shares one text edge', async ({ page }) => {
   for (const size of WIDTHS) {
     await page.setViewportSize(size)
-    // Every board this loop opens is kept in the browser, so the Recent section grows as it goes.
-    const titles: string[] = []
     for (const board of BOARDS) {
-      const json = JSON.parse(await readFile(board.file, 'utf8')) as BoardFile
-      titles.push(json.title)
       await open(page, board.file)
       const reference = await helpRowGap(page)
-      const menu = await openMenuWith(page, titles)
+      const menu = await openMenu(page, board.file)
       const where = `${size.name}: ${board.name}`
-
-      const recentItems = menu.locator(RECENT).locator('li')
-      const recentCount = await recentItems.count()
-      expect(recentCount, `${where}: recent entries`).toBeGreaterThanOrEqual(1)
-      for (let i = 1; i < recentCount; i++)
-        expectSame((await box(recentItems.nth(i))).top - (await box(recentItems.nth(i - 1))).bottom, reference, `${where}: recent rows ${i - 1} to ${i}`)
-
-      const exampleRows = menu.locator(EXAMPLES).getByRole('button')
-      for (let i = 1; i < (await exampleRows.count()); i++)
-        expectSame((await box(exampleRows.nth(i))).top - (await box(exampleRows.nth(i - 1))).bottom, reference, `${where}: example rows ${i - 1} to ${i}`)
-
-      // One title edge: the Recent entries take the menu's 20 px lead, so their titles sit where an icon row's text sits.
-      const edge = await textLeft(menu.getByRole('button', { name: /^Home/ }))
-      for (const title of new Set(titles))
-        expectNear(await textLeft(menu.locator(RECENT).getByText(title, { exact: true })), edge, `${where}: the recent title`)
-      for (let i = 0; i < (await exampleRows.count()); i++) expectNear(await textLeft(exampleRows.nth(i).locator('span')), edge, `${where}: the example title`)
+      const [examples, last] = [menu.locator(EXAMPLES).getByRole('button'), menu.getByRole('button', { name: /^(Download a copy|Home)$/ })]
+      await expect(examples).toHaveCount(3)
+      await expect(last).toHaveText(['Download a copy', 'Home'])
+      const edge = await textLeft(last.last())
+      expectNear(await textLeft(last.first()), edge, `${where}: Download a copy`)
+      for (const rows of [examples, last])
+        for (let i = 1; i < (await rows.count()); i++)
+          expectSame((await box(rows.nth(i))).top - (await box(rows.nth(i - 1))).bottom, reference, `${where}: rows ${i - 1} to ${i}`)
+      for (let i = 0; i < 3; i++) expectNear(await textLeft(examples.nth(i).locator('span')), edge, `${where}: the example title`)
     }
   }
 })
 
-test('a recent board names its revision and the day it was saved, and leaves this year out', async ({ page }) => {
+test('a kept board names its revision and the day it was saved, and leaves this year out', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  const menu = await openMenu(page, BOARDS[0].file)
-  const meta = menu.locator(RECENT).getByText(/^Revision \d+/)
-  await expect(meta).toHaveText(/^Revision \d+ · saved [A-Z][a-z]{2} \d{1,2}$/)
+  const card = await keptCard(page, REFUND)
+  await expect(card.getByText(/^Revision \d+/)).toHaveText(/^Revision \d+ · saved [A-Z][a-z]{2} \d{1,2}$/)
 })
 
-/** A board whose title reaches the 120 character limit of the format, so the Open menu meets its widest row. */
+/** A board whose title reaches the 120 character limit of the format, so the bar and the menu meet their widest words. */
 const LONG_TITLE_FILE = 'e2e/fixtures/worst-text.board.json'
 
-/** The leading every row's text takes, read from the element itself: one line of a title is exactly this tall. */
-const leading = (el: Locator) => el.evaluate((node) => Number.parseFloat(getComputedStyle(node).lineHeight))
-
-test('a recent title keeps one line, with Open and Delete beside it on the row', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
-  const menu = await openMenu(page, 'src/examples/anatomy.board.json')
-  const recent = menu.locator(RECENT)
-  const title = recent.getByText('Anatomy: how a board becomes a map', { exact: true })
-  expectSame((await box(title)).height, await leading(title), 'the title is one line')
-  expect(await ellipsized(title), 'the name is shown whole').toBe(false)
-  expectSame(
-    (await box(recent.getByRole('button', { name: /^Open / }))).top,
-    (await box(recent.getByRole('button', { name: /^Delete / }))).top,
-    'Open and Delete on the title row',
-  )
-})
-
-test('a title at the format limit caps the menu at 560 px, cut with an ellipsis and whole on the tooltip', async ({ page }) => {
+test('a title at the format limit is whole in the menu, which stays at most 560 px wide', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   const { title } = JSON.parse(await readFile(LONG_TITLE_FILE, 'utf8')) as BoardFile
   expect(title.length, 'the fixture reaches the 120 character limit of the format').toBe(120)
   const menu = await openMenu(page, LONG_TITLE_FILE)
-  expectNear((await box(menu)).width, 560, 'the menu at its width cap')
-  const row = menu.locator(RECENT).getByText(title, { exact: true })
-  expectSame((await box(row)).height, await leading(row), 'the longest title is one line')
-  expect(await ellipsized(row), 'the longest title is cut short').toBe(true)
-  await row.hover()
-  await expect(page.getByRole('tooltip')).toHaveText(title)
+  expect((await box(menu)).width).toBeLessThanOrEqual(560)
+  const whole = menu.getByText(title, { exact: true })
+  await expect(whole).toBeVisible()
+  expect(await ellipsized(whole)).toBe(false)
+})
+
+test('a title that the bar shows whole is not said again in the menu', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const menu = await openMenu(page, 'e2e/fixtures/sixty-parts.board.json')
+  await expect(menu.getByText('60 components')).toHaveCount(0)
 })
 
 test('at a middle width the menu does not leave the window', async ({ page }) => {
@@ -166,20 +143,18 @@ test('at a middle width the menu does not leave the window', async ({ page }) =>
   expect((await box(menu)).right, 'the menu stays inside the window').toBeLessThanOrEqual(await page.evaluate(() => window.innerWidth))
 })
 
-test('Delete in Recent sits below Open, and says its consequence on hover and on keyboard focus', async ({ page }) => {
+test('Delete of a kept board sits below Download, and says its consequence on hover and on keyboard focus', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  const menu = await openMenu(page, BOARDS[0].file)
-  const recent = menu.locator(RECENT)
-  const openBtn = recent.getByRole('button', { name: /^Open / })
-  const deleteBtn = recent.getByRole('button', { name: /^Delete / })
-  await expect(deleteBtn).toBeVisible()
+  const card = await keptCard(page, REFUND)
+  const download = card.getByRole('button', { name: /^Download / })
+  const deleteBtn = card.getByRole('button', { name: /^Delete / })
   const color = (el: Locator) => el.evaluate((node) => getComputedStyle(node).color)
   const danger = await tokenColor(page, '--danger')
 
-  // At rest it is a quiet word in the third color of ink, a step below Open's.
+  // At rest it is a quiet word in the third color of ink, a step below Download.
   await expect(deleteBtn).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
   await expect(deleteBtn).toHaveCSS('color', await tokenColor(page, '--fg-3'))
-  expect(await color(openBtn)).not.toBe(await color(deleteBtn))
+  expect(await color(download)).not.toBe(await color(deleteBtn))
 
   // On hover it turns to the danger color, once its short color change has run.
   await deleteBtn.hover()
@@ -188,9 +163,9 @@ test('Delete in Recent sits below Open, and says its consequence on hover and on
   // A keyboard user reaches it with Tab and sees the same warning beside the focus ring.
   await page.mouse.move(0, 0)
   await expect(deleteBtn).not.toHaveCSS('color', danger)
-  await openBtn.focus()
+  await card.getByRole('button', { name: /^Open / }).focus()
   await page.keyboard.press('Tab')
-  await expect(recent.getByRole('button', { name: /^Download / })).toBeFocused()
+  await expect(download).toBeFocused()
   await page.keyboard.press('Tab')
   await expect(deleteBtn).toBeFocused()
   await expect(deleteBtn).toHaveCSS('color', danger)
@@ -334,25 +309,17 @@ test('long connection ends take the room a short title leaves, with no hole betw
   expectNear((await box(meta)).left - (await textBox(label)).right, 8, 'the gap between the title and its ends')
 })
 
-test('Tab walks the Open menu into Recent: Open, then Download, then Delete', async ({ page }) => {
+test('opened from the keyboard, Tab walks the menu of the title: the examples, Download a copy, then Home', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  const menu = await openMenu(page, BOARDS[0].file)
-  const inside = (el: Locator) => el.evaluate((node) => node === document.activeElement)
-  const recentOpen = menu.locator(RECENT).getByRole('button', { name: /^Open / })
-  const download = menu.locator(RECENT).getByRole('button', { name: /^Download / })
-  const deleteBtn = menu.locator(RECENT).getByRole('button', { name: /^Delete / })
-
-  // The menu's rows sit in a portal at the end of the page, so Tab walks the top bar before it reaches them.
-  let openFocused = false
-  for (let i = 0; i < 80 && !openFocused; i++) {
+  await open(page, REFUND)
+  await page.locator('[data-board-menu]').focus()
+  await page.keyboard.press('Enter')
+  const rows = page.getByRole('dialog', { name: 'Open' }).getByRole('button')
+  await expect(rows).toHaveCount(5)
+  for (let i = 0; i < 5; i++) {
+    await expect(rows.nth(i)).toBeFocused()
     await page.keyboard.press('Tab')
-    openFocused = await inside(recentOpen)
   }
-  expect(openFocused, "Tab reached the recent board's Open").toBe(true)
-  await page.keyboard.press('Tab')
-  expect(await inside(download), 'its Download follows').toBe(true)
-  await page.keyboard.press('Tab')
-  expect(await inside(deleteBtn), 'and its Delete follows').toBe(true)
 })
 
 test('under reduced motion the Open menu opens at its end state', async ({ page }) => {
@@ -362,12 +329,6 @@ test('under reduced motion the Open menu opens at its end state', async ({ page 
   // Less motion keeps a fade, capped at 120 ms, so the end state arrives shortly after the open.
   await expect.poll(() => menu.evaluate((el) => getComputedStyle(el).opacity)).toBe('1')
   expect(await menu.evaluate((el) => getComputedStyle(el).transform)).toBe('none')
-  // And the rows hold their own rule at that end state: one title edge.
-  expectNear(
-    await textLeft(menu.locator(RECENT).getByText('How the Claude Code harness works', { exact: true })),
-    await textLeft(menu.getByRole('button', { name: /^Home$/ })),
-    'the recent title at the shared edge',
-  )
 })
 
 test.describe('the key review', () => {

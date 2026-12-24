@@ -117,6 +117,7 @@ test('the dialogs', async ({ page }) => {
     await expect(dialog).toBeHidden()
   }
   await page.locator('[data-board-menu]').click()
+  await page.getByRole('dialog', { name: 'Open' }).getByRole('button', { name: 'Home' }).click()
   await page.getByRole('button', { name: /^Delete / }).click()
   await expect(dialog).toBeVisible()
   await holdEach(page, 'dialog[open]')

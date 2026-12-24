@@ -39,6 +39,15 @@
   border-top: 0;
 }
 
+/* The whole name of the board, when the bar cuts it. */
+.whole {
+  margin: 0;
+  padding: var(--space-2);
+  color: var(--fg);
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+}
+
 .heading {
   margin: 0;
   padding: var(--space-2) var(--space-2) var(--space-1);

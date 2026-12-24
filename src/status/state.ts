@@ -13,7 +13,7 @@ export type ItemState = (typeof ITEM_STATES)[number]
 
 export const STATE_WORD: Record<ItemState, string> = {
   unsent: 'Not sent',
-  skipped: 'Left out',
+  skipped: 'Add a note to send',
   sent: 'Sent',
   answered: 'Answered',
   kept: 'Kept',

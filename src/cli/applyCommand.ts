@@ -1,4 +1,4 @@
-import { boardAdvice, explanationAdvice, feedbackAdvice, readFeedback } from '../board/advice.ts'
+import { boardAdvice, explanationAdvice, feedbackAdvice, readFeedback, titleAdvice } from '../board/advice.ts'
 import type { BoardProblem } from '../board/validate.ts'
 import { applyPatch, type OpProblem } from './apply.ts'
 import { previousName } from './ids.ts'
@@ -101,7 +101,7 @@ export function runApply(options: ApplyOptions, io: CliIo): CliResult {
   }
 
   const feedbackWarnings = feedbackAdvice(result.board, feedback)
-  const all = [...feedbackWarnings, ...result.warnings, ...boardAdvice(result.board), ...explanationAdvice(result.board)]
+  const all = [...feedbackWarnings, ...result.warnings, ...boardAdvice(result.board), ...explanationAdvice(result.board), ...titleAdvice(result.board)]
   const warnings = all.slice(0, MAX_WARNINGS)
   const omittedWarnings = Math.max(0, all.length - warnings.length)
   const shownDiff = result.diff.slice(0, MAX_DIFF)

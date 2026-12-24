@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 import type { Page } from '@playwright/test'
 import { ticketStore } from '../scripts/release/tickets.mjs'
+import { openBoardNotes } from '../src/test/boardNotes.ts'
 import { expect, test } from './test.ts'
 
 // The command `anatomy` writes a launch ticket into the app data folder and opens the page with it. Here the test is the command.
@@ -159,9 +160,9 @@ test('an example that the user opens in a tab with a folder is still there after
   await shows(other, 'The project that stays')
   await page.getByRole('banner').locator('[data-board-menu]').click()
   await page.getByRole('dialog', { name: 'Open' }).getByRole('button', { name: 'Anatomy itself' }).click()
-  await shows(page, 'Anatomy: how a board becomes a map')
+  await shows(page, 'How a board becomes a map')
   await page.reload()
-  await shows(page, 'Anatomy: how a board becomes a map')
+  await shows(page, 'How a board becomes a map')
   await other.reload()
   await shows(other, 'The project that stays')
 })
@@ -198,6 +199,7 @@ test('notes of a folder behind a link are not written into the folder that the l
 // it had one: a note, a sticky note on the map, and the places of two cards, in version 2 of the layer. The command opens the
 // same folder. The sticky note becomes a note with its words, and the file as it was is kept.
 test('a folder that the folder picker worked in keeps every note, the words of a sticky note, and card places under the command', async ({ page }) => {
+  await page.addInitScript(openBoardNotes)
   const path = await project('picked')
   await cp(FIXTURE, join(path, '.anatomy', 'board.json'))
   const stored = await readFile('e2e/fixtures/picked-folder.layer.json', 'utf8')

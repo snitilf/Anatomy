@@ -77,7 +77,7 @@ export function TopBar() {
         {code && hasBoard ? (
           <code.BoardStart title={title} />
         ) : (
-          <div className={styles.brand} role="img" aria-label="Anatomy">
+          <div className={clsx(styles.wordmark, styles.brand)} role="img" aria-label="Anatomy">
             <BrandMark />
           </div>
         )}

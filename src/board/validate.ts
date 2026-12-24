@@ -50,6 +50,7 @@ export type ProblemCode =
   | 'revision-not-raised'
   | 'revision-not-risen'
   | 'no-explanation'
+  | 'long-title'
   | 'feedback-unreadable'
   | 'no-assumptions'
 

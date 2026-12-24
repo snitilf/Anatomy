@@ -115,11 +115,16 @@ describe('the first view of the panel', () => {
     expect(section('Waiting for agent')).toBeNull()
   })
 
-  it('leaves a note on the whole board to Notes, which says it is not sent', () => {
+  it('leaves a note on the whole board to Notes, which is closed and says it is not sent', () => {
     const store = mount(refundBoard())
     addNote(store, 'note-aaaaaa', 'About the board')
     expect(section('Waiting for you')).toBeNull()
-    expect(section('Notes')).toHaveTextContent('Not sent')
+    const row = within(section('Notes')!).getByRole('button', { name: /^Notes/ })
+    expect(row).toHaveAttribute('aria-expanded', 'false')
+    expect(row).toHaveTextContent('Notes1 · 1 not sent')
+    fireEvent.click(row)
+    expect(row).toHaveTextContent(/^Notes1$/)
+    expect(section('Notes')).toHaveTextContent('About the board')
   })
 
   it('shows all that Review holds as one row into Review', () => {

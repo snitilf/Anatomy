@@ -1,4 +1,4 @@
-import type { Feedback, FeedbackItem, SkipReason } from './types'
+import type { Feedback, FeedbackItem } from './types'
 
 /** The rows of the send summary, in this order. */
 const KINDS: readonly { label: string; types: readonly FeedbackItem['type'][] }[] = [
@@ -14,10 +14,5 @@ export function summarize(feedback: Pick<Feedback, 'items' | 'withdrawn'>): { la
   return rows.filter((r) => r.count > 0)
 }
 
-/** Why a mark is left out, for a tooltip. */
-export const SKIP_REASON_TEXT: Record<SkipReason, string> = {
-  'touches-nothing': 'No note, and touches nothing.',
-}
-
-/** The line of the Send menu about the marks a send leaves out. */
-export const leftOutLine = (count: number): string => `${count} left out. ${SKIP_REASON_TEXT['touches-nothing']}`
+/** The line of the Send menu about the drawings that a send leaves out: with no note, and nothing of the map in or under them, they tell the agent nothing. */
+export const leftOutLine = (count: number): string => `${count} ${count === 1 ? 'drawing needs' : 'drawings need'} a note.`

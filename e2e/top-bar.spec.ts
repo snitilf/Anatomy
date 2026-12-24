@@ -40,9 +40,10 @@ async function boxes(page: Page): Promise<Box[]> {
         const r = el.getBoundingClientRect()
         // The sidebar button says Hide or Show by where the page is, and it is the same button.
         const name = (
+          (el.hasAttribute('data-board-menu') ? 'board' : undefined) ??
           el.getAttribute('aria-label') ??
           el.getAttribute('data-place') ??
-          (el.hasAttribute('data-board-menu') ? 'board' : (el.textContent ?? '').trim().slice(0, 20))
+          (el.textContent ?? '').trim().slice(0, 20)
         ).replace(/^(Hide|Show) sidebar$/, 'sidebar')
         return { name, x: r.x, y: r.y, width: r.width, height: r.height }
       })
@@ -163,11 +164,7 @@ test('a very long board name is cut, and every other control stays in the window
     await open(page, file)
     await settleBar(page)
     const name = page.locator('[data-board-menu]')
-    const cut = await name
-      .locator('span')
-      .first()
-      .evaluate((el) => el.scrollWidth > el.clientWidth)
-    expect(cut, `${size.width}: the name is cut`).toBe(true)
+    await expect(name, `${size.width}: the name is cut at a word`).toHaveText('A very long name for one…')
     for (const b of await boxes(page)) expect(b.x + b.width, `${size.width}: ${b.name} is in the window`).toBeLessThanOrEqual(size.width + 0.5)
     expect(await overlaps(page)).toEqual([])
   }
@@ -310,4 +307,40 @@ test.describe('no dialog shows a focus ring on the field it focuses at open', ()
       })
     }
   }
+})
+
+/** The baseline of the words in an element: the bottom of an empty inline box in their line. */
+const baseline = (words: Locator) =>
+  words.evaluate((el) => {
+    const probe = document.createElement('span')
+    probe.style.cssText = 'display:inline-block;width:0;height:0'
+    el.prepend(probe)
+    const at = probe.getBoundingClientRect().bottom
+    probe.remove()
+    return at
+  })
+
+test('the foot of the mark stands on the baseline of the name, and the mark is in the same place with no board', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+  const ink = bar(page).locator('[data-testid="brand-mark"] path')
+  await expect(ink).toBeVisible()
+  const home = (await ink.boundingBox())!
+  await open(page, REFUND)
+  const mark = (await ink.boundingBox())!
+  expect(Math.abs(mark.y + mark.height - (await baseline(bar(page).locator('[data-board-menu] [data-cut]'))))).toBeLessThanOrEqual(0.5)
+  for (const key of ['x', 'y', 'width', 'height'] as const) expect(Math.abs(home[key] - mark[key]), key).toBeLessThanOrEqual(0.5)
+})
+
+test('a long name of a board is cut at a word in the bar, and its menu and its hint say the whole', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 })
+  await open(page, 'e2e/fixtures/thirteen-parts.board.json')
+  const whole = 'Support desk: from a customer message to a closed ticket'
+  const name = bar(page).locator('[data-board-menu]')
+  await expect(name.locator('[data-cut]')).toHaveText('Support desk: from a…')
+  await expect(name).toHaveAccessibleName(whole)
+  await name.hover()
+  await expect(page.getByRole('tooltip')).toContainText(whole)
+  await name.click()
+  await expect(page.getByRole('dialog', { name: 'Open' })).toContainText(whole)
 })

@@ -58,6 +58,7 @@ export function Group({
   title,
   count,
   defaultOpen = true,
+  closedSays,
   label,
   children,
 }: {
@@ -65,6 +66,8 @@ export function Group({
   title: string
   count?: number | undefined
   defaultOpen?: boolean
+  /** What is new in the group, beside the count while it is closed. */
+  closedSays?: ReactNode
   label?: string
   children: ReactNode
 }) {
@@ -80,6 +83,7 @@ export function Group({
               {title}
             </span>
             {count !== undefined && <span className={styles.count}>{count}</span>}
+            {!open && closedSays}
             <CaretRight className={styles.chevron} size={12} />
           </button>
         </h3>

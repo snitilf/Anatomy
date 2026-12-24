@@ -5,14 +5,12 @@ import { useShallow } from 'zustand/react/shallow'
 import buttons from '../app/buttons.module.css'
 import { leaveField } from '../app/drawerFocus'
 import { Kbd } from '../app/Kbd'
-import { Tip } from '../app/Tip'
 import { useKeepTheirs, useWhenLost } from '../app/otherWindow'
 import { useAppDispatch, useAppStore, useAppStoreApi } from '../app/store'
 import { useUi } from '../app/ui'
 import type { Board } from '../board/schema'
 import { CameraSlotContext } from '../canvas/cameraContext'
 import { describeMarkFor } from '../feedback/build'
-import { SKIP_REASON_TEXT } from '../feedback/summary'
 import type { MissingRef, Ref } from '../feedback/types'
 import { LAYER_LIMITS, type UserItem, type Mark } from '../layer/model'
 import { StatusWord } from '../status/StatusGlyph'
@@ -41,7 +39,6 @@ function NoteField({
   onLost,
   onDone,
   onDelete,
-  children,
 }: {
   /** The drawing that the note is on. */
   id: string
@@ -52,8 +49,6 @@ function NoteField({
   /** Closes the drawing's view, as the Close cross does. */
   onDone: () => void
   onDelete: () => void
-  /** What is said about the drawing, under the field. */
-  children?: ReactNode
 }) {
   const field = useRef<HTMLTextAreaElement>(null)
   // The note command (C) moves focus here, as it does to the composer of a part.
@@ -131,7 +126,6 @@ function NoteField({
             }}
           />
         </label>
-        {children}
       </Group>
       {/* Outside the group, so a closed Note section keeps both. */}
       <div className={styles.markActions}>
@@ -163,21 +157,12 @@ function Answer({ board, id }: { board: Board; id: string }) {
   )
 }
 
-/** Whether the item went to the agent. `leftOut` is set for a mark that a send would skip, and reads as Left out until it is sent. */
-function Status({ board, entry, leftOut }: { board: Board; entry: UserItem; leftOut?: string | undefined }) {
+/** Whether the item went to the agent. `leftOut` is set for a drawing that a send would skip, and says what to do until it is sent. */
+function Status({ board, entry, leftOut }: { board: Board; entry: UserItem; leftOut: boolean }) {
   const state = useAppStore((s) => (s.layer ? itemState(board, s.layer, entry, leftOut ? new Set([entry.item.id]) : undefined) : 'unsent'))
   return (
     <Prop label="Status">
-      {state === 'skipped' && leftOut ? (
-        <Tip label={leftOut}>
-          <span>
-            <StatusWord state={state} />
-          </span>
-        </Tip>
-      ) : (
-        <StatusWord state={state} />
-      )}
-      {state === 'skipped' && leftOut && <span className="sr-only">{leftOut}</span>}
+      <StatusWord state={state} />
     </Prop>
   )
 }
@@ -212,7 +197,6 @@ export function MarkView({ board, mark }: { board: Board; mark: Mark }) {
   const icon = MARK_ICONS[mark.kind]
   // Read against the lines the map draws now, as the feedback will be.
   const told = describeMarkFor(board, layer, mark, camera.get()?.scene())
-  const skip = typeof told === 'string' ? told : undefined
   const facts: { label: string; value: ReactNode }[] = []
   if (typeof told === 'string') {
     // Nothing the agent could use, so there are no facts to list.
@@ -234,7 +218,7 @@ export function MarkView({ board, mark }: { board: Board; mark: Mark }) {
               <span className={styles.factValue}>{f.value}</span>
             </Prop>
           ))}
-          <Status board={board} entry={{ type: 'mark', item: mark }} leftOut={skip ? SKIP_REASON_TEXT[skip] : undefined} />
+          <Status board={board} entry={{ type: 'mark', item: mark }} leftOut={typeof told === 'string'} />
         </Props>
       </div>
       <NoteField
@@ -247,9 +231,7 @@ export function MarkView({ board, mark }: { board: Board; mark: Mark }) {
         onLost={(note) => note && dispatch({ type: 'markAdded', mark: { ...mark, note } })}
         onDone={() => close?.go()}
         onDelete={remove}
-      >
-        {skip && <p className={styles.notice}>Add a note, or draw it around a part.</p>}
-      </NoteField>
+      />
       <Answer board={board} id={mark.id} />
     </div>
   )

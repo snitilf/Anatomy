@@ -65,6 +65,11 @@ button.card:active:is(:hover, :where([data-input='key']) :focus-visible) {
   overflow: hidden;
 }
 
+/* The only card of a list is as wide as the wall. Its picture is lower for its width, so the examples stay in sight. */
+:is([data-wall='one'], [data-wall='few']) .item:only-child .preview {
+  aspect-ratio: 8 / 3;
+}
+
 .preview > .map {
   position: absolute;
   inset: var(--space-3);

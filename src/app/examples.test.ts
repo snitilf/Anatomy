@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { EXAMPLES, isExampleBoard, loadExample } from './examples'
+import { shortTitle } from './shortTitle'
 
 const boards = import.meta.glob('../examples/*.board.json', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
 const byFile = new Map(Object.entries(boards).map(([path, text]) => [path.split('/').pop()!, text]))
@@ -13,12 +14,14 @@ describe('the example index', () => {
   it.each(EXAMPLES.map((e) => [e.id, e] as const))('%s names its board and loads the same text', async (_id, example) => {
     const text = byFile.get(example.fileName)
     expect(text).toBeDefined()
-    const board = JSON.parse(text!) as { id: string; scenarios: unknown[] }
+    const board = JSON.parse(text!) as { id: string; title: string; scenarios: unknown[] }
     expect(example.boardId).toBe(board.id)
     expect(example.walkthroughs).toBe(board.scenarios.length)
     expect(isExampleBoard(board.id)).toBe(true)
     expect(await loadExample(example)).toBe(text)
     expect(example.title.length).toBeGreaterThan(0)
+    expect(shortTitle(example.title), 'the bar shows the name whole').toBe(example.title)
+    expect(shortTitle(board.title), 'and that of the board').toBe(board.title)
     expect(example.description.length).toBeGreaterThan(0)
   })
 

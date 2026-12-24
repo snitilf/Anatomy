@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "how-an-llm-works",
   "revision": 1,
-  "title": "How a large language model like Opus 5.5 works",
+  "title": "How a language model works",
   "goal": "Understand how a large language model turns a prompt into an answer: tokens, the context window, the transformer layers, next-token prediction, the loop that builds the answer, and how training shaped the model.",
   "scope": {
     "includes": [

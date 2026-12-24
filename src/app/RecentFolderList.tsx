@@ -2,69 +2,40 @@ import { clsx } from 'clsx'
 import { useId } from 'react'
 import { Folder } from '../icons/icons'
 import { plain, plainPath } from '../workspace/plain'
-import { goneMessage, unreadableMessage } from '../workspace/recent'
-import { openedAgo } from './openedAgo'
-import buttons from './buttons.module.css'
+import { unreadableMessage } from '../workspace/recent'
+import styles from './RecentFolderList.module.css'
 import rows from './rows.module.css'
-import styles from './SavedBoards.module.css'
 import { useCutTitle } from './useCutTitle'
-import { useWorkspace } from './workspaceContext'
+import { useWorkspace, type RecentRow } from './workspaceContext'
 
-/**
- * The folders opened before, each with Open. A folder that is not there says so in its own row, with the one thing to do about
- * it: take it out of the list. A folder that may not be read says so, and keeps Open to try again. The rows are for the Open menu.
- */
-export function RecentFolderList({ onChosen }: { onChosen?: () => void }) {
-  const { recentFolders, openRecent, forgetRecent } = useWorkspace()
+/** Folders opened before, for the menu of the title. The whole row opens the folder. One that may not be read says so, and a press tries again. */
+export function RecentFolderList({ folders, onChosen }: { folders: readonly RecentRow[]; onChosen: () => void }) {
+  const { openRecent } = useWorkspace()
   const id = useId()
   return (
     <ul className={styles.list}>
-      {recentFolders.map((row) => {
-        // The older folders are for the maps of the home page.
-        if (row.older) return null
-        const said = `${id}${row.key}`
-        const when = openedAgo(row.openedAt)
+      {folders.map((row) => {
+        const under = `${id}${row.key}`
         return (
-          <li key={row.key} className={clsx(rows.row, rows.nav, styles.item)}>
-            <Folder className={clsx(rows.icon, styles.glyph)} size={14} />
-            <span className={styles.info}>
-              <FolderName name={plain(row.name)} />
-              {row.gone || row.unreadable ? (
-                <span className={styles.meta} id={said}>
-                  {row.gone ? goneMessage(row.path) : unreadableMessage(row.path)}
-                </span>
-              ) : (
-                <>
-                  <span className={styles.meta}>{plainPath(row.path)}</span>
-                  {when && <span className={styles.meta}>{when}</span>}
-                </>
-              )}
-            </span>
-            <span className={styles.actions}>
-              {row.gone ? (
-                <button
-                  type="button"
-                  className={clsx(buttons.button, buttons.quiet, buttons.small)}
-                  aria-describedby={said}
-                  onClick={() => forgetRecent(row.key)}
-                >
-                  Remove from the list
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className={clsx(buttons.button, buttons.small)}
-                  aria-label={`Open ${plain(row.name)}`}
-                  aria-describedby={row.unreadable ? said : undefined}
-                  onClick={() => {
-                    onChosen?.()
-                    openRecent(row.key)
-                  }}
-                >
-                  Open
-                </button>
-              )}
-            </span>
+          <li key={row.key}>
+            <button
+              type="button"
+              className={clsx(rows.row, rows.nav)}
+              aria-label={`Open ${plain(row.name)}`}
+              aria-describedby={under}
+              onClick={() => {
+                onChosen()
+                openRecent(row.key)
+              }}
+            >
+              <Folder className={clsx(rows.icon, styles.glyph)} size={14} />
+              <span className={styles.info}>
+                <Line className={styles.name}>{plain(row.name)}</Line>
+                <Line id={under} className={styles.path}>
+                  {row.unreadable ? unreadableMessage(row.path) : plainPath(row.path)}
+                </Line>
+              </span>
+            </button>
           </li>
         )
       })}
@@ -72,11 +43,12 @@ export function RecentFolderList({ onChosen }: { onChosen?: () => void }) {
   )
 }
 
-function FolderName({ name }: { name: string }) {
-  const ref = useCutTitle<HTMLSpanElement>(name)
+/** One line, cut short where the menu ends, and only then with its whole text as the title. */
+function Line({ children, id, className }: { children: string; id?: string; className: string | undefined }) {
+  const ref = useCutTitle<HTMLSpanElement>(children)
   return (
-    <span ref={ref} className={styles.title} data-cut>
-      {name}
+    <span ref={ref} id={id} className={className} data-cut>
+      {children}
     </span>
   )
 }
