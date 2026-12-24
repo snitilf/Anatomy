@@ -236,7 +236,14 @@ function Kinds({ items }: { items: readonly BoardItem[] }) {
         return (
           <Fragment key={kind}>
             {i > 0 && (i === kinds.length - 1 ? ' and ' : ', ')}
-            {n} {kind === 'question' ? word : <Term meaning={ITEM_MEANING[kind]}>{word}</Term>}
+            {n}{' '}
+            {kind === 'question' ? (
+              word
+            ) : (
+              <Term meaning={ITEM_MEANING[kind]} side="bottom">
+                {word}
+              </Term>
+            )}
           </Fragment>
         )
       })}
