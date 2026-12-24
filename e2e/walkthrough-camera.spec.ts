@@ -5,7 +5,7 @@
 import type { Page } from '@playwright/test'
 import { writeFileSync } from 'node:fs'
 import { expect, test } from './test.ts'
-import { focusOf, open, play, raw, showSidebar, viewport, walkStart, RING_SHOWN } from './helpers.ts'
+import { dragMap, focusOf, open, play, raw, showSidebar, viewport, walkStart, RING_SHOWN } from './helpers.ts'
 
 const BOARDS = [
   ['claude code harness', 'src/examples/claude-code-harness.board.json'],
@@ -55,7 +55,7 @@ async function wander(page: Page, way: 'in' | 'out') {
   for (let i = 0; i < 5; i++) await page.mouse.wheel(0, way === 'in' ? -120 : 120)
   // A map at its fit cannot be zoomed out or panned (it keeps 32 px around the board), so it is zoomed in a little before it is panned.
   if (way === 'out') for (let i = 0; i < 2; i++) await page.mouse.wheel(0, -120)
-  await page.mouse.wheel(233, 171)
+  await dragMap(page, -233, -171)
   await expect.poll(() => viewport(page)).not.toBe(before)
   await rested(page)
 }
@@ -116,7 +116,7 @@ test.describe('with motion', () => {
   /** Zoomed in and panned until no card of the first step is on screen. */
   async function leave(page: Page) {
     await wander(page, 'in')
-    await page.mouse.wheel(1500, 1000)
+    await dragMap(page, -1500, -1000)
     await expect(page.locator(`.react-flow__node-card[data-id="${focusOf(raw(FILE), walk.steps[0]!.highlight)[0]}"]`)).not.toBeInViewport()
     await rested(page)
   }
@@ -175,8 +175,8 @@ test.describe('with motion', () => {
 
 /**
  * The zoom, and where the parts of a step sit against the free part of the map: below the notices, above the bottom
- * controls with the toast slot and above the walkthrough bar. `off` is how far the middle of the parts that show whole
- * is from the middle of that area.
+ * controls with the toast slot and clear of the walkthrough bar, along the edge it stands at. `off` is how far the middle
+ * of the parts that show whole is from the middle of that area.
  */
 const placed = (page: Page, ids: readonly string[]) =>
   page.evaluate((ids: readonly string[]) => {
@@ -202,7 +202,9 @@ const placed = (page: Page, ids: readonly string[]) =>
     }
     const bar = document.querySelector<HTMLElement>('[data-covers-map]')!
     const host = bar.offsetParent as HTMLElement
-    bottom = Math.min(bottom, host.getBoundingClientRect().top + host.clientTop + bar.offsetTop - 16)
+    const barTop = host.getBoundingClientRect().top + host.clientTop + bar.offsetTop
+    if (bar.dataset.place?.startsWith('top')) top = Math.max(top, barTop + bar.offsetHeight + 16)
+    else bottom = Math.min(bottom, barTop - 16)
     const all = ids.map((id) => document.querySelector(`.react-flow__node-card[data-id="${id}"]`)!.getBoundingClientRect())
     const whole = all.filter((r) => r.left >= map.left - 1 && r.right <= map.right + 1 && r.top >= top - 1 && r.bottom <= bottom + 1)
     const mid = (low: number, high: number) => (low + high) / 2

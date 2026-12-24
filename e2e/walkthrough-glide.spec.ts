@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { focusOf, nextFrame, open, openStandInFolder, pickPart, play, raw, type RawBoard, viewport, writeStandInFile } from './helpers.ts'
+import { focusOf, nextFrame, open, openStandInFolder, pickPart, play, raw, type RawBoard, settleMap, viewport, writeStandInFile } from './helpers.ts'
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
 const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
@@ -77,11 +77,17 @@ const inside = (page: Page, ids: readonly string[]) =>
     }
     const bar = document.querySelector<HTMLElement>('[data-covers-map]')
     const host = bar?.offsetParent as HTMLElement | null | undefined
-    if (bar && host) bottom = Math.min(bottom, host.getBoundingClientRect().top + host.clientTop + bar.offsetTop - 16)
+    /** Whether a card keeps 16px of room to the walkthrough bar, wherever the bar stands. */
+    const clear = (r: DOMRect) => {
+      if (!bar || !host) return true
+      const x = host.getBoundingClientRect().left + host.clientLeft + bar.offsetLeft
+      const y = host.getBoundingClientRect().top + host.clientTop + bar.offsetTop
+      return Math.max(x - r.right, r.left - x - bar.offsetWidth, y - r.bottom, r.top - y - bar.offsetHeight) >= 16 - 1
+    }
     return Object.fromEntries(
       ids.map((id) => {
         const r = document.querySelector(`.react-flow__node-card[data-id="${id}"]`)?.getBoundingClientRect()
-        return [id, !!r && r.left >= map.left - 1 && r.right <= map.right + 1 && r.top >= top - 1 && r.bottom <= bottom + 1]
+        return [id, !!r && r.left >= map.left - 1 && r.right <= map.right + 1 && r.top >= top - 1 && r.bottom <= bottom + 1 && clear(r)]
       }),
     )
   }, ids)
@@ -133,6 +139,8 @@ async function zoomOutToFar(page: Page) {
   await expect
     .poll(async () => {
       await page.mouse.wheel(0, 120)
+      // A notch eases to its zoom, so the next one waits for it: the map stops just inside the far view.
+      await settleMap(page)
       return page.locator('[data-far]').count()
     })
     .toBe(1)
@@ -328,7 +336,7 @@ test.describe('with motion', () => {
       return el.getAttribute('data-camera')
     }, corner)
     expect(state).toBe('settled')
-    expect(Object.values(await inside(page, ['payout-ledger']))).toEqual([false])
+    await expect.poll(async () => Object.values(await inside(page, ['payout-ledger']))).toEqual([false])
     // The next step is judged where the camera is now, not where the stopped glide was going: it brings the ledger in.
     await page.keyboard.press('ArrowRight')
     await expect(page.getByRole('region', { name: `Walkthrough: ${walk.title}` }).getByText('Step 2 of 2')).toBeVisible()
@@ -555,10 +563,20 @@ test.describe('with motion', () => {
     }
   })
 
-  for (const [name, file, scenarioId, stepIndex, litParts, dimmedPart, lines] of [
-    ['claude code harness', CLAUDE, 'fix-a-failing-test', 1, ['context-window', 'model'], 'permission-check', ['context-to-model']],
-    ['agent loop hub', HUB, 'fix-a-failing-test', 1, ['agent-loop', 'model', 'context-window'], 'permission-check', ['loop-to-context', 'loop-calls-model']],
-    ['large language model', LLM, 'prompt-to-first-token', 0, ['tokenizer', 'context-window'], 'feed-forward', ['tokenizer-to-context']],
+  // The last list is the lines whose labels find no free place at this zoom: the words would cover a card, so they stay out.
+  for (const [name, file, scenarioId, stepIndex, litParts, dimmedPart, lines, noRoom] of [
+    ['claude code harness', CLAUDE, 'fix-a-failing-test', 1, ['context-window', 'model'], 'permission-check', ['context-to-model'], []],
+    [
+      'agent loop hub',
+      HUB,
+      'fix-a-failing-test',
+      1,
+      ['agent-loop', 'model', 'context-window'],
+      'permission-check',
+      ['loop-to-context', 'loop-calls-model'],
+      ['loop-calls-model'],
+    ],
+    ['large language model', LLM, 'prompt-to-first-token', 0, ['tokenizer', 'context-window'], 'feed-forward', ['tokenizer-to-context'], []],
   ] as const) {
     test(`a step lights both ends of the lines it follows, with their labels: ${name}`, async ({ page }) => {
       const board = raw(file)
@@ -574,12 +592,16 @@ test.describe('with motion', () => {
       for (const id of litParts) await expect(page.locator(`.react-flow__node-card[data-id="${id}"] [data-card]`)).toHaveAttribute('data-highlighted', 'true')
       // A part the step is not about stays dimmed.
       await expect(page.locator(`.react-flow__node-card[data-id="${dimmedPart}"] [data-card]`)).toHaveAttribute('data-dimmed', 'true')
-      // The followed lines are lit, and their labels show whole.
+      // The followed lines are lit, and their labels show whole where they have a free place.
       for (const id of lines) {
         await expect(page.locator(`.react-flow__edge[data-id="${id}"] g[data-edge]`)).toHaveAttribute('data-highlighted', 'true')
         const label = page.locator(`[data-label][data-edge="${id}"]`)
         // The label fades in as its line draws, so it is whole once the draw is done.
         await expect(page.locator(`.react-flow__edge[data-id="${id}"] path.react-flow__edge-path`)).toHaveAttribute('data-drawn', 'done')
+        if ((noRoom as readonly string[]).includes(id)) {
+          await expect(label).toBeHidden()
+          continue
+        }
         await expect(label).toBeVisible()
         await expect(label).toHaveCSS('opacity', '1')
       }

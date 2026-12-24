@@ -26,7 +26,11 @@ export interface Size {
 /** A map size with the room reserved at its top and bottom for overlays (notices, toolbars, hint). */
 export interface MapArea extends Size {
   top?: number
+  /** The part of `top` that the walkthrough bar covers along the top. It is no notice, so it never gives way. */
+  overlayTop?: number
   bottom?: number
+  /** The room at the bottom that is covered now, which `bottom` may exceed by the floor that the limits keep. */
+  covered?: number
   /** The room at the right that the sidebar drawer covers while it is open. */
   right?: number
   /** A walkthrough plays on the map, so any part of the board may be brought to the middle of the free area. */
@@ -88,7 +92,7 @@ export function boardFitZoom(bounds: Rect, map: MapArea, below = FAR_ENTER): num
   const area = fitArea(map)
   const roomy = fitZoomFor(bounds, area)
   if (roomy >= FAR_ENTER || below > FAR_ENTER) return roomy
-  const open = fitZoomFor(bounds, fitArea({ ...map, top: 0, right: 0, ...(map.bottomOpen === undefined ? {} : { bottom: map.bottomOpen }) }))
+  const open = fitZoomFor(bounds, fitArea({ ...map, top: map.overlayTop ?? 0, right: 0, ...(map.bottomOpen === undefined ? {} : { bottom: map.bottomOpen }) }))
   return open >= FAR_ENTER && fitZoomFor(bounds, area, { x: FIT_ROOM_LEAST, y: 0 }) >= FAR_ENTER ? FAR_ENTER : roomy
 }
 

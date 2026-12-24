@@ -57,11 +57,10 @@ describe('the shortcut sheet', () => {
     expect(rows('Overview')).toEqual(['Goal1', 'On this board2', 'Walkthroughs3', 'Open items4', 'References5'])
   })
 
-  it('says what the pointer does, with the platform key for zooming', () => {
-    const hint = (label: string, mac: boolean) => GESTURES.find((g) => g.label === label)!.hint(mac)
-    expect(hint('Pan the map', true)).toBe('Drag the background, hold Space and drag, or swipe with two fingers')
-    expect(hint('Zoom', true)).toBe('Pinch, turn the mouse wheel, or hold ⌘ and scroll')
-    expect(hint('Zoom', false)).toBe('Pinch, turn the mouse wheel, or hold Ctrl and scroll')
+  it('says what the pointer does: a drag moves the map and a scroll zooms it', () => {
+    const hint = (label: string) => GESTURES.find((g) => g.label === label)!.hint
+    expect(hint('Pan the map')).toBe('Drag the background, or hold Space and drag')
+    expect(hint('Zoom')).toBe('Scroll or pinch')
   })
 
   it('shows one redo key for this platform, never both', () => {

@@ -306,6 +306,35 @@ export async function grabbable(page: Page, move?: { dx: number; dy: number }): 
   return spot
 }
 
+/**
+ * One event of a two-finger swipe over a place of the window, as a trackpad sends it: a small delta whose `wheelDeltaY` is three
+ * times it. Playwright's own wheel says it is a mouse notch.
+ */
+export async function swipe(page: Page, at: { x: number; y: number }, deltaX: number, deltaY: number) {
+  await page.evaluate(
+    ({ x, y, deltaX, deltaY }) => {
+      const event = new WheelEvent('wheel', { clientX: x, clientY: y, deltaX, deltaY, bubbles: true, cancelable: true })
+      Object.defineProperty(event, 'wheelDeltaY', { value: -3 * deltaY })
+      document.elementFromPoint(x, y)!.dispatchEvent(event)
+    },
+    { ...at, deltaX, deltaY },
+  )
+}
+
+/** Moves the map by a drag with the middle button, which pans from anywhere: the board follows the pointer by `dx` and `dy`. */
+export async function dragMap(page: Page, dx: number, dy: number) {
+  // Near the top left of the map, or further down where the walkthrough bar stands over that.
+  const { x, y } = await page.locator('.react-flow').evaluate((map) => {
+    const box = map.getBoundingClientRect()
+    const at = [80, box.height / 2, box.height - 160].map((down) => ({ x: box.x + 80, y: box.y + down }))
+    return at.find((p) => map.contains(document.elementFromPoint(p.x, p.y)))!
+  })
+  await page.mouse.move(x, y)
+  await page.mouse.down({ button: 'middle' })
+  await page.mouse.move(x + dx, y + dy, { steps: 4 })
+  await page.mouse.up({ button: 'middle' })
+}
+
 export async function nextFrame(page: Page) {
   await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())))
 }

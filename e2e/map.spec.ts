@@ -2,7 +2,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
 import type { Page } from '@playwright/test'
-import { cardTransform, grabbable, nextFrame, open, settleMap, viewport, zoomOrZero } from './helpers.ts'
+import { cardTransform, grabbable, nextFrame, open, settleMap, swipe, viewport, zoomOrZero } from './helpers.ts'
 
 const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
 /** An example too large to read whole on a laptop window, so it opens at the start of its flow. */
@@ -250,6 +250,7 @@ test.describe('moving and resizing cards', () => {
     await page.mouse.move(at.x, at.y)
     await page.mouse.wheel(0, -100)
     await expect.poll(async () => (await view()).zoom).toBeGreaterThan(start.zoom)
+    await settleMap(page)
     const zoomed = await view()
     expect(zoomed.zoom / start.zoom).toBeLessThanOrEqual(1.21)
     // The board point under the pointer stays under it.
@@ -258,6 +259,7 @@ test.describe('moving and resizing cards', () => {
     expect(point(zoomed).y).toBeCloseTo(point(start).y, 0)
     await page.mouse.wheel(0, 100)
     await expect.poll(async () => (await view()).zoom).toBeLessThan(zoomed.zoom)
+    await settleMap(page)
     // Dragging empty space pans.
     const before = await view()
     // Empty map: a spot with the pane itself under it, so no card, label, or control takes the press.
@@ -280,34 +282,31 @@ test.describe('moving and resizing cards', () => {
     expect(Math.abs(panned.x - before.x) + Math.abs(panned.y - before.y)).toBeGreaterThan(5)
   })
 
-  test('a trackpad swipe pans the map without changing the zoom', async ({ page }) => {
+  test('a trackpad swipe zooms at the pointer, and a sideways swipe does nothing', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await open(page, SHORTENER)
     await level(page).click()
     await glided(page)
     const pane = (await page.locator('.react-flow__pane').boundingBox())!
-    await page.mouse.move(pane.x + pane.width * 0.5, pane.y + pane.height * 0.5)
-    // Zoom in with mouse notches so there is room to pan on both axes.
-    for (let i = 0; i < 3; i++) await page.mouse.wheel(0, -100)
-    await settleMap(page)
+    const at = { x: pane.x + pane.width * 0.5, y: pane.y + pane.height * 0.5 }
     const view = async () => {
       const m = /translate\(([-\d.]+)px,\s*([-\d.]+)px\) scale\(([\d.]+)\)/.exec(await viewport(page))!
       return { x: Number(m[1]), y: Number(m[2]), zoom: Number(m[3]) }
     }
     const start = await view()
-    // A trackpad sends small, fractional deltas, and a sideways part. The map follows the fingers.
-    await page.evaluate(
-      ({ x, y }) => {
-        const el = document.elementFromPoint(x, y)!
-        el.dispatchEvent(new WheelEvent('wheel', { clientX: x, clientY: y, deltaX: 30, deltaY: 12.5, bubbles: true, cancelable: true }))
-      },
-      { x: pane.x + pane.width * 0.5, y: pane.y + pane.height * 0.5 },
-    )
-    await expect.poll(async () => (await view()).x).toBeLessThan(start.x - 20)
-    const after = await view()
-    expect(after.zoom).toBeCloseTo(start.zoom, 6)
-    expect(after.x).toBeCloseTo(start.x - 30, 0)
-    expect(after.y).toBeCloseTo(start.y - 12.5, 0)
+    // A swipe up is in, at once.
+    for (let i = 0; i < 10; i++) await swipe(page, at, 0, -12.5)
+    const zoomed = await view()
+    expect(zoomed.zoom / start.zoom).toBeCloseTo(2 ** (125 * 0.002), 3)
+    await swipe(page, at, 30, 0)
+    expect(await view()).toEqual(zoomed)
+    // The board point under the pointer stays under it.
+    const point = (v: { x: number; y: number; zoom: number }) => ({ x: (at.x - pane.x - v.x) / v.zoom, y: (at.y - pane.y - v.y) / v.zoom })
+    await swipe(page, at, 4, 12.5)
+    const out = await view()
+    expect(out.zoom).toBeLessThan(zoomed.zoom)
+    expect(point(out).x).toBeCloseTo(point(zoomed).x, 0)
+    expect(point(out).y).toBeCloseTo(point(zoomed).y, 0)
   })
 
   test('alignment guides show while a card moves near a neighbor, and go when it drops', async ({ page }) => {

@@ -34,6 +34,8 @@ import type { Mark } from '../layer/model'
 import { DrawSurface, type Drawn } from '../whiteboard/DrawSurface'
 import { markBounds, type Scene } from '../whiteboard/geometry'
 import { InkLayer } from '../whiteboard/InkLayer'
+import { LitContext, LitStore, type Pointed } from './litLabels'
+import { LitPlacer } from './LitPlacer'
 import { Toolbar } from '../whiteboard/Toolbar'
 import { isDrawing, mapProps, ONE_USE_TOOLS } from '../whiteboard/tools'
 import { heldIds as heldOf, IDLE, isBusy, isHolding, next, reusesLines, type Event, type Interaction } from './interaction'
@@ -44,6 +46,8 @@ import {
   boxInView,
   clampViewport,
   contentBounds,
+  dragExtent,
+  comingSidebar,
   controlsBottom,
   coveredBottom,
   coveredRight,
@@ -51,6 +55,7 @@ import {
   bannerCover,
   revisionBannerBottom,
   overlayBottom,
+  overlayTop,
   fitBounds,
   mayReachFar,
   easeOutCubic,
@@ -236,6 +241,8 @@ const ARRIVE_MS = 300
 const NO_ARRIVALS: ReadonlySet<string> = new Set()
 
 const DROP_PAN_MS = DUR.base
+/** How far a press with the Hand may travel, in screen pixels, and still be a click. */
+const HAND_SLOP = 4
 /** How long cards glide when a drop pushes them aside. */
 const PUSH_MS = DUR.long
 /** How long past its duration a glide still counts as in flight when nothing has said it landed: a backstop only. */
@@ -312,8 +319,7 @@ function hoverRule(id: string, far: boolean): string {
 [data-hover-scope] [data-bundle] { opacity: var(--spot-line); }`
   return `${stepBackRules(`[data-ends~="${id}"]`)}
 [data-hover-scope] [data-ends~="${id}"] { opacity: 1; --line-ink: var(--fg-2); }
-[data-hover-scope][data-labels="quiet"] [data-label][data-ends~="${id}"],
-[data-hover-scope] [data-no-room][data-ends~="${id}"] { visibility: visible !important; }`
+[data-hover-scope][data-labels="quiet"] [data-label][data-ends~="${id}"]:not([data-lit="none"]) { visibility: visible !important; }`
 }
 
 /** More connections than this, or more than this many per card, and labels give way below the full-label zoom. */
@@ -392,10 +398,12 @@ export function Canvas() {
   const playing = useRef(false)
   /** Starts move mode, for the Move part command. */
   const startMoveRef = useRef<() => void>(() => {})
+  /** How the moves of the camera go while the sidebar opens or closes (`glide`). */
+  const gliding = useRef<{ duration: number; ease: (time: number) => number }>(undefined)
   const guides = useRef<GuideLines>(null)
   const hoverStyle = useRef<HTMLStyleElement>(null)
-  /** A label left out at this zoom comes back while its line, or a card at one of its ends, has keyboard focus. One rule, no render. */
-  const focusStyle = useRef<HTMLStyleElement>(null)
+  /** Where the labels of the lit lines go. */
+  const [litStore] = useState(() => new LitStore())
   /** Cards that a drop just pushed aside. They glide to their new place. */
   const [pushed, setPushed] = useState<ReadonlySet<string> | undefined>(undefined)
   const showPushed = useCallback((ids: readonly string[]) => {
@@ -423,6 +431,18 @@ export function Canvas() {
   useLayoutEffect(() => {
     farRef.current = far
   })
+  // The card under the pointer is lit when the pointer moves. A map that zooms, glides or pans under a still pointer keeps
+  // its light where it was, so it does not run over one card after another.
+  const light = useCallback(
+    (id: string | undefined) => {
+      const card = id === undefined || id.startsWith('group:') ? undefined : id
+      const style = hoverStyle.current
+      const rule = card === undefined ? '' : hoverRule(CSS.escape(card), farRef.current)
+      if (style && style.textContent !== rule) style.textContent = rule
+      litStore.point({ card })
+    },
+    [litStore],
+  )
   const pressedAt = useRef({ x: 0, y: 0 })
   /** The card that takes focus once a group picked from the far view is in view, so a keyboard user is not dropped to the page. */
   const focusAfterPick = useRef<string | undefined>(undefined)
@@ -430,7 +450,7 @@ export function Canvas() {
   const focusInFar = useRef(false)
   useEffect(() => {
     // The hover rule was written for the other view. It is cleared when the view changes.
-    if (hoverStyle.current) hoverStyle.current.textContent = ''
+    light(undefined)
     // A count or a name that had focus goes with the far view. Focus goes to a card, not to the page.
     if (!far && focusInFar.current && !focusAfterPick.current && (!document.activeElement || document.activeElement === document.body)) {
       const sel = viewRef.current?.board ? store.getState().selection : undefined
@@ -448,7 +468,7 @@ export function Canvas() {
       if (card && document.activeElement !== card && tries++ < 20) window.requestAnimationFrame(focus)
     }
     window.requestAnimationFrame(focus)
-  }, [far, store])
+  }, [far, store, light])
   const takePicked = useCallback(() => {
     const id = pickedOnMap.current
     pickedOnMap.current = undefined
@@ -521,25 +541,36 @@ export function Canvas() {
     bottomFloor.current = floor
     const overlay = overlayBottom(el)
     const bottom = Math.max(floor, overlay)
-    const playing = overlay > 0
+    const covered = coveredBottom(el)
+    const barTop = overlayTop(el)
+    const playing = overlay > 0 || barTop > 0
     // A notice covers the top of the map. A frame keeps clear of it, but a notice moves the view only to uncover a card, a
     // group name or a line label of the map (`refit`).
     const top = coveredTop(el)
     // The open drawer covers the right edge. It feeds the same room, so the view is framed again beside it.
     // The pan extent follows the zoom the view settled at, because the room around the content is a number of screen pixels
     // (and the drawer's is too). It is rounded to a hundredth of an octave, so that a glide does not rebuild it at every frame.
-    const covered = coveredRight()
-    if (covered > 0) rightFloor.current = 0
+    const drawn = coveredRight()
+    if (drawn > 0) rightFloor.current = 0
     // A drawer that stops covering the map because the window grew wide enough for the sidebar to sit beside it leaves no floor.
     else if (drawerRoom.current > 0 && !resized) rightFloor.current = drawerRoom.current
-    drawerRoom.current = covered
-    const right = Math.max(covered, rightFloor.current)
+    drawerRoom.current = drawn
+    const right = Math.max(drawn, rightFloor.current)
     const zoom = 2 ** (Math.round(Math.log2(flowRef.current?.getViewport().zoom ?? 1) * 100) / 100)
     const bottomOpen = bottomOpenNow(el, bottom)
     const same = (s: MapArea) =>
-      s.width === r.width && s.height === r.height && s.top === top && s.bottom === bottom && (s.right ?? 0) === right && s.playing === playing
+      s.width === r.width &&
+      s.height === r.height &&
+      s.top === top &&
+      s.overlayTop === barTop &&
+      s.bottom === bottom &&
+      s.covered === covered &&
+      (s.right ?? 0) === right &&
+      s.playing === playing
     setMapSize((s) =>
-      same(s) && s.bottomOpen === bottomOpen && s.zoom === zoom ? s : { width: r.width, height: r.height, top, bottom, right, bottomOpen, zoom, playing },
+      same(s) && s.bottomOpen === bottomOpen && s.zoom === zoom
+        ? s
+        : { width: r.width, height: r.height, top, overlayTop: barTop, bottom, covered, right, bottomOpen, zoom, playing },
     )
   }, [publishToast, bottomOpenNow])
   useLayoutEffect(() => {
@@ -564,9 +595,16 @@ export function Canvas() {
     // An overlay over the map from outside it, such as the walkthrough bar, comes, goes, or changes height with its caption.
     const host = el.parentElement
     const overlays = new ResizeObserver(measureMap)
+    // The walkthrough bar also moves from one place to another.
+    const moves = typeof MutationObserver === 'undefined' ? undefined : new MutationObserver(measureMap)
     const watchOverlays = () => {
       overlays.disconnect()
-      if (host) for (const o of host.querySelectorAll('[data-covers-map]')) overlays.observe(o)
+      moves?.disconnect()
+      if (host)
+        for (const o of host.querySelectorAll('[data-covers-map]')) {
+          overlays.observe(o)
+          moves?.observe(o, { attributeFilter: ['data-place'] })
+        }
       measureMap()
     }
     const arrivals = typeof MutationObserver === 'undefined' || !host ? undefined : new MutationObserver(watchOverlays)
@@ -576,6 +614,7 @@ export function Canvas() {
       observer.disconnect()
       changes?.disconnect()
       overlays.disconnect()
+      moves?.disconnect()
       arrivals?.disconnect()
       leave()
     }
@@ -621,6 +660,7 @@ export function Canvas() {
   const { box: routes, resolveNow } = useRouteBox(routesBox, far, mayReachFar(baseBounds, mapSize, below), board)
   const bounds = useMemo(() => fitBounds(baseBounds, () => routes, mapSize, below), [baseBounds, routes, mapSize, below])
   const limits = useMemo(() => zoomLimits(bounds, mapSize, below), [bounds, mapSize, below])
+  const panExtent = useMemo(() => dragExtent(limits, mapSize), [limits, mapSize])
   const boundsRef = useRef(bounds)
   const baseBoundsRef = useRef(baseBounds)
   const basePartsBoundsRef = useRef(basePartsBounds)
@@ -656,11 +696,13 @@ export function Canvas() {
       const r = el?.getBoundingClientRect()
       if (!el) return { width: 0, height: 0, top: 0 }
       const bottom = coveredBottom(el)
-      const playing = overlayBottom(el) > 0
+      const barTop = overlayTop(el)
+      const playing = overlayBottom(el) > 0 || barTop > 0
       return {
-        width: r?.width ?? 0,
+        width: Math.max(0, (r?.width ?? 0) - comingSidebar()),
         height: r?.height ?? 0,
         top: coveredTop(el),
+        overlayTop: barTop,
         bottom,
         right: coveredRight(),
         bottomOpen: bottomOpenNow(el, bottom),
@@ -701,10 +743,13 @@ export function Canvas() {
       const flow = flowRef.current
       if (!flow) return viewport
       const next = clampViewport(viewport, limits, size())
+      const along = gliding.current
+      const time = along ? along.duration : duration
       // A glide that replaces one in flight starts at the speed the camera already has, so it eases out only.
-      const retarget = duration > 0 && headingNow() !== undefined
-      heading.current = duration > 0 ? { viewport: next, until: performance.now() + duration + HEADING_SLACK_MS } : undefined
-      return moveCamera(flow, next, limits, size(), duration, retarget ? easeOutCubic : undefined)
+      const retarget = time > 0 && headingNow() !== undefined
+      heading.current = time > 0 ? { viewport: next, until: performance.now() + time + HEADING_SLACK_MS } : undefined
+      const path = along ? { ease: along.ease, straight: true } : retarget ? { ease: easeOutCubic } : undefined
+      return moveCamera(flow, next, limits, size(), time, path)
     }
     // The last frame of the whole board: how it was framed, where it went, and the room it was framed in. Any other
     // move of the camera ends it. While it holds, the view is fitted, and a new size of the map frames the whole board
@@ -730,6 +775,20 @@ export function Canvas() {
       return place(viewport, duration, within ? zoomLimits(union(boundsRef.current ? [boundsRef.current, within] : [within]), limitRoom(), belowNow()) : limits)
     }
     const move: CameraApi['move'] = (viewport, duration = 0, within) => moveIn(viewport, duration, within)
+    const zoomAt: CameraApi['zoomAt'] = (zoom, point) => {
+      const view = flowRef.current?.getViewport() ?? { x: 0, y: 0, zoom: 1 }
+      return moveIn(zoomAround(view, zoom, point), 0, undefined, zoom < view.zoom ? fresh(zoom) : current(zoom))
+    }
+    const glide: CameraApi['glide'] = (duration, ease, run) => {
+      // A map that has its new size already gives up the room that its old size kept.
+      measureMap()
+      gliding.current = { duration, ease }
+      try {
+        run()
+      } finally {
+        gliding.current = undefined
+      }
+    }
     const pull: CameraApi['pull'] = (viewport, duration = 0) => {
       const fitted = last.fitted
       const was = fitted && flowRef.current ? near(headingNow() ?? flowRef.current.getViewport(), fitted.at) : false
@@ -784,8 +843,9 @@ export function Canvas() {
       const fitted = last.fitted
       // A fit of another board is not this one's: the new board makes its own first frame.
       if (!fitted || !flow || fitted.board !== viewRef.current?.board.id) return undefined
-      // A view somewhere else, set without the camera or still gliding to the fit, is not fitted now.
-      if (!near(flow.getViewport(), fitted.at)) return undefined
+      // A view somewhere else, set without the camera or still gliding to the fit, is not fitted now. A sidebar that turns
+      // round finds the view on its way to the fit.
+      if (!near((gliding.current && headingNow()) || flow.getViewport(), fitted.at)) return undefined
       // A card in hand stays under the pointer: the view is not moved under it.
       if (hold.current) return 'kept'
       // The revision banner that comes or grows, or a revision that lands under it, frames the board once below it, when it
@@ -833,6 +893,8 @@ export function Canvas() {
       limits: fresh,
       size,
       move,
+      zoomAt,
+      glide,
       pull,
       frame,
       preview,
@@ -1160,10 +1222,10 @@ export function Canvas() {
         reach: SNAP_PX / viewport.zoom,
         ...(group ? { group } : {}),
       }
-      if (hoverStyle.current) hoverStyle.current.textContent = ''
+      light(undefined)
       setView((v) => (v ? { ...v, interaction: next(v.interaction, { type: 'pickUp', ids, kind }), dropped: undefined } : v))
     },
-    [camera, cancelHold],
+    [camera, cancelHold, light],
   )
 
   /** Lets go of the cards in hand. Returns the hold, unless Escape cancelled it. */
@@ -1443,14 +1505,7 @@ export function Canvas() {
     },
   })
 
-  // The card under the pointer is lit when the pointer moves. A map that zooms, glides or pans under a still pointer keeps
-  // its light where it was, so it does not run over one card after another.
   const pointerAt = useRef<Point>(undefined)
-  const light = useCallback((id: string | undefined) => {
-    const style = hoverStyle.current
-    const rule = id === undefined || id.startsWith('group:') ? '' : hoverRule(CSS.escape(id), farRef.current)
-    if (style && style.textContent !== rule) style.textContent = rule
-  }, [])
   const onMouseMove = useCallback(
     ({ clientX, clientY, buttons, target }: ReactMouseEvent) => {
       const at = pointerAt.current
@@ -1529,10 +1584,10 @@ export function Canvas() {
       data-spot={spotlit || undefined}
       onFocusCapture={(e) => {
         focusInFar.current = e.target instanceof Element && e.target.closest('[data-unit], [data-far-label]') !== null
-        if (focusStyle.current) focusStyle.current.textContent = focusedLabelRule(e.target)
+        litStore.point(focusedLines(e.target))
       }}
       onBlurCapture={(e) => {
-        if (focusStyle.current) focusStyle.current.textContent = ''
+        litStore.point(focusedLines(undefined))
         // Focus that leaves the part in move mode puts it back, as Escape does.
         if (moving.current && e.target instanceof Element && e.target.closest('.react-flow__node-card')?.getAttribute('data-id') === moving.current.id)
           endMove('putBack')
@@ -1548,91 +1603,99 @@ export function Canvas() {
       data-hover-scope=""
     >
       <style ref={hoverStyle} />
-      <style ref={focusStyle} />
       {bundleLift && <style>{bundleLift}</style>}
       <CameraContext.Provider value={camera}>
-        <ReactFlow
-          key={board.id}
-          onMoveStart={onMoveStart}
-          onMoveEnd={onMoveEnd}
-          nodes={graph.nodes}
-          edges={graph.edges}
-          nodeTypes={nodeTypes}
-          edgeTypes={edgeTypes}
-          onNodesChange={onNodesChange}
-          onEdgesChange={onEdgesChange}
-          onNodeDragStart={onDragStart}
-          onNodeDragStop={onDragStop}
-          onNodeClick={onNodeClick}
-          autoPanOnNodeDrag={false}
-          panOnScroll={false}
-          zoomOnScroll
-          zoomOnPinch
-          onPaneClick={onPaneClick}
-          panOnDrag={props.panOnDrag}
-          nodesDraggable={props.nodesDraggable}
-          elementsSelectable={props.elementsSelectable}
-          minZoom={limits.minZoom}
-          maxZoom={MAX_ZOOM}
-          translateExtent={limits.extent}
-          nodesConnectable={false}
-          edgesFocusable={props.edgesFocusable && !far}
-          nodesFocusable={props.nodesFocusable && !far}
-          deleteKeyCode={null}
-          selectionKeyCode={null}
-          multiSelectionKeyCode={null}
-          zoomOnDoubleClick={false}
-          // A picked line stays in its place among the others. Version 13 lifts it over them unless told not to.
-          elevateEdgesOnSelect={false}
-          // The map has one dark look. Version 13 follows the system setting unless told which one.
-          forceColorMode="dark"
-          ariaLabelConfig={ARIA_LABELS}
-          proOptions={{ hideAttribution: true }}
-          aria-label="Map of the board"
-          // Where focus rests after Escape clears the selection: the map itself, named for a screen reader.
-          tabIndex={-1}
-          data-map-focus=""
-        >
-          <FlowHandle onFlow={setFlow} />
-          <MapKeys board={board} rects={placesNow} far={far} />
-          <Background variant={BackgroundVariant.Dots} gap={24} size={1} />
-          <KeepSelectionInView takePicked={takePicked} rectOf={rectOf} held={held !== undefined} />
-          <StepFocus scenario={step?.scenario.id} index={step?.index} card={step?.focusParts[0]} />
-          <Camera playing={step && walkthrough} room={mapSize} focus={step?.focusParts ?? []} dragging={held !== undefined} rectOf={rectOf} />
-          <StepOffScreen parts={stepRects} room={mapSize} />
-          <KeepInLimits limits={limits} opening={stillOpening} />
-          <LabelMode crowded={crowded} onChange={setQuiet} />
-          <DetailMode onChange={setDetail} />
-          {far && (
-            <FarLayer
-              groups={farGroups}
-              bundles={bundles}
-              tiles={farTiles}
-              lit={farLit}
-              selected={selection?.type === 'bundle' ? selection.id : undefined}
-              selectedEnds={selectedEnds}
-              words={describeBundle}
-              onPick={pickGroup}
-              onOpen={openBundle}
-            />
-          )}
-          <SnapGuides ref={guides} />
-          <InkLayer
-            marks={marks ?? []}
-            selected={selection?.type === 'mark' ? selection.id : undefined}
-            interactive={activeTool === 'select'}
-            onSelect={onInkSelect}
-            onMoved={onInkMoved}
-          ></InkLayer>
-          {isDrawing(activeTool) && <DrawSurface tool={activeTool} onDrawn={onDrawn} />}
-          {!step && <Toolbar />}
-          <SpaceHand />
-          <ZoomBar />
-          <HiddenDetail detail={detail} quiet={quiet} heldBack={heldBackLabels} noRoomAt={noRoomAt} />
-          <WheelZoom />
-          <LabelScale detail={detail} />
-          <MapHint mapWidth={mapSize.width} onChange={measureMap} />
-        </ReactFlow>
+        <LitContext.Provider value={litStore}>
+          <ReactFlow
+            key={board.id}
+            onMoveStart={onMoveStart}
+            onMoveEnd={onMoveEnd}
+            nodes={graph.nodes}
+            edges={graph.edges}
+            nodeTypes={nodeTypes}
+            edgeTypes={edgeTypes}
+            onNodesChange={onNodesChange}
+            onEdgesChange={onEdgesChange}
+            onNodeDragStart={onDragStart}
+            onNodeDragStop={onDragStop}
+            onNodeClick={onNodeClick}
+            autoPanOnNodeDrag={false}
+            panOnScroll={false}
+            zoomOnScroll
+            zoomOnPinch
+            onPaneClick={onPaneClick}
+            panOnDrag={props.panOnDrag}
+            // With the Hand, a press that travels this far is still a click, and past it a drag pans, also one that starts on a
+            // label, a drawing or a line. The map keeps still under what matches `.` and this name. Labels and drawings are
+            // marked `nopan`, and the map gives every line the name itself, so with the Hand the name matches nothing.
+            paneDragThreshold={activeTool === 'hand' ? HAND_SLOP : 0}
+            noPanClassName={activeTool === 'hand' ? 'hand-pans-all:not(*)' : 'nopan'}
+            nodesDraggable={props.nodesDraggable}
+            elementsSelectable={props.elementsSelectable}
+            minZoom={limits.minZoom}
+            maxZoom={MAX_ZOOM}
+            translateExtent={panExtent}
+            nodesConnectable={false}
+            edgesFocusable={props.edgesFocusable && !far}
+            nodesFocusable={props.nodesFocusable && !far}
+            deleteKeyCode={null}
+            selectionKeyCode={null}
+            multiSelectionKeyCode={null}
+            zoomOnDoubleClick={false}
+            // A picked line stays in its place among the others. Version 13 lifts it over them unless told not to.
+            elevateEdgesOnSelect={false}
+            // The map has one dark look. Version 13 follows the system setting unless told which one.
+            forceColorMode="dark"
+            ariaLabelConfig={ARIA_LABELS}
+            proOptions={{ hideAttribution: true }}
+            aria-label="Map of the board"
+            // Where focus rests after Escape clears the selection: the map itself, named for a screen reader.
+            tabIndex={-1}
+            data-map-focus=""
+          >
+            <FlowHandle onFlow={setFlow} />
+            <MapKeys board={board} rects={placesNow} far={far} />
+            <Background variant={BackgroundVariant.Dots} gap={24} size={1} />
+            <KeepSelectionInView takePicked={takePicked} rectOf={rectOf} held={held !== undefined} />
+            <StepFocus scenario={step?.scenario.id} index={step?.index} card={step?.focusParts[0]} />
+            <Camera playing={step && walkthrough} room={mapSize} step={step} dragging={held !== undefined} rectOf={rectOf} />
+            <StepOffScreen parts={stepRects} room={mapSize} />
+            <KeepInLimits limits={limits} opening={stillOpening} />
+            <LabelMode crowded={crowded} onChange={setQuiet} />
+            <DetailMode onChange={setDetail} />
+            {far && (
+              <FarLayer
+                groups={farGroups}
+                bundles={bundles}
+                tiles={farTiles}
+                lit={farLit}
+                selected={selection?.type === 'bundle' ? selection.id : undefined}
+                selectedEnds={selectedEnds}
+                words={describeBundle}
+                onPick={pickGroup}
+                onOpen={openBundle}
+              />
+            )}
+            <SnapGuides ref={guides} />
+            <InkLayer
+              marks={marks ?? []}
+              selected={selection?.type === 'mark' ? selection.id : undefined}
+              interactive={activeTool === 'select' || activeTool === 'hand'}
+              movable={activeTool === 'select'}
+              onSelect={onInkSelect}
+              onMoved={onInkMoved}
+            ></InkLayer>
+            {isDrawing(activeTool) && <DrawSurface tool={activeTool} onDrawn={onDrawn} />}
+            {!step && <Toolbar />}
+            <SpaceHand />
+            <ZoomBar />
+            <HiddenDetail detail={detail} quiet={quiet} heldBack={heldBackLabels} noRoomAt={noRoomAt} />
+            <WheelZoom />
+            <LabelScale detail={detail} />
+            {geometryNow && rectsNow && <LitPlacer store={litStore} edges={graph.edges} geometry={geometryNow} rects={rectsNow} far={far} />}
+            <MapHint mapWidth={mapSize.width} onChange={measureMap} />
+          </ReactFlow>
+        </LitContext.Provider>
       </CameraContext.Provider>
       <div className={styles.live} role="status" aria-live="polite">
         {said}
@@ -1700,12 +1763,11 @@ function FlowHandle({ onFlow }: { onFlow: (flow: ReactFlowInstance) => void }) {
   return null
 }
 
-/** The rule that brings back the labels left out at this zoom of a focused card or connection, or none. See `stepsWithoutRoom`. */
-function focusedLabelRule(target: EventTarget): string {
-  if (!(target instanceof Element)) return ''
-  const card = target.closest('.react-flow__node[data-id]')?.getAttribute('data-id')
-  if (card) return `[data-hover-scope] [data-no-room][data-ends~="${CSS.escape(card)}"] { visibility: visible !important; }`
-  const line = target.closest('.react-flow__edge[data-id]')?.getAttribute('data-id')
-  if (line) return `[data-hover-scope] [data-no-room][data-edge="${CSS.escape(line)}"] { visibility: visible !important; }`
-  return ''
+/** The card or the connection that has focus, for the labels that light for it. */
+function focusedLines(target: EventTarget | undefined): Pointed {
+  const host = target instanceof Element ? target : undefined
+  return {
+    focusCard: host?.closest('.react-flow__node[data-id]')?.getAttribute('data-id') ?? undefined,
+    focusLine: host?.closest('.react-flow__edge[data-id]')?.getAttribute('data-id') ?? undefined,
+  }
 }

@@ -19,6 +19,8 @@ interface Moving {
 
 interface Handlers {
   interactive: boolean
+  movable: boolean
+  onSelect(id: string): void
   onPress(event: PointerEvent<SVGGElement>, mark: Mark): void
   onKey(event: KeyboardEvent<SVGGElement>, mark: Mark): void
 }
@@ -41,11 +43,13 @@ const InkMark = memo(function InkMark({ mark, selected, offset, handlers }: { ma
       data-mark={mark.id}
       data-selected={selected || undefined}
       transform={offset ? `translate(${offset.x} ${offset.y})` : undefined}
-      tabIndex={handlers.interactive ? 0 : -1}
+      tabIndex={handlers.movable ? 0 : -1}
       role="button"
       aria-label={MARK_WORDS[mark.kind]}
       aria-pressed={selected}
       onPointerDown={(e) => handlers.onPress(e, mark)}
+      // A mark that cannot move takes its click here: its press is left to the map, which pans on a drag.
+      onClick={() => handlers.interactive && !handlers.movable && handlers.onSelect(mark.id)}
       onKeyDown={(e) => handlers.onKey(e, mark)}
     >
       {ink}
@@ -84,8 +88,10 @@ const Drawings = memo(function Shapes({
 export interface InkLayerProps {
   marks: readonly Mark[]
   selected: string | undefined
-  /** The marks take the pointer only under the Select tool. */
+  /** The marks take the pointer: under Select, and under Hand. */
   interactive: boolean
+  /** A press can move a mark, and the keyboard reaches it: under Select only. */
+  movable: boolean
   onSelect(id: string): void
   onMoved(id: string, mark: Mark): void
   /** Drawn on top of the marks, in board coordinates: the end handles of the selection. */
@@ -96,12 +102,12 @@ export interface InkLayerProps {
  * The pen lines and circles, in one SVG in board coordinates above the cards.
  * Only the lines take the pointer, through a wide invisible copy of each, so the cards under a circle stay reachable.
  */
-export function InkLayer({ marks, selected, interactive, onSelect, onMoved, children }: InkLayerProps) {
+export function InkLayer({ marks, selected, interactive, movable, onSelect, onMoved, children }: InkLayerProps) {
   const flow = useReactFlow()
   const [moving, setMoving] = useState<Moving | undefined>(undefined)
-  const latest = useRef({ onSelect, onMoved, interactive, marks })
+  const latest = useRef({ onSelect, onMoved, movable, marks })
   useLayoutEffect(() => {
-    latest.current = { onSelect, onMoved, interactive, marks }
+    latest.current = { onSelect, onMoved, movable, marks }
   })
   /** Ends the hold that Escape has on a dragged mark. */
   const release = useRef<() => void>(undefined)
@@ -109,7 +115,7 @@ export function InkLayer({ marks, selected, interactive, onSelect, onMoved, chil
 
   const onPress = useCallback(
     (event: PointerEvent<SVGGElement>, mark: Mark) => {
-      if (!latest.current.interactive || event.button !== 0) return
+      if (!latest.current.movable || event.button !== 0) return
       event.stopPropagation()
       latest.current.onSelect(mark.id)
       const target = event.currentTarget
@@ -153,8 +159,9 @@ export function InkLayer({ marks, selected, interactive, onSelect, onMoved, chil
     event.preventDefault()
     latest.current.onSelect(mark.id)
   }, [])
+  const select = useCallback((id: string) => latest.current.onSelect(id), [])
   // Changes only with the tool, so the memoized marks draw again only then.
-  const handlers = useMemo<Handlers>(() => ({ interactive, onPress, onKey }), [interactive, onPress, onKey])
+  const handlers = useMemo<Handlers>(() => ({ interactive, movable, onSelect: select, onPress, onKey }), [interactive, movable, select, onPress, onKey])
 
   const chosen = selected ? marks.find((m) => m.id === selected) : undefined
   const box = chosen ? markBounds(moving?.id === chosen.id ? translateMark(chosen, moving.dx, moving.dy) : chosen) : undefined

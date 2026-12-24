@@ -106,7 +106,7 @@ export function ShortcutsDialog({ open, onClose }: ShortcutsDialogProps) {
   const q = query.trim().toLowerCase()
   const matches = (row: Row) => q === '' || row.label.toLowerCase().includes(q) || row.keys.some((k) => k.toLowerCase().includes(q))
   const shown = SECTIONS.map((name) => ({ name, rows: (sections.get(name) ?? []).filter(matches) })).filter((s) => s.rows.length > 0)
-  const gestures = GESTURES.filter((g) => q === '' || g.label.toLowerCase().includes(q) || g.hint(isMac).toLowerCase().includes(q))
+  const gestures = GESTURES.filter((g) => q === '' || g.label.toLowerCase().includes(q) || g.hint.toLowerCase().includes(q))
   const none = open && shown.length === 0 && gestures.length === 0
 
   return (
@@ -200,7 +200,7 @@ export function ShortcutsDialog({ open, onClose }: ShortcutsDialogProps) {
                 {gestures.map((g) => (
                   <li key={g.label} className={styles.row}>
                     <span className={styles.label}>{g.label}</span>
-                    <span className={styles.hint}>{g.hint(isMac)}</span>
+                    <span className={styles.hint}>{g.hint}</span>
                   </li>
                 ))}
               </ul>

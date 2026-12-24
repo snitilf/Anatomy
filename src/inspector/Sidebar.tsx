@@ -12,7 +12,7 @@ import { useAppDispatch, useAppStore, useAppStoreApi } from '../app/store'
 import { dockedOpen, SIDEBAR, useSidebarWidth, useUi, useUiApi } from '../app/ui'
 import { onMid, useMid } from '../app/useMid'
 import { closeReview } from '../app/stepBack'
-import { prefersStillness } from '../canvas/cameraContext'
+import { prefersStillness, SIDEBAR_MOVES, type SidebarMove } from '../canvas/cameraContext'
 import { findItem } from '../layer/edits'
 import type { Layer, StepTarget, Target } from '../layer/model'
 import { currentTargetOf } from '../layer/steps'
@@ -301,6 +301,9 @@ function DrawerFollowsSelection() {
 /** The picture of a panel that is sliding out. There is never more than one. */
 let leaving: HTMLElement | undefined
 
+/** What the map is to be told of a panel that closes, said once the panel is off the page. */
+let gone: (() => void) | undefined
+
 function dropLeaving() {
   leaving?.remove()
   leaving = undefined
@@ -309,11 +312,19 @@ function dropLeaving() {
 /** Whether the docked panel may move: not after a key, not with less motion, and only where the browser can animate. */
 const mayMove = (panel: HTMLElement) => typeof panel.animate === 'function' && !lastInputWasKeyboard() && !prefersStillness()
 
+/** Tells the map that the docked panel starts to move, so the view moves with it. */
+const say = (main: Element | null, duration: number, slide?: Animation) =>
+  main?.dispatchEvent(new CustomEvent<SidebarMove>(SIDEBAR_MOVES, { detail: { duration, slide } }))
+
 /** Leaves a picture of the panel where it stood, and slides it out past the right edge. */
 function slideOut(panel: HTMLElement) {
   dropLeaving()
   const host = panel.parentElement
-  if (!host || !mayMove(panel)) return
+  const main = panel.closest('main')
+  if (!host || !mayMove(panel)) {
+    gone = () => say(main, 0)
+    return
+  }
   const ghost = picture(panel)
   // Nothing that looks for the sidebar by its name may find the picture.
   ghost.removeAttribute('aria-label')
@@ -336,7 +347,8 @@ function slideOut(panel: HTMLElement) {
   const scroller = ghost.querySelector('[data-scroll]')
   if (scroller) scroller.scrollTop = scrolled
   leaving = ghost
-  const slide = ghost.animate([{ translate: from }, { translate: '100% 0' }], { duration: DUR.base, easing: EASE_OUT, fill: 'forwards' })
+  const slide = ghost.animate([{ translate: from }, { translate: '100% 0' }], { duration: DUR.base, easing: EASE_OUT, fill: 'both' })
+  gone = () => say(main, DUR.base, slide)
   slide.onfinish = () => ghost.remove()
   slide.oncancel = () => ghost.remove()
 }
@@ -367,11 +379,32 @@ function useSlideIn(open: boolean, mid: boolean) {
   const view = useUi((u) => u.view)
   const last = useRef({ open, boardId, view })
   useLayoutEffect(() => {
+    // A panel that closed in this change is off the page by now, so the map has its new width. The map hears it here, in the
+    // change itself: told any later, it may first be measured, and a fitted view then goes to its end with no glide.
+    gone?.()
+    gone = undefined
     const opened = open && !last.current.open && last.current.boardId === boardId && last.current.view === view
     last.current = { open, boardId, view }
+    // It may be on its way out: then it turns round from where it is.
+    const from = leaving?.isConnected ? getComputedStyle(leaving).translate : '100% 0'
     if (open) dropLeaving()
     const el = panel.current
-    if (opened && !mid && el && mayMove(el)) el.animate([{ translate: '100% 0' }, { translate: 'none' }], { duration: DUR.long, easing: EASE_OUT })
+    if (!opened || mid || !el) return
+    const main = el.closest('main')
+    if (!main || !mayMove(el)) {
+      say(main, 0)
+      return
+    }
+    // The map keeps its width under the panel until the panel has landed (`Shell.module.css`), so no empty strip shows.
+    main.dataset.sidebarComing = ''
+    const land = () => delete main.dataset.sidebarComing
+    const slide = el.animate([{ translate: from }, { translate: 'none' }], { duration: DUR.long, easing: EASE_OUT, fill: 'backwards' })
+    slide.onfinish = land
+    say(main, DUR.long, slide)
+    return () => {
+      slide.cancel()
+      land()
+    }
   }, [open, mid, boardId, view])
   return panel
 }

@@ -1,5 +1,6 @@
 import type { ReactFlowInstance, Viewport } from '@xyflow/react'
 import { union, type Rect } from '../layout/geometry'
+import { EASE_OUT } from '../app/curves'
 import type { Mark } from '../layer/model'
 import { markBounds } from '../whiteboard/geometry'
 import { FAR_ENTER, FAR_EXIT } from './far'
@@ -162,6 +163,18 @@ export function zoomLimits(bounds: Rect | undefined, map: MapArea, below = FAR_E
 }
 
 /**
+ * The pan extent for React Flow's own drag, which holds it in the whole map, under the notices and the bottom controls
+ * too: it adds their room to the extent of the limits, so a drag rests where `clampViewport` does.
+ */
+export function dragExtent({ extent: [[x0, y0], [x1, y1]], minZoom }: Limits, { top = 0, covered = 0, zoom = minZoom }: MapArea): Limits['extent'] {
+  const at = Math.max(minZoom, zoom)
+  return [
+    [x0, y0 - top / at],
+    [x1, y1 + covered / at],
+  ]
+}
+
+/**
  * Where a view goes when the limits change under it, or `undefined` when it stays. A view that still shows the whole
  * content stays: a card dropped near the edge of a fitted map lands under the pointer, and when the hint goes from under a
  * fitted view, the view is not zoomed in. Only an empty margin is past the new limits, or the zoom is a little under the
@@ -180,8 +193,13 @@ export function backInLimits(now: Viewport, limits: Pick<Limits, 'minZoom' | 'ma
   return moves ? next : undefined
 }
 
-/** The room at the top of the map that notices cover. */
+/** The room at the top of the map that is covered: by notices, or by an overlay along the top, such as the walkthrough bar. */
 export function coveredTop(map: HTMLElement): number {
+  return Math.max(noticeRoom(map), overlayTop(map))
+}
+
+/** The room at the top of the map that notices cover. */
+export function noticeRoom(map: Element): number {
   const box = map.getBoundingClientRect()
   let top = 0
   for (const el of document.querySelectorAll('[data-notices] > *')) {
@@ -240,6 +258,14 @@ export function bannerCover(map: HTMLElement): boolean {
   return covers(edgesOf(r), boxes)
 }
 
+/**
+ * The width that the docked sidebar is about to take from the map, while it slides in over it (`Sidebar`). A move of the
+ * camera counts the map as it will be.
+ */
+export function comingSidebar(): number {
+  return document.querySelector<HTMLElement>('main[data-sidebar-coming][data-view="map"] aside#sidebar')?.offsetWidth ?? 0
+}
+
 /** The width at the right of the map that the open sidebar drawer covers, or 0. `offsetWidth` holds still while the drawer slides. */
 export function coveredRight(): number {
   return document.querySelector<HTMLElement>('main[data-drawer-open] aside[data-drawer][data-open]')?.offsetWidth ?? 0
@@ -264,22 +290,37 @@ function toolbarRoom(map: HTMLElement): number {
 export const OVERLAY_ROOM = 16
 
 /**
- * The room at the bottom of the map that an overlay from outside the map covers while it shows, such as the walkthrough
- * bar: from its top to the bottom of the map, and `OVERLAY_ROOM` above it. An overlay says so with `data-covers-map`. Its top
- * is where it is laid out, not where it is drawn while it moves in, so the room is the same during its entrance and after it.
+ * Where each overlay from outside the map, such as the walkthrough bar, is laid out, in the pixels of the map, and whether
+ * it stands along the top. An overlay says that it is one with `data-covers-map`. This is where it is laid out, not where
+ * it is drawn while it moves, so the room it takes is the same during its movement and after it.
  */
-export function overlayBottom(map: HTMLElement): number {
+export function overlays(map: Element): (Edges & { atTop: boolean })[] {
   const box = map.getBoundingClientRect()
-  let bottom = 0
-  // Only an overlay beside the map, where the map watches for one to come, go, or change height.
-  for (const el of (map.parentElement ?? document).querySelectorAll<HTMLElement>('[data-covers-map]')) {
+  // Only an overlay beside the map, where the map watches for one to come, go, or change.
+  return [...(map.parentElement ?? document).querySelectorAll<HTMLElement>('[data-covers-map]')].flatMap((el) => {
     const r = el.getBoundingClientRect()
-    if (r.width === 0 || r.height === 0) continue
+    if (r.width === 0 || r.height === 0) return []
     const host = el.offsetParent
-    const top = host instanceof HTMLElement ? host.getBoundingClientRect().top + host.clientTop + el.offsetTop : r.top
-    if (top < box.bottom) bottom = Math.max(bottom, box.bottom - top + OVERLAY_ROOM)
-  }
-  return bottom
+    const [left, top] =
+      host instanceof HTMLElement
+        ? [
+            host.getBoundingClientRect().left + host.clientLeft + el.offsetLeft - box.left,
+            host.getBoundingClientRect().top + host.clientTop + el.offsetTop - box.top,
+          ]
+        : [r.left - box.left, r.top - box.top]
+    return [{ left, top, right: left + r.width, bottom: top + r.height, atTop: el.dataset.place?.startsWith('top') === true }]
+  })
+}
+
+/** The room at the bottom of the map that an overlay along the bottom covers: from its top down, and `OVERLAY_ROOM` above it. */
+export function overlayBottom(map: Element): number {
+  const height = map.getBoundingClientRect().height
+  return Math.max(0, ...overlays(map).map((o) => (!o.atTop && o.top < height ? height - o.top + OVERLAY_ROOM : 0)))
+}
+
+/** The same at the top: down to the bottom of an overlay along the top, and `OVERLAY_ROOM` below it. */
+export function overlayTop(map: Element): number {
+  return Math.max(0, ...overlays(map).map((o) => (o.atTop ? o.bottom + OVERLAY_ROOM : 0)))
 }
 
 /**
@@ -442,10 +483,32 @@ export function viewportFor(
 /** The cubic ease-out: a glide that starts at speed and settles. */
 export const easeOutCubic = (t: number) => 1 - (1 - t) ** 3
 
-/** Moves the camera, always inside the limits, on the camera's own curve unless `ease` is given. Returns where it goes. */
-export function moveCamera(flow: ReactFlowInstance, viewport: Viewport, limits: Limits, map: Size, duration = 0, ease?: (t: number) => number): Viewport {
+/** `EASE_OUT` as a function of time, for a glide that goes in step with something that CSS or the browser moves. */
+export function easeOut(time: number): number {
+  const [x1 = 0, y1 = 0, x2 = 0, y2 = 0] = EASE_OUT.slice(EASE_OUT.indexOf('(') + 1, -1)
+    .split(',')
+    .map(Number)
+  const bezier = (s: number, a: number, b: number) => 3 * a * s * (1 - s) ** 2 + 3 * b * s ** 2 * (1 - s) + s ** 3
+  // The curve gives time and way for the same `s`: find the `s` of this time by halving.
+  let [low, high] = [0, 1]
+  for (let i = 0; i < 20; i++) {
+    const mid = (low + high) / 2
+    if (bezier(mid, x1, x2) < time) low = mid
+    else high = mid
+  }
+  return bezier((low + high) / 2, y1, y2)
+}
+
+/** How a glide goes. With `straight`, what is on the map moves one way all along, where the camera's own path zooms out on the way. */
+export interface Path {
+  ease: (time: number) => number
+  straight?: boolean
+}
+
+/** Moves the camera, always inside the limits, on the camera's own curve unless a path is given. Returns where it goes. */
+export function moveCamera(flow: ReactFlowInstance, viewport: Viewport, limits: Limits, map: Size, duration = 0, path?: Path): Viewport {
   const next = clampViewport(viewport, limits, map)
   // oxlint-disable-next-line no-restricted-properties -- the one place that moves the camera, inside the limits
-  void flow.setViewport(next, ease ? { duration, ease } : { duration })
+  void flow.setViewport(next, path ? { duration, ease: path.ease, ...(path.straight ? { interpolate: 'linear' as const } : {}) } : { duration })
   return next
 }

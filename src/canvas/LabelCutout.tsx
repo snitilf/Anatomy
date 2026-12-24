@@ -1,4 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useStore } from 'zustand'
+import { createStore } from 'zustand/vanilla'
 import { readTint } from './labelTint'
 import styles from './RelationshipEdge.module.css'
 import { must } from '../util/must.ts'
@@ -17,6 +19,8 @@ interface Line {
   width: number
   height: number
 }
+
+const UNMEASURED: Measured = { lines: [], centerX: 0, centerY: 0 }
 
 const round = (n: number) => Math.round(n * 2) / 2
 
@@ -42,7 +46,10 @@ function same(a: Measured, b: Measured): boolean {
  */
 export function LabelCutout({ tint, from = 'middle', children }: { tint: string; from?: 'middle' | 'start'; children: ReactNode }) {
   const words = useRef<HTMLSpanElement>(null)
-  const [{ lines, centerX, centerY }, setMeasured] = useState<Measured>({ lines: [], centerX: 0, centerY: 0 })
+  // In a store, not in state: React puts what a store says on the page before the browser paints, also when it says it from
+  // the report of a new size. State set there can come a frame late, with the words wrapped one way on the cutout of the other.
+  const [store] = useState(() => createStore<Measured>(() => UNMEASURED))
+  const { lines, centerX, centerY } = useStore(store)
   const areas = useMemo(() => readTint(tint), [tint])
 
   useLayoutEffect(() => {
@@ -68,14 +75,14 @@ export function LabelCutout({ tint, from = 'middle', children }: { tint: string;
         if (below) line.height = Math.max(line.height, below.top - line.top + 1)
       }
       const measured = { lines: next, centerX: from === 'start' ? 0 : pill.offsetWidth / 2, centerY: pill.offsetHeight / 2 }
-      setMeasured((prev) => (same(prev, measured) ? prev : measured))
+      if (!same(store.getState(), measured)) store.setState(measured)
     }
     measure()
     if (typeof ResizeObserver === 'undefined') return
     const watch = new ResizeObserver(measure)
     watch.observe(pill)
     return () => watch.disconnect()
-  }, [children, from])
+  }, [children, from, store])
 
   return (
     <>

@@ -1,16 +1,32 @@
 import { useOnViewportChange, useOptionsStore, useReactFlow, useReactFlowStoreApi, useViewportStore, type Viewport } from '@xyflow/react'
-import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useAppStore } from '../app/store'
 import { useUi, useUiApi } from '../app/ui'
 import { onSmall } from '../app/useMid'
 import { hasRememberedView, writeHash } from '../app/view'
 import type { Rect } from '../layout/geometry'
-import { backInLimits, freeWidth, partsOffScreen, revealFrame, shiftBesideDrawer, stepFrame, viewportFor, zoomAround } from './camera'
-import { GLIDE_MS, prefersStillness, useCamera } from './cameraContext'
+import {
+  backInLimits,
+  comingSidebar,
+  easeOut,
+  easeOutCubic,
+  freeWidth,
+  noticeRoom,
+  overlays,
+  partsOffScreen,
+  revealFrame,
+  shiftBesideDrawer,
+  stepFrame,
+  viewportFor,
+} from './camera'
+import { GLIDE_MS, prefersStillness, SIDEBAR_MOVES, useCamera, type SidebarMove } from './cameraContext'
 import { lastInputWasKeyboard } from '../app/inputMode'
 import { boundsOf } from './bundleFrame'
 import { DUR } from '../app/motion'
+import { EASE_OUT } from '../app/curves'
+import { LitContext } from './litLabels'
+import { choosePlace, coverOf, PLACES, underStep, type Cover, type Place } from './walkPlace'
 import { blockRect } from './bundleFrame'
 import { uncoveredArea, type Limits, type MapArea } from './framing'
 import { detailFor, FAR_ENTER, labelScale, labelStep, nextDetail, type DetailLevel } from './far'
@@ -26,6 +42,12 @@ const RESIZE_MS = 150
 
 const sameSize = (a: { width: number; height: number } | undefined, b: { width: number; height: number }) =>
   a !== undefined && Math.round(a.width) === Math.round(b.width) && Math.round(a.height) === Math.round(b.height)
+
+/** The size of the map, as it will be once a sidebar that slides in over it has landed. */
+function landedSize(map: Element) {
+  const { width, height } = map.getBoundingClientRect()
+  return { width: width - comingSidebar(), height }
+}
 
 /** Whether two viewports are the same view, under a pixel apart. */
 const same = (a: Viewport, b: Viewport) => Math.abs(a.x - b.x) <= 1 && Math.abs(a.y - b.y) <= 1 && Math.abs(a.zoom - b.zoom) <= 1e-3
@@ -153,7 +175,7 @@ export function KeepSelectionInView({
 export function Camera({
   playing,
   room,
-  focus,
+  step: shownStep,
   dragging,
   rectOf,
 }: {
@@ -161,7 +183,8 @@ export function Camera({
   playing: object | undefined
   /** The room the overlays take at each side of the map. */
   room: { top?: number; bottom?: number; right?: number }
-  focus: readonly string[]
+  /** The step that shows: its number, the parts the camera frames, and all that the step lights. */
+  step: { index: number; focusParts: readonly string[]; lit: ReadonlySet<string> } | undefined
   dragging: boolean
   rectOf: (id: string) => Rect | undefined
 }) {
@@ -173,7 +196,7 @@ export function Camera({
   const width = useViewportStore((s) => s.width)
   const height = useViewportStore((s) => s.height)
   const drawer = useUi((u) => u.drawer)
-  const latest = useRef({ playing, focus })
+  const latest = useRef({ playing, shownStep })
   const shown = useRef<object | undefined>(undefined)
   /** Where the step that shows was framed. A view still there is the step's to move again, any other is the reader's. */
   const stepView = useRef<Viewport | undefined>(undefined)
@@ -187,7 +210,7 @@ export function Camera({
   const settleTimer = useRef<number | undefined>(undefined)
 
   useEffect(() => {
-    latest.current = { playing, focus }
+    latest.current = { playing, shownStep }
   })
 
   // A board with a view on record opens on it and nothing can change that, but a map behind the Overview is never given a
@@ -227,12 +250,51 @@ export function Camera({
   const { viewportStore } = useReactFlowStoreApi()
   useEffect(() => viewportStore.subscribe((state, prev) => state.transform !== prev.transform && ended()), [viewportStore, ended])
 
+  const lit = useContext(LitContext)
+  /**
+   * Puts the walkthrough bar in the one of its places that hides least of this step, seen as the camera will frame it with
+   * the bar there. The bar glides to its place, unless a key asked for the step or less motion is asked for.
+   */
+  const placeBar = useCallback(
+    (rects: readonly Rect[]) => {
+      const bar = map?.closest('main')?.querySelector<HTMLElement>('[data-covers-map]')
+      const world = lit.world
+      const walked = latest.current.shownStep
+      if (!map || !bar || !world || !walked) return
+      const under = underStep(
+        world,
+        [...walked.lit].map(rectOf).filter((r): r is Rect => r !== undefined),
+        (id) => lit.get(id)?.spot,
+      )
+      const from = bar.getBoundingClientRect()
+      const was = PLACES.find((p) => p === bar.dataset.place) ?? 'bottom'
+      // The first step starts from home, so a walkthrough opens on the same view every time it is played.
+      const current = walked.index === 0 ? 'bottom' : was
+      bar.style.setProperty('--notice-room', `${noticeRoom(map)}px`)
+      const covers = {} as Record<Place, Cover>
+      for (const place of PLACES) {
+        bar.dataset.place = place
+        const view = camera.preview(stepFrame(rects, camera.size()) ?? { readable: true, fromNear: true })
+        const box = { x: bar.offsetLeft, y: bar.offsetTop, width: bar.offsetWidth, height: bar.offsetHeight }
+        covers[place] = coverOf(box, view, under)
+      }
+      const place = choosePlace(current, covers, bar.offsetWidth * bar.offsetHeight)
+      bar.dataset.place = place
+      const to = bar.getBoundingClientRect()
+      if (place === was || lastInputWasKeyboard() || prefersStillness() || typeof bar.animate !== 'function') return
+      bar.animate([{ translate: `${from.x - to.x}px ${from.y - to.y}px` }, { translate: '0 0' }], { duration: DUR.long, easing: EASE_OUT })
+    },
+    [camera, map, lit, rectOf],
+  )
+
   const fit = useCallback(
-    (animate: boolean, step: boolean) => {
-      const { playing: walking, focus: parts } = latest.current
+    (animate: boolean, step: boolean, newStep = false) => {
+      const { playing: walking, shownStep: walked } = latest.current
       const duration = animate && !prefersStillness() ? STEP_MS : 0
       // Only a step frames its parts. The first frame fits the whole board, even when a walkthrough already plays.
-      const rects = step && walking ? parts.map(rectOf).filter((r): r is Rect => r !== undefined) : []
+      const rects = step && walking ? (walked?.focusParts ?? []).map(rectOf).filter((r): r is Rect => r !== undefined) : []
+      // The bar takes its place once for each step, before the step is framed. A reframe keeps it where it is.
+      if (step && walking && newStep) placeBar(rects)
       // A step that names no parts is the whole board: the overview, in the far view if need be.
       const framing = stepFrame(rects, camera.size()) ?? { readable: true, fromNear: step }
       // A frame the camera is at already, or already heading for, is no move at all.
@@ -246,9 +308,9 @@ export function Camera({
       }
       stepView.current = camera.frame(framing, duration)
       settle(duration > 0, duration)
-      framed.current = map ? map.getBoundingClientRect() : undefined
+      framed.current = map ? landedSize(map) : undefined
     },
-    [camera, map, rectOf, flow, settle],
+    [camera, map, rectOf, flow, settle, placeBar],
   )
 
   /** Frames the step again in the room as it is now, unless the reader has moved the view. Returns whether it did. */
@@ -266,7 +328,7 @@ export function Camera({
     fit(false, false)
     // A walkthrough that started with the board, before the map had a size, is framed now, at once: the opening has no glide.
     shown.current = latest.current.playing
-    if (shown.current) fit(false, true)
+    if (shown.current) fit(false, true, true)
     // In a very small window, a board opened for the first time whose whole is in the far view opens on the Overview, which
     // lists everything grouped. A view the reader has chosen before wins, and the Map tab still shows the far view.
     const overview = onSmall() && boardId !== undefined && !shown.current && !hasRememberedView(boardId) && flow.getViewport().zoom < FAR_ENTER
@@ -284,7 +346,7 @@ export function Camera({
     if (!started.current || shown.current === playing) return
     shown.current = playing
     // A walkthrough that ends frames the whole board.
-    fit(true, true)
+    fit(true, true, true)
   }, [playing, fit])
 
   // A notice that comes or goes, a drawer, or a bar that changes height moves the middle of the free room.
@@ -297,15 +359,41 @@ export function Camera({
   // view where it was. The zoom stays unless the new limits ask for another one. A view still fitted is fitted again.
   const keepMiddle = useCallback(() => {
     if (!map) return
-    const now = map.getBoundingClientRect()
+    const now = landedSize(map)
     const before = framed.current
     framed.current = now
     if (reframe() || !before || sameSize(before, now)) return
     // A view the reader has not moved since it was fitted is fitted again, or already was.
     if (camera.refit()) return
-    const view = flow.getViewport()
+    const view = camera.heading() ?? flow.getViewport()
     camera.move({ x: view.x + (now.width - before.width) / 2, y: view.y + (now.height - before.height) / 2, zoom: view.zoom })
   }, [camera, flow, map, reframe])
+
+  // The docked sidebar opening or closing: the view goes where it would end up, in step with the panel.
+  useEffect(() => {
+    const main = map?.closest('main')
+    if (!main) return
+    const move = (event: Event) => {
+      const { duration, slide } = (event as CustomEvent<SidebarMove>).detail
+      if (!started.current || busy.current || ui.store.getState().view !== 'map') return
+      // The map sets off now and waits for no frame. A fitted view is fitted again as soon as the map reports its new size,
+      // and by then the glide must be on its way, or there is nothing left to glide.
+      // The glide takes the panel along: at every frame of the map the panel is as far on its way, on one clock. Left to
+      // itself the browser starts the panel only once it has drawn a frame, and after a long one the map is far ahead.
+      // A glide that is cut short leaves the panel to finish by itself.
+      if (slide) slide.currentTime = 0
+      camera.glide(
+        duration,
+        (time) => {
+          if (slide) slide.currentTime = time * duration
+          return easeOut(time)
+        },
+        keepMiddle,
+      )
+    }
+    main.addEventListener(SIDEBAR_MOVES, move)
+    return () => main.removeEventListener(SIDEBAR_MOVES, move)
+  }, [map, camera, ui, keepMiddle])
 
   useEffect(() => {
     if (!started.current) return
@@ -383,33 +471,43 @@ export function KeepInLimits({ limits, opening }: { limits: Limits; opening: () 
   return null
 }
 
-/** The most one wheel event may change the zoom: a share of 20 per cent either way. */
-const WHEEL_STEP = 1.2
-
-/** A mouse wheel notch is a delta of this many units, or a multiple of it. */
-const NOTCH = 120
-/** How long after a swipe the next wheel events are still part of it, even when one looks like a notch. */
-const SWIPE_MS = 200
+/** A notch of a mouse wheel zooms by this many octaves, about 15 per cent: four or five notches take a fitted board to 100 per cent. */
+const NOTCH_OCTAVES = 0.2
+/** A pixel of a two-finger swipe zooms as a hundredth of a notch does, so a comfortable swipe goes as far as five notches. */
+const PIXEL_OCTAVES = NOTCH_OCTAVES / 100
+/** The most pixels one swipe event counts for, so the momentum after a quick swipe does not run away. */
+const SWIPE_MOST = 40
+/** The most one notch, pinch, or Cmd event may zoom: about 20 per cent either way. */
+const STEP_MOST = Math.log2(1.2)
+/** How long a notch takes to arrive. */
+const NOTCH_MS = 120
 
 /**
- * Whether a wheel event is a two-finger swipe on a trackpad and not a mouse wheel notch. Most browsers send
- * `wheelDeltaY`, a multiple of 120 for a notch at any page zoom, so a vertical event with one is a notch. Otherwise a
- * swipe has a fractional delta or one under 60 pixels. A sideways part always makes a swipe. Lines and pages
- * (`deltaMode` other than 0) come from a mouse. Ctrl or Cmd with the wheel is a zoom, never a swipe.
+ * How far a wheel event asks to zoom, in octaves, in or out, and whether it is a strong step, which is eased so the map does
+ * not jump. A trackpad sends small steps, which are taken at once. A mouse wheel notch is strong, however small its delta:
+ * the event says so, either by a delta counted in lines or pages, or by a `wheelDeltaY` that is a multiple of 120 and not
+ * three times the delta, as a trackpad's is. Only the vertical part counts.
  */
-function swipes(event: WheelEvent): boolean {
-  if (event.ctrlKey || event.metaKey || event.deltaMode !== 0) return false
-  if (event.deltaX !== 0) return true
-  const { wheelDeltaY } = event as WheelEvent & { wheelDeltaY?: number }
-  if (wheelDeltaY) return wheelDeltaY % NOTCH !== 0
-  return !Number.isInteger(event.deltaY) || Math.abs(event.deltaY) < NOTCH / 2
+function wheelZoom(event: WheelEvent, mac: boolean): { octaves: number; strong: boolean } {
+  const { wheelDeltaY = 0 } = event as WheelEvent & { wheelDeltaY?: number }
+  const pixels = event.deltaY * (event.deltaMode === 1 ? 100 / 3 : event.deltaMode === 2 ? 800 : 1)
+  const notch = event.deltaMode !== 0 || (wheelDeltaY !== 0 && wheelDeltaY % 120 === 0 && Math.abs(wheelDeltaY) !== Math.abs(3 * event.deltaY))
+  const within = (value: number, most: number) => Math.max(-most, Math.min(most, value))
+  // A pinch on a trackpad arrives as Ctrl and wheel. On a Mac its deltas are small, as those of Cmd and a swipe are, so both count ten times.
+  if (event.ctrlKey || event.metaKey) {
+    const amplified = (mac && event.ctrlKey) || event.metaKey
+    return { octaves: within(-pixels * 0.002 * (amplified ? 10 : 1), STEP_MOST), strong: notch && !(mac && event.ctrlKey) }
+  }
+  if (!notch) return { octaves: -within(pixels, SWIPE_MOST) * PIXEL_OCTAVES, strong: false }
+  // A Mac notch is a few pixels and a fast spin of the wheel many: each is at least one notch and at most one step.
+  return { octaves: -Math.sign(pixels) * Math.min(STEP_MOST, Math.max(NOTCH_OCTAVES, Math.abs(pixels) * PIXEL_OCTAVES)), strong: true }
 }
 
 /**
- * A swipe pans the map. A pinch on a trackpad (which arrives as Ctrl and wheel), Cmd and wheel, and a mouse wheel notch zoom around the
- * pointer. A notch sends a large delta, and React Flow turns the largest ones into a jump of several times the size.
- * This takes those events first and keeps each one to a step of about 20 per cent, inside the zoom limits. Panning is
- * also by dragging the empty map, with Space held, or with the Hand tool.
+ * Every wheel and swipe over the map zooms at the pointer: up is in, down is out. The map moves by a drag, on the empty map,
+ * with Space held, or with the Hand, never by the wheel. A sideways swipe does nothing, and it is taken, so the browser does
+ * not turn the page back. A pinch and a swipe are taken at once. A strong step such as a mouse notch is eased towards where
+ * the notches so far lead. At both limits the map rests.
  */
 export function WheelZoom() {
   const flow = useReactFlow()
@@ -418,41 +516,55 @@ export function WheelZoom() {
   useEffect(() => {
     if (!map) return
     const mac = /Mac/i.test(navigator.platform)
-    // When the last swipe event came. A fast flick sends large whole deltas, which must not turn into a zoom half way.
-    let swiped = Number.NEGATIVE_INFINITY
+    /** The notches on their way: the zoom in octaves they started from and lead to, and where the view was last put. */
+    let glide: { from: number; to: number; start: number; point: { x: number; y: number }; put: Viewport; frame: number } | undefined
+    const stop = () => {
+      if (glide) window.cancelAnimationFrame(glide.frame)
+      glide = undefined
+    }
+    /** Zooms to a level around a point of the map. All the way out, the whole board is framed. */
+    const zoomTo = (zoom: number, point: { x: number; y: number }): Viewport => {
+      if (zoom <= camera.limits().minZoom + 1e-6) return camera.frame()
+      return camera.zoomAt(zoom, point)
+    }
+    const step = () => {
+      const now = glide
+      if (!now) return
+      const at = flow.getViewport()
+      // Anything else that moves the camera, such as a drag or the glide to a walkthrough step, takes it over.
+      if (camera.heading() || Math.abs(at.x - now.put.x) + Math.abs(at.y - now.put.y) > 1 || Math.abs(at.zoom - now.put.zoom) > 1e-4) return stop()
+      const t = Math.min(1, Math.max(0, (performance.now() - now.start) / NOTCH_MS))
+      now.put = zoomTo(2 ** (now.from + (now.to - now.from) * easeOutCubic(t)), now.point)
+      if (t < 1) now.frame = window.requestAnimationFrame(step)
+      else glide = undefined
+    }
     const onWheel = (event: WheelEvent) => {
       if ((event.target as Element | null)?.closest('.nowheel')) return
       event.preventDefault()
       event.stopImmediatePropagation()
       // The view does not move under a group in hand.
       if (map.closest('[data-carrying]')) return
-      if (swipes(event) || (!event.ctrlKey && event.deltaMode === 0 && event.timeStamp - swiped < SWIPE_MS)) {
-        swiped = event.timeStamp
-        const at: Viewport = flow.getViewport()
-        camera.move({ ...at, x: at.x - event.deltaX, y: at.y - event.deltaY })
-        return
-      }
-      const unit = event.deltaMode === 1 ? 0.05 : event.deltaMode ? 1 : 0.002
-      // A pinch on a Mac, or Cmd and a swipe, sends small deltas, so it is amplified. A wheel notch is not.
-      const octaves = -event.deltaY * unit * ((mac && event.ctrlKey) || event.metaKey ? 10 : 1)
-      const limit = Math.log2(WHEEL_STEP)
-      const limits = camera.limits()
-      const view: Viewport = flow.getViewport()
+      const { octaves, strong } = wheelZoom(event, mac)
+      if (octaves === 0) return
+      const view = flow.getViewport()
+      const { minZoom, maxZoom } = camera.limits()
       // At or under the lowest zoom, as when the hint has gone from under a fitted view, there is nothing further out.
-      if (octaves < 0 && view.zoom <= limits.minZoom + 1e-6) return
-      const next = Math.min(limits.maxZoom, Math.max(limits.minZoom, view.zoom * 2 ** Math.max(-limit, Math.min(limit, octaves))))
-      if (next === view.zoom) return
-      // Zoomed all the way out, the whole board is in view.
-      if (next <= limits.minZoom + 1e-6) {
-        camera.frame()
-        return
-      }
-      // The point under the pointer stays where it is.
+      const from = Math.log2(view.zoom)
+      const goal = (octaves < 0 ? Math.min : Math.max)(from, glide?.to ?? from) + octaves
+      const to = Math.min(Math.log2(maxZoom), Math.max(Math.log2(minZoom), goal))
+      if (octaves < 0 ? view.zoom <= minZoom + 1e-6 : view.zoom >= maxZoom - 1e-6) return stop()
       const rect = map.getBoundingClientRect()
-      camera.move(zoomAround(view, next, { x: event.clientX - rect.left, y: event.clientY - rect.top }))
+      const point = { x: event.clientX - rect.left, y: event.clientY - rect.top }
+      stop()
+      if (!strong || prefersStillness()) zoomTo(2 ** to, point)
+      // The camera is taken where it is first, so a glide in flight stops at once and does not move it under the notch.
+      else glide = { from, to, start: performance.now(), point, put: camera.move(view), frame: window.requestAnimationFrame(step) }
     }
     map.addEventListener('wheel', onWheel, { capture: true, passive: false })
-    return () => map.removeEventListener('wheel', onWheel, { capture: true })
+    return () => {
+      stop()
+      map.removeEventListener('wheel', onWheel, { capture: true })
+    }
   }, [map, flow, camera])
   return null
 }
@@ -541,14 +653,11 @@ export function StepOffScreen({ parts, room }: { parts: readonly Rect[]; room: M
     if (!map || parts.length === 0 || room.width === 0) return
     // What covers the map now. `room` keeps the room of a closed drawer for the zoom limits, so it only says when to look again.
     const area = camera.size()
-    const origin = map.getBoundingClientRect()
-    const overlays = [...document.querySelectorAll('[data-covers-map]')].map((el) => {
-      const r = el.getBoundingClientRect()
-      return { left: r.left - origin.left, top: r.top - origin.top, right: r.right - origin.left, bottom: r.bottom - origin.top }
-    })
+    // Where the bar is laid out, not where it is drawn on its way to another place. It stands beside the box of the map.
+    const covering = overlays(map.parentElement ?? map)
     const off = () => {
       const [x, y, zoom] = viewportStore.getState().transform
-      return partsOffScreen(parts, camera.heading() ?? { x, y, zoom }, area, overlays)
+      return partsOffScreen(parts, camera.heading() ?? { x, y, zoom }, area, covering)
     }
     const show = () => {
       const framing = revealFrame(parts, off(), camera.size())
