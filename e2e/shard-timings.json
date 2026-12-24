@@ -46,6 +46,7 @@
  "e2e/lines-read.spec.ts": 2.84,
  "e2e/lines.spec.ts": 4.36,
  "e2e/lit-labels.spec.ts": 14,
+ "e2e/map-hover.spec.ts": 4.2,
  "e2e/map-keys.spec.ts": 3.93,
  "e2e/map-moves.spec.ts": 7.55,
  "e2e/map-quick-wins.spec.ts": 4.81,

@@ -1004,12 +1004,12 @@ describe('lit line ink', () => {
 
   it('has every rule that lights a line read --lit, with the text color for a line that sets none', () => {
     expect(readSource('src/canvas/RelationshipEdge.module.css')).toMatch(
-      /\.line:hover :global\(\.react-flow__edge-path\) \{\s*stroke: var\(--lit, var\(--fg\)\) !important;/,
+      /\.line\[data-pointed\] :global\(\.react-flow__edge-path\) \{\s*stroke: var\(--lit, var\(--fg\)\) !important;/,
     )
     expect(readSource('src/canvas/Canvas.module.css')).toMatch(
       /\.react-flow__edge:focus-visible \.react-flow__edge-path\) \{\s*stroke: var\(--lit, var\(--fg\)\) !important;/,
     )
-    expect(readSource('src/canvas/emphasis.ts')).toContain('{ stroke: var(--lit, var(--fg)) !important; stroke-width: 1.75px !important; }')
+    expect(readSource('src/canvas/emphasis.ts')).toContain('{ stroke: var(--lit, var(--fg)) !important; }')
   })
 
   it('never paints a lit line or the words of a lit line with the path color', () => {
@@ -1052,7 +1052,7 @@ describe('names on the map and in the shell', () => {
   it('draws the name of a part in ink on its card, on its far tile and on its far name tag', () => {
     painted('src/canvas/CardNode.module.css', '.label {', 'color', '--fg')
     painted('src/canvas/CardNode.module.css', ":global([data-naming='list']) .tileName {", 'color', '--fg')
-    painted('src/canvas/CardNode.module.css', ':global([data-far]) :global(.react-flow__node:hover) .tip,', 'color', '--fg')
+    painted('src/canvas/CardNode.module.css', ':global([data-far]) :global(.react-flow__node[data-pointed]) .tip,', 'color', '--fg')
   })
 
   it('draws the name of the board and of each place in ink in the top bar', () => {

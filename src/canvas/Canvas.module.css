@@ -97,8 +97,9 @@
   white-space: nowrap;
 }
 
-/* The handles of a group: its name, and in the far view its block (a click frames the group, a drag moves it). */
+/* The handles of a group: its name, and in the far view its block and its name there (a click frames the group, a drag moves it). */
 .canvas[data-group-drag] :global([data-group-name]),
+.canvas[data-far][data-group-drag] :global([data-far-label]),
 .canvas[data-far][data-group-drag] :global(.react-flow__node-group-area) > div {
   cursor: grab;
 }
@@ -116,7 +117,7 @@
 }
 
 /*
- * On a quiet map, only the labels of the selection, of a walkthrough step, and of the card under the pointer show.
+ * On a quiet map, only the labels of the selection, of a walkthrough step, and of the card or line under the pointer show.
  * The rest are hidden, not faded, so they never cover anything.
  */
 .canvas[data-labels='quiet'] [data-label]:not([data-active], [data-selected], [data-highlighted], [data-revision]) {
@@ -126,24 +127,23 @@
 /*
  * A label that has no room at the scale it is drawn at is not drawn, and the line stays (D241). The map gives that scale
  * in tenths in `data-label-step`, and each label lists the tenths at which it has no room in `data-no-room`, worked out
- * once per build. A lit label (`data-lit`) comes back in a place that is free at this scale (litLabels.ts), and a label
- * stays while the pointer is on it, so it does not go again under the pointer. Steps 10 to 23 are `LABEL_STEPS` in
- * labelPlacement.ts.
+ * once per build. A lit label (`data-lit`) comes back in a place that is free at this scale (litLabels.ts). Steps 10 to 23
+ * are `LABEL_STEPS` in labelPlacement.ts.
  */
-.canvas [data-label-step='10'] [data-no-room~='10']:not([data-lit], :hover),
-.canvas [data-label-step='11'] [data-no-room~='11']:not([data-lit], :hover),
-.canvas [data-label-step='12'] [data-no-room~='12']:not([data-lit], :hover),
-.canvas [data-label-step='13'] [data-no-room~='13']:not([data-lit], :hover),
-.canvas [data-label-step='14'] [data-no-room~='14']:not([data-lit], :hover),
-.canvas [data-label-step='15'] [data-no-room~='15']:not([data-lit], :hover),
-.canvas [data-label-step='16'] [data-no-room~='16']:not([data-lit], :hover),
-.canvas [data-label-step='17'] [data-no-room~='17']:not([data-lit], :hover),
-.canvas [data-label-step='18'] [data-no-room~='18']:not([data-lit], :hover),
-.canvas [data-label-step='19'] [data-no-room~='19']:not([data-lit], :hover),
-.canvas [data-label-step='20'] [data-no-room~='20']:not([data-lit], :hover),
-.canvas [data-label-step='21'] [data-no-room~='21']:not([data-lit], :hover),
-.canvas [data-label-step='22'] [data-no-room~='22']:not([data-lit], :hover),
-.canvas [data-label-step='23'] [data-no-room~='23']:not([data-lit], :hover) {
+.canvas [data-label-step='10'] [data-no-room~='10']:not([data-lit]),
+.canvas [data-label-step='11'] [data-no-room~='11']:not([data-lit]),
+.canvas [data-label-step='12'] [data-no-room~='12']:not([data-lit]),
+.canvas [data-label-step='13'] [data-no-room~='13']:not([data-lit]),
+.canvas [data-label-step='14'] [data-no-room~='14']:not([data-lit]),
+.canvas [data-label-step='15'] [data-no-room~='15']:not([data-lit]),
+.canvas [data-label-step='16'] [data-no-room~='16']:not([data-lit]),
+.canvas [data-label-step='17'] [data-no-room~='17']:not([data-lit]),
+.canvas [data-label-step='18'] [data-no-room~='18']:not([data-lit]),
+.canvas [data-label-step='19'] [data-no-room~='19']:not([data-lit]),
+.canvas [data-label-step='20'] [data-no-room~='20']:not([data-lit]),
+.canvas [data-label-step='21'] [data-no-room~='21']:not([data-lit]),
+.canvas [data-label-step='22'] [data-no-room~='22']:not([data-lit]),
+.canvas [data-label-step='23'] [data-no-room~='23']:not([data-lit]) {
   visibility: hidden;
 }
 
@@ -221,6 +221,9 @@
 
 .canvas :global(.react-flow__arrowhead polyline) {
   transform: scale(calc(1.6 * var(--label-scale, 1)), calc(0.875 * var(--label-scale, 1)));
+  /* The ink of its line, whatever lights that. A browser that cannot do this keeps the ink the line has at rest. */
+  fill: context-stroke !important;
+  stroke: context-stroke !important;
 }
 
 /* A selection is a spotlight, on the bundles too. */

@@ -42,6 +42,19 @@
   outline: none;
 }
 
+/* The pointer on a drawing: its ink one step lighter, at once (src/canvas/pointing.ts). */
+.ink[data-interactive] .mark[data-pointed] {
+  --lit-ink: color-mix(in oklab, var(--yours-ink), var(--fg) 45%);
+}
+
+.ink[data-interactive] .mark[data-pointed] .pen {
+  fill: var(--lit-ink);
+}
+
+.ink[data-interactive] .mark[data-pointed] .shape {
+  stroke: var(--lit-ink);
+}
+
 .mark {
   transition: opacity var(--dur-quick) var(--ease-out);
 }

@@ -1,8 +1,7 @@
 import { memo, type CSSProperties } from 'react'
-import { EdgeLabelRenderer, useViewportStore, type Node, type NodeProps } from '@xyflow/react'
+import { EdgeLabelRenderer, type Node, type NodeProps } from '@xyflow/react'
 import type { GroupData } from './buildGraph'
-import { NAME_CUT_X, NAME_LEAST, NAME_LEFT, NAME_MIDDLE } from './bands'
-import { labelStep } from './far'
+import { NAME_CUT_X, NAME_LEFT, NAME_MIDDLE } from './bands'
 import { LabelCutout } from './LabelCutout'
 import styles from './GroupNode.module.css'
 
@@ -15,8 +14,6 @@ import styles from './GroupNode.module.css'
 export const GroupNode = memo(function GroupNode({ id, data, positionAbsoluteX, positionAbsoluteY }: NodeProps<Node<GroupData>>) {
   const x = positionAbsoluteX + NAME_LEFT - NAME_CUT_X
   const y = positionAbsoluteY + NAME_MIDDLE
-  // A name that is cut can be read whole on hover. This renders again only when that changes.
-  const cut = useViewportStore((s) => data.nameCap < (labelStep(s.transform[2]) / 10) * NAME_LEAST)
   return (
     <>
       <div className={`${styles.area} nopan`} data-hue={data.hue} aria-hidden="true" />
@@ -32,7 +29,8 @@ export const GroupNode = memo(function GroupNode({ id, data, positionAbsoluteX, 
               '--name-cap': data.nameCap,
             } as CSSProperties
           }
-          title={cut ? data.label : undefined}
+          data-full={data.label}
+          data-cut=""
           aria-hidden="true"
         >
           <LabelCutout tint={data.nameTint} from="start">

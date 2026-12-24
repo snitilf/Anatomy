@@ -11,10 +11,18 @@
   transition: opacity var(--dur-quick) var(--ease-out);
 }
 
-/* The pointer on a line lights it, like a selected one: in the hue of the group it leads to. */
-.line:hover :global(.react-flow__edge-path) {
+/*
+ * The pointer on a line or on its words lights both (`data-pointed`, see pointing.ts): the line in the hue of the group it
+ * leads to, like a selected one, and the words in full ink. The line keeps its width: a wider one is selected.
+ * What is lit comes and goes at once, and so does what the pointer has just left.
+ */
+.line[data-pointed] :global(.react-flow__edge-path) {
   stroke: var(--lit, var(--fg)) !important;
-  stroke-width: 1.75px !important;
+}
+
+.line:is([data-pointed], [data-left]),
+.pill:is([data-pointed], [data-left]) {
+  transition: none;
 }
 
 /* A press is the same light, one step stronger. */
@@ -34,8 +42,8 @@
   opacity: var(--fade-line);
 }
 
-.line[data-faded]:hover,
-.line[data-dimmed]:hover {
+.line[data-faded][data-pointed],
+.line[data-dimmed][data-pointed] {
   opacity: 1;
 }
 
@@ -97,7 +105,7 @@
   background: var(--area);
 }
 
-.pill:hover {
+.pill[data-pointed] {
   z-index: 1;
   color: var(--fg);
 }
@@ -127,7 +135,7 @@
   overflow-wrap: anywhere;
 }
 
-/* A label with no free place beside its line waits until the line is hovered or selected, then shows whole. */
+/* A label with no free place beside its line waits until the pointer is on the line or the line is selected, then shows whole. */
 .pill[data-hidden] {
   width: max-content;
   /* The widest a held-back label gets. labelTint reads it as HELD_BACK_WIDTH. */
@@ -136,24 +144,17 @@
   pointer-events: none;
 }
 
-/*
- * A lit label names itself too, even where the layout had no free place for it (litLabels.ts). A label that came under the
- * pointer stays while the pointer is on it.
- */
 /* The place of a lit label has room for its words at this width, so a word too long for it breaks. */
 .pill[data-lit='at'] {
   overflow-wrap: anywhere;
 }
 
-.pill[data-hidden]:hover,
+/* A lit label names itself too, even where the layout had no free place for it (litLabels.ts). It is as wide as the
+   place it was given, and the pointer alone changes no size. */
 .pill[data-hidden][data-lit='at'] {
   z-index: 2;
   opacity: 1;
   pointer-events: all;
-}
-
-/* A lit one is as wide as the place it was given. The pointer alone changes no size. */
-.pill[data-hidden][data-lit='at'] {
   width: calc(var(--label-width, 150px) * var(--label-scale, 1));
   max-width: none;
 }
@@ -178,18 +179,18 @@
   opacity: var(--spot-label);
 }
 
-.pill[data-faded]:not([data-hidden]):hover {
+.pill[data-faded]:not([data-hidden])[data-pointed] {
   opacity: 1;
 }
 
-.pill[data-dimmed]:hover,
-.pill[data-faded]:hover {
+.pill[data-dimmed][data-pointed],
+.pill[data-faded][data-pointed] {
   color: var(--fg);
 }
 
 /* While a card moves, its labels have no place yet. They are gone at once and fade in at the final place. */
 .pill[data-moving],
-.pill[data-moving]:hover {
+.pill[data-moving][data-pointed] {
   opacity: 0;
   transition: none;
   pointer-events: none;

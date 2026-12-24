@@ -13,7 +13,7 @@ import {
 } from '@xyflow/react'
 import '@xyflow/react/dist/base.css'
 import { DUR } from '../app/motion'
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { buildSteps } from './slices'
 import { sameRects, solve } from './solve'
 import { currentStep } from '../scenarios/step'
@@ -98,7 +98,8 @@ import { inView, SNAP_PX, SnapTargets } from './snap'
 import { SnapGuides, type GuideLines } from './SnapGuides'
 import { useGroupDrag } from './useGroupDrag'
 import { MapKeys } from './MapKeys'
-import { partRules, stepBackRules } from './emphasis'
+import { partRules } from './emphasis'
+import { Pointing } from './pointing'
 import { ZoomBar } from './ZoomBar'
 import { partStates, type ItemState } from '../status/state'
 import { REVISION_WORDS } from '../status/revisionWords'
@@ -310,18 +311,6 @@ function carried(view: View, hold: Hold, dx: number, dy: number): View {
 
 const clampTo = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value))
 
-/** The one style rule for the card under the pointer: its own lines come forward and the rest step back. No render. */
-function hoverRule(id: string, far: boolean): string {
-  // The far view: the lines are out of the picture, so only the part's own come in, solid, and the bundles step back.
-  if (far)
-    return `[data-hover-scope][data-far] g[data-ends~="${id}"] { opacity: 1 !important; --line-ink: var(--fg-2); }
-[data-hover-scope][data-far] g[data-ends~="${id}"] .react-flow__edge-path { stroke-dasharray: none !important; stroke-width: calc(2px * var(--label-scale, 1)) !important; }
-[data-hover-scope] [data-bundle] { opacity: var(--spot-line); }`
-  return `${stepBackRules(`[data-ends~="${id}"]`)}
-[data-hover-scope] [data-ends~="${id}"] { opacity: 1; --line-ink: var(--fg-2); }
-[data-hover-scope][data-labels="quiet"] [data-label][data-ends~="${id}"]:not([data-lit="none"]) { visibility: visible !important; }`
-}
-
 /** More connections than this, or more than this many per card, and labels give way below the full-label zoom. */
 const CROWDED_LINES = 20
 const CROWDED_RATIO = 1.5
@@ -401,7 +390,6 @@ export function Canvas() {
   /** How the moves of the camera go while the sidebar opens or closes (`glide`). */
   const gliding = useRef<{ duration: number; ease: (time: number) => number }>(undefined)
   const guides = useRef<GuideLines>(null)
-  const hoverStyle = useRef<HTMLStyleElement>(null)
   /** Where the labels of the lit lines go. */
   const [litStore] = useState(() => new LitStore())
   /** Cards that a drop just pushed aside. They glide to their new place. */
@@ -431,26 +419,16 @@ export function Canvas() {
   useLayoutEffect(() => {
     farRef.current = far
   })
-  // The card under the pointer is lit when the pointer moves. A map that zooms, glides or pans under a still pointer keeps
-  // its light where it was, so it does not run over one card after another.
-  const light = useCallback(
-    (id: string | undefined) => {
-      const card = id === undefined || id.startsWith('group:') ? undefined : id
-      const style = hoverStyle.current
-      const rule = card === undefined ? '' : hoverRule(CSS.escape(card), farRef.current)
-      if (style && style.textContent !== rule) style.textContent = rule
-      litStore.point({ card })
-    },
-    [litStore],
-  )
+  /** What the pointer is on, and what lights for it. */
+  const [pointing] = useState(() => new Pointing(litStore))
   const pressedAt = useRef({ x: 0, y: 0 })
   /** The card that takes focus once a group picked from the far view is in view, so a keyboard user is not dropped to the page. */
   const focusAfterPick = useRef<string | undefined>(undefined)
   /** Focus is on a button of the far layer, which goes when the map zooms in. */
   const focusInFar = useRef(false)
   useEffect(() => {
-    // The hover rule was written for the other view. It is cleared when the view changes.
-    light(undefined)
+    // What was lit was lit for the other view.
+    pointing.clear()
     // A count or a name that had focus goes with the far view. Focus goes to a card, not to the page.
     if (!far && focusInFar.current && !focusAfterPick.current && (!document.activeElement || document.activeElement === document.body)) {
       const sel = viewRef.current?.board ? store.getState().selection : undefined
@@ -468,7 +446,7 @@ export function Canvas() {
       if (card && document.activeElement !== card && tries++ < 20) window.requestAnimationFrame(focus)
     }
     window.requestAnimationFrame(focus)
-  }, [far, store, light])
+  }, [far, store, pointing])
   const takePicked = useCallback(() => {
     const id = pickedOnMap.current
     pickedOnMap.current = undefined
@@ -1222,10 +1200,10 @@ export function Canvas() {
         reach: SNAP_PX / viewport.zoom,
         ...(group ? { group } : {}),
       }
-      light(undefined)
+      pointing.clear(true)
       setView((v) => (v ? { ...v, interaction: next(v.interaction, { type: 'pickUp', ids, kind }), dropped: undefined } : v))
     },
-    [camera, cancelHold, light],
+    [camera, cancelHold, pointing],
   )
 
   /** Lets go of the cards in hand. Returns the hold, unless Escape cancelled it. */
@@ -1506,15 +1484,16 @@ export function Canvas() {
   })
 
   const pointerAt = useRef<Point>(undefined)
-  const onMouseMove = useCallback(
-    ({ clientX, clientY, buttons, target }: ReactMouseEvent) => {
+  // Only a pointer that moved: the browser also sends a move when the map slides under one that stands still. A finger points at nothing.
+  const onPointerMove = useCallback(
+    ({ clientX, clientY, buttons, pointerType, target }: ReactPointerEvent) => {
       const at = pointerAt.current
-      if (at && at.x === clientX && at.y === clientY) return
+      if (pointerType === 'touch' || (at && at.x === clientX && at.y === clientY)) return
       pointerAt.current = { x: clientX, y: clientY }
       if (buttons !== 0 || hold.current || !(target instanceof Element)) return
-      light(target.closest('.react-flow__node[data-id]')?.getAttribute('data-id') ?? undefined)
+      pointing.at(target, mapBox.current, farRef.current)
     },
-    [light],
+    [pointing],
   )
 
   const onEdgesChange = useCallback(
@@ -1576,8 +1555,8 @@ export function Canvas() {
         const card = e.target.closest('.react-flow__node, .react-flow__edge')
         if (card && (e.key === 'Escape' || (e.key === ' ' && card === e.target))) e.stopPropagation()
       }}
-      onMouseMove={onMouseMove}
-      onMouseLeave={() => light(undefined)}
+      onPointerMove={onPointerMove}
+      onPointerLeave={() => pointing.at(undefined, mapBox.current, farRef.current)}
       data-labels={quiet || far ? 'quiet' : undefined}
       data-detail={detail}
       data-far={far || undefined}
@@ -1602,7 +1581,7 @@ export function Canvas() {
       data-moving={moveOn || undefined}
       data-hover-scope=""
     >
-      <style ref={hoverStyle} />
+      <style ref={pointing.sheet} />
       {bundleLift && <style>{bundleLift}</style>}
       <CameraContext.Provider value={camera}>
         <LitContext.Provider value={litStore}>

@@ -1,6 +1,6 @@
 import { clsx } from 'clsx'
 import { Question } from '../icons/icons'
-import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
+import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type CSSProperties } from 'react'
 import { BaseEdge, EdgeLabelRenderer, useReactFlowStoreApi, useViewportStore, type Edge, type EdgeProps } from '@xyflow/react'
 import { useAppDispatch } from '../app/store'
 import type { Point } from '../layout/geometry'
@@ -52,13 +52,7 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
   const { id, data, selected, markerEnd, interactionWidth, source, target } = props
   const dispatch = useAppDispatch()
   const { viewportStore } = useReactFlowStoreApi()
-  const [hover, setHover] = useState(false)
   const store = useContext(LitContext)
-  useLayoutEffect(() => {
-    if (!hover) return
-    store.point({ line: id })
-    return () => store.point({ line: undefined })
-  }, [hover, store, id])
   // A lit label has the place that the lit labels share out, at the scale it is drawn at.
   const lit = useSyncExternalStore(store.subscribe, () => store.get(id))
   const line = useRef<SVGGElement>(null)
@@ -174,7 +168,6 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
   if (!data) return null
   const at = lit?.spot
   const unknown = data.kind === 'unknown'
-  const text = unknown ? `Meaning unknown: ${data.label}` : data.label
   const ends = `${source} ${target}`
   const emphasized = selected || data.active || data.highlighted
   const ink = `var(--line-ink, ${LINE_INK})`
@@ -183,8 +176,6 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
       <g
         ref={line}
         className={styles.line}
-        onPointerEnter={() => setHover(true)}
-        onPointerLeave={() => setHover(false)}
         data-dimmed={data.dimmed || undefined}
         data-faded={data.faded || undefined}
         data-highlighted={data.highlighted || undefined}
@@ -219,7 +210,6 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
           data-faded={data.faded || undefined}
           data-moving={data.moving || undefined}
           data-hidden={data.labelHidden || undefined}
-          data-hover={hover || undefined}
           data-no-room={data.noRoom || undefined}
           data-lit={lit ? (at ? 'at' : 'none') : undefined}
           data-kind={data.kind}
@@ -230,10 +220,10 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
               ...(at || !data.labelHidden ? { '--label-width': `${at?.width ?? data.labelWidth}px` } : {}),
             } as CSSProperties
           }
-          title={text}
+          data-full={data.label}
+          data-cut=""
+          data-tip={unknown ? 'Meaning unknown' : undefined}
           aria-hidden="true"
-          onPointerEnter={() => setHover(true)}
-          onPointerLeave={() => setHover(false)}
           onClick={() => dispatch({ type: 'select', selection: { type: 'relationship', id: data.relationshipId } })}
         >
           <LabelCutout tint={at ? lit.tint : data.tint}>
@@ -257,7 +247,6 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
             data-selected={selected || undefined}
             data-active={data.active || undefined}
             data-highlighted={data.highlighted || undefined}
-            data-hover={hover || undefined}
             data-moving={data.moving || undefined}
             data-faded={data.faded || undefined}
             data-arriving={data.arriving || undefined}

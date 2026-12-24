@@ -69,7 +69,7 @@ function look(page: Page, clear: number): Promise<Seen> {
       const size = Number.parseFloat(getComputedStyle(n).fontSize)
       if (size * zoom < 10.99) cut.push(`${n.textContent} is ${(size * zoom).toFixed(1)}px`)
       const isCut = n.scrollWidth > n.clientWidth + 1
-      if (isCut && (size > (11 * step) / 10 + 0.1 || n.title !== n.textContent)) cut.push(`${n.textContent} is cut`)
+      if (isCut && (size > (11 * step) / 10 + 0.1 || n.dataset.full !== n.textContent)) cut.push(`${n.textContent} is cut`)
       const words = (isCut ? n : n.querySelector('[data-cutout]')!).getBoundingClientRect()
       if (!areas.some((a) => words.left >= a.left && words.right <= a.right - 8 && words.top >= a.top)) cut.push(`${n.textContent} leaves its area`)
     }

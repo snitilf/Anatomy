@@ -4,7 +4,7 @@ import { ringsShow } from '../app/inputMode'
 import { union, type Point, type Rect } from '../layout/geometry'
 import { type BundleWords } from './bundleWords'
 import { middleOf, nearestBundle, visibleArrows, type Bundle } from './bundleRoutes'
-import { spotlight } from './emphasis'
+import { SETTLE, spotlight } from './emphasis'
 import { farLabelScale, farNaming } from './far'
 import { farNames, placeLabels, tagRect, type FarName } from './farLabels'
 import { declutterTags } from './tagDeclutter'
@@ -147,12 +147,15 @@ export const FarLayer = memo(function FarLayer({
   const pointer = useRef<{ x: number; y: number } | undefined>(undefined)
 
   /** Names a bundle in the shared tag at a point of the board, inside the map, and lifts its two ends. */
+  /** The bundle that the pointer has just reached, whose tag comes when the pointer settles. */
+  const coming = useRef<{ id?: string; timer?: number }>({})
   const show = useCallback(
     (id: string, at: Point) => {
       const bundle = byId.get(id)
       const el = tip.current
       const spot = anchor.current
       if (!bundle || !el || !spot) return
+      coming.current = {}
       shown.current = id
       el.textContent = said.get(id)?.tag ?? ''
       spot.style.left = `${at.x}px`
@@ -166,6 +169,8 @@ export const FarLayer = memo(function FarLayer({
     [byId, said, viewportStore],
   )
   const hide = useCallback(() => {
+    window.clearTimeout(coming.current.timer)
+    coming.current = {}
     if (shown.current === undefined) return
     shown.current = undefined
     if (tip.current) delete tip.current.dataset.show
@@ -180,6 +185,7 @@ export const FarLayer = memo(function FarLayer({
   // The layer goes with the far view. A tag and a lift it left behind go too.
   useEffect(
     () => () => {
+      window.clearTimeout(coming.current.timer)
       if (shown.current !== undefined) spotlight(undefined)
     },
     [],
@@ -194,12 +200,15 @@ export const FarLayer = memo(function FarLayer({
     pointer.current = { x: event.clientX, y: event.clientY }
     const id = unitOf(event.target)?.dataset.unit
     if (!id) return hide()
-    if (id === shown.current) return
+    if (id === shown.current || id === coming.current.id) return
     // The tag is at the pointer, in board pixels: the layer sits at the board's origin.
     const origin = layer.current?.getBoundingClientRect()
     const zoom = viewportStore.getState().transform[2]
     if (!origin || zoom <= 0) return
-    show(id, { x: (event.clientX - origin.left) / zoom, y: (event.clientY - origin.top) / zoom })
+    hide()
+    const at = { x: (event.clientX - origin.left) / zoom, y: (event.clientY - origin.top) / zoom }
+    // The tag comes once the pointer has settled, so one that passes over many lines leaves no words behind.
+    coming.current = { id, timer: window.setTimeout(() => show(id, at), SETTLE) }
   }
   const onLeave = (event: PointerEvent<HTMLDivElement>) => {
     if (event.pointerType !== 'touch') hide()
@@ -262,11 +271,13 @@ export const FarLayer = memo(function FarLayer({
                 data-hidden={name.hidden || undefined}
                 data-far-label={g.id}
                 data-quiet={selectedEnds && !selectedEnds.includes(`group:${g.id}`) ? '' : undefined}
-                title={g.label}
+                data-full={g.label}
                 aria-label={`${g.label}, ${partsOf(g.count)}. Zoom to this group.`}
                 onClick={() => onPick(g.id)}
               >
-                <span className={styles.text}>{g.label}</span>
+                <span className={styles.text} data-cut="">
+                  {g.label}
+                </span>
                 {/* A space keeps the visible words in the accessible name; the flex row draws no gap for it. */}
                 {naming === 'count' && ' '}
                 {naming === 'count' && <span className={styles.number}>{partsOf(g.count)}</span>}

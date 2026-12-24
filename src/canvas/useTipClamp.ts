@@ -28,8 +28,8 @@ export function clampTip(el: HTMLElement, map: DOMRect, zoom: number) {
 /**
  * Keeps a far-view name tag inside the map's visible box. It shifts the tag sideways, or flips it below its tile when
  * the top would be cut off. The tag is placed by CSS, so this only sets `--tip-dx` and `data-flip` after it has drawn.
- * `shown` is true while the tag shows without the pointer (selected, or highlighted by a walkthrough). The pointer case
- * is handled on `mouseenter`. A camera glide takes a moment, so a shown tag is measured again as the view settles.
+ * `shown` is true while the tag shows without the pointer (selected, or highlighted by a walkthrough). The tag of the tile
+ * under the pointer is kept inside by pointing.ts. A camera glide takes a moment, so a shown tag is measured again as the view settles.
  */
 export function useTipClamp(far: boolean, shown: boolean) {
   const tip = useRef<HTMLDivElement>(null)
@@ -43,10 +43,8 @@ export function useTipClamp(far: boolean, shown: boolean) {
       if (!map) return
       clampTip(el, map, node.offsetWidth > 0 ? node.getBoundingClientRect().width / node.offsetWidth : 1)
     }
-    node.addEventListener('mouseenter', place)
     const timers = shown ? TIP_SETTLE.map((ms) => window.setTimeout(place, ms)) : []
     return () => {
-      node.removeEventListener('mouseenter', place)
       timers.forEach(window.clearTimeout)
     }
   }, [far, shown])

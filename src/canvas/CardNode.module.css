@@ -13,17 +13,10 @@
   cursor: default;
   /* A card never changes the layout or paint outside itself, so moving one repaints only that card. */
   contain: layout paint style;
+  /* The edge never eases: it says at once where the pointer is, and what is selected. */
   transition:
     opacity var(--dur-quick) var(--ease-out),
     background-color var(--dur-quick) var(--ease-out);
-}
-
-/* The selected edge shows on the first frame, so only the edge of a card that is not selected eases. */
-.card:not([data-selected]) {
-  transition:
-    opacity var(--dur-quick) var(--ease-out),
-    background-color var(--dur-quick) var(--ease-out),
-    border-color var(--dur-quick) var(--ease-out);
 }
 
 /* A card with no sentence is its name, centred in the card. */
@@ -36,8 +29,14 @@
   border-style: dashed;
 }
 
-.card:hover {
+/* The card under the pointer, and the cards that the line under the pointer joins (pointing.ts). */
+:where(:global(.react-flow__node):is([data-pointed], [data-joined])) .card {
   border-color: var(--fg-3);
+}
+
+/* A card that had stepped back comes to full strength at once, and goes back at once. Only its ground eases, for a press. */
+:global(.react-flow__node):is([data-pointed], [data-joined], [data-left]) :is(.card, .revision) {
+  transition-property: background-color;
 }
 
 /* A held card: a step of ground and no scale, since the press may be the start of a drag. */
@@ -75,7 +74,7 @@
   opacity: 0.5;
 }
 
-.card[data-dimmed]:hover {
+:global(.react-flow__node):is([data-pointed], [data-joined]) .card[data-dimmed] {
   opacity: 1;
 }
 
@@ -84,7 +83,7 @@
   opacity: var(--spot-card);
 }
 
-.card[data-faded]:hover {
+:global(.react-flow__node):is([data-pointed], [data-joined]) .card[data-faded] {
   opacity: 1;
 }
 
@@ -126,7 +125,7 @@
   color: var(--on-accent);
 }
 
-:global([data-far]) .card:hover {
+:global([data-far]) :global(.react-flow__node:is([data-pointed], [data-joined])) .card:not([data-selected], [data-highlighted]) {
   border-color: var(--fg-3);
 }
 
@@ -156,13 +155,13 @@
   transform-origin: 50% 0;
 }
 
-:global([data-far]) :global(.react-flow__node:hover),
+:global([data-far]) :global(.react-flow__node[data-pointed]),
 :global([data-far]) :global(.react-flow__node.selected),
 :global([data-far]) :global(.react-flow__node):has(.card[data-highlighted]) {
   z-index: 1300 !important;
 }
 
-:global([data-far]) :global(.react-flow__node:hover) .tip,
+:global([data-far]) :global(.react-flow__node[data-pointed]) .tip,
 :global([data-far]) :global(.react-flow__node.selected) .tip,
 /* A walkthrough step names every tile it lights, since the tiles have no text of their own. */
 :global([data-far]) :global(.react-flow__node):has(.card[data-highlighted]) .tip {
@@ -195,7 +194,7 @@
   visibility: hidden;
 }
 
-:global([data-far]) :global(.react-flow__node:hover) .tip[data-crowded],
+:global([data-far]) :global(.react-flow__node[data-pointed]) .tip[data-crowded],
 :global([data-far]) :global(.react-flow__node.selected) .tip[data-crowded] {
   visibility: visible;
 }
@@ -204,7 +203,7 @@
  * A lit tile that already carries its own name never also gets a tag above it: a step tag never repeats a card name.
  * Hovered or selected, it shows its whole name like any other tile.
  */
-:global([data-naming='list']) :global(.react-flow__node:not(:hover):not(.selected)):has(.card[data-highlighted]) .tip {
+:global([data-naming='list']) :global(.react-flow__node:not([data-pointed]):not(.selected)):has(.card[data-highlighted]) .tip {
   display: none;
 }
 
@@ -289,24 +288,20 @@
   background: transparent;
   color: var(--fg-3);
   opacity: 0;
-  transition:
-    opacity var(--dur-quick) var(--ease-out),
-    color var(--dur-quick) var(--ease-out);
 }
 
-:global(.react-flow__node:hover) .resize,
+:global(.react-flow__node[data-pointed]) .resize,
 :global(.react-flow__node.selected) .resize,
 :global(.react-flow__node:focus-visible) .resize {
   opacity: 1;
 }
 
-:global(.react-flow__resize-control.handle.bottom.right).resize:hover {
+:global(.react-flow__resize-control.handle.bottom.right).resize[data-pointed] {
   color: var(--fg);
 }
 
 :global(.react-flow__resize-control.handle.bottom.right).resize:active:is(:hover, :where([data-input='key']) :focus-visible) {
   color: var(--focus);
-  transition-duration: var(--dur-press);
 }
 
 @media (hover: none) {
@@ -382,6 +377,16 @@
 :global([data-detail='title']) .revision {
   top: calc((var(--space-2) + 2px) * -1 * var(--label-scale, 1));
   right: calc((var(--space-2) + 2px) * -1 * var(--label-scale, 1));
+}
+
+/* The words of a line run over the top corner of a removed part: its bead stands at the foot (`wordAtFoot`). */
+.revision[data-foot][data-foot] {
+  top: auto;
+  bottom: calc((var(--space-1) + 2px) * -1 * var(--label-scale, 1));
+}
+
+:global([data-detail='title']) .revision[data-foot][data-foot] {
+  bottom: calc((var(--space-2) + 2px) * -1 * var(--label-scale, 1));
 }
 
 /* In the far view a ghost is a hollow tile: an edge of 1px on screen, no text. Its bead is smaller. */

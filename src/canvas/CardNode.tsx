@@ -77,7 +77,13 @@ export const GhostNode = memo(function GhostNode({ data }: NodeProps<Node<GhostD
       <div className={styles.ghost} data-ghost="" data-arriving={data.arriving || undefined} style={{ '--title-scale': grown } as CSSProperties}>
         <span className={styles.ghostName}>{data.label}</span>
       </div>
-      <span className={styles.revision} data-revision="removed" data-arriving={data.arriving || undefined} aria-hidden="true">
+      <span
+        className={styles.revision}
+        data-revision="removed"
+        data-foot={data.foot || undefined}
+        data-arriving={data.arriving || undefined}
+        aria-hidden="true"
+      >
         <RevisionMark kind="removed" />
       </span>
     </>

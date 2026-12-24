@@ -7,11 +7,13 @@ import type { Selection } from '../app/state'
 import { cardText, groupAreas, summaryRoom } from '../layout/cards'
 import type { Rect } from '../layout/geometry'
 import { groupBand, NAME_CUT_X, NAME_LEFT, NAME_MIDDLE, nameRoom, nameScaleCap } from './bands'
+import { wordAtFoot } from './beadPlace'
 import { clusterOf, countPairs } from './bundles'
 import { areaTint, labelTint } from './labelTint'
 import { type EdgeShape, type Geometry } from './mapGeometry'
 import { LINE_INK } from './kinds'
 import { lineWords } from './lineWords'
+import { REVISION_WORDS } from '../status/revisionWords'
 import { noteBadgeLabel, type ItemState } from '../status/state'
 import { NO_MARKS, type RevisionKind, type RevisionMarkers } from './revisionMarkers'
 
@@ -62,6 +64,8 @@ export interface GhostData extends Record<string, unknown> {
   width: number
   height: number
   arriving: boolean
+  /** The word of its bead stands at the bottom right corner (`wordAtFoot`). */
+  foot: boolean
 }
 export interface GroupData extends Record<string, unknown> {
   label: string
@@ -342,6 +346,8 @@ export function assembleGraph(
     } satisfies Node<CardData>)
   })
 
+  const shownLabels = revision.ghosts.length > 0 ? [...geometry.edges.values()].filter((s) => s.labelHidden !== true && s.labelWidth > 0) : []
+  const spots = shownLabels.map((s) => ({ x: s.labelX, y: s.labelY, width: s.labelWidth, lines: s.labelLines }))
   const ghosts = revision.ghosts.map((g) =>
     stable(cache.nodes, {
       id: `${GHOST_PREFIX}${g.id}`,
@@ -355,6 +361,7 @@ export function assembleGraph(
         width: g.rect.width,
         height: g.rect.height,
         arriving: arriving.has(g.id),
+        foot: wordAtFoot(g.rect, REVISION_WORDS.removed, spots, Object.values(rects)),
       },
       selectable: false,
       draggable: false,

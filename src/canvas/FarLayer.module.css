@@ -67,8 +67,17 @@
   stroke-width: calc(min(var(--w, 1.25), 1) * 1px * var(--label-scale, 1));
 }
 
-/* The pointer or the keyboard on a bundle, or the bundle selected: thicker, in full ink, and nothing else in the way. */
-.unit:hover .bundle,
+/* The pointer on a bundle (pointing.ts): full ink at once, at its own width, which says how many connections it holds. */
+.unit[data-pointed] .bundle {
+  stroke: var(--lift-ink);
+  opacity: 1 !important;
+}
+
+.unit:is([data-pointed], [data-left]) :is(.bundle, .arrow, .count) {
+  transition-property: stroke-width;
+}
+
+/* The keyboard on a bundle, or the bundle selected: thicker too, and nothing else in the way. */
 .unit:has(:focus-visible) .bundle,
 .unit[data-on] .bundle {
   stroke: var(--lift-ink);
@@ -76,16 +85,16 @@
   opacity: 1 !important;
 }
 
-.unit:hover .arrow,
+.unit[data-pointed] .arrow,
 .unit:has(:focus-visible) .arrow,
 .unit[data-on] .arrow,
-.unit:hover .count,
+.unit[data-pointed] .count,
 .unit:has(:focus-visible) .count,
 .unit[data-on] .count {
   opacity: 1 !important;
 }
 
-.unit:hover .arrow svg,
+.unit[data-pointed] .arrow svg,
 .unit:has(:focus-visible) .arrow svg,
 .unit[data-on] .arrow svg {
   fill: var(--lift-ink);
@@ -140,7 +149,7 @@
     color var(--dur-quick) var(--ease-out);
 }
 
-.unit:hover .count,
+.unit[data-pointed] .count,
 .unit[data-on] .count {
   color: var(--fg);
 }
@@ -259,11 +268,6 @@
 .name[data-hidden]:not(:focus-visible) {
   opacity: 0;
   pointer-events: none;
-}
-
-.name:hover .text {
-  text-decoration: underline;
-  text-underline-offset: 2px;
 }
 
 .name:focus-visible {

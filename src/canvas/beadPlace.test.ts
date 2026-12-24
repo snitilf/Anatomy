@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Point, Rect } from '../layout/geometry'
-import { BEAD, beadPlace } from './beadPlace'
+import { BEAD, beadPlace, wordAtFoot } from './beadPlace'
 
 const R = BEAD / 2
 const gapTo = (p: Point, r: Rect) => Math.hypot(Math.max(r.x - p.x, 0, p.x - r.x - r.width), Math.max(r.y - p.y, 0, p.y - r.y - r.height))
@@ -73,5 +73,24 @@ describe('the place of a bead on its line', () => {
       { x: 12, y: -20, width: 100, height: 40 },
     ]
     expect(beadPlace('M 0 0 L 12 0', { label, scale: 1, cards })).toEqual({ x: 6, y: 0 })
+  })
+})
+
+describe('the word of a removed part', () => {
+  const ghost = { x: 100, y: 100, width: 200, height: 72 }
+  const spot = (x: number, y: number) => ({ x, y, width: 100, lines: 1 })
+
+  it('stands at the top right corner, as every bead does', () => {
+    expect(wordAtFoot(ghost, 'Removed', [], [])).toBe(false)
+    expect(wordAtFoot(ghost, 'Removed', [spot(150, 172)], [])).toBe(false)
+  })
+
+  it('goes to the foot where the words of a line run over the top corner', () => {
+    expect(wordAtFoot(ghost, 'Removed', [spot(260, 100)], [])).toBe(true)
+  })
+
+  it('stays at the top when the foot is no better, for words or for a card', () => {
+    expect(wordAtFoot(ghost, 'Removed', [spot(260, 100), spot(260, 172)], [])).toBe(false)
+    expect(wordAtFoot(ghost, 'Removed', [spot(260, 100)], [{ x: 200, y: 172, width: 200, height: 72 }])).toBe(false)
   })
 })
