@@ -16,7 +16,7 @@ Three examples are in [`src/examples/`](../src/examples/), and [the authoring gu
 | `schemaVersion` | yes | Always `1`. |
 | `id` | yes | A stable ID for the board. |
 | `revision` | yes | A whole number, 1 or higher. Increase it when the content changes. |
-| `title` | yes | A short title. |
+| `title` | yes | A short title, at most 6 words. |
 | `goal` | yes | What the reader must understand after reading the board. |
 | `scope` | yes | `includes` and `excludes`: short statements about what the board covers. |
 | `groups` | no | Named areas on the map, such as Frontend. One level only. |

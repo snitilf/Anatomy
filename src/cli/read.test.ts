@@ -201,7 +201,7 @@ describe('outline', () => {
     const result = run(['outline'], { [BOARD]: base() })
     expect(result.code).toBe(0)
     const lines = result.stdout.trimEnd().split('\n')
-    expect(lines[0]).toBe('shop  rev 3  "How an order moves through the shop"')
+    expect(lines[0]).toBe('shop  rev 3  "How the shop handles an order"')
     expect(result.stdout).toContain('cart  "Cart"  frontend')
     expect(result.stdout).toContain('api-to-payment  api > payment  calls  "charge"')
     expect(result.stdout).toContain('question 1: q-timeout')
@@ -248,7 +248,7 @@ describe('outline', () => {
   it('prints one JSON object with --json', () => {
     const result = run(['outline', '--json'], { [BOARD]: base() })
     const report = JSON.parse(result.stdout) as LooseJson
-    expect(report).toMatchObject({ id: 'shop', revision: 3, title: 'How an order moves through the shop' })
+    expect(report).toMatchObject({ id: 'shop', revision: 3, title: 'How the shop handles an order' })
     expect(report.components).toHaveLength(6)
     expect(report.components[0]).toEqual({ id: 'cart', label: 'Cart', group: 'frontend' })
     expect(report.connections[2]).toEqual({ id: 'api-to-payment', from: 'api', to: 'payment', kind: 'calls', label: 'charge' })

@@ -17,7 +17,7 @@ const SIZES = [
   { width: 1440, height: 900 },
   { width: 1024, height: 768 },
 ] as const
-const EXAMPLE = /^How the Claude Code harness works$/
+const EXAMPLE = /^How Claude Code works$/
 const WALKTHROUGH = 'Fix a failing test'
 /** The key that the first-run hint on the map sets once it has been seen. */
 const HINT_KEY = 'anatomy:map-hint-seen'

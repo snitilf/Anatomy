@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "anatomy-app",
   "revision": 4,
-  "title": "Anatomy: how a board becomes a map",
+  "title": "How a board becomes a map",
   "goal": "Understand how Anatomy turns a board file from your coding agent into a map you can read and mark up, how your notes go back to the agent, and how the agent answers in a new revision.",
   "scope": {
     "includes": [

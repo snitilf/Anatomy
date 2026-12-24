@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { BrandMark } from './BrandMark'
 
-/** The drawing on the 24 grid. Two decimals at least: rounding it further moves its edges off whole pixels at 16 px. */
+/** The drawing on the 24 grid. */
 const BLADE =
   'M10.26 2.16A1 1 0 0 1 11.21 1.5L12.8 1.5A1 1 0 0 1 13.74 2.16L20.64 21.5A0.75 0.75 0 0 1 19.94 22.5L14.03 22.5A0.75 0.75 0 0 1 13.32 22L9.75 12L6.18 22A0.75 0.75 0 0 1 5.47 22.5L4.06 22.5A0.75 0.75 0 0 1 3.36 21.5Z'
 
@@ -14,7 +14,6 @@ describe('BrandMark', () => {
   it('is one path in the text color, with no stroke and no second part', () => {
     render(<BrandMark />)
     const svg = screen.getByTestId('brand-mark')
-    expect(svg.getAttribute('viewBox')).toBe('0 0 24 24')
     const shapes = svg.querySelectorAll('path, rect, circle, ellipse, line, polyline, polygon, g, use')
     expect(shapes).toHaveLength(1)
     const path = svg.querySelector('path')!
@@ -38,9 +37,14 @@ describe('BrandMark', () => {
     expect(svg).toHaveAttribute('focusable', 'false')
   })
 
-  it('is 16 px, so its edges land on whole pixels', () => {
+  it('has no margins and is a whole number of px high, so its top and its foot are sharp and its foot can stand on a line', () => {
     render(<BrandMark />)
-    expect(screen.getByTestId('brand-mark')).toHaveAttribute('width', '16')
-    expect(screen.getByTestId('brand-mark')).toHaveAttribute('height', '16')
+    const svg = screen.getByTestId('brand-mark')
+    const [x, y, width, height] = svg.getAttribute('viewBox')!.split(' ').map(Number) as [number, number, number, number]
+    // The ink of the path: from its flat top to its flat foot, and from the tip of one leg to the tip of the other.
+    expect([y, y + height]).toEqual([1.5, 22.5])
+    expect([x, x + width]).toEqual([3.36, 20.64])
+    expect(Number(svg.getAttribute('height'))).toSatisfy(Number.isInteger)
+    expect(Number(svg.getAttribute('width')) / Number(svg.getAttribute('height'))).toBeCloseTo(width / height, 5)
   })
 })

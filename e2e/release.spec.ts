@@ -93,9 +93,7 @@ test('a built-in example opens from the folder server with no error, no violatio
   await page.goto(origin)
   await page.getByRole('button', { name: /^Anatomy itself$/ }).click()
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
-  await expect(
-    page.getByRole('complementary', { name: 'Sidebar' }).getByRole('heading', { level: 2, name: 'Anatomy: how a board becomes a map' }),
-  ).toBeVisible()
+  await expect(page.getByRole('complementary', { name: 'Sidebar' }).getByRole('heading', { level: 2, name: 'How a board becomes a map' })).toBeVisible()
   await page.waitForLoadState('networkidle')
   expect(seen.errors).toEqual([])
   expect(seen.failed).toEqual([])

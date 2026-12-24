@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "claude-code-harness",
   "revision": 1,
-  "title": "How the Claude Code harness works",
+  "title": "How Claude Code works",
   "goal": "Understand what happens between your prompt and a change in your project: the model proposes a tool call, Claude Code checks it and runs it, the result goes back into the context, and the loop repeats. Also see the places where you can extend it.",
   "scope": {
     "includes": [

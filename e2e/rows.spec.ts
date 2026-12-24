@@ -5,10 +5,9 @@
  * the whole row is the target and rows touch, and the height is 44 / 64 (content) or 32 (menu, picker, commands).
  * A last test holds that a list that scrolls under a still pointer lights no row.
  */
-import { readFile } from 'node:fs/promises'
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { nextFrame, open, openKept, pointAt, settle, showReview, showSidebar, tagRows, RING_SHOWN } from './helpers.ts'
+import { nextFrame, open, pointAt, settle, showReview, showSidebar, tagRows, RING_SHOWN } from './helpers.ts'
 import { everyState, seedFolder } from './states.ts'
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
@@ -358,33 +357,3 @@ for (const kind of KINDS) {
     }
   })
 }
-
-test('a very long saved board title stays on one line in the Open menu, on the text edge of the icon rows', async ({ page }) => {
-  const board = JSON.parse(await readFile(REFUND, 'utf8')) as { title: string }
-  board.title = `W${'ide'.repeat(36)}`
-  await openKept(page, JSON.stringify(board))
-  await page.getByRole('banner').locator('[data-board-menu]').click()
-  const menu = page.getByRole('dialog', { name: 'Open' })
-  await expect(menu.getByRole('button', { name: `Open ${board.title}` })).toBeVisible()
-  const edges = await menu.evaluate((root, title) => {
-    const left = (el: Element) => {
-      const range = document.createRange()
-      range.selectNodeContents(el)
-      return range.getBoundingClientRect().left
-    }
-    const name = [...root.querySelectorAll<HTMLElement>('span')].find((el) => el.textContent === title && el.children.length === 0)!
-    const icon = root.querySelector<HTMLElement>('button svg')!.closest('button')!
-    const text = [...icon.querySelectorAll('*'), icon].find((el) => [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim()))!
-    return {
-      height: name.getBoundingClientRect().height,
-      cut: name.scrollWidth > name.clientWidth,
-      tooltip: name.dataset['full'],
-      name: left(name),
-      icon: left(text),
-    }
-  }, board.title)
-  expect(edges.height, 'the title is one line').toBeLessThanOrEqual(24)
-  expect(edges.cut, 'the title is cut short').toBe(true)
-  expect(edges.tooltip, 'the full title is on the tooltip').toBe(board.title)
-  expect(Math.abs(edges.name - edges.icon), 'titles and icon rows share one text edge').toBeLessThanOrEqual(1)
-})

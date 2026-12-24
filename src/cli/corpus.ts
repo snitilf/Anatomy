@@ -24,7 +24,7 @@ export function baseBoard(): Json {
     schemaVersion: 1,
     id: 'shop',
     revision: 3,
-    title: 'How an order moves through the shop',
+    title: 'How the shop handles an order',
     goal: 'Understand how an order goes from the cart to the warehouse.',
     scope: { includes: ['The order path'], excludes: ['Refunds, which are planned'] },
     groups: [

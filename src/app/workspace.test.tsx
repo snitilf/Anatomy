@@ -772,6 +772,7 @@ describe('deleting a board', () => {
       throw new DOMException('broke', 'UnknownError')
     })
     press(boardMenu())
+    fireEvent.click(await screen.findByRole('button', { name: 'Home' }))
     fireEvent.click(await screen.findByRole('button', { name: `Delete ${refund.title}` }))
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
     expect(await screen.findByText(/^Could not delete the board\./)).toBeInTheDocument()

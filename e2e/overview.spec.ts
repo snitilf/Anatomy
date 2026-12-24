@@ -185,7 +185,7 @@ test('Back and Forward never carry the view of one board onto another', async ({
   await tab(page, 'Map').click()
   await page.getByRole('banner').locator('[data-board-menu]').click()
   await page.getByRole('dialog', { name: 'Open' }).getByRole('button', { name: 'Anatomy itself' }).click()
-  await expect(page.getByRole('heading', { name: /how a board becomes a map/, level: 2 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /How a board becomes a map/, level: 2 })).toBeVisible()
   await page.goBack()
   await expect(page.getByTestId('overview')).toHaveCount(0)
   await expect(tab(page, 'Map')).toHaveAttribute('aria-current', 'page')

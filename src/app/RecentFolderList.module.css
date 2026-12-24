@@ -1,0 +1,32 @@
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0;
+}
+
+/* The glyph stands in the column of the other rows of the menu, on the line of the name. */
+.glyph {
+  align-self: flex-start;
+  margin-block: calc((var(--leading-md) - var(--glyph)) / 2);
+}
+
+.info {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.name,
+.path {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.path {
+  color: var(--fg-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}

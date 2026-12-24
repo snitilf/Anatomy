@@ -507,7 +507,7 @@ export const STATES: readonly State[] = [
       Enter: ['layers: -'],
       Space: ['layers: -'],
       ArrowRight: [],
-      Tab: ['focus: button How the Claude Code harness works'],
+      Tab: ['focus: button How Claude Code works'],
     },
     enter: async (page) => {
       await pickCard(page)

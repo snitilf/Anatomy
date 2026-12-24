@@ -299,9 +299,9 @@ export const COMMANDS: readonly Command[] = [
   {
     id: 'download',
     group: 'Board',
-    label: 'Download',
+    label: 'Download a copy',
     icon: DownloadSimple,
-    keywords: ['copy', 'export', 'save'],
+    keywords: ['export', 'save'],
     visible: hasBoard,
     run: (c) => c.workspace.exportNow(),
   },

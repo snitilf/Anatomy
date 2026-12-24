@@ -307,7 +307,7 @@ test('the mark stays visible with a board open, opens the Open menu, and Home re
   const menu = page.getByRole('dialog', { name: 'Open' })
   await expect(menu).toBeVisible()
   await menu.getByRole('button', { name: 'Home' }).click()
-  // The board is kept in this browser, so its row under Recent is the first thing to do there.
+  // The board is kept in this browser, so its card is the first thing to do there.
   const first = page.getByRole('main').getByRole('button', { name: /^Open Refund approval/ })
   await expect(first).toBeVisible()
   await expect(first).toBeFocused()

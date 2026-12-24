@@ -30,7 +30,7 @@ export interface RecentRow {
   path: string
   /** When it was opened last, in milliseconds. Absent when that is not known. */
   openedAt?: number
-  /** The folder is older than the list of recent folders: the home page shows it, and the Open menu does not. */
+  /** The folder is older than the list of recent folders: the home page shows it, and the menu of the title does not. */
   older?: true
   gone: boolean
   /** The folder is there but the system does not let Anatomy read it. */
@@ -64,6 +64,8 @@ export interface WorkspaceApi {
   listed: boolean
   /** The folders opened before, newest first. */
   recentFolders: readonly RecentRow[]
+  /** The boards of this browser whose notes could not be read when one was opened. The home page lists each, also an example. */
+  unread: ReadonlySet<string>
   /** The folder of a recent row, to read from, or undefined when it is gone or may not be read. */
   recentFolder: (key: string) => Promise<Folder | undefined>
   /** Opens a recent folder. */
@@ -107,6 +109,7 @@ export const WorkspaceContext = createContext<WorkspaceApi>({
   leave: (then) => then(),
   listed: true,
   recentFolders: [],
+  unread: new Set(),
   recentFolder: async () => undefined,
   openRecent: nothing,
   forgetRecent: nothing,

@@ -52,17 +52,17 @@ describe('App', () => {
     expect(await main.findByTestId('start-steps')).toHaveTextContent('Install Anatomy on your computer, then run anatomy in the project folder.')
     expect(main.queryByRole('button', { name: /^Open (file|folder)$/ })).not.toBeInTheDocument()
     // Each example is one action.
-    expect(main.getByRole('button', { name: /^How the Claude Code harness works$/ })).toBeInTheDocument()
+    expect(main.getByRole('button', { name: /^How Claude Code works$/ })).toBeInTheDocument()
     expect(main.getByRole('button', { name: /^Anatomy itself$/ })).toBeInTheDocument()
-    expect(main.getByRole('button', { name: /^How a large language model like Opus 5.5 works$/ })).toBeInTheDocument()
+    expect(main.getByRole('button', { name: /^How a language model works$/ })).toBeInTheDocument()
   })
 
   it('opens an example and shows the overview', async () => {
     render(<App />)
-    fireEvent.click(await screen.findByRole('button', { name: /^How the Claude Code harness works$/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /^How Claude Code works$/ }))
     await screen.findByTestId('inspector')
     const panel = within(screen.getByTestId('inspector'))
-    expect(panel.getByRole('heading', { name: 'How the Claude Code harness works' })).toBeInTheDocument()
+    expect(panel.getByRole('heading', { name: 'How Claude Code works' })).toBeInTheDocument()
     // The first view holds what waits for the user and the walkthroughs, and no outline of the parts or scope.
     expect(panel.queryByRole('region', { name: 'Parts' })).not.toBeInTheDocument()
     expect(panel.queryByText('Covers')).not.toBeInTheDocument()
@@ -74,14 +74,14 @@ describe('App', () => {
 
   it('opens the Overview page as one window: a list of views with counts and one view beside it', async () => {
     render(<App />)
-    fireEvent.click(await screen.findByRole('button', { name: /^How the Claude Code harness works$/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /^How Claude Code works$/ }))
     await screen.findByTestId('inspector')
     press(within(screen.getByRole('navigation', { name: 'Places' })).getByRole('button', { name: 'Overview' }))
     const page = within(await screen.findByTestId('overview'))
     const list = within(page.getByRole('navigation', { name: 'Overview' }))
     expect(list.getAllByRole('button').map((b) => b.textContent)).toEqual(['Goal', 'Scope', 'Walkthroughs4', 'Open items3', 'References11'])
     expect(list.getByRole('button', { name: 'Goal' })).toHaveAttribute('aria-current', 'page')
-    expect(page.getByRole('heading', { level: 1, name: 'How the Claude Code harness works' })).toBeInTheDocument()
+    expect(page.getByRole('heading', { level: 1, name: 'How Claude Code works' })).toBeInTheDocument()
     expect(page.queryByText(/waiting for you/i)).not.toBeInTheDocument()
     // Only one view shows at a time.
     expect(page.queryByText(/^Revision 1/)).not.toBeInTheDocument()
@@ -202,7 +202,7 @@ describe('App', () => {
     fireEvent.click(within(await screen.findByRole('dialog', { name: 'Open' })).getByRole('button', { name: /^Anatomy itself$/ }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Open' })).not.toBeInTheDocument())
     // The example loads on demand, so the board changes a moment after the popover closes.
-    expect(await within(screen.getByTestId('inspector')).findByRole('heading', { name: 'Anatomy: how a board becomes a map' })).toBeInTheDocument()
+    expect(await within(screen.getByTestId('inspector')).findByRole('heading', { name: 'How a board becomes a map' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: refund.title })).not.toBeInTheDocument()
   })
 

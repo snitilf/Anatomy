@@ -83,7 +83,7 @@ const STOPPED_NOTICE = 'Anatomy stopped. Start it again and keep this page open.
 const DOWNLOAD_FAILED = 'Could not download. Try again.'
 
 /** Said in place of a board whose notes in this browser cannot be read. The board stays in the lists, with its Download. */
-const unreadNotes = (title: string) => `Could not read your notes on "${title}", so it was not opened. Download it to keep them.`
+const unreadNotes = (title: string) => `Could not read your notes on "${title}", so it was not opened.`
 
 /** A save that takes longer than this is no reason to make the user wait for what they opened. */
 const SLOW_SAVE_MS = 1000
@@ -168,6 +168,7 @@ export function WorkspaceProvider({
   const [phase, setPhase] = useState<'starting' | 'ready' | 'unavailable'>('starting')
   const [unavailable, setUnavailable] = useState<StorageError | undefined>()
   const [saved, setSaved] = useState<readonly BoardSummary[]>([])
+  const [unread, setUnread] = useState<ReadonlySet<string>>(() => new Set())
   const [savedListed, setSavedListed] = useState(false)
   const [queueStatus, setQueueStatus] = useState<SaveStatus>('idle')
   const [persisted, setPersisted] = useState<Persisted | undefined>()
@@ -505,6 +506,34 @@ export function WorkspaceProvider({
     [leaveOpen],
   )
 
+  /** A board that this browser keeps, with its notes, as a file. Nothing is checked or changed, so what no longer reads gets out too. */
+  const downloadSaved = useCallback(
+    (id: string) => {
+      const download = async () => {
+        await queueRef.current?.flush()
+        const raw = await storeRef.current?.loadBoard(id)
+        if (!raw) throw new Error('not stored')
+        const { serializeExport } = await loadBoardCode()
+        const now = new Date()
+        const file = { format: 'anatomy-export', schemaVersion: 2, exportedAt: now.toISOString() } as const
+        const layer = raw.layer ?? emptyLayer(id)
+        downloadText(`anatomy-${id}-${stamp(now)}.json`, serializeExport({ ...file, board: raw.board as Board, layer: layer as Layer }))
+        toast('Downloaded')
+      }
+      void download().catch(() => notice(DOWNLOAD_FAILED))
+    },
+    [notice],
+  )
+
+  /** Says that the notes of a kept board cannot be read, with the way to save them. The home page then lists the board, also an example. */
+  const sayUnread = useCallback(
+    (id: string, message: string) => {
+      setUnread((now) => new Set(now).add(id))
+      dispatch({ type: 'noticeShown', message, action: { label: 'Download', run: () => downloadSaved(id) } })
+    },
+    [dispatch, downloadSaved],
+  )
+
   /** Opens a board from this browser's storage. */
   const openStored = useCallback(
     async (id: string, options: { quiet?: boolean } = {}) => {
@@ -535,13 +564,13 @@ export function WorkspaceProvider({
       } while (!clear())
       const stored = checkStored(code, raw)
       if (!stored.ok) {
-        if (raw !== undefined || !options.quiet) {
-          notice(`Could not read "${id}", so it was not opened. Download it to keep a copy.`)
-        }
+        const message = `Could not read "${id}", so it was not opened.`
+        if (raw !== undefined) sayUnread(id, message)
+        else if (!options.quiet) notice(message)
         return
       }
       if (stored.layerProblem) {
-        notice(unreadNotes(stored.board.title))
+        sayUnread(id, unreadNotes(stored.board.title))
         return
       }
       const layer = stored.layer ?? emptyLayer(stored.board.id)
@@ -556,7 +585,7 @@ export function WorkspaceProvider({
       const warnings = stored.upgraded ? [...stored.warnings, { path: '', message: stored.upgraded }] : stored.warnings
       dispatch({ type: 'boardOpened', board: stored.board, layer, warnings, now: new Date() })
     },
-    [dispatch, leaveFolder, leaveOpen, leaveTab, markPersisted, notice],
+    [dispatch, leaveFolder, leaveOpen, leaveTab, markPersisted, notice, sayUnread],
   )
 
   /**
@@ -1083,9 +1112,9 @@ export function WorkspaceProvider({
           // Notes under a board that no longer reads are not checked, so they count as unread.
           const unreadable = stored.ok ? stored.layerProblem : raw?.layer !== undefined
           if (!unreadable) return { raw, stored }
-          if (gen === generation.current) notice(unread)
+          if (gen === generation.current) sayUnread(id, unread)
         } catch (error) {
-          if (gen === generation.current) notice(`${unread} ${asStorageError(error).message}`)
+          if (gen === generation.current) sayUnread(id, `${unread} ${asStorageError(error).message}`)
         }
       }
       void (async () => {
@@ -1113,7 +1142,7 @@ export function WorkspaceProvider({
         if (kept?.stored.ok && kept.stored.upgraded) alsoNotice(kept.stored.upgraded)
       })()
     },
-    [alsoNotice, appStore, askToKeep, dispatch, leaveOpen, leaveTab, notice],
+    [alsoNotice, appStore, askToKeep, dispatch, leaveOpen, leaveTab, notice, sayUnread],
   )
 
   const openText = useCallback(
@@ -1139,25 +1168,6 @@ export function WorkspaceProvider({
   )
 
   const openSaved = useCallback((id: string) => void openStored(id), [openStored])
-
-  /** A board that this browser keeps, with its notes, as a file. Nothing is checked or changed, so what no longer reads gets out too. */
-  const downloadSaved = useCallback(
-    (id: string) => {
-      const download = async () => {
-        await queueRef.current?.flush()
-        const raw = await storeRef.current?.loadBoard(id)
-        if (!raw) throw new Error('not stored')
-        const { serializeExport } = await loadBoardCode()
-        const now = new Date()
-        const file = { format: 'anatomy-export', schemaVersion: 2, exportedAt: now.toISOString() } as const
-        const layer = raw.layer ?? emptyLayer(id)
-        downloadText(`anatomy-${id}-${stamp(now)}.json`, serializeExport({ ...file, board: raw.board as Board, layer: layer as Layer }))
-        toast('Downloaded')
-      }
-      void download().catch(() => notice(DOWNLOAD_FAILED))
-    },
-    [notice],
-  )
 
   const confirmDelete = useCallback(() => {
     const target = deleting
@@ -1284,6 +1294,7 @@ export function WorkspaceProvider({
       save,
       stopped,
       saved,
+      unread,
       deleting,
       leaving: leaving?.title,
       resolveLeaving,
@@ -1312,6 +1323,7 @@ export function WorkspaceProvider({
       save,
       stopped,
       saved,
+      unread,
       savedListed,
       recent.listed,
       deleting,

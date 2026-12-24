@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { baseBoard } from '../cli/corpus'
-import { boardAdvice, feedbackAdvice, firstBoardAdvice, readFeedback, type FeedbackSummary } from './advice'
+import { boardAdvice, feedbackAdvice, firstBoardAdvice, readFeedback, titleAdvice, type FeedbackSummary } from './advice'
 import { parseBoard } from './validate'
 import type { Board } from './schema'
 import type { LooseJson } from '../util/json.ts'
@@ -206,5 +206,30 @@ describe('the notice for a first board with no recorded assumptions', () => {
     const result = parseBoard(text)
     if (!result.ok || result.board.items.length === 0) return
     expect(firstBoardAdvice(result.board)).toEqual([])
+  })
+})
+
+describe('the warning for a long title', () => {
+  const titled = (title: string) => titleAdvice(board((b) => (b.title = title)))
+
+  it('says how many words a title of more than six has, and where the detail goes', () => {
+    expect(titled('Support desk: from a customer message to a closed ticket')).toEqual([
+      {
+        path: 'title',
+        code: 'long-title',
+        message: 'The title has 10 words, and the app cuts a long one.',
+        hint: 'Use at most 6 words, and put the detail in "goal".',
+      },
+    ])
+  })
+
+  it('stays quiet up to six words, and a long title still opens', () => {
+    expect(titled(' One two three four five six ')).toEqual([])
+    expect(parseBoard(JSON.stringify({ ...board(), title: 'One two three four five six seven' })).ok).toBe(true)
+  })
+
+  it.each(Object.entries(examples).filter(([path]) => path.startsWith('../examples/')))('stays quiet on %s', (_path, text) => {
+    const result = parseBoard(text)
+    expect(result.ok && titleAdvice(result.board)).toEqual([])
   })
 })

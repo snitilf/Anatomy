@@ -280,13 +280,12 @@ describe('saving', () => {
     expect(new StorageError('quota', 'x').kind).toBe('quota')
   })
 
-  it('lists saved boards, and asks before deleting one', async () => {
+  it('lists saved boards on the home page, and asks before deleting one', async () => {
     await renderRefund()
     await saved()
     press(boardMenu())
-    const open = within(await screen.findByRole('dialog', { name: 'Open' }))
-    expect(open.getByRole('heading', { name: 'Recent' })).toBeInTheDocument()
-    fireEvent.click(open.getByRole('button', { name: `Delete ${refund.title}` }))
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Open' })).getByRole('button', { name: 'Home' }))
+    fireEvent.click(await screen.findByRole('button', { name: `Delete ${refund.title}` }))
     const dialog = await screen.findByRole('dialog', { name: `Delete ${refund.title}?` })
     expect(within(dialog).getByText(/notes from this browser/)).toBeInTheDocument()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))

@@ -25,9 +25,26 @@
   align-items: center;
 }
 
-.brand {
+/* The mark is the first letter of the line: its foot stands on the baseline of the name. */
+.wordmark {
   display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+  line-height: var(--leading-md);
+}
+
+.wordmark > svg {
+  flex: none;
+}
+
+/* With no name beside it, an empty line of the same words keeps the mark where it stands on a board. */
+.brand {
   padding: 0 var(--space-2);
+}
+
+.brand::after {
+  content: '\200b';
 }
 
 /* ------------------------------------------------------------------ The name of the board: the mark, the name, a small chevron. */
@@ -44,10 +61,6 @@
   justify-content: flex-start;
   color: var(--fg);
   text-align: left;
-}
-
-.bar .name > svg {
-  flex: none;
 }
 
 .nameText {
