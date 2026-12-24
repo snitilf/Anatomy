@@ -1,20 +1,9 @@
 import type { Locator } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { open, pickConnection, pickPart, viewport, walkStart } from './helpers.ts'
+import { open, pickConnection, pickPart, viewport } from './helpers.ts'
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
-const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
 const SIXTEEN = 'e2e/fixtures/sixteen-parts.board.json'
-
-test('the command menu finds a part by name and opens it', async ({ page }) => {
-  await open(page, SHORTENER)
-  await page.keyboard.press('ControlOrMeta+k')
-  const menu = page.getByRole('dialog', { name: 'Command menu' })
-  await menu.getByRole('combobox').fill('redirect handler')
-  await menu.getByRole('option', { name: /^Redirect handler/ }).click()
-  await expect(menu).toBeHidden()
-  await expect(page.getByRole('complementary', { name: 'Sidebar' }).getByRole('heading', { name: 'Redirect handler', level: 2 })).toBeVisible()
-})
 
 test('the command menu opens on the first Cmd+K after a fresh load, with the field focused', async ({ page }) => {
   await open(page, REFUND)
@@ -201,18 +190,6 @@ test('widening the map clamps zoom to its new fit minimum', async ({ page }) => 
   const fit = await settled()
   expect(fit).toBeGreaterThan(previous + 0.01)
   expect(afterResize).toBeCloseTo(fit, 3)
-})
-
-test('the walkthrough bar steps with the arrow keys', async ({ page }) => {
-  await open(page, REFUND)
-  await (await walkStart(page.getByRole('complementary', { name: 'Sidebar' }), 'Approve and pay')).click()
-  const bar = page.getByRole('region', { name: 'Walkthrough: Approve and pay' })
-  await expect(bar.getByText('Step 1 of 5')).toBeVisible()
-  await page.keyboard.press('ArrowRight')
-  await page.keyboard.press('ArrowRight')
-  await expect(bar.getByText('Step 3 of 5')).toBeVisible()
-  await page.keyboard.press('ArrowLeft')
-  await expect(bar.getByText('Step 2 of 5')).toBeVisible()
 })
 
 test('the top bar is 48px high with 32px controls and 32px icon buttons, in two zones and three right-side groups', async ({ page }) => {

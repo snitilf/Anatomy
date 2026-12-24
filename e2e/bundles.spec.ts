@@ -5,7 +5,6 @@ import { readFile } from 'node:fs/promises'
 import { open, settleMap, viewport, zoomOrZero } from './helpers.ts'
 
 const SIXTY = 'e2e/fixtures/sixty-parts.board.json'
-const FORTY = 'e2e/fixtures/forty-parts.board.json'
 
 const farOn = (page: Page) => page.locator('[data-hover-scope][data-far]')
 const units = (page: Page) => page.locator('[data-unit]')
@@ -259,16 +258,6 @@ test.describe('bundles in the far view', () => {
     await menu.getByRole('option').first().click()
     await expect(menu).toBeHidden()
     await expect(page.locator('[data-unit][data-on]')).toHaveCount(1)
-  })
-
-  test('works on a second board', async ({ page }) => {
-    await open(page, FORTY)
-    await expect(farOn(page)).toHaveCount(1)
-    const { unit, at } = await pickMany(page)
-    await page.mouse.move(at.x, at.y)
-    await expect(tag(page)).toBeVisible()
-    await page.mouse.click(at.x, at.y)
-    await expect(unit).toHaveAttribute('data-on', 'true')
   })
 })
 

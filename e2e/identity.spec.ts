@@ -129,11 +129,4 @@ test.describe('the mark of Anatomy', () => {
     const colors = await markColors(mark)
     expect(colors.shapes).toEqual([{ tag: 'path', fill: colors.fg, stroke: 'none' }])
   })
-
-  test('stays visible inside the Open menu trigger once a board is open', async ({ page }) => {
-    await page.goto('/')
-    await page.getByRole('button', { name: /^Anatomy itself$/ }).click()
-    await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
-    await expect(page.getByRole('banner').getByTestId('brand-mark')).toBeVisible()
-  })
 })

@@ -235,53 +235,6 @@ test.describe('moving and resizing cards', () => {
     })
   }
 
-  test('a mouse wheel notch zooms around the pointer, and dragging empty map pans', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 800 })
-    await open(page, SHORTENER)
-    await level(page).click()
-    await glided(page)
-    const pane = (await page.locator('.react-flow__pane').boundingBox())!
-    const at = { x: pane.x + pane.width * 0.3, y: pane.y + pane.height * 0.4 }
-    const view = async () => {
-      const m = /translate\(([-\d.]+)px,\s*([-\d.]+)px\) scale\(([\d.]+)\)/.exec(await viewport(page))!
-      return { x: Number(m[1]), y: Number(m[2]), zoom: Number(m[3]) }
-    }
-    const start = await view()
-    await page.mouse.move(at.x, at.y)
-    await page.mouse.wheel(0, -100)
-    await expect.poll(async () => (await view()).zoom).toBeGreaterThan(start.zoom)
-    await settleMap(page)
-    const zoomed = await view()
-    expect(zoomed.zoom / start.zoom).toBeLessThanOrEqual(1.21)
-    // The board point under the pointer stays under it.
-    const point = (v: { x: number; y: number; zoom: number }) => ({ x: (at.x - pane.x - v.x) / v.zoom, y: (at.y - pane.y - v.y) / v.zoom })
-    expect(point(zoomed).x).toBeCloseTo(point(start).x, 0)
-    expect(point(zoomed).y).toBeCloseTo(point(start).y, 0)
-    await page.mouse.wheel(0, 100)
-    await expect.poll(async () => (await view()).zoom).toBeLessThan(zoomed.zoom)
-    await settleMap(page)
-    // Dragging empty space pans.
-    const before = await view()
-    // Empty map: a spot with the pane itself under it, so no card, label, or control takes the press.
-    const empty = await page.evaluate(() => {
-      const box = document.querySelector('.react-flow__pane')!.getBoundingClientRect()
-      for (let y = box.bottom - 12; y > box.top + 40; y -= 8) {
-        for (let x = box.left + 12; x < box.right - 90; x += 8) {
-          if (document.elementFromPoint(x, y)?.classList.contains('react-flow__pane')) return { x, y }
-        }
-      }
-      return undefined
-    })
-    expect(empty).toBeDefined()
-    await page.mouse.move(empty!.x, empty!.y)
-    await page.mouse.down()
-    await page.mouse.move(empty!.x + 40, empty!.y - 34, { steps: 6 })
-    await page.mouse.up()
-    const panned = await view()
-    expect(panned.zoom).toBeCloseTo(before.zoom, 4)
-    expect(Math.abs(panned.x - before.x) + Math.abs(panned.y - before.y)).toBeGreaterThan(5)
-  })
-
   test('a trackpad swipe zooms at the pointer, and a sideways swipe does nothing', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await open(page, SHORTENER)

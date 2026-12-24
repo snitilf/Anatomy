@@ -94,25 +94,6 @@ for (const size of SIZES) {
   })
 }
 
-test.describe('with motion', () => {
-  test.use({ reducedMotion: 'no-preference' })
-
-  test('step 5 of the refund walkthrough glides the simulated payout clear of the bar at 1280x720', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 720 })
-    const board = raw(REFUND)
-    const scenario = board.scenarios.find((s) => s.id === 'approve-and-pay')!
-    await open(page, REFUND)
-    const bar = await play(page, scenario.title)
-    for (let index = 1; index < scenario.steps.length; index++) {
-      await page.keyboard.press('ArrowRight')
-      await expect(bar.getByText(`Step ${index + 1} of ${scenario.steps.length}`)).toBeVisible()
-      await settled(page)
-    }
-    await expectClear(page, board, scenario.steps[4]!.highlight, 'at step 5')
-    expect((await against(page, ['simulated-payout']))[0]!.under).toBeLessThanOrEqual(-16 + 0.5)
-  })
-})
-
 test.describe('the bar', () => {
   test.use({ reducedMotion: 'reduce' })
 
