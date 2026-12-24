@@ -153,10 +153,10 @@ const MODULES: Record<Folder, Module> = {
     packages: ['react'],
   },
   status: {
-    owns: 'Where an item the user made stands in the round trip to the agent, and the glyph and the key that show it.',
+    owns: 'Where an item the user made stands in the round trip to the agent, and the glyph that shows it.',
     pure: false,
-    folders: ['app', 'board', 'icons', 'layer', 'util'],
-    packages: ['@base-ui/react', 'clsx', 'react'],
+    folders: ['board', 'icons', 'layer', 'util'],
+    packages: ['react'],
   },
   app: {
     owns: 'App state (one pure reducer in a zustand store, with undo history), the screen state, the workspace provider, shell, top bar, empty states, dialogs.',
