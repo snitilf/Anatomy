@@ -181,7 +181,12 @@ test('with one map, the page is a wall: the command beside the title, one card a
   await expect(drawn(cards(page).first())).toBeVisible()
   await expect.poll(() => widthOf(cards(page).first())).toBe(960)
   // It is a map to pick, and not a poster: the examples are on the screen with it.
-  expect((await cards(page).first().boundingBox())!.height).toBeLessThan(420)
+  const whole = (await cards(page).first().boundingBox())!
+  const picture = (await cards(page).first().locator('svg').first().locator('..').boundingBox())!
+  expect(whole.height).toBeLessThan(450)
+  // It has the shape of every other card: the drawing across the whole width, and the words in a strip under it.
+  expect(picture.width).toBeGreaterThanOrEqual(whole.width - 2)
+  expect(whole.y + whole.height - picture.y - picture.height).toBeLessThan(100)
   await expect(main(page).getByRole('heading', { level: 2 })).toHaveText(['Examples'])
   // The examples step back: a row each that opens one, and no Play beside it.
   await expect(main(page).getByRole('region', { name: 'Examples' }).getByRole('button')).toHaveCount(3)

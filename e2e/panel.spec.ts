@@ -434,8 +434,7 @@ test('Show all stands as far below the last row as the rows stand from each othe
 test('an answered note says its state on a line of its own, and what changed on the next', async ({ page }) => {
   const { board, text, layer } = await everyState()
   const answer = layer.answers.find((a) => a.id === 'note-state03')!
-  const sizes = [1, 4]
-  for (const parts of sizes) {
+  for (const parts of [1, 6]) {
     answer.response.changed = board.components.slice(0, parts).map((c) => c.id)
     await page.goto('/favicon.svg')
     await page.evaluate(() => localStorage.clear())
@@ -450,5 +449,11 @@ test('an answered note says its state on a line of its own, and what changed on 
     const [above, under] = [await box(state), await box(line)]
     expect(under.top, `${parts} parts`).toBeGreaterThanOrEqual(above.bottom - 0.5)
     expectNear(under.left, above.left, `${parts} parts: the left edge`)
+    // The names go on after "Changed:" as text does, and what does not fit wraps to its left edge.
+    const word = await textBox(line)
+    const names = await line.getByRole('button').evaluateAll((all) => all.flatMap((el) => [...el.getClientRects()].map(({ left, top }) => ({ left, top }))))
+    expectNear(names[0]!.top, word.top, `${parts} parts: the first name is on the line of "Changed:"`)
+    expect(names[0]!.left, `${parts} parts: the first name is after "Changed:"`).toBeGreaterThan(word.left + 40)
+    if (parts > 1) expectNear(Math.min(...names.map((n) => n.left)), word.left, `${parts} parts: the next line`)
   }
 })
