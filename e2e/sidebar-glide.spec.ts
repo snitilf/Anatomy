@@ -137,22 +137,29 @@ test('the map and the sidebar move together on a slow machine', async ({ page })
   for (const what of ['closing', 'opening']) expectOneMovement(await film(page, toggle(page)), what)
 })
 
-test('the map and the sidebar move together when the panel goes while a frame is drawn', async ({ page }) => {
-  await open(page, REFUND)
-  // As on a busy machine: the page changes while a frame is being drawn, so the new size of the map is reported in that frame.
-  const inFrame = () =>
-    page.getByRole('button', { name: /^(Show|Hide) sidebar$/ }).evaluate(
-      (button: HTMLElement) =>
-        new Promise<void>((done) =>
-          requestAnimationFrame(() => {
-            button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
-            button.click()
-            done()
-          }),
-        ),
-    )
-  for (const what of ['closing', 'opening']) expectOneMovement(await film(page, inFrame), what)
-})
+// As on a busy machine: the page changes while a frame is being drawn, so the new size of the map is reported in that frame.
+for (const [name, press] of [
+  ['while a frame is drawn', false],
+  // The press changes the page too, so parts of the app measure the map while the panel is still changing.
+  ['while a frame is drawn, with the press in the same change', true],
+] as const) {
+  test(`the map and the sidebar move together when the panel goes ${name}`, async ({ page }) => {
+    await open(page, REFUND)
+    const inFrame = () =>
+      page.getByRole('button', { name: /^(Show|Hide) sidebar$/ }).evaluate(
+        (button: HTMLElement, press) =>
+          new Promise<void>((done) =>
+            requestAnimationFrame(() => {
+              if (press) button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+              button.click()
+              done()
+            }),
+          ),
+        press,
+      )
+    for (const what of ['closing', 'opening']) expectOneMovement(await film(page, inFrame), what)
+  })
+}
 
 test('a sidebar that turns round on its way takes the map back with it', async ({ page }) => {
   await open(page, REFUND)
