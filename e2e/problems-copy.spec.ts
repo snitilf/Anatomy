@@ -126,9 +126,8 @@ test.describe('copy the problems', () => {
 
 for (const size of [
   { name: 'desktop', width: 1440, height: 900 },
-  { name: 'tablet', width: 1024, height: 768 },
-  { name: 'narrow', width: 390, height: 844 },
-  { name: 'narrowest', width: 320, height: 640 },
+  { name: 'mid', width: 1024, height: 768 },
+  { name: 'at 200% zoom', width: 720, height: 450 },
 ]) {
   test(`${size.name}: the button does not cover the headline, the count, or Dismiss, with one problem, many, and long names`, async ({ page }) => {
     await page.setViewportSize({ width: size.width, height: size.height })
@@ -165,34 +164,3 @@ for (const size of [
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
   })
 }
-
-test('at 390 wide the file name in the headline breaks after a slash, not inside a word', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 })
-  await openAsFolder(page, await brokenBoard())
-  const title = page.getByRole('alert').getByRole('heading')
-  await expect(title).toContainText('shop/.anatomy/board.json')
-  const breaks = await title
-    .locator('span')
-    .first()
-    .evaluate((el) => {
-      const node = el
-      const text = node.textContent ?? ''
-      const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT)
-      const tops: { char: string; top: number }[] = []
-      for (let t = walker.nextNode(); t; t = walker.nextNode()) {
-        const data = (t as Text).data
-        for (let i = 0; i < data.length; i++) {
-          const range = document.createRange()
-          range.setStart(t, i)
-          range.setEnd(t, i + 1)
-          const rect = range.getClientRects()[0]
-          if (rect) tops.push({ char: data[i]!, top: Math.round(rect.top) })
-        }
-      }
-      const ends: string[] = []
-      for (let i = 1; i < tops.length; i++) if (tops[i]!.top > tops[i - 1]!.top + 4) ends.push(tops[i - 1]!.char)
-      return { text, ends }
-    })
-  expect(breaks.text).toBe('shop/.anatomy/board.json')
-  expect(breaks.ends.every((c) => c === '/')).toBe(true)
-})

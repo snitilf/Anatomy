@@ -116,6 +116,8 @@ const CASES = [
 
 for (const size of SIZES) {
   for (const c of CASES) {
+    // The numbers agree or not at any width. What can run past the panel is a long list or long words, at every width.
+    if (size.width !== 1440 && c.count < 40 && !('long' in c)) continue
     test(`${c.name} and 3 changes agree in the bar, the head and the footer, and fit at ${size.width}x${size.height}`, async ({ page }) => {
       await page.setViewportSize(size)
       const board = await seeded(

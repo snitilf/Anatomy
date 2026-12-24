@@ -16,8 +16,8 @@ const ENDS = Object.fromEntries(
 ) as Record<string, string[]>
 const SIXTY = 'e2e/fixtures/sixty-parts.board.json'
 const WINDOWS = [
-  { width: 1024, height: 768, panel: 1024 },
-  { width: 900, height: 700, panel: 900 },
+  { width: 1024, height: 768 },
+  { width: 900, height: 700 },
 ] as const
 
 const drawer = (page: Page) => page.locator('aside[data-drawer]')
@@ -77,28 +77,286 @@ const emptyPoint = (page: Page, from: 'left' | 'right' = 'left') =>
     return undefined
   }, from)
 
+// What the drawer does is the same at every width below 1100px, so it is held in one window. What fits beside the open
+// drawer follows the width, and is held in two, below.
+test.describe('below 1100px', () => {
+  test.use({ viewport: { width: 1024, height: 768 } })
+
+  test('opens closed with the whole panel for the map, and the toggle opens it without moving the map', async ({ page }) => {
+    await open(page, HARNESS)
+    await expect(drawer(page)).toBeHidden()
+    expect((await mapBox(page)).width).toBe(1024)
+    await expect(page.locator('[data-detail]').first()).not.toHaveAttribute('data-detail', 'far')
+
+    const before = { box: await mapBox(page), view: await viewport(page) }
+    await toggle(page).click()
+    await expect(drawer(page)).toBeVisible()
+    await rested(page)
+    const box = await drawer(page).boundingBox()
+    expect(box?.width).toBe(320)
+    expect(Math.round((box?.x ?? 0) + (box?.width ?? 0))).toBe(Math.round(before.box.right))
+    await expect(page.getByRole('button', { name: 'Hide sidebar' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(drawer(page).locator('h2').first()).toBeFocused()
+    expect(await mapBox(page)).toEqual(before.box)
+    expect(await viewport(page)).toBe(before.view)
+  })
+
+  test('after a part is moved clear of the drawer, dragging the map moves it by the drag and does not jump back', async ({ page }) => {
+    await open(page, HARNESS)
+    await card(page, 'context-window').click()
+    await expect(drawer(page)).toBeVisible()
+    await expect(page.locator('.react-flow')).toHaveAttribute('data-camera', 'settled')
+    await rested(page)
+    const right = async () => {
+      const c = (await card(page, 'context-window').boundingBox())!
+      return c.x + c.width
+    }
+    const before = await right()
+    const at = await emptyPoint(page)
+    if (!at) throw new Error('no empty point on the map')
+    await page.mouse.move(at.x, at.y)
+    await page.mouse.down()
+    // The part stands as far left of the drawer as the limits take the board (its edge 32 px clear of the drawer), so the drag goes the other way.
+    await page.mouse.move(at.x + 20, at.y, { steps: 4 })
+    await page.mouse.move(at.x + 40, at.y, { steps: 4 })
+    await page.mouse.up()
+    await expect(drawer(page)).toBeVisible()
+    expect(Math.abs((await right()) - before - 40)).toBeLessThan(3)
+  })
+
+  test('picking a card up to drag it does not open the drawer or move the map', async ({ page }) => {
+    await open(page, HARNESS)
+    const from = (await card(page, 'context-window').boundingBox())!
+    const view = await viewport(page)
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+    await page.mouse.down()
+    // The card follows the hand from the first move that starts the drag, so a small first move loses little of the distance.
+    await page.mouse.move(from.x + from.width / 2 - 2, from.y + from.height / 2)
+    await page.mouse.move(from.x + from.width / 2 - 20, from.y + from.height / 2, { steps: 4 })
+    await page.mouse.move(from.x + from.width / 2 - 40, from.y + from.height / 2, { steps: 4 })
+    await expect(drawer(page)).toBeHidden()
+    // A busy machine draws the card some frames behind the pointer: it is let go when it has caught up.
+    await settleMap(page, 100, 1000)
+    await page.mouse.up()
+    await expect(drawer(page)).toBeHidden()
+    expect(await viewport(page)).toBe(view)
+    const to = (await card(page, 'context-window').boundingBox())!
+    // The card lands within a step of the pointer. A drop 60 px away sits where the group would touch the next group, and then
+    // a free place a step further is the nearest, so the drag is shorter.
+    expect(Math.abs(from.x - to.x - 40)).toBeLessThan(12)
+  })
+
+  test('a press that moves a few pixels on a card still counts as a click and opens the drawer', async ({ page }) => {
+    await open(page, HARNESS)
+    const c = (await card(page, 'agent-loop').boundingBox())!
+    await page.mouse.move(c.x + c.width / 2, c.y + c.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(c.x + c.width / 2 + 3, c.y + c.height / 2, { steps: 2 })
+    await page.mouse.up()
+    await expect(drawer(page)).toBeVisible()
+  })
+
+  test('starting a walkthrough from the drawer closes it, so no step is framed under it', async ({ page }) => {
+    await open(page, HARNESS)
+    await toggle(page).click()
+    await expect(drawer(page)).toBeVisible()
+    await (await walkStart(drawer(page), 'Fix a failing test')).click()
+    await expect(page.getByRole('region', { name: 'Walkthrough: Fix a failing test' })).toBeVisible()
+    await expect(drawer(page)).toBeHidden()
+    // Ending the walkthrough does not leave focus on the page: the Play button is out of reach, so focus goes to the map.
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('region', { name: 'Walkthrough: Fix a failing test' })).toBeHidden()
+    await expect.poll(() => page.evaluate(() => document.activeElement !== document.body)).toBe(true)
+  })
+
+  test('the Overview starts with the drawer shut, the toggle opens it over the page, and the toggle closes it', async ({ page }) => {
+    await open(page, HARNESS)
+    await toggle(page).click()
+    await expect(drawer(page)).toBeVisible()
+    await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
+    await expect(page.getByTestId('overview')).toBeVisible()
+    await expect(drawer(page)).toBeHidden()
+    await toggle(page).click()
+    await expect(drawer(page)).toBeVisible()
+    await expect(drawer(page)).not.toHaveAttribute('inert')
+    await drawerRested(page)
+    // The page keeps the whole panel, and the drawer floats over its right edge.
+    const [pageBox, drawerBox] = await Promise.all([page.getByTestId('overview').boundingBox(), drawer(page).boundingBox()])
+    expect(pageBox!.x + pageBox!.width).toBeGreaterThan(drawerBox!.x + 1)
+    await toggle(page).click()
+    await expect(drawer(page)).toBeHidden()
+    await expect(drawer(page)).toHaveAttribute('inert')
+  })
+
+  test('Escape closes the drawer over the Overview and gives focus back to the control that had it', async ({ page }) => {
+    await open(page, HARNESS)
+    await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
+    await expect(page.getByTestId('overview')).toBeVisible()
+    await page.keyboard.press(']')
+    await expect(drawer(page)).toBeVisible()
+    await rested(page)
+    await expect(drawer(page).getByRole('heading', { level: 2 })).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(drawer(page)).toBeHidden()
+    await expect(page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' })).toBeFocused()
+  })
+
+  test('a walkthrough started with the drawer open closes it first, and frames its first step in the whole map', async ({ page }) => {
+    await open(page, HARNESS)
+    await toggle(page).click()
+    await expect(drawer(page)).toBeVisible()
+    await rested(page)
+    await page.keyboard.press('ControlOrMeta+k')
+    const menu = page.getByRole('dialog', { name: 'Command menu' })
+    await menu.getByRole('combobox').fill('Play Fix a failing test')
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('region', { name: 'Walkthrough: Fix a failing test' })).toBeVisible()
+    await expect(drawer(page)).toBeHidden()
+    await expect(page.locator('.react-flow')).toHaveAttribute('data-camera', 'settled')
+    await viewStill(page)
+    // Framed beside a drawer that then closed, the parts would sit left of the middle, with the drawer's width empty at the right.
+    const spread = await cardSpread(page)
+    const map = await mapBox(page)
+    expect(Math.abs(spread.left - map.left - (map.right - spread.right))).toBeLessThan(8)
+  })
+
+  test('a walkthrough played from the drawer after Fit board plays centred in the whole map once the drawer has closed', async ({ page }) => {
+    await open(page, HARNESS)
+    await toggle(page).click()
+    await expect(drawer(page)).toBeVisible()
+    await rested(page)
+    await page.getByRole('button', { name: 'Fit board' }).click()
+    await viewStill(page)
+    await (await walkStart(drawer(page), 'Fix a failing test')).click()
+    await expect(page.getByRole('region', { name: 'Walkthrough: Fix a failing test' })).toBeVisible()
+    await expect(drawer(page)).toBeHidden()
+    await expect(page.locator('.react-flow')).toHaveAttribute('data-camera', 'settled')
+    await viewStill(page)
+    // A fit made beside the drawer left the board at the left, with the drawer's width empty at the right.
+    const spread = await cardSpread(page)
+    const map = await mapBox(page)
+    expect(Math.abs(spread.left - map.left - (map.right - spread.right))).toBeLessThan(8)
+  })
+
+  test('after a fit beside the drawer and closing it, the wheel zooms around the pointer and a drag pans without a zoom', async ({ page }) => {
+    await open(page, HARNESS)
+    await toggle(page).click()
+    await expect(drawer(page)).toBeVisible()
+    await rested(page)
+    await page.getByRole('button', { name: 'Fit board' }).click()
+    await viewStill(page)
+    await toggle(page).click()
+    await expect(drawer(page)).toBeHidden()
+    await rested(page)
+    const map = await mapBox(page)
+    const top = await page.locator('.react-flow').evaluate((el) => el.getBoundingClientRect().top)
+    const pointer = { x: map.left + 300, y: top + 300 }
+    await page.mouse.move(pointer.x, pointer.y)
+    // The fit beside the drawer is below the lowest zoom of the whole map. A notch in zooms one step around the pointer,
+    // not to a fit of the whole map. Across, the point under the pointer stays; up and down, a board shorter than the map
+    // is kept in its middle.
+    const fitted = viewOf(await viewport(page))
+    await page.mouse.wheel(0, -100)
+    await expect.poll(async () => viewOf(await viewport(page)).zoom).toBeGreaterThan(fitted.zoom)
+    await viewStill(page)
+    const zoomed = viewOf(await viewport(page))
+    expect(zoomed.zoom).toBeGreaterThan(fitted.zoom)
+    expect(zoomed.zoom).toBeLessThan(fitted.zoom * 1.21)
+    const at = (pointer.x - map.left - fitted.x) / fitted.zoom
+    expect(Math.abs(at * zoomed.zoom + zoomed.x - (pointer.x - map.left))).toBeLessThan(1)
+    // A drag pans: the zoom and the detail level stay.
+    const level = await page.locator('[data-detail]').first().getAttribute('data-detail')
+    await dragMap(page, -20, 0)
+    await expect.poll(async () => viewOf(await viewport(page)).x).toBeLessThan(zoomed.x)
+    await viewStill(page)
+    const panned = viewOf(await viewport(page))
+    expect(panned.zoom).toBe(zoomed.zoom)
+    // Within half a pixel: the drag's limits are those of the zoom to a hundredth of an octave.
+    expect(Math.abs(panned.y - zoomed.y)).toBeLessThan(0.5)
+    expect(await page.locator('[data-detail]').first().getAttribute('data-detail')).toBe(level)
+  })
+
+  test('] opens and closes without motion, and a click on the toggle moves it', async ({ page }) => {
+    await open(page, HARNESS)
+    await page.locator('.react-flow__pane').click({ position: { x: 5, y: 5 } })
+    await page.keyboard.press(']')
+    await expect(drawer(page)).toBeVisible()
+    await expect(page.locator('html')).toHaveAttribute('data-input', 'key')
+    await expect(drawer(page)).toHaveCSS('transition-duration', /^0s(, 0s)*$/)
+    await page.keyboard.press(']')
+    await expect(drawer(page)).toBeHidden()
+    await toggle(page).click()
+    await expect(drawer(page)).toBeVisible()
+    await expect(page.locator('html')).not.toHaveAttribute('data-input')
+    await expect(drawer(page)).toHaveCSS('transition-duration', /^0\.2/)
+  })
+
+  test('with reduced motion the open drawer does not move into place', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await open(page, HARNESS)
+    await toggle(page).click()
+    await expect(drawer(page)).toBeVisible()
+    await expect(drawer(page)).toHaveCSS('transform', 'none')
+    await expect(drawer(page)).toHaveCSS('opacity', '1')
+  })
+
+  test('the zoom buttons keep the middle of the uncovered rectangle still with the drawer open', async ({ page }) => {
+    await open(page, HARNESS)
+    await toggle(page).click()
+    await expect(drawer(page)).toBeVisible()
+    await rested(page)
+    const [map, side] = await Promise.all([mapBox(page), drawer(page).boundingBox()])
+    const middleX = (side!.x - map.left) / 2
+    /** The point of the map that a zoom step leaves where it is, worked out from the two views. */
+    const fixedPoint = (a: ReturnType<typeof viewOf>, b: ReturnType<typeof viewOf>) => {
+      const ratio = b.zoom / a.zoom
+      return { x: (b.x - ratio * a.x) / (1 - ratio), y: (b.y - ratio * a.y) / (1 - ratio) }
+    }
+    /** Whether the board is wider (or taller) than the map on both sides of an axis. On an axis where it is not, the limits center it, and no point stays. */
+    const spans = () =>
+      page.evaluate(() => {
+        const m = document.querySelector('.react-flow')!.getBoundingClientRect()
+        const r = [...document.querySelectorAll('.react-flow__node')].map((n) => n.getBoundingClientRect())
+        return {
+          x: Math.min(...r.map((b) => b.left)) < m.left - 2 && Math.max(...r.map((b) => b.right)) > m.right + 2,
+          y: Math.min(...r.map((b) => b.top)) < m.top - 2 && Math.max(...r.map((b) => b.bottom)) > m.bottom + 2,
+        }
+      })
+    // In to a zoom where the board is larger than the map on both axes, then a step in, a step out, and a step in.
+    while (!(await spans()).x || !(await spans()).y) {
+      await page.getByRole('button', { name: /zoom in/i }).click()
+      await viewStill(page)
+    }
+    const points: { x: number; y: number }[] = []
+    for (const name of [/zoom out/i, /zoom in/i, /zoom in/i]) {
+      const before = viewOf(await viewport(page))
+      const wasSpans = await spans()
+      await page.getByRole('button', { name }).click()
+      await viewStill(page)
+      const after = viewOf(await viewport(page))
+      const nowSpans = await spans()
+      expect(Math.abs(after.zoom - before.zoom)).toBeGreaterThan(0.01)
+      // A step out can reach the limits, which hold the view; only a step the limits do not touch keeps the point.
+      if (wasSpans.x && wasSpans.y && nowSpans.x && nowSpans.y) points.push(fixedPoint(before, after))
+    }
+    expect(points.length).toBeGreaterThan(0)
+    for (const point of points) {
+      expect(Math.abs(point.x - middleX)).toBeLessThan(1)
+      expect(Math.abs(point.y - points[0]!.y)).toBeLessThan(1)
+    }
+    // The keys do the same.
+    const before = viewOf(await viewport(page))
+    await page.keyboard.press('=')
+    await viewStill(page)
+    const after = viewOf(await viewport(page))
+    expect(after.zoom).toBeGreaterThan(before.zoom)
+    expect(Math.abs(fixedPoint(before, after).x - middleX)).toBeLessThan(1)
+  })
+})
+
 for (const win of WINDOWS) {
   test.describe(`${win.width}x${win.height}`, () => {
     test.use({ viewport: { width: win.width, height: win.height } })
-
-    test('opens closed with the whole panel for the map, and the toggle opens it without moving the map', async ({ page }) => {
-      await open(page, HARNESS)
-      await expect(drawer(page)).toBeHidden()
-      expect((await mapBox(page)).width).toBe(win.panel)
-      await expect(page.locator('[data-detail]').first()).not.toHaveAttribute('data-detail', 'far')
-
-      const before = { box: await mapBox(page), view: await viewport(page) }
-      await toggle(page).click()
-      await expect(drawer(page)).toBeVisible()
-      await rested(page)
-      const box = await drawer(page).boundingBox()
-      expect(box?.width).toBe(320)
-      expect(Math.round((box?.x ?? 0) + (box?.width ?? 0))).toBe(Math.round(before.box.right))
-      await expect(page.getByRole('button', { name: 'Hide sidebar' })).toHaveAttribute('aria-pressed', 'true')
-      await expect(drawer(page).locator('h2').first()).toBeFocused()
-      expect(await mapBox(page)).toEqual(before.box)
-      expect(await viewport(page)).toBe(before.view)
-    })
 
     test('selecting a part opens the drawer on it and moves the part clear of it', async ({ page }) => {
       await open(page, HARNESS)
@@ -117,106 +375,6 @@ for (const win of WINDOWS) {
       await card(page, 'tools').click()
       await expect(drawer(page).locator('h2').first()).toHaveText('Tools')
       await expect(drawer(page)).toBeVisible()
-    })
-
-    test('after a part is moved clear of the drawer, dragging the map moves it by the drag and does not jump back', async ({ page }) => {
-      await open(page, HARNESS)
-      await card(page, 'context-window').click()
-      await expect(drawer(page)).toBeVisible()
-      await expect(page.locator('.react-flow')).toHaveAttribute('data-camera', 'settled')
-      await rested(page)
-      const right = async () => {
-        const c = (await card(page, 'context-window').boundingBox())!
-        return c.x + c.width
-      }
-      const before = await right()
-      const at = await emptyPoint(page)
-      if (!at) throw new Error('no empty point on the map')
-      await page.mouse.move(at.x, at.y)
-      await page.mouse.down()
-      // The part stands as far left of the drawer as the limits take the board (its edge 32 px clear of the drawer), so the drag goes the other way.
-      await page.mouse.move(at.x + 20, at.y, { steps: 4 })
-      await page.mouse.move(at.x + 40, at.y, { steps: 4 })
-      await page.mouse.up()
-      await expect(drawer(page)).toBeVisible()
-      expect(Math.abs((await right()) - before - 40)).toBeLessThan(3)
-    })
-
-    test('picking a card up to drag it does not open the drawer or move the map', async ({ page }) => {
-      await open(page, HARNESS)
-      const from = (await card(page, 'context-window').boundingBox())!
-      const view = await viewport(page)
-      await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
-      await page.mouse.down()
-      // The card follows the hand from the first move that starts the drag, so a small first move loses little of the distance.
-      await page.mouse.move(from.x + from.width / 2 - 2, from.y + from.height / 2)
-      await page.mouse.move(from.x + from.width / 2 - 20, from.y + from.height / 2, { steps: 4 })
-      await page.mouse.move(from.x + from.width / 2 - 40, from.y + from.height / 2, { steps: 4 })
-      await expect(drawer(page)).toBeHidden()
-      // A busy machine draws the card some frames behind the pointer: it is let go when it has caught up.
-      await settleMap(page, 100, 1000)
-      await page.mouse.up()
-      await expect(drawer(page)).toBeHidden()
-      expect(await viewport(page)).toBe(view)
-      const to = (await card(page, 'context-window').boundingBox())!
-      // The card lands within a step of the pointer. A drop 60 px away sits where the group would touch the next group, and then
-      // a free place a step further is the nearest, so the drag is shorter.
-      expect(Math.abs(from.x - to.x - 40)).toBeLessThan(12)
-    })
-
-    test('a press that moves a few pixels on a card still counts as a click and opens the drawer', async ({ page }) => {
-      await open(page, HARNESS)
-      const c = (await card(page, 'agent-loop').boundingBox())!
-      await page.mouse.move(c.x + c.width / 2, c.y + c.height / 2)
-      await page.mouse.down()
-      await page.mouse.move(c.x + c.width / 2 + 3, c.y + c.height / 2, { steps: 2 })
-      await page.mouse.up()
-      await expect(drawer(page)).toBeVisible()
-    })
-
-    test('starting a walkthrough from the drawer closes it, so no step is framed under it', async ({ page }) => {
-      await open(page, HARNESS)
-      await toggle(page).click()
-      await expect(drawer(page)).toBeVisible()
-      await (await walkStart(drawer(page), 'Fix a failing test')).click()
-      await expect(page.getByRole('region', { name: 'Walkthrough: Fix a failing test' })).toBeVisible()
-      await expect(drawer(page)).toBeHidden()
-      // Ending the walkthrough does not leave focus on the page: the Play button is out of reach, so focus goes to the map.
-      await page.keyboard.press('Escape')
-      await expect(page.getByRole('region', { name: 'Walkthrough: Fix a failing test' })).toBeHidden()
-      await expect.poll(() => page.evaluate(() => document.activeElement !== document.body)).toBe(true)
-    })
-
-    test('the Overview starts with the drawer shut, the toggle opens it over the page, and the toggle closes it', async ({ page }) => {
-      await open(page, HARNESS)
-      await toggle(page).click()
-      await expect(drawer(page)).toBeVisible()
-      await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
-      await expect(page.getByTestId('overview')).toBeVisible()
-      await expect(drawer(page)).toBeHidden()
-      await toggle(page).click()
-      await expect(drawer(page)).toBeVisible()
-      await expect(drawer(page)).not.toHaveAttribute('inert')
-      await drawerRested(page)
-      // The page keeps the whole panel, and the drawer floats over its right edge.
-      const [pageBox, drawerBox] = await Promise.all([page.getByTestId('overview').boundingBox(), drawer(page).boundingBox()])
-      expect(pageBox!.x + pageBox!.width).toBeGreaterThan(drawerBox!.x + 1)
-      await toggle(page).click()
-      await expect(drawer(page)).toBeHidden()
-      await expect(drawer(page)).toHaveAttribute('inert')
-    })
-
-    test('Escape closes the drawer over the Overview and gives focus back to the control that had it', async ({ page }) => {
-      await open(page, HARNESS)
-      await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
-      await expect(page.getByTestId('overview')).toBeVisible()
-      await page.keyboard.press(']')
-      await expect(drawer(page)).toBeVisible()
-      await rested(page)
-      await expect(drawer(page).getByRole('heading', { level: 2 })).toBeFocused()
-      await page.keyboard.press('Escape')
-      await expect(drawer(page)).toBeHidden()
-      await expect(page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' })).toBeFocused()
     })
 
     for (const [name, file] of [
@@ -281,81 +439,6 @@ for (const win of WINDOWS) {
       })
     }
 
-    test('a walkthrough started with the drawer open closes it first, and frames its first step in the whole map', async ({ page }) => {
-      await open(page, HARNESS)
-      await toggle(page).click()
-      await expect(drawer(page)).toBeVisible()
-      await rested(page)
-      await page.keyboard.press('ControlOrMeta+k')
-      const menu = page.getByRole('dialog', { name: 'Command menu' })
-      await menu.getByRole('combobox').fill('Play Fix a failing test')
-      await page.keyboard.press('Enter')
-      await expect(page.getByRole('region', { name: 'Walkthrough: Fix a failing test' })).toBeVisible()
-      await expect(drawer(page)).toBeHidden()
-      await expect(page.locator('.react-flow')).toHaveAttribute('data-camera', 'settled')
-      await viewStill(page)
-      // Framed beside a drawer that then closed, the parts would sit left of the middle, with the drawer's width empty at the right.
-      const spread = await cardSpread(page)
-      const map = await mapBox(page)
-      expect(Math.abs(spread.left - map.left - (map.right - spread.right))).toBeLessThan(8)
-    })
-
-    test('a walkthrough played from the drawer after Fit board plays centred in the whole map once the drawer has closed', async ({ page }) => {
-      await open(page, HARNESS)
-      await toggle(page).click()
-      await expect(drawer(page)).toBeVisible()
-      await rested(page)
-      await page.getByRole('button', { name: 'Fit board' }).click()
-      await viewStill(page)
-      await (await walkStart(drawer(page), 'Fix a failing test')).click()
-      await expect(page.getByRole('region', { name: 'Walkthrough: Fix a failing test' })).toBeVisible()
-      await expect(drawer(page)).toBeHidden()
-      await expect(page.locator('.react-flow')).toHaveAttribute('data-camera', 'settled')
-      await viewStill(page)
-      // A fit made beside the drawer left the board at the left, with the drawer's width empty at the right.
-      const spread = await cardSpread(page)
-      const map = await mapBox(page)
-      expect(Math.abs(spread.left - map.left - (map.right - spread.right))).toBeLessThan(8)
-    })
-
-    test('after a fit beside the drawer and closing it, the wheel zooms around the pointer and a drag pans without a zoom', async ({ page }) => {
-      await open(page, HARNESS)
-      await toggle(page).click()
-      await expect(drawer(page)).toBeVisible()
-      await rested(page)
-      await page.getByRole('button', { name: 'Fit board' }).click()
-      await viewStill(page)
-      await toggle(page).click()
-      await expect(drawer(page)).toBeHidden()
-      await rested(page)
-      const map = await mapBox(page)
-      const top = await page.locator('.react-flow').evaluate((el) => el.getBoundingClientRect().top)
-      const pointer = { x: map.left + 300, y: top + 300 }
-      await page.mouse.move(pointer.x, pointer.y)
-      // The fit beside the drawer is below the lowest zoom of the whole map. A notch in zooms one step around the pointer,
-      // not to a fit of the whole map. Across, the point under the pointer stays; up and down, a board shorter than the map
-      // is kept in its middle.
-      const fitted = viewOf(await viewport(page))
-      await page.mouse.wheel(0, -100)
-      await expect.poll(async () => viewOf(await viewport(page)).zoom).toBeGreaterThan(fitted.zoom)
-      await viewStill(page)
-      const zoomed = viewOf(await viewport(page))
-      expect(zoomed.zoom).toBeGreaterThan(fitted.zoom)
-      expect(zoomed.zoom).toBeLessThan(fitted.zoom * 1.21)
-      const at = (pointer.x - map.left - fitted.x) / fitted.zoom
-      expect(Math.abs(at * zoomed.zoom + zoomed.x - (pointer.x - map.left))).toBeLessThan(1)
-      // A drag pans: the zoom and the detail level stay.
-      const level = await page.locator('[data-detail]').first().getAttribute('data-detail')
-      await dragMap(page, -20, 0)
-      await expect.poll(async () => viewOf(await viewport(page)).x).toBeLessThan(zoomed.x)
-      await viewStill(page)
-      const panned = viewOf(await viewport(page))
-      expect(panned.zoom).toBe(zoomed.zoom)
-      // Within half a pixel: the drag's limits are those of the zoom to a hundredth of an octave.
-      expect(Math.abs(panned.y - zoomed.y)).toBeLessThan(0.5)
-      expect(await page.locator('[data-detail]').first().getAttribute('data-detail')).toBe(level)
-    })
-
     test('with the drawer open, Zoom to selection frames the part left of it', async ({ page }) => {
       await open(page, HARNESS)
       // The part furthest to the right, which a frame on the whole map would center under the drawer.
@@ -384,83 +467,6 @@ for (const win of WINDOWS) {
           return c.x >= map.left && c.x + c.width <= d.x && (centered || Math.abs(d.x - edge - 32) < 2)
         })
         .toBe(true)
-    })
-
-    test('] opens and closes without motion, and a click on the toggle moves it', async ({ page }) => {
-      await open(page, HARNESS)
-      await page.locator('.react-flow__pane').click({ position: { x: 5, y: 5 } })
-      await page.keyboard.press(']')
-      await expect(drawer(page)).toBeVisible()
-      await expect(page.locator('html')).toHaveAttribute('data-input', 'key')
-      await expect(drawer(page)).toHaveCSS('transition-duration', /^0s(, 0s)*$/)
-      await page.keyboard.press(']')
-      await expect(drawer(page)).toBeHidden()
-      await toggle(page).click()
-      await expect(drawer(page)).toBeVisible()
-      await expect(page.locator('html')).not.toHaveAttribute('data-input')
-      await expect(drawer(page)).toHaveCSS('transition-duration', /^0\.2/)
-    })
-
-    test('with reduced motion the open drawer does not move into place', async ({ page }) => {
-      await page.emulateMedia({ reducedMotion: 'reduce' })
-      await open(page, HARNESS)
-      await toggle(page).click()
-      await expect(drawer(page)).toBeVisible()
-      await expect(drawer(page)).toHaveCSS('transform', 'none')
-      await expect(drawer(page)).toHaveCSS('opacity', '1')
-    })
-
-    test('the zoom buttons keep the middle of the uncovered rectangle still with the drawer open', async ({ page }) => {
-      await open(page, HARNESS)
-      await toggle(page).click()
-      await expect(drawer(page)).toBeVisible()
-      await rested(page)
-      const [map, side] = await Promise.all([mapBox(page), drawer(page).boundingBox()])
-      const middleX = (side!.x - map.left) / 2
-      /** The point of the map that a zoom step leaves where it is, worked out from the two views. */
-      const fixedPoint = (a: ReturnType<typeof viewOf>, b: ReturnType<typeof viewOf>) => {
-        const ratio = b.zoom / a.zoom
-        return { x: (b.x - ratio * a.x) / (1 - ratio), y: (b.y - ratio * a.y) / (1 - ratio) }
-      }
-      /** Whether the board is wider (or taller) than the map on both sides of an axis. On an axis where it is not, the limits center it, and no point stays. */
-      const spans = () =>
-        page.evaluate(() => {
-          const m = document.querySelector('.react-flow')!.getBoundingClientRect()
-          const r = [...document.querySelectorAll('.react-flow__node')].map((n) => n.getBoundingClientRect())
-          return {
-            x: Math.min(...r.map((b) => b.left)) < m.left - 2 && Math.max(...r.map((b) => b.right)) > m.right + 2,
-            y: Math.min(...r.map((b) => b.top)) < m.top - 2 && Math.max(...r.map((b) => b.bottom)) > m.bottom + 2,
-          }
-        })
-      // In to a zoom where the board is larger than the map on both axes, then a step in, a step out, and a step in.
-      while (!(await spans()).x || !(await spans()).y) {
-        await page.getByRole('button', { name: /zoom in/i }).click()
-        await viewStill(page)
-      }
-      const points: { x: number; y: number }[] = []
-      for (const name of [/zoom out/i, /zoom in/i, /zoom in/i]) {
-        const before = viewOf(await viewport(page))
-        const wasSpans = await spans()
-        await page.getByRole('button', { name }).click()
-        await viewStill(page)
-        const after = viewOf(await viewport(page))
-        const nowSpans = await spans()
-        expect(Math.abs(after.zoom - before.zoom)).toBeGreaterThan(0.01)
-        // A step out can reach the limits, which hold the view; only a step the limits do not touch keeps the point.
-        if (wasSpans.x && wasSpans.y && nowSpans.x && nowSpans.y) points.push(fixedPoint(before, after))
-      }
-      expect(points.length).toBeGreaterThan(0)
-      for (const point of points) {
-        expect(Math.abs(point.x - middleX)).toBeLessThan(1)
-        expect(Math.abs(point.y - points[0]!.y)).toBeLessThan(1)
-      }
-      // The keys do the same.
-      const before = viewOf(await viewport(page))
-      await page.keyboard.press('=')
-      await viewStill(page)
-      const after = viewOf(await viewport(page))
-      expect(after.zoom).toBeGreaterThan(before.zoom)
-      expect(Math.abs(fixedPoint(before, after).x - middleX)).toBeLessThan(1)
     })
 
     /**

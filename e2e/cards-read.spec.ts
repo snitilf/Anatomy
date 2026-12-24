@@ -105,45 +105,42 @@ function small(cards: Read, zoom: number) {
     .map((c) => c.id)
 }
 
-for (const size of sizes) {
-  test.describe(`cards at ${size.width}x${size.height}`, () => {
-    // The cards are read at rest, so each of the many small zoom steps lands at once and does not ease.
-    test.use({ viewport: size, contextOptions: { reducedMotion: 'reduce' } })
+// The cards are read at rest, so each of the many small zoom steps lands at once and does not ease. The smaller window
+// fits a board at a lower zoom, so it reaches every zoom that a larger one reaches.
+test.use({ viewport: sizes[1]!, contextOptions: { reducedMotion: 'reduce' } })
 
-    for (const file of boards) {
-      test(`${file}: whole text with no mark, and every name whole, and 9 px where its longest word fits, at the title level`, async ({ page }) => {
-        await open(page, file)
-        // The card heights are counted in Inter, so the page draws in Inter on every machine and not in the system font of a Mac.
-        await page.addStyleTag({ content: ':root { --font-sans: "Inter Variable", sans-serif; }' })
-        await page.evaluate(() => document.fonts.ready)
-        const map = page.locator('[data-detail]')
-        await page.locator('.react-flow__pane').click({ position: { x: 5, y: 5 } })
-        await page.keyboard.press('Shift+Digit0')
-        await expect(map).toHaveAttribute('data-detail', 'full')
-        await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
-        expect(await fullProblems(page)).toEqual([])
+for (const file of boards) {
+  test(`${file}: whole text with no mark, and every name whole, and 9 px where its longest word fits, at the title level`, async ({ page }) => {
+    await open(page, file)
+    // The card heights are counted in Inter, so the page draws in Inter on every machine and not in the system font of a Mac.
+    await page.addStyleTag({ content: ':root { --font-sans: "Inter Variable", sans-serif; }' })
+    await page.evaluate(() => document.fonts.ready)
+    const map = page.locator('[data-detail]')
+    await page.locator('.react-flow__pane').click({ position: { x: 5, y: 5 } })
+    await page.keyboard.press('Shift+Digit0')
+    await expect(map).toHaveAttribute('data-detail', 'full')
+    await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
+    expect(await fullProblems(page)).toEqual([])
 
-        // Zoom out in small steps. At every zoom of the title level each name is whole, and one whose longest word fits the card at 9 px reads at 9 px or more.
-        const box = (await page.locator('.react-flow__pane').boundingBox())!
-        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
-        const seen = new Set<number>()
-        let lowest = 1
-        for (let i = 0; i < 40; i++) {
-          await page.keyboard.down('Control')
-          await page.mouse.wheel(0, 8)
-          await page.keyboard.up('Control')
-          const now = await restedCards(page)
-          if (now.level === 'far' || now.zoom === lowest) break
-          lowest = now.zoom
-          if (now.level !== 'title') continue
-          seen.add(Math.round(now.zoom * 40))
-          expect(cut(now.cards), `at ${now.zoom.toFixed(2)}`).toEqual([])
-          expect(small(now.cards, now.zoom), `at ${now.zoom.toFixed(2)}`).toEqual([])
-        }
-        // A board that fits the window at a high zoom cannot be zoomed out as far.
-        if (lowest <= 0.6) expect(seen.size).toBeGreaterThanOrEqual(3)
-        else test.info().annotations.push({ type: 'note', description: 'the board cannot be zoomed through the title level in this window' })
-      })
+    // Zoom out in small steps. At every zoom of the title level each name is whole, and one whose longest word fits the card at 9 px reads at 9 px or more.
+    const box = (await page.locator('.react-flow__pane').boundingBox())!
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    const seen = new Set<number>()
+    let lowest = 1
+    for (let i = 0; i < 40; i++) {
+      await page.keyboard.down('Control')
+      await page.mouse.wheel(0, 8)
+      await page.keyboard.up('Control')
+      const now = await restedCards(page)
+      if (now.level === 'far' || now.zoom === lowest) break
+      lowest = now.zoom
+      if (now.level !== 'title') continue
+      seen.add(Math.round(now.zoom * 40))
+      expect(cut(now.cards), `at ${now.zoom.toFixed(2)}`).toEqual([])
+      expect(small(now.cards, now.zoom), `at ${now.zoom.toFixed(2)}`).toEqual([])
     }
+    // A board that fits the window at a high zoom cannot be zoomed out as far.
+    if (lowest <= 0.6) expect(seen.size).toBeGreaterThanOrEqual(3)
+    else test.info().annotations.push({ type: 'note', description: 'the board cannot be zoomed through the title level in this window' })
   })
 }

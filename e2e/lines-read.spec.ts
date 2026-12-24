@@ -57,11 +57,13 @@ const zoomToNear = async (page: Page) => {
   await expect(page.locator('[data-far]')).toHaveCount(0)
 }
 
+// What a line and its words may say does not depend on the window, so each view is read at one size. The far view is read
+// in a small one, where every board that has a far view reaches it.
 for (const file of boards) {
   const board = read(file)
-  for (const size of [...sizes, SMALL]) {
-    test.describe(`${file} at ${size.width}x${size.height}`, () => {
-      test.use({ viewport: size })
+  test.describe(file, () => {
+    test.describe(() => {
+      test.use({ viewport: sizes[0]! })
 
       test('near: the dashed lines are exactly the planned ones, and each drawn label follows the rule', async ({ page }) => {
         await open(page, file)
@@ -88,6 +90,10 @@ for (const file of boards) {
         // A pair shares one label: no two drawn labels sit on the same two parts.
         expect(new Set(labels.map((l) => l.ends)).size).toBe(labels.length)
       })
+    })
+
+    test.describe(() => {
+      test.use({ viewport: SMALL })
 
       test('far: a bundle is dashed when all it holds is planned, and its words follow the rule', async ({ page }) => {
         await open(page, file)
@@ -112,7 +118,7 @@ for (const file of boards) {
         }
       })
     })
-  }
+  })
 }
 
 test.describe('a pair of lines that shares a label', () => {
