@@ -7,7 +7,7 @@
  */
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { open, openKept, pickPart, showSidebar } from './helpers.ts'
+import { open, openedMap, openKept, pickPart, showSidebar } from './helpers.ts'
 import { readFile } from 'node:fs/promises'
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
@@ -19,9 +19,12 @@ const inspector = (page: Page) => page.getByTestId('inspector')
 /** Opens a board and shows the panel, which holds the list of walkthroughs. */
 async function show(page: Page, text?: string): Promise<Locator> {
   if (text === undefined) await open(page, REFUND)
-  else await openKept(page, text)
-  // A board opens on the map or on the Overview, by what it holds: go to the map.
-  await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' }).click()
+  else {
+    await openKept(page, text)
+    // A board opens on the map or, in a very small window, on the Overview, which shuts the drawer. The map's first fit
+    // decides, so wait for it before opening the panel.
+    await openedMap(page)
+  }
   await showSidebar(page)
   return inspector(page)
 }
