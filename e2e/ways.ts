@@ -204,9 +204,14 @@ export async function closeLayers(page: Page) {
   await closeLayers(page)
 }
 
-async function key(page: Page, keys: string) {
+/** Leaves a menu and a field, which would take the next key. Words in the field stay there as a draft. */
+async function leaveField(page: Page) {
   await closeLayers(page)
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+}
+
+async function key(page: Page, keys: string) {
+  await leaveField(page)
   await page.keyboard.press(keys)
   await rest(page)
 }
@@ -241,6 +246,12 @@ async function search(page: Page, words: string, row: string) {
 
 const side = 'aside[data-testid="inspector"]'
 
+/** Opens Send, and waits until it has the focus: a key before that is still for the page. */
+async function openSend(page: Page) {
+  await key(page, 'ControlOrMeta+Enter')
+  await page.waitForFunction(() => Boolean(document.activeElement?.closest('[role="dialog"]')), undefined, { timeout: 2000 })
+}
+
 async function openPanel(page: Page) {
   if (await page.evaluate((s) => document.querySelector(`${s}:not([inert])`) !== null, side)) return
   await key(page, ']')
@@ -265,14 +276,14 @@ async function boardPage(page: Page) {
 
 async function far(page: Page) {
   await toView(page, 'Map')
-  await closeLayers(page)
+  await leaveField(page)
   for (let i = 0; i < 30 && (await page.evaluate(() => document.querySelector('[data-far]') === null)); i++) await page.keyboard.press('-')
   await rest(page)
 }
 
 /** Zooms in from the far view, where the parts are too small to have a card. */
 async function near(page: Page) {
-  await closeLayers(page)
+  await leaveField(page)
   for (let i = 0; i < 30 && (await page.evaluate(() => document.querySelector('[data-far]') !== null)); i++) await page.keyboard.press('+')
   await rest(page)
 }
@@ -387,7 +398,8 @@ export const WAYS: readonly Way[] = [
   },
   {
     name: 'a group of the far view',
-    leaves: 'look',
+    // It zooms in, where the lines of a bundle are apart again and the bundle has no light.
+    leaves: 'any',
     closed: drawing,
     needs: 'far',
     go: async (page) => {
@@ -579,15 +591,14 @@ export const WAYS: readonly Way[] = [
       await page.keyboard.type('Half')
       await click(page, '.react-flow__pane')
       await review(page)
-      await click(page, `${side} section[aria-label="Drafts"] li button`)
+      await click(page, `${side} section[aria-label="Drafts"] li button`, new RegExp(s.names[s.a]!.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
     }),
   },
   {
     name: 'the drawing that Send leaves out',
     leaves: 'away',
     go: onMap(async (page) => {
-      await closeLayers(page)
-      await page.keyboard.press('ControlOrMeta+Enter')
+      await openSend(page)
       await click(page, '[role="dialog"] button', 'Show')
       await page.waitForFunction((s) => document.querySelector(s) === null, LAYER)
     }),
@@ -739,8 +750,7 @@ export const STATES: readonly State[] = [
     name: 'Send, over a step',
     enter: async (page, s) => {
       await step(page, s)
-      await page.keyboard.press('ControlOrMeta+Enter')
-      await there(page, '[role="dialog"]')
+      await openSend(page)
     },
   },
   { name: 'the pen', enter: (page) => key(page, 'p') },
