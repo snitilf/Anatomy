@@ -226,17 +226,21 @@ test.describe('notes are never replaced unseen', () => {
     expect(await notesIn(page, 'layer.json')).toEqual(['In the folder'])
   })
 
-  test('work that is not saved is left only when the user says so', async ({ page }) => {
-    await start(page, { 'board.json': await boardText('first-board', 'First board', 1) })
-    await addNote(page, 'Saved')
-    await expect.poll(() => notesIn(page, 'layer.json')).toEqual(['Saved'])
-    await page.evaluate((key) => {
+  /** From now on every write to the folder fails. */
+  const refuseWrites = (page: Page) =>
+    page.evaluate((key) => {
       const set = Storage.prototype.setItem
       Storage.prototype.setItem = function (name: string, value: string) {
         if (name === key) throw new Error('The folder is read only.')
         return set.call(this, name, value)
       }
     }, KEY)
+
+  test('work that is not saved is left only when the user says so', async ({ page }) => {
+    await start(page, { 'board.json': await boardText('first-board', 'First board', 1) })
+    await addNote(page, 'Saved')
+    await expect.poll(() => notesIn(page, 'layer.json')).toEqual(['Saved'])
+    await refuseWrites(page)
     await addNote(page, 'Not saved')
     await expect(page.getByRole('alert')).toContainText('Not saved')
     const openOther = async () => {
@@ -257,5 +261,27 @@ test.describe('notes are never replaced unseen', () => {
     await dialog.getByRole('button', { name: 'Leave' }).click()
     await expect(inspector(page).getByRole('heading', { name: /how a board becomes a map/ })).toBeVisible()
     expect(await notesIn(page, 'layer.json')).toEqual(['Saved'])
+  })
+
+  test('why the work is not saved can be read with the pointer and with the keyboard', async ({ page }) => {
+    await start(page, { 'board.json': await boardText('first-board', 'First board', 1) })
+    await refuseWrites(page)
+    await addNote(page, 'Mine')
+    const alert = page.getByRole('alert')
+    const words = alert.locator('[data-term]')
+    const reason = page.getByRole('tooltip')
+    // A screen reader hears the same reason, once.
+    await expect(words).toHaveText('Not saved. The browser could not save.')
+    await expect(reason).toHaveCount(0)
+
+    await words.hover()
+    await expect(reason).toHaveText('The browser could not save.')
+    await page.mouse.move(700, 500)
+    await expect(reason).toHaveCount(0)
+
+    await alert.getByRole('button').first().focus()
+    await page.keyboard.press('Shift+Tab')
+    await expect(words).toBeFocused()
+    await expect(reason).toHaveText('The browser could not save.')
   })
 })
