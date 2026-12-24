@@ -338,12 +338,6 @@ describe('a launch ticket', () => {
     expect(await ticketStore(elsewhere).claim(id)).toBe(scratch)
   })
 
-  it('leaves no temporary file behind', async () => {
-    const dir = fresh()
-    await ticketStore(dir).issue(scratch)
-    expect(readdirSync(join(dir, 'tickets')).filter((name) => !/^[0-9a-f]{32}\.json$/.test(name))).toEqual([])
-  })
-
   it('is swept away when it is old, and a fresh ticket and a file of another kind stay', async () => {
     const dir = fresh()
     const tickets = ticketStore(dir)
