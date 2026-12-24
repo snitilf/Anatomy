@@ -20,7 +20,7 @@ import {
   stepFrame,
   viewportFor,
 } from './camera'
-import { GLIDE_MS, prefersStillness, SIDEBAR_MOVES, useCamera } from './cameraContext'
+import { GLIDE_MS, prefersStillness, SIDEBAR_MOVES, useCamera, type SidebarMove } from './cameraContext'
 import { lastInputWasKeyboard } from '../app/inputMode'
 import { boundsOf } from './bundleFrame'
 import { DUR } from '../app/motion'
@@ -375,11 +375,23 @@ export function Camera({
     if (!main) return
     let frame = 0
     const move = (event: Event) => {
-      const duration = (event as CustomEvent<number>).detail
+      const { duration, slide } = (event as CustomEvent<SidebarMove>).detail
       window.cancelAnimationFrame(frame)
-      // In the next frame, where the panel's own animation starts too, so the two go by one clock.
+      // In the next frame, when the map has its new size.
       frame = window.requestAnimationFrame(() => {
-        if (started.current && !busy.current && ui.store.getState().view === 'map') camera.glide(duration, easeOut, keepMiddle)
+        if (!started.current || busy.current || ui.store.getState().view !== 'map') return
+        // The glide takes the panel along: at every frame of the map the panel is as far on its way, on one clock. Left to
+        // itself the browser starts the panel only once it has drawn this frame, and after a long one the map is far ahead.
+        // A glide that is cut short leaves the panel to finish by itself.
+        if (slide) slide.currentTime = 0
+        camera.glide(
+          duration,
+          (time) => {
+            if (slide) slide.currentTime = time * duration
+            return easeOut(time)
+          },
+          keepMiddle,
+        )
       })
     }
     main.addEventListener(SIDEBAR_MOVES, move)

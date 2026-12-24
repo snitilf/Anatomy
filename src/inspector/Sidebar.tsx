@@ -12,7 +12,7 @@ import { useAppDispatch, useAppStore, useAppStoreApi } from '../app/store'
 import { dockedOpen, SIDEBAR, useSidebarWidth, useUi, useUiApi } from '../app/ui'
 import { onMid, useMid } from '../app/useMid'
 import { closeReview } from '../app/stepBack'
-import { prefersStillness, SIDEBAR_MOVES } from '../canvas/cameraContext'
+import { prefersStillness, SIDEBAR_MOVES, type SidebarMove } from '../canvas/cameraContext'
 import { findItem } from '../layer/edits'
 import type { Layer, StepTarget, Target } from '../layer/model'
 import { currentTargetOf } from '../layer/steps'
@@ -310,17 +310,18 @@ function dropLeaving() {
 const mayMove = (panel: HTMLElement) => typeof panel.animate === 'function' && !lastInputWasKeyboard() && !prefersStillness()
 
 /** Tells the map that the docked panel starts to move, so the view moves with it. */
-const say = (main: Element | null, duration: number) => main?.dispatchEvent(new CustomEvent(SIDEBAR_MOVES, { detail: duration }))
+const say = (main: Element | null, duration: number, slide?: Animation) =>
+  main?.dispatchEvent(new CustomEvent<SidebarMove>(SIDEBAR_MOVES, { detail: { duration, slide } }))
 
 /** Leaves a picture of the panel where it stood, and slides it out past the right edge. */
 function slideOut(panel: HTMLElement) {
   dropLeaving()
   const host = panel.parentElement
   const main = panel.closest('main')
-  const moves = mayMove(panel)
-  // Said after the commit, when the map has its new width.
-  queueMicrotask(() => say(main, moves ? DUR.base : 0))
-  if (!host || !moves) return
+  if (!host || !mayMove(panel)) {
+    queueMicrotask(() => say(main, 0))
+    return
+  }
   const ghost = picture(panel)
   // Nothing that looks for the sidebar by its name may find the picture.
   ghost.removeAttribute('aria-label')
@@ -343,7 +344,9 @@ function slideOut(panel: HTMLElement) {
   const scroller = ghost.querySelector('[data-scroll]')
   if (scroller) scroller.scrollTop = scrolled
   leaving = ghost
-  const slide = ghost.animate([{ translate: from }, { translate: '100% 0' }], { duration: DUR.base, easing: EASE_OUT, fill: 'forwards' })
+  const slide = ghost.animate([{ translate: from }, { translate: '100% 0' }], { duration: DUR.base, easing: EASE_OUT, fill: 'both' })
+  // Said after the commit, when the map has its new width.
+  queueMicrotask(() => say(main, DUR.base, slide))
   slide.onfinish = () => ghost.remove()
   slide.oncancel = () => ghost.remove()
 }
@@ -389,9 +392,9 @@ function useSlideIn(open: boolean, mid: boolean) {
     // The map keeps its width under the panel until the panel has landed (`Shell.module.css`), so no empty strip shows.
     main.dataset.sidebarComing = ''
     const land = () => delete main.dataset.sidebarComing
-    const slide = el.animate([{ translate: from }, { translate: 'none' }], { duration: DUR.long, easing: EASE_OUT })
+    const slide = el.animate([{ translate: from }, { translate: 'none' }], { duration: DUR.long, easing: EASE_OUT, fill: 'backwards' })
     slide.onfinish = land
-    say(main, DUR.long)
+    say(main, DUR.long, slide)
     return () => {
       slide.cancel()
       land()

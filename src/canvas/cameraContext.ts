@@ -8,6 +8,11 @@ import type { Frame, Limits, Size } from './framing'
 
 /** Sent by the docked sidebar on `main` as it starts to open or close, with the time it takes in milliseconds. */
 export const SIDEBAR_MOVES = 'sidebar-moves'
+/** What `SIDEBAR_MOVES` carries: how long the move takes, and the panel's own animation, which the glide of the map takes along. */
+export interface SidebarMove {
+  duration: number
+  slide?: Animation | undefined
+}
 
 /** Moves the map's camera, always inside the zoom and pan limits of what is on the map. */
 export interface Camera {
