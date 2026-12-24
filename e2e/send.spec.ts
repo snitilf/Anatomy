@@ -129,10 +129,10 @@ test('send to the agent, get answers in the next revision, dismiss, restore, and
   expect(await runTool(page, ['topic', 'feedback-format'])).toEqual({ code: 0, stdout: topic.slice(topic.indexOf('\n\n') + 2) })
   // The script the README names is there too, and it checks the board the agent is about to revise.
   expect(await standInFileText(page, 'anatomy.mjs')).toMatch(/^\/\/ Written by Anatomy/)
-  // The test board has connections with no explanation, so the tool adds one warning line.
+  // The test board has connections with no explanation and a long title, so the tool adds two warning lines.
   expect(await runTool(page, ['validate'])).toEqual({
     code: 0,
-    stdout: expect.stringMatching(/^\.anatomy\/board\.json: valid, revision 1(, 1 warning\nrelationships: .*)?\n$/s),
+    stdout: expect.stringMatching(/^\.anatomy\/board\.json: valid, revision 1, 2 warnings\nrelationships: [^\n]*\ntitle: [^\n]*\n$/),
   })
   await page.keyboard.press('Escape')
   // Until the agent writes its revision, the button says it is waiting.
@@ -171,7 +171,7 @@ test('send to the agent, get answers in the next revision, dismiss, restore, and
   expect(checked.code).toBe(0)
   // The one warning about the answers, then the one about connections with no explanation, which the test board has.
   expect(checked.stdout).toMatch(
-    /^\.anatomy\/board\.json: valid, revision 2, 2 warnings\nresponses\.items: Feedback item "[a-z0-9-]+" has no answer\.\nrelationships: \d+ connections have no explanation: .*\n$/,
+    /^\.anatomy\/board\.json: valid, revision 2, 3 warnings\nresponses\.items: Feedback item "[a-z0-9-]+" has no answer\.\nrelationships: \d+ connections have no explanation: .*\ntitle: .*\n$/,
   )
 
   // The poll picks it up, and the agent's line now has the new end.

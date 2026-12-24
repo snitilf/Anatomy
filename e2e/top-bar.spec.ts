@@ -40,9 +40,10 @@ async function boxes(page: Page): Promise<Box[]> {
         const r = el.getBoundingClientRect()
         // The sidebar button says Hide or Show by where the page is, and it is the same button.
         const name = (
+          (el.hasAttribute('data-board-menu') ? 'board' : undefined) ??
           el.getAttribute('aria-label') ??
           el.getAttribute('data-place') ??
-          (el.hasAttribute('data-board-menu') ? 'board' : (el.textContent ?? '').trim().slice(0, 20))
+          (el.textContent ?? '').trim().slice(0, 20)
         ).replace(/^(Hide|Show) sidebar$/, 'sidebar')
         return { name, x: r.x, y: r.y, width: r.width, height: r.height }
       })
@@ -163,11 +164,7 @@ test('a very long board name is cut, and every other control stays in the window
     await open(page, file)
     await settleBar(page)
     const name = page.locator('[data-board-menu]')
-    const cut = await name
-      .locator('span')
-      .first()
-      .evaluate((el) => el.scrollWidth > el.clientWidth)
-    expect(cut, `${size.width}: the name is cut`).toBe(true)
+    await expect(name, `${size.width}: the name is cut at a word`).toHaveText('A very long name for one…')
     for (const b of await boxes(page)) expect(b.x + b.width, `${size.width}: ${b.name} is in the window`).toBeLessThanOrEqual(size.width + 0.5)
     expect(await overlaps(page)).toEqual([])
   }

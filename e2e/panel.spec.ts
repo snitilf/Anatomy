@@ -445,7 +445,7 @@ test('an answered note says its state on a line of its own, and what changed on 
     await settleMap(page)
     await card(page, 'link-store').click()
     await arrived(page)
-    const line = panel(page).getByText('Changed:').locator('..')
+    const line = panel(page).getByText('Changed:')
     const state = panel(page).locator('p svg[data-state="adopted"]').locator('..')
     const [above, under] = [await box(state), await box(line)]
     expect(under.top, `${parts} parts`).toBeGreaterThanOrEqual(above.bottom - 0.5)

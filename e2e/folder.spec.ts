@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises'
+import { openBoardNotes } from '../src/test/boardNotes.ts'
 import { expect, test } from './test.ts'
 import { cardTransform, drag, grabbable, openKept, settleMap, standInFolder, storedLayer } from './helpers.ts'
 import type { Page } from '@playwright/test'
@@ -79,6 +80,8 @@ test('Copy prompt says so when the agent files could not be written', async ({ p
 })
 
 test.describe('notes are never replaced unseen', () => {
+  test.beforeEach(({ context }) => context.addInitScript(openBoardNotes))
+
   type Files = Record<string, { text: string; lastModified: number }>
   const filesOf = (page: Page) => page.evaluate((key) => (JSON.parse(localStorage.getItem(key) ?? '{}') as { files: Files }).files, KEY)
   const notesIn = async (page: Page, file: string) => {
