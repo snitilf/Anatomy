@@ -52,7 +52,12 @@ async function expectStill(page: Page, before: { view: string; card: Awaited<Ret
   expect(first.height).toBeGreaterThanOrEqual(before.card.first.height - 0.5)
 }
 
+/** The reader moves the view: in by a notch, which a fitted board needs before a drag can move it, and then across. */
 const pan = async (page: Page) => {
+  const map = (await page.locator('.react-flow').boundingBox())!
+  await page.mouse.move(map.x + map.width / 2, map.y + map.height / 2)
+  await page.mouse.wheel(0, -120)
+  await settleMap(page, 400, 4000)
   await dragMap(page, -40, -30)
   await settleMap(page, 400, 4000)
 }
