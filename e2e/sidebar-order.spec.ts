@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { open, pickConnection, pickPart, reviewButton, showReview, showSidebar } from './helpers.ts'
+import { open, openedMap, pickConnection, pickPart, reviewButton, showReview, showSidebar } from './helpers.ts'
 import { everyState, seedFolder } from './states.ts'
 
 const WORST = 'e2e/fixtures/worst-text.board.json'
@@ -13,8 +13,7 @@ async function openExample(page: Page, title: string) {
   await page.goto('/')
   await page.getByRole('button', { name: title, exact: true }).click()
   await expect(page.locator('[data-detail]')).toBeAttached()
-  const overview = page.getByTestId('overview')
-  if (await overview.isVisible()) await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' }).click()
+  await openedMap(page)
   // Between 760 and 1100 px the sidebar is a drawer that starts closed.
   const width = page.viewportSize()?.width ?? 0
   if (width > 760 && width < 1100) await showSidebar(page)
@@ -26,8 +25,7 @@ async function openStates(page: Page) {
   await seedFolder(page, text, layer)
   await page.goto('/')
   await expect(page.locator('[data-detail]')).toBeAttached()
-  const overview = page.getByTestId('overview')
-  if (await overview.isVisible()) await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' }).click()
+  await openedMap(page)
 }
 
 /**
@@ -381,7 +379,7 @@ test.describe('the other sidebar views read as Props rows', () => {
     await seedFolder(page, text, own)
     await page.goto('/')
     await expect(page.locator('[data-detail]')).toBeAttached()
-    if (await page.getByTestId('overview').isVisible()) await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' }).click()
+    await openedMap(page)
   }
 
   const sidebar = (page: Page) => page.getByRole('complementary', { name: 'Sidebar' })
