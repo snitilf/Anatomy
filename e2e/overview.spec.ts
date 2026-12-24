@@ -524,13 +524,19 @@ test('the map comes back from the Overview as it was left', async ({ page }) => 
   await open(page, EXAMPLES[0].file)
   await page.getByRole('button', { name: 'Zoom in' }).click()
   await page.getByRole('button', { name: 'Zoom in' }).click()
+  const card = page.locator('.react-flow__node-card').first()
+  await card.focus()
+  await page.keyboard.press('Enter')
   await settleMap(page, 400, 4000)
   const before = await viewport(page)
   await tab(page, 'Overview').click()
+  // Escape takes no step on what is out of sight, so the selection waits with the view.
+  await page.keyboard.press('Escape')
   await settleMap(page, 400, 4000)
   await tab(page, 'Map').click()
   await settleMap(page, 600, 4000)
   expect(await viewport(page)).toBe(before)
+  await expect(card).toHaveClass(/selected/)
 })
 
 for (const { name, file } of [EXAMPLES[0], EXAMPLES[2]]) {
