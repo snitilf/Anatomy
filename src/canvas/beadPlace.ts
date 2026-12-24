@@ -1,4 +1,6 @@
-import type { Point, Rect } from '../layout/geometry'
+import { overlaps, type Point, type Rect } from '../layout/geometry'
+import { paintedRect, type LabelSpot } from './labelPlacement'
+import { textWidth } from './textMeasure'
 
 /** The bead of a revision on a line, across, at label scale 1. Matches `RevisionMark.module.css`. */
 export const BEAD = 16
@@ -88,4 +90,27 @@ export function beadPlace(path: string, { label, cards, scale }: { label?: Rect 
   }
   const free = clear.length > 0 ? clear : offCards
   return points[free.length > 0 ? least(free, middle) : least(all, (i) => -room(points[i] as Point) * length + middle(i))] as Point
+}
+
+/** The scales a label is drawn at, from the full level down to the far end of the title level. */
+const WORD_SCALES = [1, 1.2, 1.4, 1.6, 1.8, 2, 2.2]
+
+/**
+ * Whether the open word of a removed part goes to the bottom right corner of its ghost, and not to the top right. The word
+ * is always open, and the words of a line may run over a ghost, so it takes the corner that stays free at more scales.
+ */
+export function wordAtFoot(ghost: Rect, word: string, labels: readonly LabelSpot[], cards: readonly Rect[]): boolean {
+  const width = BEAD + textWidth(word, 'label') + 8
+  const met = (foot: boolean) =>
+    WORD_SCALES.filter((scale) => {
+      const box = {
+        x: ghost.x + ghost.width + (BEAD / 2) * scale - width * scale,
+        y: ghost.y + (foot ? ghost.height : 0) - (BEAD / 2) * scale,
+        width: width * scale,
+        height: BEAD * scale,
+      }
+      return labels.some((l) => overlaps(box, paintedRect(l, scale))) || cards.some((c) => overlaps(box, c))
+    }).length
+  const top = met(false)
+  return top > 0 && met(true) < top
 }
