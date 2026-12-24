@@ -542,7 +542,8 @@ export function Canvas() {
     const overlay = overlayBottom(el)
     const bottom = Math.max(floor, overlay)
     const covered = coveredBottom(el)
-    const playing = overlay > 0 || overlayTop(el) > 0
+    const barTop = overlayTop(el)
+    const playing = overlay > 0 || barTop > 0
     // A notice covers the top of the map. A frame keeps clear of it, but a notice moves the view only to uncover a card, a
     // group name or a line label of the map (`refit`).
     const top = coveredTop(el)
@@ -561,6 +562,7 @@ export function Canvas() {
       s.width === r.width &&
       s.height === r.height &&
       s.top === top &&
+      s.overlayTop === barTop &&
       s.bottom === bottom &&
       s.covered === covered &&
       (s.right ?? 0) === right &&
@@ -568,7 +570,7 @@ export function Canvas() {
     setMapSize((s) =>
       same(s) && s.bottomOpen === bottomOpen && s.zoom === zoom
         ? s
-        : { width: r.width, height: r.height, top, bottom, covered, right, bottomOpen, zoom, playing },
+        : { width: r.width, height: r.height, top, overlayTop: barTop, bottom, covered, right, bottomOpen, zoom, playing },
     )
   }, [publishToast, bottomOpenNow])
   useLayoutEffect(() => {
@@ -694,11 +696,13 @@ export function Canvas() {
       const r = el?.getBoundingClientRect()
       if (!el) return { width: 0, height: 0, top: 0 }
       const bottom = coveredBottom(el)
-      const playing = overlayBottom(el) > 0 || overlayTop(el) > 0
+      const barTop = overlayTop(el)
+      const playing = overlayBottom(el) > 0 || barTop > 0
       return {
         width: Math.max(0, (r?.width ?? 0) - comingSidebar()),
         height: r?.height ?? 0,
         top: coveredTop(el),
+        overlayTop: barTop,
         bottom,
         right: coveredRight(),
         bottomOpen: bottomOpenNow(el, bottom),

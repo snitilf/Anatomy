@@ -638,6 +638,11 @@ describe('boardFitZoom', () => {
     expect(boardFitZoom(squeezed, notice, FAR_EXIT)).toBeCloseTo((700 - 200 - 48 - 64) / 1000, 6)
   })
 
+  it('gives way under the walkthrough bar along the top as under one along the bottom, which is no notice', () => {
+    const top = { width: 1000, height: 700, top: 200, overlayTop: 200 }
+    expect(boardFitZoom(squeezed, top)).toBeCloseTo((700 - 200 - 48 - 64) / 1000, 6)
+  })
+
   it('gives way when the height does not fit the near view', () => {
     const tall = { x: 0, y: 0, width: 1400, height: 1500 }
     expect(boardFitZoom(tall, drawerOpen)).toBeCloseTo((718 - 48 - 64) / 1500, 6)
