@@ -173,7 +173,6 @@ export function Camera({
   const width = useViewportStore((s) => s.width)
   const height = useViewportStore((s) => s.height)
   const drawer = useUi((u) => u.drawer)
-  const goal = useUi((u) => u.view === 'overview' && u.overviewView === 'goal')
   const latest = useRef({ playing, focus })
   const shown = useRef<object | undefined>(undefined)
   /** Where the step that shows was framed. A view still there is the step's to move again, any other is the reader's. */
@@ -218,12 +217,6 @@ export function Camera({
     },
     [map],
   )
-
-  // The map moves between the Map and the Goal view of the Overview with a view of its own for each, so the change of its size
-  // is no reason to keep the middle of a view (`Canvas` puts each view in its place).
-  useEffect(() => {
-    framed.current = undefined
-  }, [goal])
 
   // The camera's heading goes when its glide lands or is taken over, and the step's glide is over with it.
   const ended = useCallback(() => {
@@ -367,7 +360,7 @@ export function KeepInLimits({ limits, opening }: { limits: Limits; opening: () 
   const flow = useReactFlow()
   const camera = useCamera()
   // Behind the Overview the map takes the whole width, but nobody sees it: the view waits there, as the reader left it.
-  const hidden = useUi((u) => u.view === 'overview' && u.overviewView !== 'goal')
+  const hidden = useUi((u) => u.view === 'overview')
   const judged = useRef<{ width: number; height: number }>(undefined)
   useEffect(() => {
     if (hidden) return
@@ -421,7 +414,6 @@ function swipes(event: WheelEvent): boolean {
 export function WheelZoom() {
   const flow = useReactFlow()
   const camera = useCamera()
-  const ui = useUiApi()
   const map = useOptionsStore((s) => s.domNode)
   useEffect(() => {
     if (!map) return
@@ -432,13 +424,6 @@ export function WheelZoom() {
       if ((event.target as Element | null)?.closest('.nowheel')) return
       event.preventDefault()
       event.stopImmediatePropagation()
-      // On the Overview, a page that scrolls keeps the wheel until the map is clicked or has the focus. A pinch still zooms.
-      const page = ui.store.getState().view === 'overview' ? map.closest('main')?.querySelector<HTMLElement>('[data-overview-page]') : null
-      if (page && !event.ctrlKey && !event.metaKey && page.scrollHeight > page.clientHeight + 1 && !map.contains(document.activeElement)) {
-        const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? page.clientHeight : 1
-        page.scrollBy(event.deltaX * unit, event.deltaY * unit)
-        return
-      }
       // The view does not move under a group in hand.
       if (map.closest('[data-carrying]')) return
       if (swipes(event) || (!event.ctrlKey && event.deltaMode === 0 && event.timeStamp - swiped < SWIPE_MS)) {
@@ -468,7 +453,7 @@ export function WheelZoom() {
     }
     map.addEventListener('wheel', onWheel, { capture: true, passive: false })
     return () => map.removeEventListener('wheel', onWheel, { capture: true })
-  }, [map, flow, camera, ui])
+  }, [map, flow, camera])
   return null
 }
 

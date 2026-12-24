@@ -144,3 +144,43 @@ test('the docked side panel slides out and back in, and stands at once after a k
   await nextFrame(page)
   await expect(panels).toHaveCSS('translate', 'none', { timeout: 0 })
 })
+
+/** Counts the moves started on the side panel and on the Overview's column, from here on. */
+async function countMoves(page: Page) {
+  await page.evaluate(() => {
+    const moves = { panel: 0, section: 0 }
+    Object.assign(window, { moves })
+    const animate = Element.prototype.animate
+    Element.prototype.animate = function (this: Element, ...args: Parameters<Element['animate']>) {
+      if (this.matches('main aside')) moves.panel++
+      if (this.matches('[data-overview-column]')) moves.section++
+      return animate.apply(this, args)
+    }
+  })
+  return () => page.evaluate(() => (window as unknown as { moves: { panel: number; section: number } }).moves)
+}
+
+test('a change of page fades without travel, and so does a change of section', async ({ page }) => {
+  await open(page, SHORTENER)
+  await expect(page.locator('main aside')).toHaveCount(1)
+  const moves = await countMoves(page)
+  const places = page.getByRole('navigation', { name: 'Places' })
+  const sections = page.getByTestId('overview').getByRole('navigation', { name: 'Overview' })
+  // There and back with the pointer: the side panel is neither slid out over the Overview nor slid back onto the map.
+  for (const name of ['Overview', 'Map', 'Overview']) await places.getByRole('button', { name }).click()
+  await expect(page.getByTestId('overview')).toBeVisible()
+  expect(await moves()).toEqual({ panel: 0, section: 0 })
+  // A section that is chosen fades in. After a key it is there at once.
+  await sections.getByRole('button', { name: 'References' }).click()
+  await expect(page.getByTestId('overview').getByRole('heading', { name: 'References' })).toBeVisible()
+  expect(await moves()).toEqual({ panel: 0, section: 1 })
+  await sections.getByRole('button', { name: 'Goal' }).press('Enter')
+  await expect(page.getByTestId('overview').getByRole('heading', { level: 1 })).toBeVisible()
+  expect(await moves()).toEqual({ panel: 0, section: 1 })
+  // Asked for by its button, the panel still slides, out and back in.
+  await places.getByRole('button', { name: 'Map' }).click()
+  await banner(page, /^Hide sidebar$/).click()
+  await expect.poll(async () => (await moves()).panel).toBe(1)
+  await banner(page, /^Show sidebar$/).click()
+  await expect.poll(async () => (await moves()).panel).toBe(2)
+})

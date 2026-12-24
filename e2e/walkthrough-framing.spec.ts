@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { drawerRested, focusOf, open, openStandInFolder, play, raw, type RawBoard } from './helpers.ts'
+import { drawerRested, focusOf, open, openStandInFolder, play, raw, standInFolder, type RawBoard } from './helpers.ts'
 
 const BOARDS = [
   ['claude code harness', 'src/examples/claude-code-harness.board.json'],
@@ -522,6 +522,33 @@ test.describe('the watched folder', () => {
     await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
     await page.getByTestId('overview').getByRole('button', { name: 'On this board' }).click()
     await expect(page.getByTestId('overview').locator('p').getByText('project/.anatomy/board.json', { exact: true })).toBeVisible()
+  })
+
+  test('the last line of the Overview stays one line, whatever the length of the watched path', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await standInFolder(page, readFileSync(REFUND, 'utf8'), LONG)
+    await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
+    await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
+    await page.getByTestId('overview').getByRole('button', { name: 'On this board' }).click()
+    const line = page.getByTestId('overview').locator('p', { hasText: 'Revision' })
+    for (const size of [
+      { width: 1211, height: 800 },
+      { width: 720, height: 450 },
+      { width: 640, height: 480 },
+    ]) {
+      await page.setViewportSize(size)
+      const look = await line.evaluate((el) => {
+        const file = el.querySelector('[title] > :last-child')!.getBoundingClientRect()
+        const box = el.getBoundingClientRect()
+        const one = Number.parseFloat(getComputedStyle(el).lineHeight)
+        return { lines: box.height / one, past: file.right - box.right, file: file.width, title: el.querySelector('[title]')!.getAttribute('title') }
+      })
+      // The path gives way in its middle: the file at its end shows whole, and the whole of it is there for a resting pointer.
+      expect(look.lines, `${size.width}px`).toBe(1)
+      expect(look.past).toBeLessThanOrEqual(0.5)
+      expect(look.file).toBeGreaterThan(40)
+      expect(look.title).toBe(`${LONG}/.anatomy/board.json`)
+    }
   })
 
   test('a board opened as a file says nothing about watching', async ({ page }) => {

@@ -1,9 +1,8 @@
-import { existsSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
-import { fitBoard, nextFrame, open, settleMap, showSidebar, viewport, zoomOf } from './helpers.ts'
+import { fitBoard, nextFrame, open, quiet, settleMap, showSidebar, viewport } from './helpers.ts'
 import { openStates } from './states.ts'
-import type { Locator, Page } from '@playwright/test'
+import type { Locator, Page, TestInfo } from '@playwright/test'
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
 const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
@@ -20,7 +19,6 @@ const goTo = async (page: Page, name: string) => {
   await tab(page, 'Overview').click()
   await view(page, name).click()
 }
-const BOARDS = ['e2e/fixtures/sixty-parts.board.json', REFUND, SHORTENER, ...EXAMPLES.map((e) => e.file)]
 
 test('a board opens on the map, and the tabs switch the view and the address', async ({ page }) => {
   await open(page, SHORTENER)
@@ -258,6 +256,107 @@ for (const [width, height] of [
 
 const count = async (page: Page, name: string) => Number((await view(page, name).innerText()).replace(/\D+/g, ''))
 
+const BLOCKS = (page: Page) => page.getByTestId('overview').locator('[data-block]')
+
+test('the first view says what the board is made of, starts the first walkthrough, and opens a part on the map', async ({ page }) => {
+  const board = JSON.parse(await readFile(REFUND, 'utf8')) as {
+    groups: { label: string; description?: string }[]
+    components: { label: string }[]
+    scenarios: { title: string }[]
+  }
+  await open(page, REFUND)
+  await tab(page, 'Overview').click()
+  const overview = page.getByTestId('overview')
+  await expect(overview.getByRole('heading', { level: 2, name: 'What it is made of' })).toBeVisible()
+  await expect(overview.getByRole('heading', { level: 3 })).toHaveText(board.groups.map((g) => g.label))
+  await expect(BLOCKS(page).getByRole('button')).toHaveCount(board.components.length)
+  for (const g of board.groups) if (g.description) await expect(overview.getByText(g.description)).toBeVisible()
+  await overview.getByRole('button', { name: 'Start the first walkthrough' }).click()
+  await expect(page.getByRole('region', { name: `Walkthrough: ${board.scenarios[0]!.title}` })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await tab(page, 'Overview').click()
+  const part = BLOCKS(page).getByRole('button').last()
+  const name = (await part.textContent())!
+  await part.click()
+  await expect(overview).toHaveCount(0)
+  await expect(page.locator('.react-flow__node-card.selected')).toContainText(name)
+  await expect(page.getByTestId('inspector').getByRole('heading', { level: 2 })).toHaveText(name)
+})
+
+test('a board with no walkthrough has no button, a group with no description no empty line, and parts in no group a block of their own', async ({
+  page,
+}, testInfo) => {
+  const board = JSON.parse(await readFile(SHORTENER, 'utf8')) as {
+    groups: { description?: string }[]
+    components: { group?: string }[]
+    scenarios: unknown[]
+  }
+  board.scenarios = []
+  for (const g of board.groups) delete g.description
+  delete board.components[0]!.group
+  const path = testInfo.outputPath('bare.board.json')
+  await writeFile(path, JSON.stringify(board))
+  await open(page, path)
+  await tab(page, 'Overview').click()
+  await expect(BLOCKS(page).last().getByRole('heading', { level: 3 })).toHaveText('Not in a group')
+  await expect(page.getByTestId('overview').getByRole('button', { name: /^Start/ })).toHaveCount(0)
+  await expect(BLOCKS(page).locator('p')).toHaveCount(0)
+})
+
+/** A board at the limits of its groups and parts, with names as long as a name may be, with and without spaces. */
+async function largestBoard(testInfo: TestInfo) {
+  const long = (start: string, length: number) => `${start} ${'and more words '.repeat(20)}`.slice(0, length).trim()
+  const groups = Array.from({ length: 12 }, (_, i) => ({
+    id: `g${i}`,
+    label: i === 1 ? 'W'.repeat(60) : long(`Group ${i}`, 60),
+    description: long('It does', 280),
+  }))
+  const components = Array.from({ length: 60 }, (_, i) => ({
+    id: `p${i}`,
+    label: i === 1 ? 'x'.repeat(60) : long(`Part ${i}`, 60),
+    summary: 'A part.',
+    group: `g${i % 12}`,
+    source: { kind: 'agent-explanation' },
+  }))
+  const path = testInfo.outputPath('largest.board.json')
+  await writeFile(
+    path,
+    JSON.stringify({
+      format: 'anatomy-board',
+      schemaVersion: 1,
+      revision: 1,
+      id: 'largest',
+      title: long('A board', 120),
+      goal: long('The goal', 600),
+      scope: { includes: [], excludes: [] },
+      groups,
+      components,
+    }),
+  )
+  return path
+}
+
+test('the most groups and parts a board may have, with very long names, stay inside the page', async ({ page }, testInfo) => {
+  const file = await largestBoard(testInfo)
+  await page.setViewportSize({ width: 1211, height: 800 })
+  await open(page, file)
+  await tab(page, 'Overview').click()
+  for (const [width, height] of [
+    [1440, 900],
+    [1211, 800],
+    [720, 450],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    await expect(BLOCKS(page)).toHaveCount(12)
+    await expect(BLOCKS(page).getByRole('button')).toHaveCount(60)
+    const out = await page.getByTestId('overview').evaluate((root) => {
+      const edge = root.querySelector('[data-overview-column]')!.getBoundingClientRect().right
+      return [...root.querySelectorAll('[data-block] :is(h3, p, button), h1')].filter((el) => el.getBoundingClientRect().right > edge + 0.5).length
+    })
+    expect(out).toBe(0)
+  }
+})
+
 test('the Waiting line links to what waits', async ({ page }) => {
   await openStates(page)
   await tab(page, 'Overview').click()
@@ -298,155 +397,81 @@ test('the open items show once each, and a name goes to the map', async ({ page 
   await expect(page.getByTestId('overview')).toHaveCount(0)
 })
 
-test('a long view scrolls inside its column and the list stays', async ({ page }) => {
-  await page.setViewportSize({ width: 1211, height: 800 })
-  await open(page, 'e2e/fixtures/sixty-parts.board.json')
+/** The Anatomy example with open items enough that they and its references are both longer than a window. */
+async function longBoard(testInfo: TestInfo) {
+  const board = JSON.parse(await readFile(EXAMPLES[1].file, 'utf8')) as { items: object[] }
+  for (let i = 0; i < 40; i++) board.items.push({ id: `more-${i}`, kind: 'question', text: `Does case ${i} need a second look before it ships?` })
+  const path = testInfo.outputPath('long.board.json')
+  await writeFile(path, JSON.stringify(board))
+  return path
+}
+
+test('the page scrolls, with its scrollbar at the side of the window, and the list stays in sight', async ({ page }, testInfo) => {
+  await open(page, await longBoard(testInfo))
   await goTo(page, 'Open items')
-  const nav = page.getByTestId('overview').getByRole('navigation', { name: 'Overview' })
-  const before = (await nav.boundingBox())!
-  await page
-    .getByTestId('overview')
-    .locator('[data-overview-column]')
-    .evaluate((el) => el.scrollTo(0, 9999))
-  expect((await nav.boundingBox())!.y).toBe(before.y)
-})
-
-const MAP_BOARDS = [...BOARDS, 'e2e/fixtures/one-part.board.json', 'e2e/fixtures/worst-text.board.json']
-
-/** Every card and group block that the map draws, in the pixels of the window. */
-const drawn = (page: Page) =>
-  page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>('.react-flow__node')]
-      .map((el) => el.getBoundingClientRect())
-      .filter((r) => r.width > 0 && r.height > 0)
-      .map((r) => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom })),
-  )
-
-for (const file of MAP_BOARDS) {
+  const overview = page.getByTestId('overview')
+  const nav = overview.getByRole('navigation', { name: 'Overview' })
   for (const [width, height] of [
     [1211, 800],
-    [1440, 900],
-    [1750, 900],
-    [2200, 1000],
-    [720, 450],
+    [880, 700],
   ] as const) {
-    test(`the map of the Goal view starts at the left edge of the list, well below it, and shows the whole board: ${file} at ${width}px`, async ({ page }) => {
-      await page.setViewportSize({ width, height })
-      await open(page, file)
-      await tab(page, 'Overview').click()
-      await settleMap(page, 250, 3000)
-      const list = (await page.getByTestId('overview').getByRole('navigation', { name: 'Overview' }).boundingBox())!
-      const box = (await page.getByTestId('overview').locator('[data-overview-map]').boundingBox())!
-      expect(Math.abs(box.x - list.x)).toBeLessThanOrEqual(1)
-      // The box spans the whole frame: it ends as far from the page's right edge (its scrollbar left out) as the list starts from its left.
-      const pageBox = await page.getByTestId('overview').evaluate((el) => ({ left: el.getBoundingClientRect().left, inner: el.clientWidth }))
-      expect(Math.abs(pageBox.left + pageBox.inner - (box.x + box.width) - (list.x - pageBox.left))).toBeLessThanOrEqual(1)
-      expect(box.y).toBeGreaterThanOrEqual(list.y + list.height + 31)
-      const nodes = await drawn(page)
-      expect(nodes.length).toBeGreaterThan(0)
-      expect(Math.abs(Math.min(...nodes.map((n) => n.left)) - list.x)).toBeLessThanOrEqual(1)
-      expect(Math.min(...nodes.map((n) => n.top))).toBeGreaterThanOrEqual(list.y + list.height + 31)
-      for (const n of nodes) {
-        expect(n.left).toBeGreaterThanOrEqual(box.x - 1)
-        expect(n.top).toBeGreaterThanOrEqual(box.y - 1)
-        expect(n.right).toBeLessThanOrEqual(box.x + box.width + 1)
-        expect(n.bottom).toBeLessThanOrEqual(box.y + box.height + 1)
-      }
-    })
-  }
-}
-
-/** A copy of a real project, kept outside the repository: its cases run where the copy is. */
-const NORDET = '/Users/snitil/Documents/GitHub/anatomy/scratch/run/improve/nordet-copy-7/.anatomy/'
-interface WideCase {
-  name: string
-  file: string
-  /** The files of a project folder, when the case is one. */
-  files?: string[]
-}
-const WIDE_CASES: WideCase[] = [
-  ...MAP_BOARDS.map((file) => ({ name: file, file })),
-  { name: 'e2e/fixtures/forty-parts.board.json', file: 'e2e/fixtures/forty-parts.board.json' },
-  ...(existsSync(NORDET) ? [{ name: 'a copy of a real project', file: NORDET, files: ['board.json', 'layer.json', 'feedback.json'] }] : []),
-]
-
-/** Opens a case, on the stand-in folder with all its files when it has some, and goes to the Overview. */
-async function openCase(page: Page, c: WideCase) {
-  if (c.files) {
-    const files: Record<string, { text: string; lastModified: number }> = {}
-    for (const f of c.files) files[f] = { text: await readFile(c.file + f, 'utf8'), lastModified: 1 }
-    await page.addInitScript(
-      ([key, body]) => {
-        if (localStorage.getItem(key) === null) localStorage.setItem(key, JSON.stringify({ name: 'project', files: body, remembered: false }))
-      },
-      ['anatomy:test-folder', files] as const,
+    await page.setViewportSize({ width, height })
+    await view(page, 'Open items').click()
+    // One scroller, as wide as the window: nothing inside it scrolls by itself.
+    const scrollers = await overview.evaluate((root) =>
+      [root, ...root.querySelectorAll<HTMLElement>('*')]
+        .filter((el) => /auto|scroll/.test(getComputedStyle(el).overflowY))
+        .map((el) => ({ page: el === root, left: el.getBoundingClientRect().left, right: el.getBoundingClientRect().right })),
     )
-    await page.goto('/')
-    await expect(page.locator('.react-flow__node').first()).toBeVisible()
-  } else await open(page, c.file)
-  await tab(page, 'Overview').click()
-  await expect(page.getByTestId('overview')).toBeVisible()
-  await settleMap(page, 400, 4000)
-}
-
-for (const c of WIDE_CASES) {
-  for (const [width, height] of [
-    [1211, 800],
-    [1440, 900],
-  ] as const) {
-    test(`the map of the Goal view fills the width of the frame and the page scrolls: ${c.name} at ${width}px`, async ({ page }) => {
-      await page.setViewportSize({ width, height })
-      await openCase(page, c)
-      const list = (await page.getByTestId('overview').getByRole('navigation', { name: 'Overview' }).boundingBox())!
-      const box = (await page.getByTestId('overview').locator('[data-overview-map]').boundingBox())!
-      const nodes = await drawn(page)
-      const left = Math.min(...nodes.map((n) => n.left))
-      const right = Math.max(...nodes.map((n) => n.right))
-      const zoom = await zoomOf(page)
-      // The zoom is the one that fits the width, or 100% for a board narrower than the box.
-      // A far view draws labels past the parts, so the fit counts them: allow that margin.
-      expect(zoom).toBeGreaterThanOrEqual(Math.min(1, box.width / ((right - left) / zoom)) * 0.97)
-      expect(Math.abs(left - list.x)).toBeLessThanOrEqual(1)
-      if (zoom < 0.995) expect(Math.abs(right - (box.x + box.width))).toBeLessThanOrEqual(box.width * 0.04)
-      expect(Math.min(...nodes.map((n) => n.top))).toBeGreaterThanOrEqual(list.y + list.height + 31)
-      // The whole board is in the box, and the box is as tall as the board needs.
-      for (const n of nodes) {
-        expect(n.right).toBeLessThanOrEqual(box.x + box.width + 1)
-        expect(n.bottom).toBeLessThanOrEqual(box.y + box.height + 1)
-      }
-      // A group name with no room at its smallest size ends in an ellipsis, and then it can be read whole on hover.
-      const cut = await page.evaluate(() =>
-        [...document.querySelectorAll<HTMLElement>('[data-group-name]')]
-          .filter((el) => el.scrollWidth > el.clientWidth + 1 && el.getBoundingClientRect().width > 0 && el.title !== el.textContent)
-          .map((el) => el.textContent),
-      )
-      expect(cut).toEqual([])
-    })
+    expect(scrollers).toEqual([{ page: true, left: 0, right: width }])
+    const top = (await nav.boundingBox())!.y
+    // The wheel far from the words, at the edge of the window, scrolls the page.
+    await page.mouse.move(width - 40, height / 2)
+    await page.mouse.wheel(0, 900)
+    await expect(overview.getByRole('heading', { level: 2 })).not.toBeInViewport()
+    await expect(nav).toBeInViewport({ ratio: 1 })
+    expect((await nav.boundingBox())!.y).toBeLessThanOrEqual(top)
+    // The list lies over what scrolls under it, and stays the thing a pointer meets.
+    const box = (await nav.boundingBox())!
+    expect(await nav.evaluate((el, [x, y]) => el.contains(document.elementFromPoint(x, y)), [box.x + 8, box.y + box.height / 2] as const)).toBe(true)
   }
-}
-
-test('the wheel scrolls the Overview page over its map until the map is clicked', async ({ page }) => {
-  await page.setViewportSize({ width: 1211, height: 800 })
-  await openCase(page, WIDE_CASES.find((x) => x.files) ?? { name: 'forty-parts', file: 'e2e/fixtures/forty-parts.board.json' })
-  const pageBox = page.locator('[data-overview-page]')
-  expect(await pageBox.evaluate((el) => el.scrollHeight > el.clientHeight + 1)).toBe(true)
-  const at = (await page.locator('[data-overview-map]').boundingBox())!
-  await page.mouse.move(at.x + at.width / 2, at.y + 100)
-  const zoom = await zoomOf(page)
-  await page.mouse.wheel(0, 240)
-  await expect.poll(() => pageBox.evaluate((el) => el.scrollTop)).toBeGreaterThan(100)
-  expect(await zoomOf(page)).toBe(zoom)
-  // A click on the map gives it the wheel.
-  await pageBox.evaluate((el) => el.scrollTo(0, 0))
-  const spot = (await page.locator('[data-overview-map]').boundingBox())!
-  await page.mouse.click(spot.x + spot.width - 6, spot.y + 12)
-  await page.mouse.move(spot.x + spot.width / 2, spot.y + 100)
-  await page.mouse.wheel(0, -240)
-  await expect.poll(() => zoomOf(page)).not.toBe(zoom)
-  expect(await pageBox.evaluate((el) => el.scrollTop)).toBe(0)
 })
 
-test('the open walkthrough lies inside the scroller, its words stay in the column, and the scroller reaches the bottom', async ({ page }) => {
+test('a section opens at its top, and the Overview comes back from the map at the same place', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1211, height: 800 })
+  await open(page, await longBoard(testInfo))
+  await goTo(page, 'Open items')
+  const overview = page.getByTestId('overview')
+  const title = (name: string) => overview.getByRole('heading', { level: 2, name })
+  const entry = overview.locator('[data-item-kind]').nth(20)
+  const scrollDown = async () => {
+    await page.mouse.move(600, 500)
+    await page.mouse.wheel(0, 900)
+    await expect(title('Open items')).not.toBeInViewport()
+    await quiet(entry)
+  }
+  await scrollDown()
+  await view(page, 'References').click()
+  await expect(title('References')).toBeInViewport()
+  await view(page, 'Open items').click()
+  await expect(title('Open items')).toBeInViewport()
+  // Choosing the section that shows goes to its top too.
+  await scrollDown()
+  await view(page, 'Open items').click()
+  await expect(title('Open items')).toBeInViewport()
+  // To the map and back, by the tabs and by the browser's own Back: the same section, at the same place.
+  await scrollDown()
+  const before = (await entry.boundingBox())!.y
+  for (const back of [() => tab(page, 'Overview').click(), () => page.goBack()]) {
+    await tab(page, 'Map').click()
+    await expect(overview).toHaveCount(0)
+    await back()
+    await expect(view(page, 'Open items')).toHaveAttribute('aria-current', 'page')
+    await expect.poll(async () => (await entry.boundingBox())!.y).toBeCloseTo(before, 0)
+  }
+})
+
+test('the words of the open walkthrough start where the heading does, and its ground stays beside the list', async ({ page }) => {
   for (const [width, height] of [
     [1211, 800],
     [1440, 900],
@@ -455,17 +480,16 @@ test('the open walkthrough lies inside the scroller, its words stay in the colum
     await open(page, REFUND)
     await goTo(page, 'Walkthroughs')
     const overview = page.getByTestId('overview')
-    const column = overview.locator('[data-overview-column]')
-    const row = column.locator('li').first()
+    const row = overview.locator('[data-overview-column] li').first()
     const toggle = row.locator('button[aria-expanded]')
     if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click()
-    const outer = (await column.boundingBox())!
-    const inner = (await row.boundingBox())!
-    expect(inner.x).toBeGreaterThanOrEqual(outer.x - 0.5)
-    expect(inner.x + inner.width).toBeLessThanOrEqual(outer.x + outer.width + 0.5)
-    const heading = (await column.getByRole('heading', { level: 2 }).boundingBox())!
-    expect(Math.abs(heading.x - outer.x - 12)).toBeLessThanOrEqual(0.5)
-    expect(Math.abs(outer.y + outer.height - height)).toBeLessThanOrEqual(1)
+    const heading = (await overview.getByRole('heading', { level: 2 }).boundingBox())!
+    const words = await toggle.evaluate((el) => el.getBoundingClientRect().left + Number.parseFloat(getComputedStyle(el).paddingLeft))
+    expect(Math.abs(words - heading.x)).toBeLessThanOrEqual(0.5)
+    const list = (await overview.getByRole('navigation', { name: 'Overview' }).boundingBox())!
+    const ground = (await row.boundingBox())!
+    expect(ground.x).toBeGreaterThanOrEqual(list.x + list.width)
+    expect(ground.x + ground.width).toBeLessThanOrEqual(width)
   }
 })
 
@@ -496,56 +520,23 @@ test('a notice never covers the heading of the Overview', async ({ page }, testI
   }
 })
 
-test('the map of the Overview fits again when the window changes size', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await open(page, EXAMPLES[0].file)
-  await tab(page, 'Overview').click()
-  await settleMap(page, 250, 3000)
-  await page.setViewportSize({ width: 1211, height: 800 })
-  await settleMap(page, 400, 4000)
-  const list = (await page.getByTestId('overview').getByRole('navigation', { name: 'Overview' }).boundingBox())!
-  const box = (await page.getByTestId('overview').locator('[data-overview-map]').boundingBox())!
-  const nodes = await drawn(page)
-  expect(Math.abs(Math.min(...nodes.map((n) => n.left)) - list.x)).toBeLessThanOrEqual(1)
-  expect(Math.max(...nodes.map((n) => n.right))).toBeLessThanOrEqual(box.x + box.width + 1)
-  expect(Math.max(...nodes.map((n) => n.bottom))).toBeLessThanOrEqual(box.y + box.height + 1)
-})
-
-test('only the zoom buttons of the map show on the Overview', async ({ page }) => {
-  await open(page, SHORTENER)
-  await tab(page, 'Overview').click()
-  await settleMap(page, 250, 3000)
-  const zoom = page.getByRole('toolbar', { name: 'Zoom' })
-  await expect(zoom.getByRole('button', { name: 'Zoom in' })).toBeVisible()
-  await expect(zoom.getByRole('button', { name: 'Undo' })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Select' })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: /Tidy layout/ })).toHaveCount(0)
-  await expect(page.getByRole('note')).toHaveCount(0)
-})
-
 test('the map comes back from the Overview as it was left', async ({ page }) => {
   await open(page, EXAMPLES[0].file)
   await page.getByRole('button', { name: 'Zoom in' }).click()
   await page.getByRole('button', { name: 'Zoom in' }).click()
+  const card = page.locator('.react-flow__node-card').first()
+  await card.focus()
+  await page.keyboard.press('Enter')
   await settleMap(page, 400, 4000)
   const before = await viewport(page)
   await tab(page, 'Overview').click()
+  // Escape takes no step on what is out of sight, so the selection waits with the view.
+  await page.keyboard.press('Escape')
   await settleMap(page, 400, 4000)
-  expect(await viewport(page)).not.toBe(before)
   await tab(page, 'Map').click()
   await settleMap(page, 600, 4000)
   expect(await viewport(page)).toBe(before)
-})
-
-test('a card picked on the map of the Overview is open on the Map', async ({ page }) => {
-  await page.setViewportSize({ width: 1750, height: 900 })
-  await open(page, SHORTENER)
-  await tab(page, 'Overview').click()
-  await settleMap(page, 250, 3000)
-  await page.locator('.react-flow__node-card').first().click()
-  await expect(page.getByTestId('overview')).toHaveCount(0)
-  await expect(tab(page, 'Map')).toHaveAttribute('aria-current', 'page')
-  await expect(page.locator('.react-flow__node-card.selected')).toHaveCount(1)
+  await expect(card).toHaveClass(/selected/)
 })
 
 for (const { name, file } of [EXAMPLES[0], EXAMPLES[2]]) {

@@ -1,5 +1,6 @@
 import { clsx } from 'clsx'
 import { Fragment, useContext, useMemo, type ReactNode } from 'react'
+import buttons from '../app/buttons.module.css'
 import { GroupDot } from '../app/GroupDot'
 import { ITEM_LABEL, ITEM_MEANING } from '../app/labels'
 import { useAppStore } from '../app/store'
@@ -17,6 +18,7 @@ import { WalkList } from '../scenarios/WalkList'
 import { useOverviewActions, type OverviewActions } from './actions'
 import styles from './Overview.module.css'
 import { openGroups, refEntries } from './lists'
+import { madeOf } from './madeOf'
 
 /** A name that shows a part or a connection on the map. */
 function About({
@@ -37,7 +39,7 @@ function About({
   )
 }
 
-/** The board title and goal, what waits for the user, and the box that the map takes. */
+/** The board title and goal, what waits for the user, the way into the first walkthrough, and what the board is made of. */
 export function GoalView({ board }: { board: Board }) {
   const ui = useUiApi()
   const actions = useOverviewActions()
@@ -54,6 +56,7 @@ export function GoalView({ board }: { board: Board }) {
   if (waiting.changes > 0) links.push({ key: 'changes', text: `${plural(waiting.changes, 'change', 'changes')} to approve`, run: actions.openReview })
   if (waiting.notes > 0) links.push({ key: 'notes', text: `${plural(waiting.notes, 'note', 'notes')} to check`, run: actions.openReview })
   if (waiting.unsent > 0) links.push({ key: 'unsent', text: `${plural(waiting.unsent, 'note', 'notes')} of yours not sent`, run: () => ui.setSendOpen(true) })
+  const first = board.scenarios[0]
   return (
     <>
       <h1 className={styles.title} tabIndex={-1} dir="auto">
@@ -72,7 +75,48 @@ export function GoalView({ board }: { board: Board }) {
           ))}
         </p>
       )}
+      {first && (
+        <button type="button" className={clsx(buttons.button, buttons.primary, styles.start)} onClick={() => actions.play(first.id)}>
+          Start the first walkthrough
+        </button>
+      )}
+      <MadeOf board={board} actions={actions} />
     </>
+  )
+}
+
+/** Each group with its circle, its name, its own description, and its parts as links that open them on the map. */
+function MadeOf({ board, actions }: { board: Board; actions: OverviewActions }) {
+  return (
+    <section className={styles.made}>
+      <h2 className={styles.heading}>What it is made of</h2>
+      {madeOf(board).map((block) => (
+        <div key={block.key} className={clsx(styles.block, block.marker && styles.marked)} data-block={block.key}>
+          {block.marker && <GroupDot target={block.marker} className={styles.mark} />}
+          {block.name !== undefined && (
+            <h3 className={styles.name} dir="auto">
+              {block.name}
+            </h3>
+          )}
+          {block.description !== undefined && (
+            <p className={styles.note} dir="auto">
+              {block.description}
+            </p>
+          )}
+          {block.parts.length > 0 && (
+            <ul className={styles.parts}>
+              {block.parts.map((part) => (
+                <li key={part.id} dir="auto">
+                  <About id={part.id} target={{ type: 'component', id: part.id }} actions={actions}>
+                    {part.label}
+                  </About>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      ))}
+    </section>
   )
 }
 
@@ -104,13 +148,8 @@ export function ScopeView({ board }: { board: Board }) {
       {pair('Covered', includes)}
       {pair('Left out', excludes)}
       <p className={styles.facts}>
-        {[`Revision ${board.revision}`, sent ? `last sent ${sent}` : 'not sent yet'].join(', ')}
-        {watched !== undefined && (
-          <>
-            {', watching '}
-            <WatchedPath folder={watched} />
-          </>
-        )}
+        <span>{[`Revision ${board.revision}`, sent ? `last sent ${sent}` : 'not sent yet', ...(watched === undefined ? [] : ['watching'])].join(', ')}</span>
+        {watched !== undefined && <WatchedPath folder={watched} />}
       </p>
     </>
   )
@@ -186,23 +225,25 @@ export function RefsView({ board }: { board: Board }) {
       {entries.length === 0 && <p className={styles.quiet}>This board names no files.</p>}
       <ul className={styles.refs}>
         {entries.map((e) => (
-          <li key={e.key} data-ref={e.key}>
+          <li key={e.key} className={styles.pair} data-ref={e.key}>
             <p>
               <span className={styles.name}>{e.label}</span>
               {e.path && <code className={styles.path}>{e.path}</code>}
             </p>
-            {e.note && <p className={styles.note}>{e.note}</p>}
-            <p className={styles.cited}>
-              {'Cited by '}
-              {e.citedBy.map((c, i) => (
-                <Fragment key={c.id}>
-                  {i > 0 && ', '}
-                  <About id={c.id} target={c} actions={actions}>
-                    {c.name}
-                  </About>
-                </Fragment>
-              ))}
-            </p>
+            <div>
+              {e.note && <p className={styles.note}>{e.note}</p>}
+              <p className={styles.cited}>
+                {'Cited by '}
+                {e.citedBy.map((c, i) => (
+                  <Fragment key={c.id}>
+                    {i > 0 && ', '}
+                    <About id={c.id} target={c} actions={actions}>
+                      {c.name}
+                    </About>
+                  </Fragment>
+                ))}
+              </p>
+            </div>
           </li>
         ))}
       </ul>

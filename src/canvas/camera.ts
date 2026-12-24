@@ -146,8 +146,6 @@ export function zoomLimits(bounds: Rect | undefined, map: MapArea, below = FAR_E
   const reach = map.playing ? 1 / Math.max(minZoom, STEP_MIN_ZOOM) : 0
   const side = Math.max(FIT_ROOM / zoom, map.width * reach)
   const end = Math.max(FIT_ROOM / zoom, map.height * reach)
-  // A board that starts at the left edge leaves the right of the map empty, which the pan extent must hold.
-  const spare = map.flush ? Math.max(0, (map.width * 1.05) / zoom - (box.width + side * 2)) : 0
   return {
     minZoom,
     maxZoom: MAX_ZOOM,
@@ -158,7 +156,7 @@ export function zoomLimits(bounds: Rect | undefined, map: MapArea, below = FAR_E
     // so a part panned clear of the drawer stays where it is.
     extent: [
       [box.x - side, box.y - end],
-      [box.x + box.width + side + spare + (map.right ?? 0) / zoom, box.y + box.height + end],
+      [box.x + box.width + side + (map.right ?? 0) / zoom, box.y + box.height + end],
     ],
   }
 }

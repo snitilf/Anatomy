@@ -331,16 +331,18 @@ function slideOut(panel: HTMLElement) {
 function SlidesOut() {
   const ui = useUiApi()
   const store = useAppStoreApi()
+  const view = useUi((u) => u.view)
   const marker = useRef<HTMLSpanElement>(null)
   useLayoutEffect(() => {
     const panel = marker.current?.parentElement
     const boardId = store.getState().board?.id
     return () => {
-      // Only a close: the panel also goes when the window turns narrow, or with its board.
-      if (!panel || onMid() || dockedOpen(ui.store.getState()) || store.getState().board?.id !== boardId) return
+      // Only a close: the panel also goes when the window turns narrow, with its board, or with a change of page.
+      const now = ui.store.getState()
+      if (!panel || onMid() || dockedOpen(now) || store.getState().board?.id !== boardId || now.view !== view) return
       slideOut(panel)
     }
-  }, [ui, store])
+  }, [ui, store, view])
   return <span ref={marker} hidden />
 }
 
@@ -348,14 +350,15 @@ function SlidesOut() {
 function useSlideIn(open: boolean, mid: boolean) {
   const panel = useRef<HTMLElement>(null)
   const boardId = useAppStore((s) => s.board?.id)
-  const last = useRef({ open, boardId })
+  const view = useUi((u) => u.view)
+  const last = useRef({ open, boardId, view })
   useLayoutEffect(() => {
-    const opened = open && !last.current.open && last.current.boardId === boardId
-    last.current = { open, boardId }
+    const opened = open && !last.current.open && last.current.boardId === boardId && last.current.view === view
+    last.current = { open, boardId, view }
     if (open) dropLeaving()
     const el = panel.current
     if (opened && !mid && el && mayMove(el)) el.animate([{ translate: '100% 0' }, { translate: 'none' }], { duration: DUR.long, easing: EASE_OUT })
-  }, [open, mid, boardId])
+  }, [open, mid, boardId, view])
   return panel
 }
 

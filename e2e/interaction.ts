@@ -70,7 +70,8 @@ export const look = (page: Page): Promise<Look> =>
       .map((k) => localStorage.getItem(k))
     return {
       view: main?.dataset.view ?? '',
-      selected: [...new Set(picked)].join(', ') || '-',
+      // A selection counts where a person can see it: on the map, or described in the sidebar. The Overview shows no map.
+      selected: (main?.dataset.view !== 'overview' || open ? [...new Set(picked)].join(', ') : '') || '-',
       layers: layers.join(' | ') || '-',
       tool: canvas?.dataset.tool ?? '',
       drawer: aside?.hasAttribute('data-drawer') ? (open ? 'drawer open' : 'drawer shut') : open ? 'docked' : 'hidden',
@@ -131,17 +132,20 @@ export async function rested(page: Page) {
   return JSON.parse(last) as Look
 }
 
-/** A place on the map with nothing under the pointer: the first that is the bare pane, from the top left. */
+/** A place on the map, or on the Overview page, with nothing under the pointer: the first from the top left. */
 export async function bareSpot(page: Page) {
   const spot = await page.evaluate(() => {
-    const pane = document.querySelector('.react-flow__pane')?.getBoundingClientRect()
+    const over = document.querySelector('[data-testid="overview"]')
+    const pane = (over ?? document.querySelector('.react-flow__pane'))?.getBoundingClientRect()
     if (!pane) return undefined
-    const bare = (x: number, y: number) => document.elementFromPoint(x, y)?.matches('.react-flow__pane, [data-draw-surface]')
+    // On the page, bare is the page itself and the boxes that only lay it out.
+    const empty = over ? '[data-testid="overview"], [data-testid="overview"] > div, [data-overview-column]' : '.react-flow__pane, [data-draw-surface]'
+    const bare = (x: number, y: number) => document.elementFromPoint(x, y)?.matches(empty)
     for (let y = pane.top + 24; y < pane.bottom - 24; y += 16)
       for (let x = pane.left + 24; x < pane.right - 24; x += 16) if ([-8, 0, 8].every((d) => bare(x + d, y) && bare(x, y + d))) return { x, y }
     return undefined
   })
-  if (!spot) throw new Error('The map has no bare place')
+  if (!spot) throw new Error('Nothing here has a bare place')
   return spot
 }
 
@@ -836,19 +840,13 @@ export const STATES: readonly State[] = [
   },
   ...['1', '2', '3', '4', '5'].map((view): State => ({
     name: `overview, view ${view}`,
-    does: { Escape: [], ...(view === '1' ? { Beside: ['focus: the map'] } : {}), Enter: [], Space: [], ArrowRight: [], Tab: ['focus: button Goal'] },
+    does: { Escape: [], ...(view === '1' ? { Beside: [] } : {}), Enter: [], Space: [], ArrowRight: [], Tab: ['focus: button Goal'] },
     enter: (page) => overview(page, view),
   })),
   {
     name: 'overview, from a selected part',
-    does: {
-      Escape: ['selected: -; focus: the map'],
-      Beside: ['selected: -; focus: the map'],
-      Enter: [],
-      Space: [],
-      ArrowRight: ['focus: on map code-generator'],
-      Tab: ['focus: on map visitor-browser'],
-    },
+    // The part is out of sight, so no key acts on it.
+    does: { Escape: [], Beside: [], Enter: [], Space: [], ArrowRight: [], Tab: ['focus: button Goal'] },
     enter: async (page) => {
       await pickCard(page)
       await overview(page)
@@ -856,7 +854,7 @@ export const STATES: readonly State[] = [
   },
   {
     name: 'overview, sidebar open',
-    does: { Escape: [], Beside: ['focus: the map'], Enter: [], Space: [], ArrowRight: [], Tab: ['focus: button Goal'] },
+    does: { Escape: [], Beside: [], Enter: [], Space: [], ArrowRight: [], Tab: ['focus: button Goal'] },
     enter: async (page) => {
       await overview(page)
       await page.keyboard.press(']')
@@ -912,7 +910,8 @@ export const STATES: readonly State[] = [
     name: 'narrow: overview, drawer open',
     does: {
       Escape: ['drawer: drawer shut; panel: -; focus: region Overview'],
-      Beside: ['drawer: drawer shut; panel: -; focus: the map'],
+      // A click on the page takes the focus and leaves the drawer: there is no map to go back to.
+      Beside: ['focus: region Overview'],
       Enter: [],
       Space: [],
       ArrowRight: [],

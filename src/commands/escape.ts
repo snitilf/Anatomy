@@ -11,8 +11,6 @@ import type { Command, CommandContext } from './types'
 const hasBoard = (c: CommandContext) => c.state.board !== undefined
 const playing = (c: CommandContext) => c.state.walkthrough !== undefined
 const shown = (c: CommandContext) => sidebarShown(c.ui, onMid())
-/** The map is drawn in its own view, and in the Goal view of the Overview. */
-const mapShows = (c: CommandContext) => c.ui.view === 'map' || c.ui.overviewView === 'goal'
 
 export const ESCAPE: readonly Command[] = [
   {
@@ -47,7 +45,7 @@ export const ESCAPE: readonly Command[] = [
     icon: X,
     keys: ['Escape'],
     sheet: false,
-    visible: (c) => hasBoard(c) && (mapShows(c) || shown(c)),
+    visible: (c) => hasBoard(c) && (c.ui.view === 'map' || shown(c)),
     enabled: (c) => !playing(c) && c.state.selection !== undefined && c.state.selection.type !== 'board',
     run: (c) => c.shell.toBoard(),
   },

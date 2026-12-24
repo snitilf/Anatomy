@@ -78,6 +78,5 @@ export function leaveDrawer() {
 export function focusInstead(options: { fromDrawer?: boolean } = {}) {
   const page = document.querySelector<HTMLElement>('[data-testid="overview"]')
   const drawer = options.fromDrawer ? panelHeading() : null
-  // On the Overview the reader was on the page, so the map of its Goal view comes after it.
   focusByHand(page ? (drawer ?? page) : (selectedOnMap() ?? mapItself() ?? drawer))
 }

@@ -28,7 +28,7 @@ What you get:
   A big board folds into its groups when you zoom out.
 - Walkthroughs that play a flow step by step.
 - Honest sources: each claim says if you said it, the agent read it in the code, a plan states it, or the agent only proposes it.
-- An Overview page: the goal, what waits for you, where to start, and every part, connection, and open question.
+- An Overview page in words: the goal, what waits for you, what the project is made of, and every walkthrough, open question, and file it names.
 - A pen and a circle to point at things on the map, and notes and questions on any part.
 - Your notes stay apart from what the agent wrote, and a banner says what each new revision changed.
 - Undo for your last 100 steps, a command menu on <kbd>⌘</kbd> <kbd>K</kbd> or <kbd>Ctrl</kbd> <kbd>K</kbd>, and full keyboard control.
