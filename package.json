@@ -22,7 +22,7 @@
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "lint": "oxlint --type-aware --report-unused-disable-directives --deny-warnings",
-    "unused": "knip --treat-config-hints-as-errors",
+    "unused": "knip --treat-config-hints-as-errors && knip -c knip.production.json --production --include files,exports,types --treat-config-hints-as-errors",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",

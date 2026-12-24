@@ -142,7 +142,7 @@ In this repository, run it from the source with `npm run anatomy -- <command>`.
 | `npm run dev` | Starts the dev server on `http://127.0.0.1:5173`. |
 | `npm run build` | Type-checks and builds the static app into `dist/`. |
 | `npm run check` | Runs type-check, format check, lint, the unused code check, and unit tests. |
-| `npm run unused` | Lists files, exports, and dependencies that nothing uses (knip, set up in `knip.json`). |
+| `npm run unused` | Lists files, exports, and dependencies that nothing uses, and exports of the product that only tests use (knip, set up in `knip.json` and `knip.production.json`). |
 | `npm run format` | Formats the code with oxfmt. |
 | `npm run test:e2e` | Builds the app in the `e2e` mode and runs the browser tests with Google Chrome. |
 | `npm run test:browsers` | Runs the journey and the folder bridge tests in WebKit and Firefox. Run `npx playwright install webkit firefox` once first. |
