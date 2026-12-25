@@ -2,6 +2,10 @@ import { toast } from '../app/toast'
 import type { AppStore, Dispatch } from '../app/store'
 import { approvedMessage, roundApproved } from '../layer/round'
 
+/** The words for an answer that is settled. */
+export const KEPT = 'Answer kept'
+export const DISMISSED = 'Answer dismissed'
+
 /**
  * An action happens at once, such as a delete or an approve. The toast offers the way back. With the store, it closes once history moves on, so its Undo
  * never reaches a step before the one it names. `onUndo` runs just before its undo.

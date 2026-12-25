@@ -21,7 +21,7 @@ import { noteStatus, wasSent } from '../layer/status'
 import { isDraft, isNewDraft, useDrafts, useEditing, useFieldDraft } from '../app/drafts'
 import { noteWhere, sameTarget, stepPlace, targetName } from '../notes/targets'
 import { deletedMessage } from '../notes/deletedName'
-import { deletedToast } from '../notes/undoToast'
+import { deletedToast, DISMISSED } from '../notes/undoToast'
 import { selectionOfTarget } from '../notes/review'
 import { StatusGlyph, StatusWord } from '../status/StatusGlyph'
 import { Markdown, plainText } from '../text/markdown'
@@ -97,11 +97,14 @@ export function YouLine({ entry, id, whole = false, ...rest }: { entry: UserItem
 /** The answer to an item still on the map, with Dismiss. Nothing when the agent has not answered it. */
 export function ItemAnswer({ board, id }: { board: Board; id: string }) {
   const dispatch = useAppDispatch()
+  const store = useAppStoreApi()
   const answer = useAppStore((s) => answerFor(s.layer, id))
   if (!answer) return null
-  return (
-    <AgentAnswer board={board} answer={answer} onDismiss={() => dispatch({ type: 'itemsArchived', answers: [{ id, response: answer }], now: new Date() })} />
-  )
+  const dismiss = () => {
+    dispatch({ type: 'itemsArchived', answers: [{ id, response: answer }], now: new Date() })
+    deletedToast(DISMISSED, dispatch, store)
+  }
+  return <AgentAnswer board={board} answer={answer} onDismiss={dismiss} />
 }
 
 /**

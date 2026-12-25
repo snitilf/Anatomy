@@ -29,6 +29,7 @@ import { PanelContext } from './panelContext'
 import { PartView } from './PartView'
 import { picture } from './picture'
 import { Composer } from './notes'
+import { useOnePress } from './onePress'
 import { ViewSwap } from './ViewSwap'
 import { useSpotlightReset } from './spotlight'
 import { endTrail, trailStore, watchTrail } from './trail'
@@ -218,6 +219,7 @@ function Body() {
   }
   useOnDemand(notesScript, reading, failed)
   useOnDemand(sendFootScript, reading, () => undefined)
+  useOnePress(scrollRef)
   // A page that Back returns to arrives from the left.
   const restoring = useStore(trailStore(ui), (s) => s.restoring)
   const content = reading ? <NotesPage /> : <Details />

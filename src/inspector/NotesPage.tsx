@@ -19,7 +19,7 @@ import { noteStatus } from '../layer/status'
 import { adoptedNow, hasChanges, pendingAnswers, plural, roundApproved, roundCounts } from '../layer/round'
 import { sameSelection, selectionOf } from '../notes/review'
 import { deletedMessage, thingWord, type Deleted } from '../notes/deletedName'
-import { approveRound, deletedToast } from '../notes/undoToast'
+import { approveRound, deletedToast, DISMISSED, KEPT } from '../notes/undoToast'
 import { answerFor } from './answers'
 import type { SkipReason } from '../feedback/types'
 import { SKIP_WORDS } from './skipWords'
@@ -190,10 +190,11 @@ function PendingItem({ board, layer, entry, fresh }: { board: Board; layer: Laye
     }
   }
 
-  /** Keeps or dismisses the item, and hands the focus on. */
-  function settle(action: Action) {
+  /** Keeps or dismisses the item, with the way back, and hands the focus on. */
+  function settle(action: Action, message: string) {
     const leave = handOff()
     dispatch(action)
+    deletedToast(message, dispatch, store)
     leave()
   }
 
@@ -248,7 +249,7 @@ function PendingItem({ board, layer, entry, fresh }: { board: Board; layer: Laye
           ref={keepRef}
           className={clsx(buttons.button, buttons.small)}
           aria-describedby={describedBy}
-          onClick={() => settle({ type: 'answerKept', id: entry.item.id })}
+          onClick={() => settle({ type: 'answerKept', id: entry.item.id }, KEPT)}
         >
           Keep
         </button>
@@ -256,7 +257,7 @@ function PendingItem({ board, layer, entry, fresh }: { board: Board; layer: Laye
           type="button"
           className={quietAction}
           aria-describedby={describedBy}
-          onClick={() => settle({ type: 'itemsArchived', answers: [{ id: entry.item.id, response: answer }], now: new Date() })}
+          onClick={() => settle({ type: 'itemsArchived', answers: [{ id: entry.item.id, response: answer }], now: new Date() }, DISMISSED)}
         >
           Dismiss
         </button>

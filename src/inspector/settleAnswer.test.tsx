@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useEffect } from 'react'
+import { toast as sonner } from 'sonner'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { AppStoreContext, createAppStore } from '../app/store'
 import { AppToaster } from '../app/AppToaster'
@@ -55,9 +56,15 @@ const press = (name: string, count = 1) => {
   fireEvent.mouseDown(button, { detail: count })
   fireEvent.click(button, { detail: count })
 }
-const toasts = () => [...document.querySelectorAll('[data-sonner-toast]:not([data-removed="true"])')]
+/** The toasts that are not on their way out. */
+const toasts = () => [...document.querySelectorAll<HTMLElement>('[data-sonner-toast]:not([data-removed="true"])')]
+const undo = () => {
+  expect(toasts()).toHaveLength(1)
+  fireEvent.click(within(toasts()[0]!).getByRole('button', { name: 'Undo' }))
+}
 
 beforeEach(() => {
+  sonner.dismiss()
   window.localStorage.clear()
   document.documentElement.removeAttribute('data-still')
 })
@@ -72,7 +79,7 @@ describe('one press settles one answer', () => {
     expect(layer()).toBe(one)
     expect(waiting()).toHaveLength(2)
     // The card that came up does not light as if it was pointed at, until the pointer moves.
-    expect(document.documentElement).toHaveAttribute('data-still')
+    await waitFor(() => expect(document.documentElement).toHaveAttribute('data-still'))
     // A new press counts from one again, with no wait.
     press(name)
     expect(waiting()).toHaveLength(1)
@@ -104,7 +111,7 @@ describe('the way back from an answer', () => {
     const before = layer()
     press(name)
     expect(await screen.findByText(message)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    undo()
     expect(layer()).toEqual(before)
     expect(waiting()).toHaveLength(3)
   })
@@ -118,7 +125,7 @@ describe('the way back from an answer', () => {
     press('Dismiss')
     await screen.findByText('Answer dismissed')
     await waitFor(() => expect(toasts()).toHaveLength(1))
-    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    undo()
     expect(layer()).toEqual(one)
     act(() => dispatch({ type: 'undo' }))
     expect(layer()).toEqual(before)
@@ -131,7 +138,7 @@ describe('the way back from an answer', () => {
     act(() => dispatch({ type: 'select', selection: target, alone: true }))
     press('Dismiss')
     expect(await screen.findByText('Answer dismissed')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    undo()
     expect(layer()).toEqual(before)
   })
 })
