@@ -23,6 +23,16 @@ const marked = (page: Page, mark: 'pointed' | 'joined' = 'pointed') =>
     mark,
   )
 
+/** The pointer has settled where it is, with or without something under it, and all that follows from it has faded to its end. */
+const followed = (page: Page, joined: boolean) =>
+  page.waitForFunction(
+    (some) =>
+      document.querySelector('[data-left]') === null &&
+      (document.querySelector('[data-joined]') !== null) === some &&
+      document.getAnimations().every((a) => a.playState !== 'running'),
+    joined,
+  )
+
 /** The words of a line that shows them, and a point where the pointer reaches the line itself. */
 async function lineWithWords(page: Page, which = '') {
   const found = await page.evaluate((only) => {
@@ -63,15 +73,16 @@ for (const file of [HARNESS, SHORTENER]) {
     await page.mouse.move(at.x, at.y)
     expect(await marked(page)).toEqual([id, id])
     await expect.poll(async () => (await marked(page, 'joined')).sort()).toEqual([...new Set(ends)].sort())
+    await followed(page, true)
     const lit = await look()
     expect(lit.line).not.toBe(rest.line)
     expect(lit.words).not.toBe(rest.words)
     expect(lit.width).toBe(rest.width)
     await page.mouse.move(words.x, words.y)
-    await expect.poll(async () => (await marked(page, 'joined')).length).toBeGreaterThan(0)
+    await followed(page, true)
     expect(await look()).toEqual(lit)
     await page.mouse.move(OFF.x, OFF.y)
-    await settle(page)
+    await followed(page, false)
     expect(await look()).toEqual(rest)
   })
 }
