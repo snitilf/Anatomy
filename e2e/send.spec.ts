@@ -145,7 +145,9 @@ test('send to the agent, get answers in the next revision, dismiss, restore, and
   await addNote(page, 'Note', 'The redirect should be cached.')
   await showNotes(page)
   await expect(side.getByRole('region', { name: 'Waiting for agent' }).getByRole('listitem')).toHaveCount(3)
-  await expect(side.getByText('Includes 3 already sent, not answered.')).toBeVisible()
+  // What is new and what goes again add up to what the page says it sent.
+  await expect(side.getByRole('button', { name: 'Send 1 to agent', exact: true })).toBeVisible()
+  await expect(side.getByText('Also sends 3 again, not answered yet.')).toBeVisible()
   await sendButton(page).click()
   await expect(said.getByText('Sent 4 items')).toBeVisible()
   const second = await feedback(page)

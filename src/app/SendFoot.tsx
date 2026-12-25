@@ -140,7 +140,7 @@ export function SendFoot() {
         <div className={styles.row}>
           <div className={styles.says}>
             <p>Copies a prompt for your agent.</p>
-            {again > 0 && <p>{`Includes ${again} already sent, not answered.`}</p>}
+            {again > 0 && <p>{`Also sends ${again} again, not answered yet.`}</p>}
             {left > 0 && (
               <button type="button" className={clsx(buttons.button, buttons.link, buttons.small, styles.left)} onClick={showLeft}>
                 {`Leaves out ${left} not finished`}

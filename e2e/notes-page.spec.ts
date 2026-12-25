@@ -102,8 +102,12 @@ test('Mod+Enter and Enter send, the page says so, and what went waits for the ag
   await openEvery(page)
   await page.keyboard.press('ControlOrMeta+Enter')
   await expect(send(page, 3)).toBeFocused()
-  await expect(panel(page).getByText('Includes 1 already sent, not answered.')).toBeVisible()
+  await expect(panel(page).getByText('Also sends 1 again, not answered yet.')).toBeVisible()
+  // The two numbers beside each other, 3 new and 1 again, add up to what the page says it sent.
+  const numberIn = async (words: RegExp) => Number(/\d+/.exec(await panel(page).getByText(words).innerText())![0])
+  const total = (await numberIn(/^Send \d+ to agent$/)) + (await numberIn(/^Also sends \d+ again/))
   await page.keyboard.press('Enter')
+  await expect(panel(page).getByText(`Sent ${total} items`)).toBeVisible()
   await expect(panel(page).getByRole('status').filter({ hasText: 'Prompt copied. Paste it to your agent.' })).toBeFocused()
   expect((await feedback(page))?.items).toHaveLength(4)
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('Answer every open item in .anatomy/feedback.json')
@@ -120,6 +124,28 @@ test('Mod+Enter and Enter send, the page says so, and what went waits for the ag
   await page.keyboard.press('Escape')
   await expect(panel(page).getByRole('heading', { level: 2, name: 'Notes', exact: true })).toHaveCount(0)
   await expect(notesButton(page)).toBeFocused()
+})
+
+test.describe('at 200% zoom', () => {
+  test.use({ viewport: { width: 960, height: 540 } })
+
+  test('Send stands under what it says, so every line stays whole', async ({ page }) => {
+    await openEvery(page)
+    await notesButton(page).click()
+    await expect(send(page, 3)).toBeInViewport({ ratio: 1 })
+    const top = (await send(page, 3).boundingBox())!.y
+    for (const words of ['Copies a prompt for your agent.', 'Also sends 1 again, not answered yet.', 'Leaves out 1 not finished']) {
+      const line = panel(page).getByText(words, { exact: true })
+      const lines = await line.evaluate((el) => {
+        const range = document.createRange()
+        range.selectNodeContents(el)
+        return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size
+      })
+      expect(lines, words).toBe(1)
+      const box = (await line.boundingBox())!
+      expect(box.y + box.height, words).toBeLessThanOrEqual(top)
+    }
+  })
 })
 
 test('a prompt that the browser could not copy is shown, so it can be copied by hand', async ({ page }) => {
