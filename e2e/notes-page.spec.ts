@@ -93,7 +93,7 @@ test('with no notes at all the page says what to do, and has no section and no S
   await expect(notesButton(page)).toHaveAccessibleName('Notes')
   await notesButton(page).click()
   await expect(panel(page).getByText('No notes yet. Write one on the board or on a part, then send it from here.')).toBeVisible()
-  expect(await names(page)).toEqual([])
+  await expect.poll(() => names(page)).toEqual([])
   await expect(panel(page).getByRole('button', { name: /^Send/ })).toHaveCount(0)
 })
 
@@ -110,7 +110,7 @@ test('Mod+Enter and Enter send, the page says so, and what went waits for the ag
   await expect.poll(() => names(page)).toEqual(['New answers3', 'Not finished1', 'Waiting for agent4', 'Older2'])
   await expect(notesButton(page)).toHaveAccessibleName('Notes 3 (3 new answers)')
   // The words on the drawing that was left out, then it goes too.
-  await panel(page).getByRole('region', { name: 'Not finished' }).getByRole('button', { name: 'Add a note' }).click()
+  await panel(page).getByRole('region', { name: 'Not finished' }).getByRole('button', { name: 'Add a note to send' }).click()
   await panel(page).getByRole('textbox', { name: 'Note' }).fill('What is this corner for?')
   await panel(page).getByRole('button', { name: /^Save/ }).click()
   await expect(notesButton(page)).toHaveAccessibleName('Notes 4 (3 new answers, 1 not sent)')

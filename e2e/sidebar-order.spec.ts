@@ -389,10 +389,7 @@ test.describe('the other sidebar views read as Props rows', () => {
 
   test('a mark states what it surrounds in a row, and a long list is cut with a button for the rest', async ({ page }) => {
     await openSeeded(page)
-    await sidebar(page)
-      .getByRole('button', { name: /Circle/ })
-      .first()
-      .click()
+    await page.locator('[data-mark]').first().press('Enter')
     const around = row(page, 'Around')
     await expect(around).toBeVisible()
     const more = around.getByRole('button', { name: /^Show \d+ more$/ })

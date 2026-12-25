@@ -133,7 +133,9 @@ for (const size of SIZES) {
       await expect.poll(() => standInFileText(page, 'layer.json')).toContain('"reviewed"')
       await writeStandInFile(page, 'board.json', JSON.stringify(revise(board)))
       const line = [c.count > 0 && plural(c.count, 'answer', 'answers'), '3 changes'].filter(Boolean).join(', ')
-      await expect(page.getByRole('status', { name: 'Revision update' })).toContainText(line, { timeout: 15_000 })
+      // A narrow window opens on the Overview, which says it in its own page and not in the banner.
+      if (size.width === 720) await expect(page.getByRole('button', { name: '3 changes to approve' })).toBeVisible({ timeout: 15_000 })
+      else await expect(page.getByRole('status', { name: 'Revision update' })).toContainText(line, { timeout: 15_000 })
       const bar = c.count > 0 ? `Notes ${c.count} (${plural(c.count, 'new answer', 'new answers')})` : 'Notes'
       await expect(notesButton(page)).toHaveAccessibleName(bar)
       await showNotes(page)

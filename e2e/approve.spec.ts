@@ -142,8 +142,8 @@ test('Approve in one window clears the changes in the other', async ({ context }
   await expect(changed(first)).toHaveCount(0)
   await expect(changed(second)).toHaveCount(0, SEEN)
   await expect(approve(second)).toHaveCount(0)
-  await expect(panel(second).getByText('Nothing left to review.')).toBeVisible()
-  await expect(notesButton(second)).toHaveCount(0)
+  await expect(panel(second).getByRole('region')).toHaveCount(0)
+  await expect(notesButton(second)).toHaveAccessibleName('Notes')
   // The layer on disk holds the approval once.
   const layer = JSON.parse(await readFile(join(project, '.anatomy', 'layer.json'), 'utf8')) as { reviewed?: { revision: number } }
   expect(layer.reviewed?.revision).toBe(2)

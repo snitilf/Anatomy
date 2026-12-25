@@ -156,7 +156,7 @@ async function openWithItems(page: Page) {
   own.marks = [{ id: 'mark-skip00001', kind: 'ellipse', x: 4200, y: 4200, width: 120, height: 80, createdAt: AT }]
   await seedFolder(page, text, own)
   await page.goto('/')
-  await expect(page.getByRole('banner').getByRole('button', { name: /^Send/ })).toBeVisible()
+  await expect(page.getByRole('banner').getByRole('button', { name: 'Notes 1 (1 not sent)' })).toBeVisible()
   await toMap(page)
 }
 
@@ -438,7 +438,7 @@ test.describe('with a fine pointer', () => {
   test('a press on the link variant changes its color', async ({ page }) => {
     await openWithItems(page)
     await showNotes(page)
-    const link = panelOf(page).getByRole('button', { name: 'Add a note', exact: true })
+    const link = panelOf(page).getByRole('button', { name: 'Add a note to send', exact: true })
     await expect(link).toBeVisible()
     expect((await link.boundingBox())!.height).toBe(24)
     // At rest it is underlined, so it reads as an action without hover or color.
@@ -477,7 +477,7 @@ test.describe('with a fine pointer', () => {
   test('Tab reaches the link variant and shows the ring', async ({ page }) => {
     await openWithItems(page)
     await showNotes(page)
-    const link = panelOf(page).getByRole('button', { name: 'Add a note', exact: true })
+    const link = panelOf(page).getByRole('button', { name: 'Add a note to send', exact: true })
     await link.focus()
     await page.keyboard.press('Shift+Tab')
     await page.keyboard.press('Tab')

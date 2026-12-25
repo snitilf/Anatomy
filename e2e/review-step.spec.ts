@@ -71,7 +71,8 @@ async function reviewWithAnswers(page: Page, file: string, pending: Pending[]) {
       .getByRole('status')
       .getByText(`Sent ${pending.length} item${pending.length === 1 ? '' : 's'}`),
   ).toBeVisible()
-  await page.keyboard.press('Escape')
+  // The banner says what arrived only while the notes are closed.
+  await review(page).getByRole('button', { name: 'Close notes' }).click()
 
   const sent = JSON.parse((await standInFileText(page, 'feedback.json')) ?? 'null') as { id: string; items: { id: string; text: string }[] }
   const next = structuredClone(board)

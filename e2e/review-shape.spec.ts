@@ -125,7 +125,7 @@ for (const size of [
       // The box of the first button stands on the edge of the messages.
       expectEdge((await box(item.getByRole('button', { name: 'Keep' }))).left, textEdge, `${where}: the Keep button`)
       // The status word stands 8 under the answer.
-      const status = item.locator('p', { has: page.locator('svg[data-state]') }).first()
+      const status = answer.locator('xpath=following::p[1]').filter({ has: page.locator('svg[data-state]') })
       expectNear((await box(status)).top - (await box(answer)).bottom, 8, `${where}: the status under the answer`)
       const line = await Promise.all(['Keep', 'Dismiss', 'Reply'].map(async (name) => (await box(item.getByRole('button', { name }))).top))
       expect(new Set(line.map(Math.round)).size, `${where}: Keep, Dismiss and Reply on one line`).toBe(1)
@@ -364,7 +364,7 @@ test('the headings of what changed are h4s named by their words alone, each over
     // The count is shown beside the words, and the list under the heading keeps its list role for screen readers.
     // The bead before the words holds its own copy of the word, which is not shown here, so the text ends in the word and the count.
     await expect(heading, `${name}: its count`).toHaveText(new RegExp(`${name}${count}$`))
-    await expect(heading.locator('xpath=following-sibling::ul[1]'), `${name}: the list under it`).toHaveAttribute('role', 'list')
+    await expect(heading.locator('xpath=following-sibling::*[1]/descendant-or-self::ul'), `${name}: the list under it`).toHaveAttribute('role', 'list')
   }
 })
 

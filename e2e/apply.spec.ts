@@ -98,7 +98,7 @@ test('a patch from anatomy apply opens in the app and the notes of the user stay
 
   await expect(page.getByRole('status', { name: 'Revision update' })).toContainText(/\d+ (answers?|changes?)/, { timeout: 15_000 })
   await showNotes(page)
-  const adopted = panel.getByRole('region', { name: 'Done' }).getByRole('listitem').filter({ hasText: 'It is on disk too now.' })
+  const adopted = panel.getByRole('region', { name: 'New answers' }).getByRole('listitem').filter({ hasText: 'It is on disk too now.' })
   await expect(adopted.getByText('It is on disk too now.')).toBeVisible()
   // "Changed: ..." stands on the line under "Done", at one line height.
   const shape = (text: RegExp) => adopted.getByText(text).evaluate((el) => [Math.round(el.getBoundingClientRect().top), getComputedStyle(el).lineHeight])

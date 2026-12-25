@@ -192,7 +192,9 @@ test('with a count, Notes grows to hold it and stays only as wide as its words',
   const fit = await notesButton(page).evaluate((el) => {
     const s = getComputedStyle(el)
     const range = document.createRange()
-    range.selectNodeContents(el)
+    // The words after the count are for a screen reader.
+    range.setStart(el, 0)
+    range.setEndAfter(el.querySelector('span')!)
     return {
       width: el.getBoundingClientRect().width,
       words: range.getBoundingClientRect().width,
@@ -211,10 +213,10 @@ test('the foot of the notes is one row: what Send does at the left, Send at the 
     const panel = page.getByTestId('inspector')
     const send = sendButton(page)
     const says = panel.locator('div', { has: page.getByText('Copies a prompt for your agent.') }).last()
-    const [saysBox, sendBox, panelBox] = [await box(says), await box(send), await box(panel)]
+    const [saysBox, sendBox, listBox] = [await box(says), await box(send), await box(panel.getByRole('region', { name: 'Not sent' }))]
     expectNear(saysBox.top + saysBox.height / 2, sendBox.top + sendBox.height / 2, `${size.name}: the centers`)
-    expectNear(saysBox.left, panelBox.left + 16, `${size.name}: the words on the content edge`)
-    expectNear(sendBox.right, panelBox.right - 16, `${size.name}: the button on the content edge`)
+    expectNear(saysBox.left, listBox.left, `${size.name}: the words on the content edge`)
+    expectNear(sendBox.right, listBox.right, `${size.name}: the button on the content edge`)
     await notesButton(page).click()
   }
 })

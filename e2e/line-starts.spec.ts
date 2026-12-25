@@ -213,10 +213,7 @@ for (const size of SIZES) {
 
         // The circle: what it touches, in a sentence of long names.
         const sidebar = page.getByTestId('inspector')
-        await sidebar
-          .getByRole('button', { name: /Circle/ })
-          .first()
-          .click()
+        await page.locator('[data-mark]').first().press('Enter')
         const touches = sidebar.locator('dl > div', {
           has: page.getByText('Touches', { exact: true }),
         })

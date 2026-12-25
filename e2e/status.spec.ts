@@ -79,7 +79,7 @@ test('a drawing with no words says what to do, and the notes, Send and Overview 
   await expect(unsent).toHaveCount(2)
   await expect(sendButton(page)).toHaveText('Send 2 to agent')
   await expect(sidebar.getByRole('button', { name: 'Leaves out 1 not finished' })).toBeVisible()
-  await sidebar.getByRole('region', { name: 'Not finished' }).getByRole('button', { name: 'Add a note' }).click()
+  await sidebar.getByRole('region', { name: 'Not finished' }).getByRole('button', { name: 'Add a note to send' }).click()
   await expect(sidebar.locator('dl > div', { has: page.getByText('Status', { exact: true }) })).toContainText('Add a note to send')
 
   await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
