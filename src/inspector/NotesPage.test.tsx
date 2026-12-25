@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppStoreContext, createAppStore } from '../app/store'
 import { buildFeedback } from '../feedback/build'
 import type { Mark } from '../layer/model'
@@ -116,6 +116,53 @@ describe('an answer that was kept', () => {
     fireEvent.click(older)
     expect(within(section('Older')!).getByText('Why note-aaaaaa?')).toBeVisible()
     expect(within(section('Older')!).getAllByText('Because.')).toHaveLength(2)
+  })
+})
+
+describe('an answer that was dismissed', () => {
+  it('can be deleted from the older ones, and one undo brings it back with its answer', () => {
+    const store = answered()
+    const card = within(section('New answers')!)
+      .getAllByRole('listitem')
+      .find((li) => li.textContent?.includes('Why note-aaaaaa?'))!
+    fireEvent.click(within(card).getByRole('button', { name: 'Dismiss' }))
+    fireEvent.click(within(section('Older')!).getByRole('button', { name: /^Older/ }))
+    const older = () => within(section('Older')!)
+    expect(older().getByRole('button', { name: 'Restore question' })).toBeVisible()
+    fireEvent.click(older().getByRole('button', { name: 'Delete' }))
+    expect(screen.queryByText('Why note-aaaaaa?')).toBeNull()
+    act(() => store.dispatch({ type: 'undo' }))
+    expect(older().getByText('Why note-aaaaaa?')).toBeVisible()
+    expect(older().getByText('Because.')).toBeVisible()
+  })
+})
+
+describe('what the agent changed', () => {
+  it('leads to a line that has other ends now, and says both routes', () => {
+    const board = refundBoard()
+    const next = clone(board)
+    next.revision += 1
+    const line = next.relationships[0]!
+    const names = (id: string) => board.components.find((c) => c.id === id)!.label
+    const was = `${names(line.from)} to ${names(line.to)}`
+    line.to = board.components.find((c) => c.id !== line.from && c.id !== line.to)!.id
+    const store = createAppStore()
+    store.dispatch({ type: 'boardOpened', board, warnings: [], now })
+    store.dispatch({ type: 'boardOpened', board: next, warnings: [], previous: board, now })
+    const choose = vi.fn()
+    render(
+      <AppStoreContext.Provider value={store}>
+        <Shellless>
+          <PanelContext.Provider value={{ ...panel, choose }}>
+            <NotesPage />
+          </PanelContext.Provider>
+        </Shellless>
+      </AppStoreContext.Provider>,
+    )
+    const row = within(section('Changes')!).getByRole('button', { name: new RegExp(`now.*${names(line.to)}`) })
+    expect(within(row).getByText(was).tagName).toBe('S')
+    fireEvent.click(row)
+    expect(choose).toHaveBeenCalledWith({ type: 'relationship', id: line.id })
   })
 })
 
