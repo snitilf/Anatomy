@@ -10,14 +10,15 @@ import { useAppDispatch, useAppStore, useAppStoreApi } from '../app/store'
 import { useUi } from '../app/ui'
 import type { Board } from '../board/schema'
 import { CameraSlotContext } from '../canvas/cameraContext'
-import { describeMarkFor } from '../feedback/build'
-import type { MissingRef, Ref } from '../feedback/types'
-import { LAYER_LIMITS, type UserItem, type Mark } from '../layer/model'
+import { arrowEnds, describeMarkFor } from '../feedback/build'
+import type { EndRef, MissingRef, Ref, SkipReason } from '../feedback/types'
+import { LAYER_LIMITS, type ArrowEnd, type UserItem, type Mark } from '../layer/model'
 import { StatusWord } from '../status/StatusGlyph'
 import { itemState } from '../status/state'
+import { SKIP_WORDS } from './skipWords'
 import { useFieldDraft } from '../app/drafts'
 import { formatKeys } from '../commands/keys'
-import { MARK_WORDS } from '../layer/markWords'
+import { endName, MARK_WORDS } from '../layer/markWords'
 import { MARK_ICONS } from './markIcons'
 import { deletedMessage } from '../notes/deletedName'
 import { deletedToast } from '../notes/undoToast'
@@ -157,14 +158,27 @@ function Answer({ board, id }: { board: Board; id: string }) {
   )
 }
 
-/** Whether the item went to the agent. `leftOut` is set for a drawing that a send would skip, and says what to do until it is sent. */
-function Status({ board, entry, leftOut }: { board: Board; entry: UserItem; leftOut: boolean }) {
+/** Whether the item went to the agent. `leftOut` is why a send would skip it, and says what to do until it is sent. */
+function Status({ board, entry, leftOut }: { board: Board; entry: UserItem; leftOut: SkipReason | undefined }) {
   const state = useAppStore((s) => (s.layer ? itemState(board, s.layer, entry, leftOut ? new Set([entry.item.id]) : undefined) : 'unsent'))
   return (
     <Prop label="Status">
-      <StatusWord state={state} />
+      <StatusWord state={state} {...(state === 'skipped' && leftOut ? { word: SKIP_WORDS[leftOut] } : {})} />
     </Prop>
   )
+}
+
+/** What an end of an arrow is on. A group has no page, so its name leads nowhere. */
+function EndName({ board, end, target }: { board: Board; end: ArrowEnd; target: EndRef | undefined }) {
+  const was = useAppStore((s) => s.previousBoard)
+  if (target === undefined) return <span className={styles.nowhere}>No part</span>
+  if (target.type === 'missing')
+    return (
+      <span>
+        <s className={styles.gone}>{endName(end, board, was)}</s> left the board
+      </span>
+    )
+  return target.type === 'group' ? <span>{target.label}</span> : <RefName target={target} />
 }
 
 function RefName({ target }: { target: Ref | MissingRef }) {
@@ -196,9 +210,14 @@ export function MarkView({ board, mark }: { board: Board; mark: Mark }) {
   const word = MARK_WORDS[mark.kind]
   const icon = MARK_ICONS[mark.kind]
   // Read against the lines the map draws now, as the feedback will be.
-  const told = describeMarkFor(board, layer, mark, camera.get()?.scene())
+  const scene = camera.get()?.scene()
+  const told = describeMarkFor(board, layer, mark, scene)
   const facts: { label: string; value: ReactNode }[] = []
-  if (typeof told === 'string') {
+  if (mark.kind === 'arrow') {
+    const ends = arrowEnds(board, layer, mark, scene)
+    facts.push({ label: 'From', value: <EndName board={board} end={mark.from} target={ends.from} /> })
+    facts.push({ label: 'To', value: <EndName board={board} end={mark.to} target={ends.to} /> })
+  } else if (typeof told === 'string' || told.type === 'arrow') {
     // Nothing the agent could use, so there are no facts to list.
   } else {
     if (told.encloses.length > 0) facts.push({ label: 'Around', value: <RefNames refs={told.encloses} /> })
@@ -218,7 +237,7 @@ export function MarkView({ board, mark }: { board: Board; mark: Mark }) {
               <span className={styles.factValue}>{f.value}</span>
             </Prop>
           ))}
-          <Status board={board} entry={{ type: 'mark', item: mark }} leftOut={typeof told === 'string'} />
+          <Status board={board} entry={{ type: 'mark', item: mark }} leftOut={typeof told === 'string' ? told : undefined} />
         </Props>
       </div>
       <NoteField

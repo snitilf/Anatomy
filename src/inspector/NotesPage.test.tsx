@@ -2,7 +2,9 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppStoreContext, createAppStore } from '../app/store'
 import { buildFeedback } from '../feedback/build'
+import { arrowAt, boxesOf } from '../layer/arrow'
 import type { Mark } from '../layer/model'
+import { placeCards } from '../layout/cards'
 import { clone, refundBoard } from '../test/testBoards'
 import { Shellless } from '../test/Shellless'
 import { Composer } from './notes'
@@ -228,5 +230,40 @@ describe('the line that says which group a part is in', () => {
       </AppStoreContext.Provider>,
     )
     expect(screen.getByText('In', { selector: 'span' }).className).toMatch(/inWord/)
+  })
+})
+
+describe('an arrow on the page of the notes', () => {
+  it('is not sent when it joins two parts, and not finished when an end is free, with the words for what it needs', () => {
+    const board = refundBoard()
+    const [a, b] = [board.components[0]!, board.components[1]!]
+    const store = createAppStore()
+    store.dispatch({ type: 'boardOpened', board, warnings: [], now })
+    const { layer } = store.store.getState()
+    const boxes = boxesOf(board, placeCards(board, layer!))
+    const middle = (id: string) => ({ x: boxes.component[id]!.x + 20, y: boxes.component[id]!.y + 20 })
+    const arrow = (id: string, to: { x: number; y: number }): Mark => ({
+      id,
+      createdAt: now.toISOString(),
+      kind: 'arrow',
+      ...arrowAt(middle(a.id), to, boxes, 12),
+    })
+    store.dispatch({ type: 'markAdded', mark: arrow('mark-joined', middle(b.id)) })
+    store.dispatch({ type: 'markAdded', mark: arrow('mark-free01', { x: -9000, y: -9000 }) })
+    render(
+      <AppStoreContext.Provider value={store}>
+        <Shellless>
+          <PanelContext.Provider value={panel}>
+            <NotesPage />
+          </PanelContext.Provider>
+        </Shellless>
+      </AppStoreContext.Provider>,
+    )
+    const unsent = within(section('Not sent')!)
+    expect(unsent.getByRole('button', { name: `${a.label} to ${b.label}` })).toBeInTheDocument()
+    expect(unsent.queryByRole('button', { name: 'Add a note to send' })).toBeNull()
+    const unfinished = within(section('Not finished')!)
+    expect(unfinished.getByRole('button', { name: `Arrow from ${a.label}` })).toBeInTheDocument()
+    expect(unfinished.getByText('Point it at a part')).toBeInTheDocument()
   })
 })

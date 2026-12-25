@@ -11,7 +11,7 @@ describe('deletedMessage', () => {
   })
 
   it('names every kind of mark', () => {
-    const expected = { stroke: 'Drawing deleted', ellipse: 'Circle deleted' }
+    const expected = { stroke: 'Drawing deleted', ellipse: 'Circle deleted', arrow: 'Arrow deleted' }
     expect(Object.keys(MARK_WORDS).sort()).toEqual(Object.keys(expected).sort())
     for (const [kind, message] of Object.entries(expected)) {
       expect(deletedMessage({ type: 'mark', kind: kind as keyof typeof expected })).toBe(message)

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { serializeLayer, type Layer } from '../layer/model'
+import { type Layer } from '../layer/model'
+import { serializeLayer } from '../layer/stored'
 import { copyFile, FILES, versionOfText } from '../workspace/folder'
 import { bus, card, card2, desk, newNote, now, pass, refundRaw, SEEN, setUpWindows, type Window } from '../test/windows'
 

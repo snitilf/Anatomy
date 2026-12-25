@@ -6,7 +6,7 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import type { Locator, Page, TestInfo } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { openStandInFolder, settle, toFar, writeStandInFile } from './helpers.ts'
+import { drawCircle, openStandInFolder, settle, toFar, writeStandInFile } from './helpers.ts'
 
 const BOARDS = ['e2e/fixtures/refund-approval.board.json', 'e2e/fixtures/url-shortener.board.json', 'src/examples/claude-code-harness.board.json']
 
@@ -376,11 +376,7 @@ test('a circle on a card stays on it through a new revision and Tidy layout', as
         .find(({ box }) => box.left > 40 && box.top > 120 && box.right < 1000),
     removed.id,
   ))!
-  await page.keyboard.press('o')
-  await page.mouse.move(target.box.left + 10, target.box.top + 8)
-  await page.mouse.down()
-  await page.mouse.move(target.box.right - 10, target.box.bottom - 8, { steps: 4 })
-  await page.mouse.up()
+  await drawCircle(page, { x: target.box.left + 10, y: target.box.top + 8 }, { x: target.box.right - 10, y: target.box.bottom - 8 })
   await page.keyboard.press('Escape')
   const circle = page.locator('[data-mark]')
   await expect(circle).toHaveCount(1)

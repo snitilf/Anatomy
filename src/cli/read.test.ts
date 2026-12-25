@@ -116,7 +116,9 @@ describe('feedback', () => {
   it('describes every item type and shows the snapshot only when the target changed', () => {
     const result = run(['feedback'], { [BOARD]: exampleBoard, [FEEDBACK]: exampleFeedback })
     const out = result.stdout
-    for (const type of ['question', 'note', 'drawing', 'shape']) expect(out, type).toMatch(new RegExp(`  ${type}  `))
+    for (const type of ['question', 'note', 'drawing', 'arrow', 'shape']) expect(out, type).toMatch(new RegExp(`  ${type}  `))
+    expect(out).toContain('mark-3d4e5f6a1b2c  arrow  from component canvas "Map"  to component feedback-file "Feedback file"')
+    expect(out).toContain('mark-4e5f6a1b2c3d  arrow  from an empty place  to component board-file "Board file"  "A cache goes here."')
     expect(out).toContain('possibly-outdated')
     expect(out).toContain('needs-relinking')
     // The question has no status, so its snapshot is left out.

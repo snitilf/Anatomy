@@ -87,11 +87,24 @@ const markBase = {
   note: text(LAYER_LIMITS.noteText).optional(),
 }
 
-/** Something drawn with the pen or the circle, in board coordinates. */
-export const mark = z.discriminatedUnion('kind', [
+/**
+ * Something drawn, in board coordinates, as the file holds it. An older Anatomy refuses the whole file, and every note in it, for
+ * a kind or a field of a mark that it does not know. So nothing is added here: an arrow is a line of the pen, and `arrows` says the rest.
+ */
+export const fileMark = z.discriminatedUnion('kind', [
   z.strictObject({ ...markBase, kind: z.literal('stroke'), points: z.array(point).min(1).max(LAYER_LIMITS.strokePoints) }),
   z.strictObject({ ...markBase, kind: z.literal('ellipse'), ...box }),
 ])
+
+const share = z.number().min(0).max(1)
+
+/** What the end of an arrow sticks to: a part or a group, and the place in its box that the user pointed at, as shares of its size. */
+const hold = z.strictObject({ type: z.enum(['component', 'group']), id: boardId, at: z.strictObject({ x: share, y: share }) })
+
+const arrowEnd = z.strictObject({ x: coordinate, y: coordinate, on: hold.optional() })
+
+/** Something drawn, as the page holds it. `from` is the tail of an arrow, and `to` its head. */
+export const mark = z.discriminatedUnion('kind', [...fileMark.options, z.strictObject({ ...markBase, kind: z.literal('arrow'), from: arrowEnd, to: arrowEnd })])
 
 /** The agent's answer to one item, from the `responses` of a board revision. */
 export const response = z.strictObject({
@@ -106,6 +119,7 @@ const archived = <T extends string, S extends z.ZodType>(type: T, item: S) => z.
 
 /** An item the agent resolved. It leaves the map but is kept, so it can be restored. */
 export const archiveEntry = z.discriminatedUnion('type', [archived('note', note), archived('mark', mark)])
+const fileEntry = z.discriminatedUnion('type', [archived('note', note), archived('mark', fileMark)])
 
 /** The agent's latest answer to one of the user's items that is still on the map. */
 export const answer = z.strictObject({ id: z.string().max(64), response })
@@ -142,8 +156,13 @@ export const layerSchema = z.object({
    */
   placed: byComponent(rect, LAYER_LIMITS.placed).optional(),
   notes: z.array(note).max(LAYER_LIMITS.notes),
-  marks: z.array(mark).max(LAYER_LIMITS.marks),
-  archive: z.array(archiveEntry).max(LAYER_LIMITS.archive),
+  marks: z.array(fileMark).max(LAYER_LIMITS.marks),
+  /**
+   * What the ends of each arrow stick to, by the ID of the line in `marks` or in the archive that draws it. An older Anatomy leaves
+   * this field out and keeps the line. `stored.ts` puts the two together.
+   */
+  arrows: z.record(ownId('mark'), z.strictObject({ from: hold.optional(), to: hold.optional() })).optional(),
+  archive: z.array(fileEntry).max(LAYER_LIMITS.archive),
   /** Answers the agent gave to items still on the map. Layers written before answers were kept have none. */
   answers: z.array(answer).max(LAYER_LIMITS.answers).default([]),
   /** The answers the user kept, by item ID. The answer stays next to its item and leaves New answers. */

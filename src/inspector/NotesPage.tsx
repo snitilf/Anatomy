@@ -1,6 +1,6 @@
 import { clsx } from 'clsx'
 import { ArrowRight } from '../icons/icons'
-import { useId, useRef, type ReactNode } from 'react'
+import { createElement, useId, useRef, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import buttons from '../app/buttons.module.css'
 import rowsCss from '../app/rows.module.css'
@@ -21,13 +21,16 @@ import { sameSelection, selectionOf } from '../notes/review'
 import { deletedMessage, thingWord, type Deleted } from '../notes/deletedName'
 import { approveRound, deletedToast } from '../notes/undoToast'
 import { answerFor } from './answers'
+import type { SkipReason } from '../feedback/types'
+import { SKIP_WORDS } from './skipWords'
 import { StatusWord } from '../status/StatusGlyph'
 import { RevisionMark } from '../status/RevisionMark'
 import { REVISION_WORDS } from '../status/revisionWords'
 import { Group, Heading, SubHead } from './bits'
 import { DraftItem } from './Drafts'
+import { MARK_ICONS } from './markIcons'
 import { draftsOf } from './draftsOf'
-import { MARK_WORDS, markTitle } from '../layer/markWords'
+import { markName } from '../layer/markWords'
 import { targetName } from '../notes/targets'
 import { AgentAnswer, NoteBlock, NoteEditor, NoteText, StatusLine, YouLine } from './notes'
 import notes from './notes.module.css'
@@ -38,12 +41,12 @@ import styles from './view.module.css'
 import { useNoteSections } from './useNoteSections'
 import { useGoToStep } from './walkthroughStep'
 
-function aboutName(board: Board, entry: UserItem): string {
-  return entry.type === 'note' ? targetName(board, entry.item.target) : MARK_WORDS[entry.item.kind]
+function aboutName(board: Board, entry: UserItem, was?: Board): string {
+  return entry.type === 'note' ? targetName(board, entry.item.target) : markName(entry.item, board, was)
 }
 
-/** A drawing with no words of the user is named by its kind, so its "You" line would only say the name again. */
-const saysOnlyItsName = (entry: UserItem) => entry.type === 'mark' && markTitle(entry.item) === MARK_WORDS[entry.item.kind]
+/** A drawing with no words of the user has only its name, so it has no "You" line. */
+const saysOnlyItsName = (entry: UserItem) => entry.type === 'mark' && entry.item.note === undefined
 
 /** The start of a thread: the name of what the item is about, and a press shows the item on the map. */
 function ThreadHead({ board, entry, id, onShow }: { board: Board; entry: UserItem; id?: string | undefined; onShow?: () => void }) {
@@ -52,7 +55,7 @@ function ThreadHead({ board, entry, id, onShow }: { board: Board; entry: UserIte
   const gone = entry.type === 'note' && noteStatus(board, entry.item) === 'needs-relinking'
   const name = (
     <span id={id} className={clsx(styles.rowTitle, styles.wraps, notes.aboutName)}>
-      {aboutName(gone ? (previous ?? board) : board, entry)}
+      {aboutName(gone ? (previous ?? board) : board, entry, previous)}
     </span>
   )
   if (!onShow) return <p className={clsx(rowsCss.row, rowsCss.nav, notes.feedRow, styles.staticRow)}>{name}</p>
@@ -278,8 +281,9 @@ function KeptItem({ board, layer, entry }: { board: Board; layer: Layer; entry: 
   )
 }
 
-/** A drawing in a list: its words if it has some, and its kind, which leads to it. One that a send leaves out has the way to finish it. */
-function MarkBlock({ mark, wordless = false }: { mark: Mark; wordless?: boolean }) {
+/** A drawing in a list: its words if it has some, and its kind, which leads to it. One that a send leaves out, for the reason in `leftOut`, has the way to finish it. */
+function MarkBlock({ board, mark, leftOut }: { board: Board; mark: Mark; leftOut?: SkipReason | undefined }) {
+  const was = useAppStore((s) => s.previousBoard)
   const ui = useUiApi()
   const { choose } = usePanel()
   const { context } = useCommands()
@@ -299,14 +303,21 @@ function MarkBlock({ mark, wordless = false }: { mark: Mark; wordless?: boolean 
           {mark.note !== undefined && <NoteText text={mark.note} />}
           <div className={notes.meta}>
             <button type="button" className={notes.on} onClick={() => choose(selection)}>
-              {MARK_WORDS[mark.kind]}
+              {createElement(MARK_ICONS[mark.kind], { className: notes.markIcon, size: 14 })}
+              {markName(mark, board, was)}
             </button>
+            {leftOut !== undefined && leftOut !== 'touches-nothing' && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>{SKIP_WORDS[leftOut]}</span>
+              </>
+            )}
             <span aria-hidden="true">·</span>
             <span>{shortDate(mark.createdAt)}</span>
           </div>
         </div>
       </div>
-      {wordless && (
+      {leftOut !== undefined && (
         <div className={notes.feedActions}>
           <button type="button" className={textAction} onClick={addNote}>
             Add a note to send
@@ -318,7 +329,11 @@ function MarkBlock({ mark, wordless = false }: { mark: Mark; wordless?: boolean 
 }
 
 const itemBlock = (board: Board, entry: UserItem) =>
-  entry.type === 'note' ? <NoteBlock key={entry.item.id} note={entry.item} board={board} listed /> : <MarkBlock key={entry.item.id} mark={entry.item} />
+  entry.type === 'note' ? (
+    <NoteBlock key={entry.item.id} note={entry.item} board={board} listed />
+  ) : (
+    <MarkBlock key={entry.item.id} board={board} mark={entry.item} />
+  )
 
 /** How many changes of a kind show before "Show all", so a large revision leaves the notes under it in reach. */
 const CHANGES_SHOWN = 5
@@ -434,6 +449,7 @@ export function NotesPage() {
   if (!board || !layer || !found) return null
   const { answers, adopted, done, check, unsent, withdrawn, wordless, waiting, kept, archive } = found.sections
   const fresh = new Set(found.draft.fresh)
+  const reasons = new Map(found.draft.skipped.map((s) => [s.id, s.reason]))
   const unfinished = draftsOf(drafts, layer, found.sections)
   const changed = roundCounts(board, layer, changes).changes
   const nothing =
@@ -477,7 +493,9 @@ export function NotesPage() {
             {unfinished.map((draft) => (
               <DraftItem key={draft.key} board={board} layer={layer} draft={draft} />
             ))}
-            {wordless.map((entry) => entry.type === 'mark' && <MarkBlock key={entry.item.id} mark={entry.item} wordless />)}
+            {wordless.map(
+              (entry) => entry.type === 'mark' && <MarkBlock key={entry.item.id} board={board} mark={entry.item} leftOut={reasons.get(entry.item.id)} />,
+            )}
           </ul>
         </Group>
       )}

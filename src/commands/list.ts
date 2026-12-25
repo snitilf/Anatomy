@@ -4,6 +4,7 @@ import {
   ArrowRight,
   ArrowsOutCardinal,
   ArrowUp,
+  ArrowUpRight,
   ArrowUUpLeft,
   ArrowUUpRight,
   BookOpen,
@@ -14,7 +15,6 @@ import {
   Chat,
   Chats,
   Checks,
-  Circle,
   Copy,
   CornersOut,
   Cursor,
@@ -173,7 +173,7 @@ export const TOOLS: readonly Command[] = [
   tool('select', 'Select', Cursor, 'V', ['move', 'pointer']),
   tool('hand', 'Hand', Hand, 'H', ['pan']),
   tool('pen', 'Pen', PencilSimple, 'P', ['drawing', 'freehand']),
-  tool('circle', 'Circle', Circle, 'O', ['shape', 'ellipse']),
+  tool('arrow', 'Arrow', ArrowUpRight, 'A', ['point', 'connect', 'line']),
 ]
 
 /** Every command with a fixed name. Toolbar buttons, tooltips, the menu, and the keys all read this one list. */

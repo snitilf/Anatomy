@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { emptyLayer, serializeLayer, type Layer, type Note } from '../layer/model'
+import { emptyLayer, type Layer, type Note } from '../layer/model'
+import { serializeLayer } from '../layer/stored'
 import { refundBoard, urlShortenerBoard } from '../test/testBoards'
 import { StorageError } from './db'
 import { copyFile, FileChangedError, FILES, parkedFile, versionOf, versionOfText, type FileName, type WriteOptions } from './folder'

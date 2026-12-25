@@ -129,6 +129,13 @@
   transition: color var(--dur-quick) var(--ease-out);
 }
 
+/* The glyph of a drawing before its name, on the line of the name. */
+.markIcon {
+  margin-right: var(--space-1);
+  color: var(--yours-ink);
+  vertical-align: -2px;
+}
+
 /* On a touch screen the name answers in a full hit area. The words above it lead to the same place. */
 @media (pointer: coarse) {
   .on {

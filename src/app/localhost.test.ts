@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import example from '../examples/anatomy.board.json'
 import { board as boardSchema, type Board } from '../board/schema'
 import { emptyLayer, type Layer } from '../layer/model'
+import { storedLayer } from '../layer/stored'
 import { openStore, StorageError } from '../workspace/db'
 import { keepsWork, leaveLocalhost, wayFromLocalhost } from './localhost'
 
@@ -46,7 +47,7 @@ describe('a page at localhost', () => {
 async function keeping(board: Board, layer?: unknown) {
   const store = await openStore()
   await store.saveBoard(board)
-  if (layer !== undefined) await store.saveLayer({ ...(layer as Layer), boardId: board.id })
+  if (layer !== undefined) await store.saveLayer(storedLayer({ ...(layer as Layer), boardId: board.id }))
   store.close()
 }
 

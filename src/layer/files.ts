@@ -1,5 +1,6 @@
 import type { Board } from '../board/schema'
-import type { Layer } from './model'
+import type { Layer, StoredLayer } from './model'
+import { storedLayer } from './stored'
 import { diffBoards } from './diff'
 
 /** A board and the user's layer in one file, for the user to keep outside this browser. */
@@ -8,10 +9,11 @@ export interface ExportFile {
   schemaVersion: 2
   exportedAt: string
   board: Board
-  layer: Layer
+  layer: StoredLayer
 }
 
-export function makeExport(board: Board, layer: Layer, now: Date): ExportFile {
+export function makeExport(board: Board, open: Layer, now: Date): ExportFile {
+  const layer = storedLayer(open)
   // The copy of the seen board goes along only while changes wait to be seen. Otherwise a file would hold the board twice.
   const { reviewed, ...rest } = layer
   const d = reviewed && diffBoards(reviewed, board)

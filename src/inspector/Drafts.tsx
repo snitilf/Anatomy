@@ -8,7 +8,7 @@ import { useAppDispatch, useAppStore } from '../app/store'
 import { useUiApi } from '../app/ui'
 import type { Board } from '../board/schema'
 import { fingerprintTarget } from '../layer/fingerprint'
-import { MARK_WORDS } from '../layer/markWords'
+import { markName } from '../layer/markWords'
 import { newId } from '../layer/edits'
 import type { Layer } from '../layer/model'
 import { dropDraft, writeDraft, type Draft, isNewDraft, useDrafts } from '../app/drafts'
@@ -40,7 +40,7 @@ export function DraftItem({ board, layer, draft }: { board: Board; layer: Layer;
   const lost = !mark && target.type !== 'board' && fingerprintTarget(board, target) === undefined
   // Only a new one can have nowhere to go: a saved note whose target left has its field on this page (`draftsOf`).
   const gone = fresh && lost
-  const where = mark ? MARK_WORDS[mark.kind] : noteWhere(board, target)
+  const where = mark ? markName(mark, board, was) : noteWhere(board, target)
   const icon = mark ? MARK_ICONS[mark.kind] : draft.kind === 'note' ? NOTE_ICON : Question
 
   function open() {

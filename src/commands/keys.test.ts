@@ -11,8 +11,8 @@ const press = (key: string, mods: { meta?: boolean; ctrl?: boolean; shift?: bool
   altKey: mods.alt ?? false,
 })
 
-/** Single keys the whiteboard tools take: Select, Hand, Pen, and Circle. No other command may use them. */
-const TOOL_KEYS = ['V', 'H', 'P', 'O']
+/** Single keys the whiteboard tools take: Select, Hand, Pen, and Arrow. No other command may use them. */
+const TOOL_KEYS = ['V', 'H', 'P', 'A']
 
 describe('shortcuts', () => {
   it('maps Cmd or Ctrl with Z to undo, with Shift to redo, and Ctrl+Y to redo', () => {

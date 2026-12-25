@@ -15,7 +15,6 @@ import type { Board } from '../board/schema'
 import { prefersStillness } from '../canvas/cameraContext'
 import { changedFields } from '../layer/diff'
 import { newId } from '../layer/edits'
-import { markTitle } from '../layer/markWords'
 import { LAYER_LIMITS, type UserItem, type Note, type NoteStatus, type Response, type Target } from '../layer/model'
 import { pendingAnswers, plural } from '../layer/round'
 import { noteStatus, wasSent } from '../layer/status'
@@ -88,7 +87,7 @@ export function YouLine({ entry, id, whole = false, ...rest }: { entry: UserItem
       </span>
       <Excerpt className={styles.body} lines={whole ? undefined : 2}>
         <p id={id} className={styles.text}>
-          {entry.type === 'note' ? entry.item.text : markTitle(entry.item)}
+          {entry.type === 'note' ? entry.item.text : entry.item.note}
         </p>
       </Excerpt>
     </div>

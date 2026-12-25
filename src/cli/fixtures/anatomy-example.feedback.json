@@ -56,6 +56,18 @@
       "shape": "ellipse",
       "encloses": [{ "type": "component", "id": "canvas", "label": "Map" }],
       "touches": []
+    },
+    {
+      "id": "mark-3d4e5f6a1b2c",
+      "type": "arrow",
+      "from": { "type": "component", "id": "canvas", "label": "Map" },
+      "to": { "type": "component", "id": "feedback-file", "label": "Feedback file" }
+    },
+    {
+      "id": "mark-4e5f6a1b2c3d",
+      "type": "arrow",
+      "note": "A cache goes here.",
+      "to": { "type": "component", "id": "board-file", "label": "Board file" }
     }
   ],
   "withdrawn": ["note-old000000001", "mark-old000000002"]

@@ -2,14 +2,14 @@ import type { Board } from '../board/schema'
 import { computeGeometry, type Geometry } from '../canvas/mapGeometry'
 import { placeCards } from '../layout/cards'
 import { center, contains, inflate, pointAlong, type Point, type Rect } from '../layout/geometry'
-import { fingerprintValue } from '../layer/fingerprint'
-import { userItemsOf, type UserItem, type Layer, type Mark, type Note, type Sent, type StepTarget } from '../layer/model'
+import { fingerprintItem } from '../layer/fingerprint'
+import { userItemsOf, type Arrow, type ArrowEnd, type UserItem, type Layer, type Mark, type Note, type Sent, type StepTarget } from '../layer/model'
 import { noteStatus } from '../layer/status'
 import { currentTargetOf, findStep } from '../layer/steps'
 import { focusParts } from '../board/focusParts'
 import type { Scene as MapScene } from '../whiteboard/geometry'
 import { lineWithin } from '../whiteboard/nearLine'
-import type { ConnectionRef, Feedback, FeedbackItem, MissingRef, PartRef, Ref, SkipReason, Snapshot, StepRef } from './types'
+import type { ConnectionRef, EndRef, Feedback, GroupRef, FeedbackItem, MissingRef, PartRef, Ref, SkipReason, Snapshot, StepRef } from './types'
 
 export interface FeedbackDraft {
   feedback: Feedback
@@ -35,6 +35,7 @@ interface Scene {
   readonly connections: { ref: ConnectionRef; line: readonly Point[] }[]
   /** Needs the board and the layer only. */
   part: (id: string) => PartRef | MissingRef
+  group: (id: string) => GroupRef | MissingRef
   /** The connection if the map draws it. It does not solve the lines for a board whose connections are all routed. */
   connection: (id: string) => ConnectionRef | undefined
 }
@@ -120,6 +121,10 @@ function sceneOf(board: Board, layer: Layer, map?: MapScene): Scene {
       return connections
     },
     part: (id) => (placed(id) ? components.get(id) : undefined) ?? { type: 'missing', id },
+    group: (id) => {
+      const g = board.groups.find((x) => x.id === id)
+      return g ? { type: 'group', id, label: g.label } : { type: 'missing', id }
+    },
     connection: (id) => {
       const r = board.relationships.find((x) => x.id === id)
       // The router draws a line for every connection between two different parts of the board.
@@ -157,7 +162,7 @@ function insidePolygon(p: Point, polygon: readonly Point[]): boolean {
 }
 
 /** The outline of a mark as a path, and whether it closes on itself. */
-function outlineOf(mark: Mark): { path: Point[]; closed: boolean } {
+function outlineOf(mark: Exclude<Mark, Arrow>): { path: Point[]; closed: boolean } {
   if (mark.kind === 'stroke') {
     const first = mark.points[0] as Point
     const last = mark.points[mark.points.length - 1] as Point
@@ -219,9 +224,30 @@ function snapshotOf(board: Board, note: Note): Snapshot | undefined {
 
 const withNote = (note: string | undefined) => (note === undefined ? {} : { note })
 
-type DrawnItem = Extract<FeedbackItem, { type: 'drawing' | 'shape' }>
+type DrawnItem = Extract<FeedbackItem, { type: 'drawing' | 'shape' | 'arrow' }>
+
+/** What the two ends of an arrow are on. One that sticks to nothing can still point at a connection. */
+function endRefs(scene: Scene, { from, to }: Arrow): { from?: EndRef; to?: EndRef } {
+  const refOf = ({ x, y, on }: ArrowEnd): EndRef | undefined => {
+    if (on) return on.type === 'component' ? scene.part(on.id) : scene.group(on.id)
+    return scene.connections.find((c) => nearLine(c.line, { x, y }))?.ref
+  }
+  const [tail, head] = [refOf(from), refOf(to)]
+  return { ...(tail ? { from: tail } : {}), ...(head ? { to: head } : {}) }
+}
+
+/** Why an arrow with no note says nothing yet. Nothing when its ends are on two parts, groups or connections. */
+function unsaid({ from, to }: { from?: EndRef; to?: EndRef }): SkipReason | undefined {
+  if (!from || !to) return from ? 'no-end' : to ? 'no-start' : 'no-ends'
+  if (from.type === 'missing' || to.type === 'missing') return 'end-gone'
+  return from.type === to.type && from.id === to.id ? 'one-part' : undefined
+}
 
 function describeMark(scene: Scene, mark: Mark): DrawnItem | SkipReason {
+  if (mark.kind === 'arrow') {
+    const ends = endRefs(scene, mark)
+    return (mark.note === undefined ? unsaid(ends) : undefined) ?? { id: mark.id, type: 'arrow', ...withNote(mark.note), ...ends }
+  }
   const { path, closed } = outlineOf(mark)
   const found = resolveOutline(scene, path, closed)
   if (mark.note === undefined && found.encloses.length + found.touches.length === 0) return 'touches-nothing'
@@ -282,7 +308,7 @@ export function buildFeedback(board: Board, layer: Layer, options: { id: string;
   for (const entry of userItemsOf(layer)) {
     const id = entry.item.id
     live.add(id)
-    const fingerprint = fingerprintValue(entry.item)
+    const fingerprint = fingerprintItem(entry.item)
     const changed = before.get(id) !== fingerprint
     if (!changed && answered.has(id)) {
       record.push({ id, fingerprint })
@@ -329,6 +355,9 @@ export function previewFeedback(board: Board, layer: Layer, scene?: MapScene): F
 export function describeMarkFor(board: Board, layer: Layer, mark: Mark, scene?: MapScene): DrawnItem | SkipReason {
   return describeMark(sceneOf(board, layer, scene), mark)
 }
+
+/** What the two ends of an arrow are on now, whether or not a send would hold it. */
+export const arrowEnds = (board: Board, layer: Layer, arrow: Arrow, scene?: MapScene) => endRefs(sceneOf(board, layer, scene), arrow)
 
 /** The feedback file as it is written to `.anatomy/feedback.json`. */
 export function serializeFeedback(feedback: Feedback): string {

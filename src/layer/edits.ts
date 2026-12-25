@@ -208,6 +208,13 @@ export function updateMark(layer: Layer, id: string, change: (mark: Mark) => Mar
   })
 }
 
+/** Puts one mark in the place of the lines that drew it, under the ID of the first. Unchanged when it is not valid, or one of them is gone. */
+export function tidyMarks(layer: Layer, lines: readonly string[], input: Mark): Layer {
+  const parsed = markSchema.safeParse(input)
+  if (!parsed.success || input.id !== lines[0] || !lines.every((id) => layer.marks.some((m) => m.id === id))) return layer
+  return { ...layer, marks: layer.marks.flatMap((m) => (m.id === input.id ? [parsed.data] : lines.includes(m.id) ? [] : [m])) }
+}
+
 export const deleteMark = (layer: Layer, id: string): Layer => removeItem(layer, 'mark', id)
 
 // The agent's answers

@@ -31,11 +31,18 @@ export const LAYER_LIMITS = {
 /** The kinds of things a user makes. Each has its own ID prefix. */
 export type IdPrefix = 'note' | 'mark' | 'feedback'
 
-export type Layer = z.infer<typeof layerSchema>
+/** The layer as a file or this browser holds it (`stored.ts`). */
+export type StoredLayer = z.infer<typeof layerSchema>
+/** The layer as the page holds it: an arrow is one mark. */
+export type Layer = Omit<StoredLayer, 'marks' | 'arrows' | 'archive'> & { marks: Mark[]; archive: ArchiveEntry[] }
 export type Target = z.infer<typeof target>
 export type StepTarget = z.infer<typeof stepTarget>
 export type Note = z.infer<typeof note>
 export type Mark = z.infer<typeof mark>
+export type Arrow = Extract<Mark, { kind: 'arrow' }>
+export type ArrowEnd = Arrow['from']
+/** What an end of an arrow sticks to. */
+export type Hold = NonNullable<ArrowEnd['on']>
 export type Response = z.infer<typeof response>
 export type ArchiveEntry = z.infer<typeof archiveEntry>
 export type Sent = z.infer<typeof sent>
@@ -68,9 +75,4 @@ export function userItemsOf(layer: Layer): UserItem[] {
 /** True when the user has made anything at all in this layer. */
 export function hasUserWork(layer: Layer): boolean {
   return userItemsOf(layer).length > 0 || Object.keys(layer.positions).length > 0 || Object.keys(layer.sizes).length > 0 || layer.archive.length > 0
-}
-
-/** The layer as it is written to `.anatomy/layer.json`. */
-export function serializeLayer(layer: Layer): string {
-  return `${JSON.stringify(layer, null, 2)}\n`
 }

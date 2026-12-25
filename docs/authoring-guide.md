@@ -204,7 +204,7 @@ This is an example of `.anatomy/feedback.json`:
 ```
 
 Each item says what the user meant in board terms, never in pixels.
-The user draws with a pen or a circle to point at things, and says the rest in the `note`.
+The user draws arrows, and lines with a pen, to point at things, and says the rest in the `note`.
 The `type` of `about` is `component`, `relationship`, `step`, or `missing` (something no longer on the board).
 A `step` is one step of a walkthrough, with the walkthrough's `id` and title in `walkthrough`, the `step` counted from 1, its `caption`, and the `parts` it lights.
 Answer such a note about that step, not the whole board.
@@ -212,7 +212,9 @@ Answer such a note about that step, not the whole board.
 | `type` | What the user did | Fields |
 | --- | --- | --- |
 | `note`, `question` | Wrote a note or asked a question about the board, a part, a connection, or a walkthrough step. | `text`, `about`, `snapshot` (the target as the user saw it), and `status` when the target changed or left after they wrote it. |
-| `drawing`, `shape` | Drew with the pen, or drew a circle. A circle is a `shape` with `shape` set to `ellipse`. | `note`, what it `encloses`, what it `touches`. |
+| `drawing` | Drew with the pen. | `note`, what it `encloses`, what it `touches`. |
+| `arrow` | Drew an arrow. With no `note`, the two ends are all that the user says: read it as "`from` goes to `to`", and answer whether the board shows that, or change it. | `note`, and `from` and `to`: a `component`, a `group`, a `relationship`, or `missing` (it left the board). An end on nothing has no field. |
+| `shape` | Drew a circle, which is a `shape` with `shape` set to `ellipse`. | `note`, what it `encloses`, what it `touches`. |
 
 `withdrawn` lists items that the user deleted after an earlier send.
 Do not answer them.

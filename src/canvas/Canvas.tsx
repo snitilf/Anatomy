@@ -33,14 +33,17 @@ import { settleMoves } from '../layout/groups'
 import { LANE } from '../layout/groupArea'
 import { newId } from '../layer/edits'
 import type { Board } from '../board/schema'
+import type { Boxes } from '../layer/arrow'
+import { spokenMark } from '../layer/markWords'
 import type { Mark } from '../layer/model'
+import { cleanMark } from '../whiteboard/cleanMark'
 import { DrawSurface, type Drawn } from '../whiteboard/DrawSurface'
 import { markBounds, type Scene } from '../whiteboard/geometry'
-import { InkLayer } from '../whiteboard/InkLayer'
+import { InkLayer, type Tidied } from '../whiteboard/InkLayer'
 import { LitContext, LitStore, type Pointed } from './litLabels'
 import { LitPlacer } from './LitPlacer'
 import { Toolbar } from '../whiteboard/Toolbar'
-import { isDrawing, mapProps, ONE_USE_TOOLS } from '../whiteboard/tools'
+import { isDrawing, mapProps } from '../whiteboard/tools'
 import { heldIds as heldOf, IDLE, isBusy, isHolding, next, reusesLines, type Event, type Interaction } from './interaction'
 import { onTextMeasured } from './textMeasure'
 import { assembleGraph, GraphCache, moveCard, type Geometry } from './buildGraph'
@@ -243,6 +246,7 @@ const FIT_WAIT_MS = 1000
 
 /** How long the arrival of a revision runs: the longest of its fades, with a frame to spare. */
 const ARRIVE_MS = 300
+const NOTHING_DRAWN: readonly Mark[] = []
 const NO_ARRIVALS: ReadonlySet<string> = new Set()
 
 const DROP_PAN_MS = DUR.base
@@ -1025,6 +1029,14 @@ export function Canvas() {
   })
   // The bundled lines are solved once for each layout of the cards, and only while the far view shows. A card in hand
   // leaves the last ones where they are until the build that follows the drop.
+  /** What an arrow of the user can stick to, where it is drawn now. */
+  const boxes = useMemo<Boxes>(
+    () => ({
+      component: rectsNow ?? {},
+      group: Object.fromEntries((geometryNow?.groups ?? []).map(({ id, x, y, width, height }) => [id, { x, y, width, height }])),
+    }),
+    [rectsNow, geometryNow],
+  )
   const solvedRects = geometryNow?.solved
   const solvedBundles = useMemo(() => (far && solvedRects ? bundlesFor(solvedRects) : []), [far, solvedRects, bundlesFor])
   // While blocks are in hand, or the build after a drop has not landed, the lines that join a block that moved are joined to it
@@ -1495,20 +1507,34 @@ export function Canvas() {
     [dispatch],
   )
 
-  /** Something drawn is saved at once. */
+  const nameOfMark = useCallback((mark: Mark) => (board ? spokenMark(mark, board) : ''), [board])
+  const [tidied, setTidied] = useState<Tidied | undefined>(undefined)
+  const boxesNow = useRef(boxes)
+  useLayoutEffect(() => {
+    boxesNow.current = boxes
+  })
+  /**
+   * Something drawn is saved at once. A line of the pen that is clearly a shape is tidied after it, as a step of its own: the first
+   * undo gives the drawn line back, and the next one takes it away.
+   */
   const onDrawn = useCallback(
     (drawn: Drawn) => {
-      const used = uiApi.store.getState().tool
-      const id = newId('mark')
-      dispatch({ type: 'markAdded', mark: { ...drawn, id, createdAt: new Date().toISOString() } })
-      // A drawing is selected once it is drawn, a pen stroke too, so the sidebar offers its note at once. The pen stays in hand.
+      const mark: Mark = { ...drawn, id: newId('mark'), createdAt: new Date().toISOString() }
+      const before = store.getState().layer?.marks.at(-1)
+      dispatch({ type: 'markAdded', mark })
+      const zoom = flowRef.current?.getZoom() ?? 1
+      const clean = mark.kind === 'stroke' ? cleanMark(mark, before, zoom, boxesNow.current) : undefined
+      if (clean) dispatch({ type: 'markTidied', lines: clean.lines.map((l) => l.id), mark: clean.mark })
+      const { id } = clean?.mark ?? mark
+      const saved = store.getState().layer?.marks.find((m) => m.id === id)
+      setTidied(clean && saved && !prefersStillness() ? { id, mark: saved, lines: clean.lines.map((l) => l.points) } : undefined)
+      // A drawing is selected once it is drawn, so the sidebar offers its note at once. The pen and the arrow stay in hand.
       selectQuietly('mark', id)
       dispatch({ type: 'select', selection: { type: 'mark', id } })
-      if (ONE_USE_TOOLS.has(used)) uiApi.setTool('select')
       // The surface takes no focus, so it goes to the map, and the keys go on working.
       focusByHand(mapItself())
     },
-    [dispatch, uiApi],
+    [dispatch, store],
   )
 
   const onInkSelect = useCallback((id: string) => dispatch({ type: 'select', selection: { type: 'mark', id } }), [dispatch])
@@ -1646,14 +1672,17 @@ export function Canvas() {
             )}
             <SnapGuides ref={guides} />
             <InkLayer
-              marks={marks ?? []}
+              nameOf={nameOfMark}
+              marks={marks ?? NOTHING_DRAWN}
+              boxes={boxes}
+              tidied={tidied}
               selected={selection?.type === 'mark' ? selection.id : undefined}
               interactive={activeTool === 'select' || activeTool === 'hand'}
               movable={activeTool === 'select'}
               onSelect={onInkSelect}
               onMoved={onInkMoved}
-            ></InkLayer>
-            {isDrawing(activeTool) && <DrawSurface tool={activeTool} onDrawn={onDrawn} />}
+            />
+            {isDrawing(activeTool) && <DrawSurface tool={activeTool} boxes={boxes} onDrawn={onDrawn} />}
             {!walkthrough && <Toolbar />}
             <SpaceHand />
             <ZoomBar />

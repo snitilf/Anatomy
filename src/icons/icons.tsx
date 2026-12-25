@@ -6,6 +6,7 @@ import {
   arrowRight,
   arrowsOutCardinal,
   arrowUp,
+  arrowUpRight,
   arrowUUpLeft,
   arrowUUpRight,
   bookOpen,
@@ -59,6 +60,7 @@ export const ArrowLeft: IconComponent = (props) => <Icon d={arrowLeft} {...props
 export const ArrowRight: IconComponent = (props) => <Icon d={arrowRight} {...props} />
 export const ArrowsOutCardinal: IconComponent = (props) => <Icon d={arrowsOutCardinal} {...props} />
 export const ArrowUp: IconComponent = (props) => <Icon d={arrowUp} {...props} />
+export const ArrowUpRight: IconComponent = (props) => <Icon d={arrowUpRight} {...props} />
 export const ArrowUUpLeft: IconComponent = (props) => <Icon d={arrowUUpLeft} {...props} />
 export const ArrowUUpRight: IconComponent = (props) => <Icon d={arrowUUpRight} {...props} />
 export const BookOpen: IconComponent = (props) => <Icon d={bookOpen} {...props} />

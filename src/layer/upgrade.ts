@@ -2,8 +2,9 @@ import { z } from 'zod'
 import type { Board } from '../board/schema'
 import { formatPath, type BoardProblem } from '../board/validate'
 import { v1Placement } from './v1Layout'
-import { LAYER_FORMAT, LAYER_LIMITS, type Layer } from './model'
+import { LAYER_FORMAT, LAYER_LIMITS, type Layer, type StoredLayer } from './model'
 import { boardId, layerSchema, note } from './schema'
+import { layerOf } from './stored'
 import { upgradeV2, type Upgrade } from './upgradeV2'
 import { layerV2, link, type LayerV2 } from './v2'
 
@@ -98,9 +99,9 @@ export function readLayer(data: unknown, board?: Board): LayerResult {
   const { format } = record
   if (format === LAYER_FORMAT) {
     const old = record.schemaVersion === 2
-    const { parsed, dropped } = old ? known(layerV2, layerV2.shape, record) : known<Layer>(layerSchema, layerSchema.shape, record)
+    const { parsed, dropped } = old ? known(layerV2, layerV2.shape, record) : known<StoredLayer>(layerSchema, layerSchema.shape, record)
     if (!parsed.success) return { ok: false, errors: problems(parsed.error) }
-    const read = old ? upgradeV2(parsed.data as LayerV2, board) : { layer: parsed.data as Layer }
+    const read = old ? upgradeV2(parsed.data as LayerV2, board) : { layer: layerOf(parsed.data as StoredLayer, board) }
     return { ok: true, ...read, ...(dropped.length > 0 ? { dropped } : {}) }
   }
   const old = overlayV1.safeParse(data)

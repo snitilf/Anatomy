@@ -70,6 +70,8 @@ export type LayerAction =
   | { type: 'cardResized'; id: string; size: Size; positions?: Readonly<Record<string, Point>> }
   | { type: 'markAdded'; mark: Mark }
   | { type: 'markChanged'; id: string; mark: Mark }
+  /** A clean shape takes the place of the lines of the pen that drew it. */
+  | { type: 'markTidied'; lines: readonly string[]; mark: Mark }
   | { type: 'markDeleted'; id: string }
   | { type: 'itemsArchived'; answers: readonly { id: string; response: Response }[]; now: Date }
   /** The user keeps an item with its answer: both stay, and the answer leaves the review. */

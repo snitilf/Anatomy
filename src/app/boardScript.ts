@@ -15,6 +15,7 @@ import { WalkthroughBar } from '../scenarios/WalkthroughBar'
 import { makeExport, serializeExport } from '../layer/files'
 import { diffBoards } from '../layer/diff'
 import { share } from '../layer/share'
+import { storedLayer } from '../layer/stored'
 import { provideConnectionLines, readLayer, upgradeNotice } from '../layer/upgrade'
 import { parseBoard } from '../board/validate'
 import { draftScope, dropDrafts, readDrafts } from '../workspace/drafts'
@@ -61,6 +62,7 @@ export {
   showNotes,
   Sidebar,
   stepAnswer,
+  storedLayer,
   tidyLayout,
   trailOf,
   upgradeNotice,

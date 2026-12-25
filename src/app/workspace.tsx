@@ -2,7 +2,7 @@ import { toast } from './toast'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Board } from '../board/schema'
 import type { BoardProblem } from '../board/validate'
-import { emptyLayer, hasUserWork, type Layer } from '../layer/model'
+import { emptyLayer, hasUserWork, type Layer, type StoredLayer } from '../layer/model'
 import { openStore, StorageError, type BoardStore, type BoardSummary } from '../workspace/db'
 import { detectFolderAccess, FILES, FileTooLargeError, type CopyFile, type FileStamp, type Folder, type FolderAccess } from '../workspace/folder'
 import type { BridgeEvents } from '../workspace/bridge'
@@ -317,7 +317,7 @@ export function WorkspaceProvider({
           await store.saveBoard(job.board)
           await store.setLastOpened({ mode: 'file', boardId: job.board.id })
         }
-        await store.saveLayer(layer)
+        await store.saveLayer(boardCode().storedLayer(layer))
       }
       // The write is confirmed. Only now does the toolbar say "saved".
       const written = { sink: job.sink, board: job.board, json: JSON.stringify(layer) }
@@ -525,7 +525,7 @@ export function WorkspaceProvider({
         const now = new Date()
         const file = { format: 'anatomy-export', schemaVersion: 2, exportedAt: now.toISOString() } as const
         const layer = raw.layer ?? emptyLayer(id)
-        downloadText(`anatomy-${id}-${stamp(now)}.json`, serializeExport({ ...file, board: raw.board as Board, layer: layer as Layer }))
+        downloadText(`anatomy-${id}-${stamp(now)}.json`, serializeExport({ ...file, board: raw.board as Board, layer: layer as StoredLayer }))
         toast('Downloaded')
       }
       void download().catch(() => notice(DOWNLOAD_FAILED))

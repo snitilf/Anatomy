@@ -1,5 +1,6 @@
 import { expect, test } from './test.ts'
 import type { Page } from '@playwright/test'
+import { drawCircle } from './helpers.ts'
 import { everyState, seedFolder } from './states.ts'
 
 async function openShortener(page: Page) {
@@ -14,11 +15,7 @@ test('Cmd+X deletes the selected circle, and Cmd+Z brings it back', async ({ pag
   await openShortener(page)
   const map = await page.locator('.react-flow').boundingBox()
   if (!map) throw new Error('no map')
-  await page.getByRole('toolbar', { name: 'Whiteboard tools' }).getByRole('button', { name: 'Circle' }).click()
-  await page.mouse.move(map.x + 60, map.y + map.height - 200)
-  await page.mouse.down()
-  await page.mouse.move(map.x + 220, map.y + map.height - 100, { steps: 8 })
-  await page.mouse.up()
+  await drawCircle(page, { x: map.x + 60, y: map.y + map.height - 200 }, { x: map.x + 220, y: map.y + map.height - 100 })
   const mark = page.locator('[data-mark]')
   await expect(mark).toHaveCount(1)
   await expect(mark).toHaveAttribute('data-selected', 'true')

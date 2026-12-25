@@ -15,12 +15,16 @@
 
 .pen {
   fill: var(--yours-ink);
+  /* The outline has the width of the pen already. On a map that is far away it gets the rest here. */
+  stroke: var(--yours-ink);
+  stroke-width: calc((var(--ink-scale, 1) - 1) * 3px);
 }
 
 .shape {
   fill: none;
   stroke: var(--yours-ink);
-  stroke-width: 2;
+  /* The width of the pen (PEN_SIZE), so a drawn shape that turns clean keeps its weight. */
+  stroke-width: calc(var(--ink-scale, 1) * 3px);
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -49,6 +53,7 @@
 
 .ink[data-interactive] .mark[data-pointed] .pen {
   fill: var(--lit-ink);
+  stroke: var(--lit-ink);
 }
 
 .ink[data-interactive] .mark[data-pointed] .shape {
@@ -70,6 +75,7 @@
 
 .mark:focus-visible .pen {
   fill: var(--accent);
+  stroke: var(--accent);
 }
 
 /* The box around a selected drawing or shape. */
@@ -81,11 +87,52 @@
   pointer-events: none;
 }
 
+/* The chosen arrow. */
+.glow {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 11px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.22;
+  vector-effect: non-scaling-stroke;
+}
+
+/* What an end of an arrow sticks to when it is let go. It is there at once, so the user sees it before the release. */
+.target {
+  display: none;
+  fill: var(--yours-tint);
+  stroke: var(--yours-ink);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+.target[data-on] {
+  display: inline;
+}
+
+/* The two ends of the chosen arrow, which can be dragged to another part. */
+.end {
+  fill: var(--bg);
+  stroke: var(--accent);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+
+.endHit {
+  fill: transparent;
+}
+
+.ink[data-movable] .endHit {
+  pointer-events: all;
+  cursor: default;
+}
+
 /* What is drawn while the pointer is down, before it is saved. */
 .preview {
   fill: none;
   stroke: var(--yours-ink);
-  stroke-width: 2;
+  stroke-width: calc(var(--ink-scale, 1) * 3px);
   stroke-linecap: round;
   stroke-linejoin: round;
   pointer-events: none;
@@ -93,6 +140,8 @@
 
 .previewPen {
   fill: var(--yours-ink);
+  stroke: var(--yours-ink);
+  stroke-width: calc((var(--ink-scale, 1) - 1) * 3px);
   pointer-events: none;
 }
 

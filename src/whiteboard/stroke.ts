@@ -1,4 +1,5 @@
 import { getStroke } from 'perfect-freehand'
+import { headOf } from '../layer/arrow'
 import type { Point } from '../layout/geometry'
 
 /** Width of a pen line, in board pixels. */
@@ -40,6 +41,19 @@ export function strokePath(points: readonly Point[], last = true): string {
   if (points.length === 0) return ''
   const path = pathOf(getStroke(points as Point[], options(last)))
   return path === '' ? dot(points[0] as Point) : path
+}
+
+/** The thinnest that ink is on the screen, in pixels. */
+const THINNEST = 1.8
+
+/** How much wider the ink is on a map that is far away, where it would be too thin to see. In quarters, so a zoom changes it in few steps. */
+export const inkScale = (zoom: number): number => Math.max(1, Math.round((THINNEST / (PEN_SIZE * zoom)) * 4) / 4)
+
+/** An arrow: the shaft, and an open head, which `scale` makes larger with the ink. */
+export function arrowPath(from: Point, to: Point, scale = 1): string {
+  const [left, right] = headOf(from, to, scale)
+  const at = (p: Point) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`
+  return `M${at(from)}L${at(to)}M${at(left)}L${at(to)}L${at(right)}`
 }
 
 /** The center line of a pen line, for the wide invisible line that takes the pointer. */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { pointAlong, type Point } from '../layout/geometry'
 import type { Mark } from '../layer/model'
-import { dragBox, markBounds, translateMark } from './geometry'
+import { markBounds, translateMark } from './geometry'
 import { lineWithin } from './nearLine'
 
 const iso = '2026-01-01T00:00:00.000Z'
@@ -111,7 +111,10 @@ describe('moving marks', () => {
   }
   const circle: Mark = { id: 'mark-bcdefg', createdAt: iso, kind: 'ellipse', x: 10, y: 10, width: 160, height: 120 }
 
+  const arrow: Mark = { id: 'mark-cdefgh', createdAt: iso, kind: 'arrow', from: { x: 0, y: 0 }, to: { x: 100, y: 0 } }
+
   it('moves every kind by the same distance', () => {
+    expect(translateMark(arrow, 5, -5)).toMatchObject({ from: { x: 5, y: -5 }, to: { x: 105, y: -5 } })
     expect(translateMark(stroke, 5, -5)).toMatchObject({
       points: [
         { x: 5, y: -5 },
@@ -133,16 +136,7 @@ describe('moving marks', () => {
       }),
     ).toEqual({ x: -5, y: 1, width: 10, height: 8 })
     expect(markBounds(circle)).toEqual({ x: 10, y: 10, width: 160, height: 120 })
-  })
-})
-
-describe('dragging out a box', () => {
-  it('works in every direction', () => {
-    expect(dragBox({ x: 10, y: 10 }, { x: 0, y: 30 }, false)).toEqual({ x: 0, y: 10, width: 10, height: 20 })
-  })
-
-  it('makes a square with Shift, toward the pointer', () => {
-    expect(dragBox({ x: 10, y: 10 }, { x: 0, y: 40 }, true)).toEqual({ x: -20, y: 10, width: 30, height: 30 })
-    expect(dragBox({ x: 10, y: 10 }, { x: 10, y: 10 }, true)).toEqual({ x: 10, y: 10, width: 0, height: 0 })
+    // The head of an arrow is wider than its shaft.
+    expect(markBounds(arrow).height).toBeCloseTo(16)
   })
 })
