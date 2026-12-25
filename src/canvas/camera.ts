@@ -36,6 +36,7 @@ export function contentBounds(cards: readonly Rect[], groups: readonly Rect[] = 
 const STEP_MIN_ZOOM = FAR_EXIT
 /** The room a step keeps at least between its parts and the edges of the free area. */
 const STEP_ROOM = 8
+const fitsStep = (box: Rect, area: Size) => box.width * STEP_MIN_ZOOM <= area.width - STEP_ROOM * 2 && box.height * STEP_MIN_ZOOM <= area.height - STEP_ROOM * 2
 
 /**
  * How a walkthrough step frames its parts: all of them when they fit the free area at `STEP_MIN_ZOOM`, at most 100
@@ -44,14 +45,13 @@ const STEP_ROOM = 8
  */
 export function stepFrame(parts: readonly Rect[], map: MapArea): Frame | undefined {
   const area = uncoveredArea(map)
-  const fits = (box: Rect) => box.width * STEP_MIN_ZOOM <= area.width - STEP_ROOM * 2 && box.height * STEP_MIN_ZOOM <= area.height - STEP_ROOM * 2
   let best: { box: Rect; count: number } | undefined
   for (const first of parts) {
     let box = first
     let count = 1
     for (const part of parts) {
       const wider = part === first ? undefined : union([box, part])
-      if (wider && fits(wider)) {
+      if (wider && fitsStep(wider, area)) {
         box = wider
         count++
       }
@@ -59,6 +59,24 @@ export function stepFrame(parts: readonly Rect[], map: MapArea): Frame | undefin
     if (!best || count > best.count) best = { box, count }
   }
   return best && { box: best.box, padding: 0.25, minZoom: STEP_MIN_ZOOM, maxZoom: best.count < parts.length ? STEP_MIN_ZOOM : FIT_MAX_ZOOM }
+}
+
+const middleOf = (r: Rect) => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 })
+
+/**
+ * How the map frames a part that was chosen away from it: with the parts it is joined to, the nearest first, as many as fit
+ * at a size where cards show their names. A part on its own in an empty map says nothing about where it stands.
+ */
+export function aroundFrame(part: Rect, joined: readonly Rect[], map: MapArea): Frame {
+  const area = uncoveredArea(map)
+  const { x, y } = middleOf(part)
+  const away = (r: Rect) => Math.hypot(middleOf(r).x - x, middleOf(r).y - y)
+  let box = part
+  for (const near of [...joined].sort((a, b) => away(a) - away(b))) {
+    const wider = union([box, near])
+    if (wider && fitsStep(wider, area)) box = wider
+  }
+  return { box, padding: 0.25, minZoom: STEP_MIN_ZOOM, maxZoom: FIT_MAX_ZOOM }
 }
 
 /**

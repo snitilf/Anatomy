@@ -29,6 +29,11 @@
   }
 }
 
+/* Put aside for a chosen thing: one line, and all of it goes back to the step. */
+.aside {
+  cursor: pointer;
+}
+
 .caption {
   margin: 0;
   padding-right: var(--space-1);

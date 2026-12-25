@@ -30,6 +30,7 @@ import { Notices } from './Notices'
 import { lazyOrNothing } from './orNothing'
 import { useOverviewPage } from './overviewPage'
 import styles from './Shell.module.css'
+import { playingOf } from './state'
 import { useAppDispatch, useAppStore, useAppStoreApi } from './store'
 import { useTabTitle } from './tabTitle'
 import { TipProvider } from './Tip'
@@ -179,8 +180,8 @@ function ShellBody() {
     uiApi.store.setState({ drawer: false, drawerInstant: true })
   }, [mid, uiApi])
 
-  // A walkthrough frames its steps in the whole map, so the drawer is out of the way while one starts. It closes in the
-  // update that starts the walkthrough, not in an effect after it, so the first frame of the walkthrough already has the
+  // A walkthrough frames its steps in the whole map, so the drawer is out of the way when one starts or goes on. It closes in the
+  // update that brings the step, not in an effect after it, so the first frame of the walkthrough already has the
   // whole map and is not framed beside a drawer that then goes.
   const midNow = useRef(mid)
   useLayoutEffect(() => {
@@ -189,7 +190,7 @@ function ShellBody() {
   useEffect(
     () =>
       store.subscribe((state, before) => {
-        if (midNow.current && state.walkthrough !== undefined && before.walkthrough === undefined) uiApi.setSidebarOpen(false)
+        if (midNow.current && playingOf(state) && !playingOf(before)) uiApi.setSidebarOpen(false)
       }),
     [store, uiApi],
   )
@@ -264,8 +265,9 @@ function ShellBody() {
       closeWalkthrough: () => {
         wasPlaying.current = true
         dispatch({ type: 'walkthroughStopped' })
+        boardCode().endTrail(uiApi)
       },
-      playWalkthrough: (id, { next = false } = {}) => {
+      playWalkthrough: (id, { next = false, stay = false } = {}) => {
         // The next walkthrough, played from the bar of the last one, gives focus back where the first one started.
         if (!next) {
           const active = document.activeElement
@@ -274,6 +276,7 @@ function ShellBody() {
         // A walkthrough plays on the map, so one started from the sidebar beside the Overview brings the map up.
         showView(uiApi, store.getState().board?.id, 'map')
         dispatch({ type: 'walkthroughStarted', id })
+        if (!stay) uiApi.setTab('details')
       },
       playFirstWalkthroughOf: (id) => {
         pendingPlay.current = id

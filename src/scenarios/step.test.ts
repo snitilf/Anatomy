@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { claudeCodeBoard, clone, urlShortenerBoard } from '../test/testBoards'
-import { currentStep } from './step'
+import { initialState } from '../app/state'
+import { currentStep, mainCommand } from './step'
 
 describe('the step that is playing', () => {
   it('lights the parts the step names, the connections it follows, and both ends of each', () => {
@@ -39,5 +40,23 @@ describe('the step that is playing', () => {
     expect(currentStep({ board: undefined, walkthrough: { id: 's-create-link', step: 0 } })).toBeUndefined()
     expect(currentStep({ board, walkthrough: { id: 'no-such-walk', step: 0 } })).toBeUndefined()
     expect(currentStep({ board, walkthrough: { id: 's-create-link', step: 99 } })).toBeUndefined()
+  })
+})
+
+describe('the main thing to do, for a short press of Space', () => {
+  const board = urlShortenerBoard()
+  const last = board.scenarios[0]!.steps.length - 1
+  const at = (step: number) => ({ ...initialState, board, walkthrough: { id: 's-create-link', step } })
+  const part = { type: 'component', id: board.components[0]!.id } as const
+
+  it('is the main button of the walkthrough: Next, Done on the last step, and Continue while it is aside', () => {
+    expect(mainCommand(at(0))).toBe('walkthrough.next')
+    expect(mainCommand(at(last))).toBe('walkthrough.close')
+    expect(mainCommand({ ...at(0), selection: part })).toBe('goto.board')
+  })
+
+  it('is to put everything away when no walkthrough is there', () => {
+    expect(mainCommand({ ...initialState, board })).toBe('zoom.fit')
+    expect(mainCommand({ ...initialState, board, selection: part })).toBe('zoom.fit')
   })
 })

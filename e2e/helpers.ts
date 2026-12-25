@@ -566,6 +566,13 @@ export async function fitBoard(page: Page) {
   await settleMap(page, 250, 3000)
 }
 
+/** Zooms all the way out, which frames the whole board as Fit does and leaves what is chosen, or the step that plays, as it is. */
+export async function zoomOut(page: Page) {
+  // One press for every zoom step there is, and presses at the lowest zoom do nothing.
+  for (let i = 0; i < 12; i++) await page.keyboard.press('-')
+  await settleMap(page, 250, 3000)
+}
+
 /**
  * The rows of a list, found by what a row is and not by a class name: an element that is its own stacking context, has a
  * `::before` (the fill) and is a box of a list with the hand of a target (not the surface around an open row). Each is marked `data-t-row` so the

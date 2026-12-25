@@ -95,7 +95,7 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
       path.style.removeProperty('stroke-dasharray')
       if (ownDash.current) path.style.setProperty('stroke-dasharray', ownDash.current)
     }
-    const start = () => {
+    const start = (glided: boolean) => {
       watch?.disconnect()
       window.clearTimeout(timer)
       // The map zooms with a CSS transform on the viewport, which `vector-effect: non-scaling-stroke` does not see: the dash
@@ -114,7 +114,7 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
       const { pattern, hidden } = drawPattern(far ? '' : ownDash.current, length)
       path.style.setProperty('stroke-dasharray', pattern, 'important')
       path.style.removeProperty('visibility')
-      const timing = { duration: drawMs(screen), easing: drawEase(path), fill: 'none' } as const
+      const timing = { duration: drawMs(screen, glided), easing: drawEase(path), fill: 'none' } as const
       draw = path.animate([{ strokeDashoffset: hidden }, { strokeDashoffset: 0 }], timing)
       if (pill) {
         pill.style.removeProperty('visibility')
@@ -133,12 +133,12 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
     path.style.setProperty('marker-end', 'none', 'important')
     // One frame on, every effect of this step has run, so the map says whether its camera glides.
     const frame = requestAnimationFrame(() => {
-      if (!map || map.getAttribute('data-camera') !== 'gliding') return start()
+      if (!map || map.getAttribute('data-camera') !== 'gliding') return start(false)
       watch = new MutationObserver(() => {
-        if (map.getAttribute('data-camera') !== 'gliding') start()
+        if (map.getAttribute('data-camera') !== 'gliding') start(true)
       })
       watch.observe(map, { attributes: true, attributeFilter: ['data-camera'] })
-      timer = window.setTimeout(start, WAIT_MS)
+      timer = window.setTimeout(() => start(true), WAIT_MS)
     })
     return () => {
       // A new step ends this draw: the line goes back to its own dash.

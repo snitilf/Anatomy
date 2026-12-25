@@ -69,7 +69,7 @@ describe('the sidebar at mid width', () => {
     expect(document.querySelector('aside[data-drawer]')).toHaveAttribute('data-open')
   })
 
-  it('does not open for a selection while a walkthrough plays', () => {
+  it('opens for a part chosen while a walkthrough plays, which that puts aside', () => {
     layout(true)
     const store = mount()
     const board = refundBoard()
@@ -80,7 +80,7 @@ describe('the sidebar at mid width', () => {
     act(() => {
       store.dispatch({ type: 'select', selection: { type: 'component', id: board.components[0]!.id } })
     })
-    expect(document.querySelector('aside[data-drawer]')).not.toHaveAttribute('data-open')
+    expect(document.querySelector('aside[data-drawer]')).toHaveAttribute('data-open')
   })
 
   it('is the docked sidebar when wide: nothing while closed, and no drawer marks when open', () => {

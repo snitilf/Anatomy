@@ -2,7 +2,7 @@
 import { expect, test } from './test.ts'
 import type { Locator, Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
-import { open, settleMap, viewport, zoomOrZero } from './helpers.ts'
+import { open, settleMap, viewport, zoomOrZero, zoomOut } from './helpers.ts'
 
 const SIXTY = 'e2e/fixtures/sixty-parts.board.json'
 
@@ -212,7 +212,7 @@ test.describe('bundles in the far view', () => {
     // The lines of the bundle stay lit, and the rest of the map stays stepped back.
     expect(await page.locator('g[data-active]').count()).toBe(rows)
     // Back out, the bundle is still the selection.
-    await page.keyboard.press('Shift+1')
+    await zoomOut(page)
     await expect(farOn(page)).toHaveCount(1)
     await expect(page.locator('[data-unit][data-on]')).toHaveCount(1)
     expect(errors).toEqual([])

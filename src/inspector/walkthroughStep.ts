@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import type { Selection } from '../app/state'
+import { playingOf, type Selection } from '../app/state'
 import { useAppDispatch, useAppStore, useAppStoreApi } from '../app/store'
 import { useUi } from '../app/ui'
 import { useCommands } from '../commands/context'
@@ -9,7 +9,7 @@ import { findStep, stepTargetAt } from '../layer/steps'
 
 /** The step that is playing on the map, as a target for a note. */
 export function usePlayingStepTarget(): StepTarget | undefined {
-  const { board, walkthrough } = useAppStore(useShallow((s) => ({ board: s.board, walkthrough: s.walkthrough })))
+  const { board, walkthrough } = useAppStore(useShallow((s) => ({ board: s.board, walkthrough: playingOf(s) })))
   // The Overview has no walkthrough on it, so nothing written there is about a step.
   const overview = useUi((u) => u.view === 'overview')
   return useMemo(() => (overview || !board || !walkthrough ? undefined : stepTargetAt(board, walkthrough.id, walkthrough.step)), [overview, board, walkthrough])
@@ -29,7 +29,7 @@ export function useGoToStep(): (target: StepTarget, select: (selection: Selectio
     if (selection && selection.type !== 'board') select({ type: 'board' })
     const index = findStep(board, target)
     if (index === undefined) return
-    context().shell.playWalkthrough(target.id)
+    context().shell.playWalkthrough(target.id, { stay: true })
     dispatch({ type: 'walkthroughMoved', index })
   }
 }

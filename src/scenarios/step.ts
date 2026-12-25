@@ -1,6 +1,6 @@
 import { focusParts } from '../board/focusParts'
 import type { Board, BoardWalkthrough } from '../board/schema'
-import type { AppState } from '../app/state'
+import { isThing, type AppState } from '../app/state'
 
 export interface PlayingStep {
   scenario: BoardWalkthrough
@@ -34,4 +34,13 @@ export function currentStep(state: { board: Board | undefined; walkthrough: AppS
     focusParts: framed,
     lit: new Set([...highlight, ...framed]),
   }
+}
+
+/** The command of the one main thing to do now: the main button of the walkthrough box, or to put everything away. */
+export function mainCommand(state: AppState): string {
+  const { board, walkthrough, selection } = state
+  const step = currentStep({ board, walkthrough })
+  if (!step) return 'zoom.fit'
+  if (isThing(selection)) return 'goto.board'
+  return step.index === step.scenario.steps.length - 1 ? 'walkthrough.close' : 'walkthrough.next'
 }

@@ -5,6 +5,7 @@ import { currentTrail, noteSelection, rememberStep, walkStep } from '../commands
 import { connectionLines } from '../feedback/build'
 import { Sidebar } from '../inspector/Sidebar'
 import { ReviewButton } from '../inspector/ReviewButton'
+import { endTrail } from '../inspector/trail'
 import { laidOutApart, tidyLayout } from '../layer/places'
 import { anythingToReview, hasChanges, pendingAnswers, roundCounts } from '../layer/round'
 import { deletedMessage } from '../notes/deletedName'
@@ -22,7 +23,7 @@ import { BoardStart } from './BoardBar'
 import { trailOf } from './crumbs'
 import { RevisionBanner } from './RevisionBanner'
 import { SendMenu } from './SendMenu'
-import { clearSelection, closeDrawer, leaveReview } from './stepBack'
+import { clearSelection, closeDrawer, leaveReview, putAllAway, showOnMap, showReview } from './stepBack'
 
 // An arrow of an older layer ends on the line the map draws, which the layer cannot work out by itself.
 provideConnectionLines(connectionLines)
@@ -40,6 +41,7 @@ export {
   diffBoards,
   draftScope,
   dropDrafts,
+  endTrail,
   frameBundle,
   hasChanges,
   laidOutApart,
@@ -48,6 +50,7 @@ export {
   noteSelection,
   parseBoard,
   pendingAnswers,
+  putAllAway,
   readDrafts,
   readLayer,
   RevisionBanner,
@@ -57,6 +60,8 @@ export {
   SendMenu,
   serializeExport,
   share,
+  showOnMap,
+  showReview,
   Sidebar,
   stepAnswer,
   tidyLayout,

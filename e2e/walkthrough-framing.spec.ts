@@ -223,7 +223,7 @@ test.describe('parts of a step that are off the screen', () => {
     const before = await places()
 
     await hint.focus()
-    await page.keyboard.press('Shift+Digit1')
+    for (let i = 0; i < 12; i++) await page.keyboard.press('-')
     await expect(hint).toBeHidden()
     await expect(bar.getByRole('button', { name: 'Next', exact: true })).toBeFocused()
     expect(await places()).toEqual(before)

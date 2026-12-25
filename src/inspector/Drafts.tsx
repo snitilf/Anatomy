@@ -51,12 +51,12 @@ function DraftItem({ board, layer, draft }: { board: Board; layer: Layer; draft:
       showNote?.(note.id)
       return
     }
-    if (mark) dispatch({ type: 'select', selection: { type: 'mark', id: mark.id } })
+    if (mark) dispatch({ type: 'select', selection: { type: 'mark', id: mark.id }, alone: true })
     else if (target.type === 'step') {
       goToStep(target, choose)
       // At mid width a walkthrough closes the drawer, and the words are in it.
       ui.setSidebarOpen(true)
-    } else dispatch({ type: 'select', selection: selectionOfTarget(target) })
+    } else dispatch({ type: 'select', selection: selectionOfTarget(target), alone: true })
     ui.setTab('details')
     // After the panel shows the target: the field of a saved note scrolls into view, and a new one takes the focus.
     requestAnimationFrame(() => {

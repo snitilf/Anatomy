@@ -194,7 +194,7 @@ function PendingItem({ board, layer, entry }: { board: Board; layer: Layer; entr
       goToStep(entry.item.target, choose)
       // At mid width a walkthrough closes the drawer, and the note field is in it.
       ui.setSidebarOpen(true)
-    } else dispatch({ type: 'select', selection: selectionOf(entry) })
+    } else dispatch({ type: 'select', selection: selectionOf(entry), alone: true })
     ui.setTab('details')
     // The view of the item comes up first; then the note field on it opens empty, as a question when it follows one up.
     // A draft that already waits there keeps its words.

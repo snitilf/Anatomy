@@ -1,5 +1,5 @@
 import { expect, test } from './test.ts'
-import { open, pickConnection, pickPart, settleMap, viewport } from './helpers.ts'
+import { open, pickConnection, pickPart, viewport, zoomOut } from './helpers.ts'
 import type { Page } from '@playwright/test'
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
@@ -34,8 +34,7 @@ test('the group segment frames the group and keeps the selection', async ({ page
   await pickPart(page, 'c-2')
   const part = await here(page).textContent()
   expect(part).toBeTruthy()
-  await page.keyboard.press('Shift+1')
-  await settleMap(page)
+  await zoomOut(page)
   const before = await viewport(page)
   await trail(page).getByRole('button', { name: 'Backend' }).click()
   await expect.poll(() => viewport(page)).not.toBe(before)

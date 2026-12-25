@@ -1,14 +1,11 @@
 import { useMemo } from 'react'
-import { leaveView } from '../inspector/trail'
-import { useAppDispatch, useAppStore, useAppStoreApi } from '../app/store'
-import { useUiApi } from '../app/ui'
-import { showView } from '../app/viewActions'
+import { boardCode } from '../app/boardCode'
 import { useCommands } from '../commands/context'
-import { commandById } from '../commands/list'
+import { leaveView } from '../inspector/trail'
 
 /** What the links of the Overview do. Each one sends the user to the map, so this is the one place that does it. */
 export interface OverviewActions {
-  /** Shows a part or a connection on the map, selected and zoomed to, with the sidebar on it. */
+  /** Shows a part or a connection on the map, with the parts it is joined to, and the sidebar on it. */
   showOnMap(target: { type: 'component' | 'relationship'; id: string }): void
   /** Starts a walkthrough on the map. */
   play(scenarioId: string): void
@@ -17,36 +14,17 @@ export interface OverviewActions {
 }
 
 export function useOverviewActions(): OverviewActions {
-  const boardId = useAppStore((s) => s.board?.id ?? '')
-  const dispatch = useAppDispatch()
-  const store = useAppStoreApi()
-  const ui = useUiApi()
-  const { run, context } = useCommands()
+  const { context } = useCommands()
   return useMemo<OverviewActions>(
     () => ({
-      showOnMap(target) {
-        leaveView(store, ui)
-        showView(ui, boardId, 'map')
-        dispatch({ type: 'select', selection: target })
-        ui.setSidebarOpen(true)
-        ui.setTab('details')
-        // After the map is in front and has drawn the selection.
-        requestAnimationFrame(() => {
-          if (store.getState().selection) run(commandById('zoom.selection'))
-        })
-      },
+      showOnMap: (target) => boardCode().showOnMap(context(), target),
       play(scenarioId) {
-        leaveView(store, ui)
-        showView(ui, boardId, 'map')
-        context().shell.playWalkthrough(scenarioId)
+        const { store, uiApi, shell } = context()
+        if (store) leaveView(store, uiApi)
+        shell.playWalkthrough(scenarioId)
       },
-      openReview() {
-        leaveView(store, ui)
-        showView(ui, boardId, 'map')
-        ui.setSidebarOpen(true)
-        ui.setTab('review')
-      },
+      openReview: () => boardCode().showReview(context()),
     }),
-    [boardId, store, dispatch, ui, run, context],
+    [context],
   )
 }

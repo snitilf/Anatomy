@@ -98,7 +98,7 @@ export interface State {
   words?: string
   /** What the pointer holds, as a selector. The first Escape puts it back, and a pointer that goes on moving takes it nowhere. */
   inHand?: string
-  /** Escape here brings the camera back to where it was before, as it does out of a walkthrough. */
+  /** A key here moves the camera and says nothing else: Escape out of a walkthrough, and Space, which frames the board beside an open drawer. */
   glides?: true
   /** What each key does, and a click beside the thing. Each entry is one press, and says what changed: `selected: -; focus: the map`. */
   does: { [action in Action]?: readonly string[] }
@@ -226,7 +226,7 @@ const MID = { width: 1000, height: 760 }
 export const STATES: readonly State[] = [
   {
     name: 'nothing selected',
-    does: { Escape: [], Beside: ['focus: the map'], Enter: [], Space: [], ArrowRight: [], Tab: ['focus: button Skip to map'] },
+    does: { Escape: [], Beside: ['focus: the map'], Enter: [], Space: ['focus: the map'], ArrowRight: [], Tab: ['focus: button Skip to map'] },
     enter: async () => {},
   },
   {
@@ -235,7 +235,7 @@ export const STATES: readonly State[] = [
       Escape: ['selected: -; focus: the map'],
       Beside: ['selected: -; focus: the map'],
       Enter: [],
-      Space: [],
+      Space: ['selected: -'],
       ArrowRight: ['focus: on map code-generator'],
       Tab: ['focus: on map visitor-browser'],
     },
@@ -247,7 +247,7 @@ export const STATES: readonly State[] = [
       Escape: ['selected: -; focus: the map'],
       Beside: ['selected: -; focus: the map'],
       Enter: [],
-      Space: [],
+      Space: ['selected: -'],
       ArrowRight: ['focus: on map code-generator'],
       Tab: ['focus: on map visitor-browser'],
     },
@@ -274,7 +274,7 @@ export const STATES: readonly State[] = [
       Escape: ['selected: -; focus: the map'],
       Beside: ['selected: -; focus: the map'],
       Enter: [],
-      Space: [],
+      Space: ['selected: -'],
       ArrowRight: [],
       Tab: ['focus: on map r-create-to-form'],
     },
@@ -289,7 +289,7 @@ export const STATES: readonly State[] = [
       Escape: ['selected: -; focus: the map'],
       Beside: ['selected: -; focus: the map'],
       Enter: [],
-      Space: [],
+      Space: ['selected: -'],
       ArrowRight: [],
       Tab: ['focus: on map r-create-to-form'],
     },
@@ -304,7 +304,7 @@ export const STATES: readonly State[] = [
       Escape: ['selected: -'],
       Beside: ['selected: -'],
       Enter: [],
-      Space: [],
+      Space: ['selected: -'],
       ArrowRight: [],
       Tab: ['focus: button Frontend, 15 parts. Zoom to this group.'],
     },
@@ -332,7 +332,7 @@ export const STATES: readonly State[] = [
   },
   {
     name: 'mark, just drawn',
-    does: { Escape: ['selected: -'], Beside: ['selected: -'], Enter: [], Space: [], ArrowRight: [], Tab: ['focus: on map web-form'] },
+    does: { Escape: ['selected: -'], Beside: ['selected: -'], Enter: [], Space: ['selected: -'], ArrowRight: [], Tab: ['focus: on map web-form'] },
     enter: drawCircle,
   },
   {
@@ -358,7 +358,7 @@ export const STATES: readonly State[] = [
       Escape: ['selected: -; focus: the map'],
       Beside: ['selected: -; focus: the map'],
       Enter: [],
-      Space: [],
+      Space: ['selected: -; focus: on map web-form'],
       ArrowRight: [],
       Tab: ['layers: tooltip Edit; focus: button Edit note'],
     },
@@ -369,7 +369,7 @@ export const STATES: readonly State[] = [
   },
   {
     name: 'pointer over a part',
-    does: { Escape: [], Beside: ['focus: the map'], Enter: [], Space: [], ArrowRight: [], Tab: ['focus: button Skip to map'] },
+    does: { Escape: [], Beside: ['focus: the map'], Enter: [], Space: ['focus: the map'], ArrowRight: [], Tab: ['focus: button Skip to map'] },
     enter: async (page) => {
       const at = await middle(card(page))
       await page.mouse.move(at.x, at.y, { steps: 3 })
@@ -377,7 +377,14 @@ export const STATES: readonly State[] = [
   },
   {
     name: 'tooltip, by hover',
-    does: { Escape: ['layers: -'], Beside: ['layers: -; focus: the map'], Enter: [], Space: [], ArrowRight: [], Tab: ['focus: button Skip to map'] },
+    does: {
+      Escape: ['layers: -'],
+      Beside: ['layers: -; focus: the map'],
+      Enter: [],
+      Space: ['focus: the map'],
+      ArrowRight: [],
+      Tab: ['focus: button Skip to map'],
+    },
     enter: (page) => tipOn(page, page.getByRole('button', { name: 'Fit board' })),
   },
   {
@@ -386,7 +393,7 @@ export const STATES: readonly State[] = [
       Escape: ['selected: -; layers: -; focus: the map'],
       Beside: ['selected: -; layers: -; focus: the map'],
       Enter: [],
-      Space: [],
+      Space: ['selected: -'],
       ArrowRight: ['focus: on map code-generator'],
       Tab: ['focus: on map visitor-browser'],
     },
@@ -546,7 +553,7 @@ export const STATES: readonly State[] = [
       Escape: ['selected: -; focus: the map'],
       Beside: ['selected: -; focus: the map'],
       Enter: [],
-      Space: [],
+      Space: ['selected: -'],
       ArrowRight: ['focus: on map code-generator'],
       Tab: ['focus: on map visitor-browser'],
     },
@@ -675,7 +682,14 @@ export const STATES: readonly State[] = [
   },
   {
     name: 'hand tool',
-    does: { Escape: ['tool: select; focus: the map'], Beside: ['focus: the map'], Enter: [], Space: [], ArrowRight: [], Tab: ['focus: button Skip to map'] },
+    does: {
+      Escape: ['tool: select; focus: the map'],
+      Beside: ['focus: the map'],
+      Enter: [],
+      Space: ['focus: the map'],
+      ArrowRight: [],
+      Tab: ['focus: button Skip to map'],
+    },
     enter: (page) => page.keyboard.press('h'),
   },
   {
@@ -684,7 +698,7 @@ export const STATES: readonly State[] = [
       Escape: ['tool: select; focus: the map'],
       Beside: ['selected: mark; focus: the map'],
       Enter: [],
-      Space: [],
+      Space: ['focus: the map'],
       ArrowRight: [],
       Tab: ['focus: button Skip to map'],
     },
@@ -696,7 +710,7 @@ export const STATES: readonly State[] = [
       Escape: ['tool: select', 'selected: -'],
       Beside: ['selected: mark'],
       Enter: [],
-      Space: [],
+      Space: ['selected: -'],
       ArrowRight: [],
       Tab: ['focus: on map r-form-to-create'],
     },
@@ -740,8 +754,8 @@ export const STATES: readonly State[] = [
     name: 'walkthrough started from a selected part',
     glides: true,
     does: {
-      Escape: ['walk: -; focus: the map', 'selected: -'],
-      Beside: ['selected: -; focus: the map'],
+      Escape: ['walk: -; focus: the map'],
+      Beside: ['focus: the map'],
       Enter: ['walk: Step 2 of 4'],
       Space: ['walk: Step 2 of 4'],
       ArrowRight: ['walk: Step 2 of 4'],
@@ -756,11 +770,11 @@ export const STATES: readonly State[] = [
     name: 'walkthrough, on another part',
     glides: true,
     does: {
-      Escape: ['walk: -; focus: the map', 'selected: -'],
+      Escape: ['selected: -; focus: the map', 'walk: -'],
       Beside: ['selected: -; focus: the map'],
       Enter: [],
-      Space: [],
-      ArrowRight: ['walk: Step 2 of 4; focus: on map create-endpoint'],
+      Space: ['selected: -; focus: the map'],
+      ArrowRight: ['focus: on map code-generator'],
       Tab: ['focus: on map visitor-browser'],
     },
     enter: async (page) => {
@@ -867,7 +881,7 @@ export const STATES: readonly State[] = [
       Escape: ['selected: -; drawer: drawer shut; panel: -; focus: the map'],
       Beside: ['selected: -; drawer: drawer shut; panel: -; focus: the map'],
       Enter: [],
-      Space: [],
+      Space: ['selected: -; drawer: drawer shut; panel: -'],
       ArrowRight: ['focus: on map code-generator'],
       Tab: ['focus: on map visitor-browser'],
     },
@@ -876,6 +890,7 @@ export const STATES: readonly State[] = [
   },
   {
     name: 'narrow: drawer opened by its button',
+    glides: true,
     does: {
       Escape: ['drawer: drawer shut; panel: -; focus: button Show sidebar'],
       Beside: ['drawer: drawer shut; panel: -; focus: the map'],
@@ -926,7 +941,7 @@ export const STATES: readonly State[] = [
   },
   {
     name: 'first key of a sequence',
-    does: { Escape: [], Beside: ['focus: the map'], Enter: [], Space: [], ArrowRight: [], Tab: ['focus: button Skip to map'] },
+    does: { Escape: [], Beside: ['focus: the map'], Enter: [], Space: ['focus: the map'], ArrowRight: [], Tab: ['focus: button Skip to map'] },
     enter: (page) => page.keyboard.press('g'),
   },
 ]

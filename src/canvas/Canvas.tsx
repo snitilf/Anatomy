@@ -16,12 +16,15 @@ import { DUR } from '../app/motion'
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { buildSteps } from './slices'
 import { sameRects, solve } from './solve'
-import { currentStep } from '../scenarios/step'
+import { currentStep, mainCommand } from '../scenarios/step'
 import { deletedToast } from '../notes/undoToast'
 import { useShallow } from 'zustand/react/shallow'
+import { lastInputWasKeyboard } from '../app/inputMode'
+import { playingOf } from '../app/state'
 import { useAppDispatch, useAppStore, useAppStoreApi } from '../app/store'
 import { useUi, useUiApi } from '../app/ui'
 import { clearSelection } from '../app/stepBack'
+import { useCommands } from '../commands/context'
 import { editsText, matches } from '../commands/keys'
 import { CARD_MAX, CARD_MIN, groupAreas, placeCards, snap, type CardPlacement } from '../layout/cards'
 import { union, type Point, type Rect, type Size } from '../layout/geometry'
@@ -52,6 +55,7 @@ import {
   coveredBottom,
   coveredRight,
   coveredTop,
+  backInLimits,
   bannerCover,
   revisionBannerBottom,
   overlayBottom,
@@ -78,7 +82,7 @@ import { DIRECTIONS } from './focusOrder'
 import { Camera, DetailMode, KeepInLimits, KeepSelectionInView, LabelMode, LabelScale, StepFocus, WheelZoom, StepOffScreen } from './CameraControls'
 import { FAR_ENTER, FAR_EXIT, hiddenDetailText, labelStep, type DetailLevel } from './far'
 import { focusByHand, mapItself, selectQuietly } from '../app/drawerFocus'
-import { takeInHand } from '../app/inHand'
+import { somethingInHand, takeInHand } from '../app/inHand'
 import { bundleSelection } from '../app/boardState'
 import { onMid } from '../app/useMid'
 import { blockRect, boundsOf, frameConnection } from './bundleFrame'
@@ -779,16 +783,17 @@ export function Canvas() {
       const below = options.fromNear ? FAR_ENTER : belowNow()
       const room = size()
       const free = { ...room, bottom: room.bottom ?? 0 }
-      const limits =
-        options.box && !options.readable
-          ? zoomLimits(boundsRef.current, free, below)
-          : zoomLimits(fitBounds(baseBoundsRef.current, resolveNowRef.current, free, below), free, below)
+      const bounds = options.box && !options.readable ? boundsRef.current : fitBounds(baseBoundsRef.current, resolveNowRef.current, free, below)
       // A frame of the whole board keeps the near view while the board still fits it. A frame of a part keeps its full room.
       let framed: Frame = options.box && !options.readable ? options : { ...options, holdNear: below === FAR_ENTER }
       if (options.readable) {
         const box = fitBounds(basePartsBoundsRef.current, resolveNowRef.current, room, below)
         framed = { ...framed, ...(box ? { box } : {}) }
       }
+      // The pan limits are those of the zoom the frame lands on. With those of the lowest zoom, which reach further, a part at the
+      // edge of the board would land outside of them and be pulled back in after it.
+      const { zoom } = frameViewport(zoomLimits(bounds, free, below), room, framed)
+      const limits = zoomLimits(bounds, { ...free, zoom }, below)
       return { limits, room, viewport: frameViewport(limits, room, framed) }
     }
     const frame: CameraApi['frame'] = (options = {}, duration = 0) => {
@@ -870,6 +875,7 @@ export function Canvas() {
     return {
       limits: fresh,
       size,
+      inside: (viewport) => backInLimits(viewport, current(viewport.zoom), size()),
       move,
       zoomAt,
       glide,
@@ -981,7 +987,9 @@ export function Canvas() {
   const rectOf = camera.rectOf
   const placesNow = useCallback(() => viewRef.current?.rects ?? {}, [])
 
-  const step = useMemo(() => currentStep({ board, walkthrough }), [board, walkthrough])
+  // A thing that is chosen puts the walkthrough aside, so the map never lights both.
+  const playingNow = playingOf({ selection, walkthrough })
+  const step = useMemo(() => currentStep({ board, walkthrough: playingNow }), [board, playingNow])
   useEffect(() => {
     viewRef.current = shown
     playing.current = step !== undefined
@@ -1175,8 +1183,8 @@ export function Canvas() {
 
   // Tools come back to Select when a walkthrough starts.
   useEffect(() => {
-    if (step && chosenTool !== 'select') uiApi.setTool('select')
-  }, [step, chosenTool, uiApi])
+    if (walkthrough && chosenTool !== 'select') uiApi.setTool('select')
+  }, [walkthrough, chosenTool, uiApi])
 
   // A map that goes away with cards in hand holds nothing any more.
   useEffect(() => () => hold.current?.release(), [])
@@ -1272,8 +1280,8 @@ export function Canvas() {
             showPushed(Object.keys(aside))
           }
         } else if (change.type === 'select' && change.selected) {
-          // While a walkthrough plays, picking up a card must not change what the panel shows. A click still does.
-          if (playing.current) continue
+          // While a step shows, picking up a card must not change what the panel shows. A click still does, and so does Enter.
+          if (playing.current && !lastInputWasKeyboard()) continue
           pickedOnMap.current = change.id
           // Picking a card up to drag it must not slide the drawer over it. A click opens the drawer (`onNodeClick`).
           selectQuietly('component', change.id)
@@ -1425,7 +1433,7 @@ export function Canvas() {
         return
       }
       // A click on a part opens the drawer, including the one that is selected already, whose selection does not change.
-      if (!playing.current && onMid()) uiApi.setSidebarOpen(true)
+      if (onMid()) uiApi.setSidebarOpen(true)
       if (!playing.current) return
       pickedOnMap.current = node.id
       dispatch({ type: 'select', selection: { type: 'component', id: node.id } })
@@ -1573,6 +1581,7 @@ export function Canvas() {
       }}
       onPointerDownCapture={(e) => {
         pressedAt.current = { x: e.clientX, y: e.clientY }
+        pointing.press()
         // A click ends move mode as well.
         if (moving.current) endMove('putBack')
       }}
@@ -1637,7 +1646,7 @@ export function Canvas() {
             <Background variant={BackgroundVariant.Dots} gap={24} size={1} />
             <KeepSelectionInView takePicked={takePicked} rectOf={rectOf} held={held !== undefined} />
             <StepFocus scenario={step?.scenario.id} index={step?.index} card={step?.focusParts[0]} />
-            <Camera playing={step && walkthrough} room={mapSize} step={step} dragging={held !== undefined} rectOf={rectOf} />
+            <Camera playing={step && playingNow} room={mapSize} step={step} dragging={held !== undefined} rectOf={rectOf} />
             <StepOffScreen parts={stepRects} room={mapSize} />
             <KeepInLimits limits={limits} opening={stillOpening} />
             <LabelMode crowded={crowded} onChange={setQuiet} />
@@ -1665,7 +1674,7 @@ export function Canvas() {
               onMoved={onInkMoved}
             ></InkLayer>
             {isDrawing(activeTool) && <DrawSurface tool={activeTool} onDrawn={onDrawn} />}
-            {!step && <Toolbar />}
+            {!walkthrough && <Toolbar />}
             <SpaceHand />
             <ZoomBar />
             <HiddenDetail detail={detail} quiet={quiet} heldBack={heldBackLabels} noRoomAt={noRoomAt} />
@@ -1684,10 +1693,6 @@ export function Canvas() {
 }
 
 /**
- * Holding Space pans the map from anywhere, whatever the tool, as in every drawing app.
- * Not while a field, a button, or a menu has focus, where Space types or presses.
- */
-/**
  * Says what the view hides. The labels with no room depend on the label step, so this reads the zoom itself and renders
  * only when the step changes, never per frame of a glide.
  */
@@ -1704,11 +1709,26 @@ function HiddenDetail({ detail, quiet, heldBack, noRoomAt }: { detail: DetailLev
   )
 }
 
+/** A press of Space that is let go within this time is a press. Any longer, it was the hand. */
+const SPACE_PRESS_MS = 250
+/** A menu, a popover or a dialog over the page, which a press of Space must not act behind. */
+const OPEN_LAYER = 'dialog[open], [role="dialog"], [role="menu"]'
+
+/**
+ * Holding Space pans the map from anywhere, whatever the tool, as in every drawing app. A short press does the main thing:
+ * the main button of the walkthrough, or it puts everything away and shows the whole board.
+ * Neither is so while a field, a button, or a menu has focus, where Space types or presses.
+ */
 function SpaceHand() {
   const uiApi = useUiApi()
+  const { context, press } = useCommands()
   useEffect(() => {
+    /** When Space went down, until something else is pressed under it. */
+    let since: number | undefined
     const down = (event: KeyboardEvent) => {
+      if (event.code !== 'Space') since = undefined
       if (event.code !== 'Space' || event.repeat || event.metaKey || event.ctrlKey || event.altKey) return
+      if (uiApi.store.getState().view !== 'map') return
       const target = event.target
       if (
         editsText(target) ||
@@ -1716,22 +1736,35 @@ function SpaceHand() {
       )
         return
       event.preventDefault()
+      since = somethingInHand() || document.querySelector(OPEN_LAYER) ? undefined : event.timeStamp
       uiApi.setSpaceHand(true)
     }
     const up = (event: KeyboardEvent) => {
-      if (event.code === 'Space') uiApi.setSpaceHand(false)
+      if (event.code !== 'Space') return
+      uiApi.setSpaceHand(false)
+      const short = since !== undefined && event.timeStamp - since < SPACE_PRESS_MS
+      since = undefined
+      if (short) press(mainCommand(context().state))
     }
-    const release = () => uiApi.setSpaceHand(false)
+    const used = () => (since = undefined)
+    const release = () => {
+      used()
+      uiApi.setSpaceHand(false)
+    }
     window.addEventListener('keydown', down, true)
     window.addEventListener('keyup', up, true)
+    window.addEventListener('pointerdown', used, true)
+    window.addEventListener('wheel', used, { capture: true, passive: true })
     window.addEventListener('blur', release)
     return () => {
       window.removeEventListener('keydown', down, true)
       window.removeEventListener('keyup', up, true)
+      window.removeEventListener('pointerdown', used, true)
+      window.removeEventListener('wheel', used, { capture: true })
       window.removeEventListener('blur', release)
       release()
     }
-  }, [uiApi])
+  }, [uiApi, context, press])
   return null
 }
 

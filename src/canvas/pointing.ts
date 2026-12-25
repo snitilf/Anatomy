@@ -102,6 +102,11 @@ export class Pointing {
     }, SETTLE)
   }
 
+  /** A press may choose something new, and then the card just left fades with all the others: it goes dark at once only for the pointer. */
+  press(): void {
+    this.mark(new Map([...this.marked].filter(([, mark]) => mark !== 'data-left')))
+  }
+
   /** Nothing is pointed at, now. A card that was just picked up keeps its own light while its lines go. */
   clear(held = false): void {
     window.clearTimeout(this.timer)
