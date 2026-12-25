@@ -196,7 +196,7 @@ const offTheLines = (page: Page) =>
     const acts = /^(Keep$|Still true|Attach to|Delete|Restore|Add a note)/
     for (const item of el.querySelectorAll('section:not([aria-label="Changes"]) li')) {
       const speaker = item.querySelector('[data-from]')
-      const lines = [...item.querySelectorAll('p, button:not([aria-label]), div > span:not([data-from])')]
+      const lines = [...item.querySelectorAll('p, button:not([aria-label^="Edit"], [aria-label^="Delete"]), div > span:not([data-from])')]
         .filter((e) => e.getBoundingClientRect().width > 1 && !e.parentElement!.closest('button, p'))
         .map((e) => ({ e, box: e.getBoundingClientRect(), says: e.textContent.slice(0, 30), act: acts.test(e.textContent) }))
         .sort((a, b) => a.box.top - b.box.top || a.box.left - b.box.left)
@@ -207,8 +207,11 @@ const offTheLines = (page: Page) =>
         const boxed = act && !getComputedStyle(e).borderTopColor.endsWith(', 0)')
         const name = speaker && e.compareDocumentPosition(speaker) & Node.DOCUMENT_POSITION_FOLLOWING
         if (!name) wrong(`the left edge of "${says}"`, boxed ? box.left : (e.querySelector('svg')?.getBoundingClientRect().left ?? words(e)), [edge])
+        // The word You is higher than the small line it may stand beside, and belongs to it.
         const above = lines[i - 1]
-        if (above) wrong(`from "${above.says}" to "${says}"`, box.top - above.box.bottom, act ? [8] : [4, 8, 12])
+        const said = speaker!.getBoundingClientRect()
+        const bottom = above && (above.box.top < said.bottom && said.top < above.box.bottom ? Math.max(above.box.bottom, said.bottom) : above.box.bottom)
+        if (bottom !== undefined) wrong(`from "${above!.says}" to "${says}"`, box.top - bottom, act ? [8] : [4, 8, 12])
       })
     }
     const changes = el.querySelector('section[aria-label="Changes"]')!

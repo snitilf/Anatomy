@@ -51,7 +51,7 @@ export function AgentAnswer({ board, answer, onDismiss }: { board: Board; answer
       </span>
       <div className={styles.messageBody}>
         {answer.text !== '' && <Markdown source={answer.text} className={clsx(view.prose, styles.answerText)} />}
-        <div>
+        <div className={styles.outcome}>
           <p className={styles.meta} aria-hidden="true">
             <StatusWord state={answer.status} />
           </p>

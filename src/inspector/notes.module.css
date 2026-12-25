@@ -17,9 +17,10 @@
   --text-edge: calc(var(--space-2) + var(--who) + var(--space-3));
 }
 
+/* The steps in a message: 4px between the words and the line that says more about them, 8px to what comes next in it, such as
+   its buttons, and 12px between two messages. The block above holds the 8px under it. */
 .item {
   display: grid;
-  gap: var(--space-1);
 }
 
 .note,
@@ -47,13 +48,23 @@
 }
 
 .answer {
-  padding: 2px var(--bleed, var(--space-2)) 0;
+  padding: var(--space-1) var(--bleed, var(--space-2)) 0;
+}
+
+/* The next item starts as far from an answer as from a note. */
+.item > .answer:last-child {
+  padding-bottom: var(--space-2);
 }
 
 .messageBody {
   display: grid;
   gap: var(--space-2);
   min-width: 0;
+}
+
+.outcome {
+  display: grid;
+  gap: var(--space-1);
 }
 
 .item[data-flash] .note {
@@ -76,7 +87,7 @@
   flex: 1;
   min-width: 0;
   display: grid;
-  gap: 2px;
+  gap: var(--space-1);
 }
 
 .text {
@@ -235,13 +246,13 @@ button.draft::after {
 .state {
   display: grid;
   gap: var(--space-2);
-  padding: var(--space-1) var(--space-2) var(--space-1) 0;
+  padding: 0 var(--space-2) var(--space-2) 0;
 }
 
 .stateLine {
   display: flex;
   align-items: flex-start;
-  gap: var(--space-2);
+  gap: var(--space-1);
   margin: 0;
   padding-left: var(--text-edge);
   color: var(--fg-2);
@@ -319,7 +330,6 @@ button.draft::after {
 
 .feedItem {
   display: grid;
-  gap: var(--space-1);
 }
 
 /* A row in the feed: the feed bleeds 8px, and a row's text stands 12px in, so the row steps 4px past the feed on each side. */
@@ -342,9 +352,23 @@ button.draft::after {
   padding-left: calc(var(--text-edge) - var(--space-1));
 }
 
+.answer + .feedActions {
+  margin-top: var(--space-2);
+}
+
 /* The buttons that settle an answer have boxes, so the box of the first one stands on the edge of the words. */
 .feedActions.decide {
   padding-left: var(--text-edge);
+}
+
+/* The names of what changed start under the word of their kind, past its bead of 16px and the 8px after it. The rows bleed, so
+   their fill still spans the panel. */
+.changeLine {
+  padding-left: var(--space-6);
+}
+
+.changeKind {
+  --row-in: var(--space-6);
 }
 
 .textarea {

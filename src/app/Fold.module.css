@@ -80,6 +80,7 @@
 /* Under a list of rows it takes the room of a row, so its words stand as far from the last row as the rows do from each other. */
 .capped > .more {
   margin-block: calc((var(--row) - var(--control-sm)) / 2);
+  margin-left: var(--row-in, 0px);
 }
 
 @media (hover: hover) and (pointer: fine) {
