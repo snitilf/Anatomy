@@ -2,7 +2,7 @@ import type { Board } from '../board/schema'
 import { groupAreas, laidRects, placeCards, placeKept } from '../layout/cards'
 import { overlaps, type Point, type Rect } from '../layout/geometry'
 import { pushApart } from '../layout/push'
-import { boxesOf, settled } from './arrow'
+import { boxesOf, roundPoint, settled } from './arrow'
 import type { Layer, Mark } from './model'
 
 /**
@@ -111,8 +111,9 @@ function follow(mark: Mark, before: Readonly<Record<string, Rect>>, after: Reado
   const shift = shiftUnder(boxOf(mark), before, after)
   if (!shift || (shift.x === 0 && shift.y === 0)) return mark
   if (mark.kind === 'stroke') return { ...mark, points: mark.points.map((p) => ({ x: p.x + shift.x, y: p.y + shift.y })) }
-  const moved = <T extends Point>(p: T): T => ({ ...p, x: p.x + shift.x, y: p.y + shift.y })
-  return mark.kind === 'arrow' ? { ...mark, from: moved(mark.from), to: moved(mark.to) } : moved(mark)
+  const moved = (p: Point): Point => ({ x: p.x + shift.x, y: p.y + shift.y })
+  // To a tenth, as the file holds an arrow, so a reload does not change one that was sent.
+  return mark.kind === 'arrow' ? { ...mark, from: roundPoint(moved(mark.from)), to: roundPoint(moved(mark.to)) } : { ...mark, ...moved(mark) }
 }
 
 /**

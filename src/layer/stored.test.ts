@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { placeCards } from '../layout/cards'
 import { refundBoard } from '../test/testBoards'
+import { roundPoint } from './arrow'
+import { fingerprintItem } from './fingerprint'
 import { mergeLayers } from './merge'
 import { emptyLayer, type Arrow, type Layer } from './model'
+import { tidyLayout } from './places'
 import { serializeLayer, storedLayer } from './stored'
 import { readLayer } from './upgrade'
 
@@ -74,6 +77,21 @@ describe('the file of a layer with an arrow', () => {
     const response = { respondsTo: 'feedback-aaaaaa', status: 'adopted' as const, text: 'Done', changed: [] }
     const archived: Layer = { ...layer, marks: [], archive: [{ type: 'mark', item: arrow, response, archivedAt: AT }] }
     expect(read(serializeLayer(archived))).toEqual(archived)
+  })
+
+  it('says the same after a reload when Tidy layout carried a free arrow along with a card, so a sent one stays sent', () => {
+    const r = placed[first.id]!
+    for (let n = 0; n < 40; n++) {
+      const at = { x: r.x + 33.3 + n * 7.7, y: r.y + 41.1 + n * 3.3 }
+      const over: Arrow = {
+        ...free,
+        from: roundPoint({ x: at.x - 12.3, y: at.y - 20.1 }),
+        to: roundPoint({ x: at.x + r.width + 15.7, y: at.y + r.height + 9.9 }),
+      }
+      const tidied = tidyLayout({ ...layer, positions: { [first.id]: at }, marks: [over] }, board)
+      expect(tidied.marks[0]).not.toEqual(over)
+      expect(fingerprintItem(read(serializeLayer(tidied)).marks[0]!)).toBe(fingerprintItem(tidied.marks[0]!))
+    }
   })
 
   it('comes back as an arrow with its ends after an older Anatomy saved the file', () => {
