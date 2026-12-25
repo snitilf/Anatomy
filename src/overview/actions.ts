@@ -9,8 +9,8 @@ export interface OverviewActions {
   showOnMap(target: { type: 'component' | 'relationship'; id: string }): void
   /** Starts a walkthrough on the map. */
   play(scenarioId: string): void
-  /** Shows the map with the sidebar on Review. */
-  openReview(): void
+  /** Shows the map with the sidebar on Notes. */
+  openNotes(): void
 }
 
 export function useOverviewActions(): OverviewActions {
@@ -23,7 +23,7 @@ export function useOverviewActions(): OverviewActions {
         if (store) leaveView(store, uiApi)
         shell.playWalkthrough(scenarioId)
       },
-      openReview: () => boardCode().showReview(context()),
+      openNotes: () => boardCode().showNotes(context()),
     }),
     [context],
   )

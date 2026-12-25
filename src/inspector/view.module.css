@@ -1,4 +1,4 @@
-/* Every view of the sidebar: the board view, a selection, and the review. */
+/* Every view of the sidebar: the board view, a selection, and the notes. */
 
 .view {
   --title-line: 32px;
@@ -312,11 +312,6 @@
   overflow-wrap: anywhere;
 }
 
-/* The word "You": the user's blue, and a word, so it is not color alone. */
-.you {
-  color: var(--yours-text);
-}
-
 .wraps {
   white-space: normal;
   text-wrap: pretty;
@@ -486,7 +481,7 @@
   box-shadow: var(--ring);
 }
 
-/* The review's one line of summary. */
+/* The line under a title: what to do on a page that is empty. */
 .summary {
   margin: 0;
   color: var(--fg-2);

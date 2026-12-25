@@ -60,7 +60,7 @@ export function solveMap(board: Board, layer: Layer): { scene: MapScene; geometr
 }
 
 /**
- * The last map solved for a board and a layer. The Send menu, the Yours list and the Overview each ask for the same map
+ * The last map solved for a board and a layer. The notes and the Overview each ask for the same map
  * when no map is open, so they share one solve. It is kept for the same board object and the same layer object: an edit
  * makes a new layer and a revision makes a new board. The map holds the cards and the routed lines, and neither reads the
  * width of a text, so a font that finishes loading cannot make it stale (`solveOnce.test.ts` proves it).

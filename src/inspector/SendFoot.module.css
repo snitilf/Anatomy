@@ -1,0 +1,93 @@
+/* The pinned end of the page of the notes: what a send does at the left, and Send at the right. */
+.foot {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-6);
+  padding-bottom: max(var(--space-3), env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.row > button {
+  flex: none;
+}
+
+.says {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  min-width: 0;
+  color: var(--fg-3);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
+.says p {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+.says:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+/* A link has a pad of its own, so the margin lands its words on the edge of the lines above it. */
+.left {
+  margin-left: calc(var(--space-1) * -1);
+  white-space: normal;
+  text-align: left;
+}
+
+.says .heading {
+  color: var(--fg);
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+  font-weight: var(--weight-medium);
+}
+
+.sent {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+.sent svg {
+  margin-top: 1px;
+}
+
+.error {
+  margin: 0;
+  color: var(--danger);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+/* Shown only when the browser could not copy. A well: the ground of the map, a step down from the panel, inside a hairline. */
+.prompt {
+  max-height: 30vh;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-mono);
+  letter-spacing: 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  overflow-wrap: anywhere;
+  user-select: text;
+}

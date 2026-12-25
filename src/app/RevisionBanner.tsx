@@ -56,22 +56,22 @@ export function BoardProblem({ className }: { className?: string | undefined }) 
 
 /**
  * What the agent's latest file did, kept at the top of the map until the user acts: the revision that arrived, with a way
- * into the review, or a file that could not be opened. The Overview says the first in Needs you and shows the second in its own
- * page, so neither floats over it. Review says the first too, so opening it takes the banner away.
+ * into the notes, or a file that could not be opened. The Overview says the first in Needs you and shows the second in its own
+ * page, so neither floats over it. Notes says the first too, so opening it takes the banner away.
  */
 export function RevisionBanner() {
   const dispatch = useAppDispatch()
   const ui = useUiApi()
   const onMap = useUi((u) => u.view) === 'map'
   const shown = useSidebarShown()
-  const reviewing = useUi((u) => u.tab === 'review') && shown
+  const reading = useUi((u) => u.tab === 'notes') && shown
   const {
     board,
     notice,
     line: words,
   } = useAppStore(useShallow((s) => ({ board: s.board, notice: s.revisionNotice, line: roundLine(roundCounts(s.board, s.layer, s.changes)) })))
-  // Review opens with the same sentence, so the banner would repeat it.
-  const repeated = reviewing && notice !== undefined
+  // Notes opens with the same things, so the banner would repeat it.
+  const repeated = reading && notice !== undefined
   useEffect(() => {
     if (repeated) dispatch({ type: 'revisionNoticeDismissed' })
   }, [repeated, notice, dispatch])
@@ -94,11 +94,11 @@ export function RevisionBanner() {
               onClick={() => {
                 showView(ui, board.id, 'map')
                 ui.setSidebarOpen(true)
-                ui.setTab('review')
+                ui.setTab('notes')
                 dispatch({ type: 'revisionNoticeDismissed' })
               }}
             >
-              Review
+              Open notes
             </button>
             <button
               type="button"

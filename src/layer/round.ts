@@ -17,8 +17,8 @@ export function pendingAnswers(layer: Layer): UserItem[] {
   return userItemsOf(layer).filter((e) => layer.answers.some((a) => a.id === e.item.id) && !kept.has(e.item.id))
 }
 
-/** The groups of the Review tab. An item whose answer waits is listed only under Answers, so it is counted and decided once. */
-export function reviewGroups(board: Board, layer: Layer): { pending: UserItem[]; outdated: Note[]; needsRelinking: Note[] } {
+/** The answers to decide, and the notes to check. An item whose answer waits is only among the answers, so it is counted and decided once. */
+function roundGroups(board: Board, layer: Layer): { pending: UserItem[]; outdated: Note[]; needsRelinking: Note[] } {
   const pending = pendingAnswers(layer)
   const waiting = new Set(pending.map((e) => e.item.id))
   const { outdated, needsRelinking } = summarizeLayer(board, layer)
@@ -46,17 +46,13 @@ export function roundApproved(board: Board | undefined, layer: Layer | undefined
 
 export function roundCounts(board: Board | undefined, layer: Layer | undefined, changes: BoardDiff | undefined): RoundCounts {
   if (!board || !layer) return { answers: 0, changes: 0, notes: 0, archive: 0, total: 0 }
-  const groups = reviewGroups(board, layer)
+  const groups = roundGroups(board, layer)
   const adopted = adoptedNow(board, layer).length
   const answers = groups.pending.length + (roundApproved(board, layer) ? 0 : adopted)
   const changed = changes ? changeCount(changes) : 0
   const notes = groups.needsRelinking.length + groups.outdated.length
   return { answers, changes: changed, notes, archive: layer.archive.length - adopted, total: answers + changed + notes }
 }
-
-/** Whether Review lists anything: the round, an adopted answer, or an archived item. */
-export const anythingToReview = (board: Board | undefined, layer: Layer | undefined, changes: BoardDiff | undefined): boolean =>
-  roundCounts(board, layer, changes).total > 0 || (layer?.archive.length ?? 0) > 0
 
 export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 

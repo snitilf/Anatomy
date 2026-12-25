@@ -1,0 +1,20 @@
+/* The one filled surface of the bar, only as wide as its word and its count. */
+.notes {
+  gap: var(--space-1);
+}
+
+.notes[aria-pressed='true'] {
+  --held-fill: var(--accent-tint);
+}
+
+/* The count: a small chip, a step off the raised fill toward ink, so it shows on the fill and the digit keeps its contrast. */
+.count {
+  min-width: 16px;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, var(--fg) 14%, transparent);
+  font-size: var(--text-sm);
+  line-height: 16px;
+  font-weight: var(--weight-medium);
+  text-align: center;
+}

@@ -15,7 +15,6 @@ import { dropDraft, writeDraft, type Draft, isNewDraft, useDrafts } from '../app
 import { selectionOfTarget } from '../notes/review'
 import { noteWhere, targetName } from '../notes/targets'
 import { StatusGlyph } from '../status/StatusGlyph'
-import { Group } from './bits'
 import { notesGroup } from './hooks'
 import { MARK_ICONS, NOTE_ICON } from './markIcons'
 import notes from './notes.module.css'
@@ -27,7 +26,7 @@ import { useGoToStep } from './walkthroughStep'
 const textAction = clsx(buttons.button, buttons.link, buttons.small, notes.textAction)
 
 /** One unfinished note: its words, what it is about, and a press that leads back to the field that holds them. */
-function DraftItem({ board, layer, draft }: { board: Board; layer: Layer; draft: Draft }) {
+export function DraftItem({ board, layer, draft }: { board: Board; layer: Layer; draft: Draft }) {
   const dispatch = useAppDispatch()
   const ui = useUiApi()
   const { choose, noteAdded: showNote } = usePanel()
@@ -39,18 +38,12 @@ function DraftItem({ board, layer, draft }: { board: Board; layer: Layer; draft:
   const mark = fresh ? undefined : layer.marks.find((m) => m.id === draft.edit?.id)
   const target = note?.target ?? draft.target
   const lost = !mark && target.type !== 'board' && fingerprintTarget(board, target) === undefined
-  // Only a new one can have nowhere to go: a saved note is on this page, under Detached.
+  // Only a new one can have nowhere to go: a saved note whose target left has its field on this page (`draftsOf`).
   const gone = fresh && lost
   const where = mark ? MARK_WORDS[mark.kind] : noteWhere(board, target)
   const icon = mark ? MARK_ICONS[mark.kind] : draft.kind === 'note' ? NOTE_ICON : Question
 
   function open() {
-    // A saved note whose target left has its field here, in Review.
-    if (note && lost) {
-      ui.showGroup('relinking')
-      showNote?.(note.id)
-      return
-    }
     if (mark) dispatch({ type: 'select', selection: { type: 'mark', id: mark.id }, alone: true })
     else if (target.type === 'step') {
       goToStep(target, choose)
@@ -117,20 +110,5 @@ function DraftItem({ board, layer, draft }: { board: Board; layer: Layer; draft:
         </button>
       </div>
     </li>
-  )
-}
-
-/** The notes the user started and has not saved. They are not sent. */
-export function Drafts({ board, layer }: { board: Board; layer: Layer }) {
-  const { drafts } = useDrafts()
-  if (drafts.length === 0) return null
-  return (
-    <Group name="drafts" title="Drafts" count={drafts.length}>
-      <ul className={notes.feed}>
-        {drafts.map((draft) => (
-          <DraftItem key={draft.key} board={board} layer={layer} draft={draft} />
-        ))}
-      </ul>
-    </Group>
   )
 }

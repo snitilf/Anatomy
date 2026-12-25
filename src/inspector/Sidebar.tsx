@@ -13,7 +13,7 @@ import { isThing, type Selection } from '../app/state'
 import { useAppDispatch, useAppStore, useAppStoreApi } from '../app/store'
 import { dockedOpen, SIDEBAR, useSidebarWidth, useUi, useUiApi, widestSidebar } from '../app/ui'
 import { onMid, useMid } from '../app/useMid'
-import { closeReview } from '../app/stepBack'
+import { closeNotes } from '../app/stepBack'
 import { prefersStillness, SIDEBAR_MOVES, type SidebarMove } from '../canvas/cameraContext'
 import { findItem } from '../layer/edits'
 import type { Layer, StepTarget, Target } from '../layer/model'
@@ -33,12 +33,11 @@ import { endTrail, trailStore, watchTrail } from './trail'
 import styles from './Sidebar.module.css'
 import { usePlayingStepTarget } from './walkthroughStep'
 import { MarkView } from './YoursViews'
+import { notesScript, sendFootScript } from './loadNotes'
 
-import { reviewFooterScript, reviewScript } from './loadReview'
-
-/** Review is not in the first script: it loads when the bar shows its button, or when it is first opened. */
-const { Component: Review } = reviewScript
-const { Component: ReviewFooter } = reviewFooterScript
+/** The notes and their Send are not in the first script: they load when the bar shows its button. */
+const { Component: NotesPage } = notesScript
+const { Component: SendFoot } = sendFootScript
 
 const selectionKey = (s: Selection | undefined) => (s && s.type !== 'board' ? `${s.type}:${s.id}` : 'board')
 
@@ -84,34 +83,33 @@ function Details() {
   return <BoardView board={board} />
 }
 
-/** The scrollable content, with its change of view, and the pinned composer or review footer. */
+/** The scrollable content, with its change of view, and the pinned composer or Send. */
 function Body() {
   const dispatch = useAppDispatch()
   const store = useAppStoreApi()
   const ui = useUiApi()
   const tab = useUi((u) => u.tab)
   const { board, layer, selection } = useAppStore(useShallow((s) => ({ board: s.board, layer: s.layer, selection: s.selection })))
-  // The button in the bar is there while something is in Review. Review stays up until the user closes it.
-  const reviewing = tab === 'review'
+  const reading = tab === 'notes'
   const scrollRef = useRef<HTMLDivElement>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const focusNext = useRef(false)
-  const fromReview = useRef(false)
+  const fromNotes = useRef(false)
   const [recentNoteId, setRecentNoteId] = useState<string | undefined>(undefined)
   const key = selectionKey(selection)
   // A row that goes away takes its spotlight with it.
   useSpotlightReset(key, tab, layer, board)
 
   // A choice made inside the panel replaces its content, so focus moves to the new heading.
-  // A choice made in Review selects on the map and stays in Review.
+  // A choice made in Notes selects on the map and stays in Notes.
   const choose = useCallback(
     (next: Selection) => {
       if (store.getState().board === undefined) return
-      if (ui.store.getState().tab === 'review') fromReview.current = true
+      if (ui.store.getState().tab === 'notes') fromNotes.current = true
       else focusNext.current = true
-      // Review and the Overview are not the map, so what is chosen there ends a walkthrough.
+      // Notes and the Overview are not the map, so what is chosen there ends a walkthrough.
       const { tab, view } = ui.store.getState()
-      dispatch({ type: 'select', selection: next, ...(isThing(next) && (tab === 'review' || view === 'overview') ? { alone: true } : {}) })
+      dispatch({ type: 'select', selection: next, ...(isThing(next) && (tab === 'notes' || view === 'overview') ? { alone: true } : {}) })
     },
     [dispatch, store, ui],
   )
@@ -140,8 +138,8 @@ function Body() {
     setRecentNoteId(undefined)
     // A page that Back puts back brings its own tab with it.
     if (trailStore(ui).getState().restoring) return
-    if (fromReview.current) fromReview.current = false
-    // A cleared selection leaves Review in front: closing it is a step of its own.
+    if (fromNotes.current) fromNotes.current = false
+    // A cleared selection leaves Notes in front: closing it is a step of its own.
     else if (key !== 'board') ui.setTab('details')
   }, [key, ui])
 
@@ -169,11 +167,11 @@ function Body() {
     setAnnounced(text ? `${KIND_WORD[selection?.type ?? 'board']}, ${text}` : '')
   }, [key, tab, selection?.type, ui])
 
-  const canClose = !reviewing && selection !== undefined && selection.type !== 'board'
+  const canClose = !reading && selection !== undefined && selection.type !== 'board'
   const close = useMemo(
     () =>
-      reviewing
-        ? { label: 'Close review', go: () => closeReview(ui, store.getState().selection) }
+      reading
+        ? { label: 'Close notes', go: () => closeNotes(ui, store.getState().selection) }
         : canClose
           ? {
               label: 'Close',
@@ -183,18 +181,18 @@ function Body() {
               },
             }
           : undefined,
-    [reviewing, canClose, ui, store, choose],
+    [reading, canClose, ui, store, choose],
   )
   const panel = useMemo(() => ({ choose, headingRef, scrollRef, recentNoteId, noteAdded, close }), [choose, recentNoteId, noteAdded, close])
   const failed = () => {
-    toast.error('Review could not load.')
-    closeReview(ui, store.getState().selection)
+    toast.error('Notes could not load.')
+    closeNotes(ui, store.getState().selection)
   }
-  useOnDemand(reviewScript, reviewing, failed)
-  useOnDemand(reviewFooterScript, reviewing, () => undefined)
+  useOnDemand(notesScript, reading, failed)
+  useOnDemand(sendFootScript, reading, () => undefined)
   // A page that Back returns to arrives from the left.
   const restoring = useStore(trailStore(ui), (s) => s.restoring)
-  const content = reviewing ? <Review /> : <Details />
+  const content = reading ? <NotesPage /> : <Details />
   // A new revision ends the walkthrough. While the user writes on a step, the field stays on that step.
   const playing = usePlayingStepTarget()
   const [writingOn, setWritingOn] = useState<StepTarget>()
@@ -203,11 +201,11 @@ function Body() {
   return (
     <PanelContext.Provider value={panel}>
       {board && <PanelHead board={board} />}
-      <ViewSwap viewKey={reviewing ? 'review' : key} depth={restoring ? -1 : reviewing || key !== 'board' ? 1 : 0} scrollRef={scrollRef}>
+      <ViewSwap viewKey={reading ? 'notes' : key} depth={restoring ? -1 : reading || key !== 'board' ? 1 : 0} scrollRef={scrollRef}>
         {content}
       </ViewSwap>
-      {reviewing ? (
-        <ReviewFooter />
+      {reading ? (
+        <SendFoot />
       ) : (
         target && (
           <Composer

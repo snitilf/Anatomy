@@ -14,7 +14,7 @@ import styles from './ShortcutsDialog.module.css'
 import { Tip } from './Tip'
 
 /** The sheet's sections, in order. A command lands in the section its group names, unless `sectionOf` says otherwise. */
-const SECTIONS = ['General', 'Go to', 'Map', 'Selection', 'Tools', 'Walkthrough', 'Review', 'Overview'] as const
+const SECTIONS = ['General', 'Go to', 'Map', 'Selection', 'Tools', 'Walkthrough', 'Notes', 'Overview'] as const
 type Section = (typeof SECTIONS)[number]
 
 const BY_GROUP: Partial<Record<Command['group'], Section>> = {
@@ -29,7 +29,7 @@ const BY_GROUP: Partial<Record<Command['group'], Section>> = {
 
 function sectionOf(command: Command): Section | undefined {
   if (command.id.startsWith('overview.')) return 'Overview'
-  if (command.id === 'review.next' || command.id === 'review.previous') return 'Review'
+  if (command.id === 'answer.next' || command.id === 'answer.previous') return 'Notes'
   return BY_GROUP[command.group]
 }
 

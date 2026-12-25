@@ -28,7 +28,6 @@ import {
   MagnifyingGlass,
   MapTrifold,
   Minus,
-  PaperPlaneTilt,
   PencilSimple,
   Percent,
   Play,
@@ -87,21 +86,21 @@ const focusedPart = () => !!document.activeElement?.closest('.react-flow__node-c
 /** The answers that wait for a decision, or nothing when the layer has none. */
 const pendingOf = (c: CommandContext) => (c.state.layer ? boardCode().pendingAnswers(c.state.layer) : [])
 
-/** The row of a pending answer's card in the Review tab, when it is mounted. */
-export const reviewRow = (id: string) => document.querySelector<HTMLElement>(`[data-review-item="${CSS.escape(id)}"]`)
+/** The row of a pending answer's card on the page of the notes, when it is mounted. */
+export const threadRow = (id: string) => document.querySelector<HTMLElement>(`[data-thread="${CSS.escape(id)}"]`)
 
 /**
  * Puts one pending answer's card in front: scrolls the card into view, focuses its row, and presses it the way a finger
  * would, so the map selects the item. The selection camera moves first; whatever of the item it leaves off the map, such
  * as both ends of a connection on a wide screen, or a drawing, is then framed.
  */
-export function frontReviewCard(c: CommandContext, id: string) {
-  // A closed sidebar opens for the step, and so does an Answers group the user closed, so the card is shown and can take the focus.
+export function frontAnswer(c: CommandContext, id: string) {
+  // A closed sidebar opens for the step, and so does a New answers group the user closed, so the card is shown and can take the focus.
   if (!sidebarShown(c.ui, onMid())) c.uiApi.setSidebarOpen(true)
   c.uiApi.showGroup('answers')
   requestAnimationFrame(() =>
     requestAnimationFrame(() => {
-      const row = reviewRow(id)
+      const row = threadRow(id)
       if (!row) return
       row.closest('li')?.scrollIntoView({ block: 'nearest' })
       row.focus()
@@ -115,16 +114,16 @@ export function frontReviewCard(c: CommandContext, id: string) {
   )
 }
 
-/** Steps through the answers that wait in the Review tab, from the card that holds the keyboard focus. */
-function stepReview(c: CommandContext, move: 1 | -1) {
+/** Steps through the answers that wait on the page of the notes, from the card that holds the keyboard focus. */
+function stepAnswers(c: CommandContext, move: 1 | -1) {
   const pending = pendingOf(c)
   if (pending.length === 0) return
   const entry = boardCode().stepAnswer(
     pending,
-    document.activeElement?.closest('li')?.querySelector('[data-review-item]')?.getAttribute('data-review-item') ?? undefined,
+    document.activeElement?.closest('li')?.querySelector('[data-thread]')?.getAttribute('data-thread') ?? undefined,
     move,
   )
-  if (entry) frontReviewCard(c, entry.item.id)
+  if (entry) frontAnswer(c, entry.item.id)
 }
 
 /** Undo or redo. A step across Tidy layout lays the whole board out differently, so the board is framed again. */
@@ -224,19 +223,6 @@ export const COMMANDS: readonly Command[] = [
     },
   },
   {
-    id: 'send',
-    group: 'Board',
-    label: 'Send to agent',
-    icon: PaperPlaneTilt,
-    keys: ['Mod+Enter'],
-    keywords: ['feedback', 'export', 'prompt'],
-    visible: hasBoard,
-    run: (c) => {
-      c.uiApi.setMenuOpen(false)
-      c.uiApi.setSendOpen(true)
-    },
-  },
-  {
     id: 'undo',
     group: 'Board',
     label: 'Undo',
@@ -281,7 +267,7 @@ export const COMMANDS: readonly Command[] = [
     },
   },
   {
-    id: 'review.done',
+    id: 'changes.approve',
     group: 'Board',
     label: 'Approve changes',
     icon: Checks,
@@ -327,7 +313,7 @@ export const COMMANDS: readonly Command[] = [
       }),
   },
   {
-    // A board can have a part called Overview, Map or Review, and its row stands under the same heading, so these say Go to.
+    // A board can have a part called Overview, Map or Notes, and its row stands under the same heading, so these say Go to.
     id: 'view.overview',
     group: 'Go to',
     label: 'Go to Overview',
@@ -357,39 +343,40 @@ export const COMMANDS: readonly Command[] = [
     run: (c) => showView(c.uiApi, c.state.board?.id, 'map'),
   },
   {
-    id: 'goto.review',
+    id: 'goto.notes',
     group: 'Go to',
-    label: 'Go to Review',
+    label: 'Go to Notes',
     icon: Chats,
-    visible: (c) => {
-      if (!c.state.board) return false
-      const { anythingToReview, draftScope, readDrafts } = boardCode()
-      return anythingToReview(c.state.board, c.state.layer, c.state.changes) || readDrafts(draftScope(c.state.place, c.state.board.id)).length > 0
+    keys: ['Mod+Enter'],
+    keywords: ['review', 'send to agent', 'feedback', 'answers', 'export', 'prompt'],
+    visible: hasBoard,
+    run: (c) => {
+      c.uiApi.setMenuOpen(false)
+      c.uiApi.askSend()
     },
-    run: (c) => boardCode().showReview(c),
   },
   {
-    id: 'review.next',
+    id: 'answer.next',
     group: 'Go to',
     label: 'Next answer',
     icon: CaretDown,
     keys: ['J'],
     repeat: true,
-    keywords: ['review', 'step', 'answers', 'revision'],
-    // Only while the Review tab is in front: the step walks the cards it holds.
-    visible: (c) => onMap(c) && !playing(c) && c.ui.tab === 'review' && pendingOf(c).length > 0,
-    run: (c) => stepReview(c, 1),
+    keywords: ['notes', 'step', 'answers', 'revision'],
+    // Only while the notes are in front: the step walks the cards it holds.
+    visible: (c) => onMap(c) && !playing(c) && c.ui.tab === 'notes' && pendingOf(c).length > 0,
+    run: (c) => stepAnswers(c, 1),
   },
   {
-    id: 'review.previous',
+    id: 'answer.previous',
     group: 'Go to',
     label: 'Previous answer',
     icon: CaretUp,
     keys: ['K'],
     repeat: true,
-    keywords: ['review', 'step', 'answers', 'revision'],
-    visible: (c) => onMap(c) && !playing(c) && c.ui.tab === 'review' && pendingOf(c).length > 0,
-    run: (c) => stepReview(c, -1),
+    keywords: ['notes', 'step', 'answers', 'revision'],
+    visible: (c) => onMap(c) && !playing(c) && c.ui.tab === 'notes' && pendingOf(c).length > 0,
+    run: (c) => stepAnswers(c, -1),
   },
   {
     id: 'walkthrough.next',

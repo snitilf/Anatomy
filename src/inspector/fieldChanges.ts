@@ -19,7 +19,7 @@ function sourceWords(source: Source): string {
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
-/** The fields whose values differ, named as the review names them, in the order a part or connection is read. */
+/** The fields whose values differ, named as the notes name them, in the order a part or connection is read. */
 export function fieldChanges(previous: Board, current: Board, target: Target): FieldChange[] {
   const out: FieldChange[] = []
   const add = <T>(field: string, a: T, b: T, words: (value: T, board: Board) => string) => {

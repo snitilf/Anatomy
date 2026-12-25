@@ -1,5 +1,5 @@
 /**
- * The trail of the side panel: the pages it left, the newest last, so Back can return to each as it was. A page is Review or
+ * The trail of the side panel: the pages it left, the newest last, so Back can return to each as it was. A page is Notes or
  * what is selected. The trail watches the state, so a page is added whatever changed it: a link in the panel, the map, search,
  * a key or a link on the Overview. It is never stored.
  *
@@ -81,7 +81,7 @@ export function placeNow(state: AppState, ui: UiState): Place {
   }
 }
 
-export const pageKey = ({ tab, selection }: Page) => (tab === 'review' ? 'review' : selection.type === 'board' ? 'board' : `${selection.type}:${selection.id}`)
+export const pageKey = ({ tab, selection }: Page) => (tab === 'notes' ? 'notes' : selection.type === 'board' ? 'board' : `${selection.type}:${selection.id}`)
 
 /** With nothing chosen, the map shows the board or a step of a walkthrough, which are two pages. */
 const samePage = (a: Page, b: Page) =>
@@ -91,7 +91,7 @@ const samePage = (a: Page, b: Page) =>
 
 /** A page whose thing is gone, such as a deleted drawing or a part that a new revision removed, is passed over. */
 const stillThere = (place: Place, board: Board, layer: Layer | undefined) =>
-  place.view === 'overview' || place.tab === 'review' || place.selection.type === 'board' || selectionExists(board, layer, place.selection)
+  place.view === 'overview' || place.tab === 'notes' || place.selection.type === 'board' || selectionExists(board, layer, place.selection)
 
 export type Page = Pick<Place, 'view' | 'overview' | 'tab' | 'selection' | 'walkthrough'>
 
@@ -119,7 +119,7 @@ export function placeName(place: Page, board: Board, layer: Layer | undefined, f
   // The first page of the Overview goes by the Overview's own name, which is what the user pressed to get there.
   if (place.view === 'overview' && from !== 'overview')
     return (place.overview !== 'goal' && OVERVIEW_VIEWS.find((v) => v.id === place.overview)?.label) || 'Overview'
-  if (place.tab === 'review') return 'Review'
+  if (place.tab === 'notes') return 'Notes'
   const s = place.selection
   if (s.type === 'component') return board.components.find((c) => c.id === s.id)?.label ?? 'Part'
   if (s.type === 'relationship') return board.relationships.find((r) => r.id === s.id)?.label ?? 'Connection'

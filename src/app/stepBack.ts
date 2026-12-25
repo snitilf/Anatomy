@@ -10,14 +10,14 @@ import { showView } from './viewActions'
 
 /**
  * Clears the selection, for Escape and for a click beside a part. A drawer that opened by itself goes with what it opened
- * for, unless Review is in it. Focus stays in the panel when it was there, and else rests on the map itself.
+ * for, unless Notes is in it. Focus stays in the panel when it was there, and else rests on the map itself.
  */
 export function clearSelection(dispatch: Dispatch, ui: UiApi) {
   const { drawerByUser, tab } = ui.store.getState()
   const inPanel = Boolean(document.activeElement?.closest('[aria-label="Sidebar"]'))
   endTrail(ui)
   dispatch({ type: 'select', selection: { type: 'board' } })
-  if (onMid() && !drawerByUser && tab !== 'review') ui.setSidebarOpen(false)
+  if (onMid() && !drawerByUser && tab !== 'notes') ui.setSidebarOpen(false)
   // After React has drawn the click or key, still before the screen shows it: the heading that takes the focus is the one of the new view.
   queueMicrotask(() => {
     const heading = inPanel && sidebarShown(ui.store.getState(), onMid()) ? panelHeading() : null
@@ -25,8 +25,8 @@ export function clearSelection(dispatch: Dispatch, ui: UiApi) {
   })
 }
 
-/** Back from Review to the details. A drawer that opened for Review goes with it, unless it has a selection to show. */
-export function closeReview(ui: UiApi, selection: Selection | undefined) {
+/** Back from Notes to the details. A drawer that opened for Notes goes with it, unless it has a selection to show. */
+export function closeNotes(ui: UiApi, selection: Selection | undefined) {
   const { drawer, drawerByUser } = ui.store.getState()
   endTrail(ui)
   ui.setTab('details')
@@ -35,10 +35,10 @@ export function closeReview(ui: UiApi, selection: Selection | undefined) {
   ui.setSidebarOpen(false)
 }
 
-/** The same for Escape, which gives focus to the button of Review. */
-export function leaveReview(ui: UiApi, selection: Selection | undefined) {
-  closeReview(ui, selection)
-  focusByHand(document.querySelector<HTMLElement>('[data-review-button]') ?? mapItself())
+/** The same for Escape, which gives focus to the button of Notes. */
+export function leaveNotes(ui: UiApi, selection: Selection | undefined) {
+  closeNotes(ui, selection)
+  focusByHand(document.querySelector<HTMLElement>('[data-notes-button]') ?? mapItself())
 }
 
 /** Escape with nothing left but a drawer at mid width. */
@@ -49,7 +49,7 @@ export function closeDrawer(ui: UiApi) {
 }
 
 /**
- * Puts everything away and shows the whole board: the walkthrough ends, nothing is chosen, Review closes, and the map is
+ * Puts everything away and shows the whole board: the walkthrough ends, nothing is chosen, Notes closes, and the map is
  * framed, in one movement. Words in a note field are kept as a draft. Back still leads to the place in the walkthrough.
  */
 export function putAllAway({ state, store, ui, uiApi, dispatch, camera }: CommandContext) {
@@ -81,12 +81,12 @@ export function showOnMap(c: CommandContext, selection: Selection) {
   c.uiApi.setTab('details')
 }
 
-/** Shows Review in the panel beside the map. From the Overview, what was on the map before is not what the user asked for. */
-export function showReview(c: CommandContext) {
+/** Shows Notes in the panel beside the map. From the Overview, what was on the map before is not what the user asked for. */
+export function showNotes(c: CommandContext) {
   if (c.ui.view !== 'map') {
     toMap(c)
     c.dispatch({ type: 'select', selection: { type: 'board' }, alone: true })
   }
   c.uiApi.setSidebarOpen(true)
-  c.uiApi.setTab('review')
+  c.uiApi.setTab('notes')
 }

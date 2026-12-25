@@ -42,10 +42,10 @@ export interface UiState {
   overviewAsked: number
   /** The walkthrough that is open in Start here, in the panel and on the Overview. Not kept. The first one until the user picks, null for none. */
   walkOpen?: string | null | undefined
-  tab: 'details' | 'review'
+  tab: 'details' | 'notes'
   menuOpen: boolean
-  /** The Send to agent popover. */
-  sendOpen: boolean
+  /** The shortcut of Send asked for the page of the notes, which puts the focus on Send once it is there. */
+  sendAsked: boolean
   howToOpen: boolean
   /** The keyboard shortcut sheet. */
   shortcutsOpen: boolean
@@ -158,7 +158,9 @@ export interface UiApi {
   /** The `about` of the view was used. */
   takeAbout(): string | undefined
   setMenuOpen(open: boolean): void
-  setSendOpen(open: boolean): void
+  /** Shows the page of the notes in the panel, with the focus on Send. */
+  askSend(): void
+  takeSendAsked(): void
   setHowToOpen(open: boolean): void
   setShortcutsOpen(open: boolean): void
   /** Opens the note composer. A reply sets the kind it starts as, unless the user has words in it already. */
@@ -183,7 +185,7 @@ export function createUi(): UiApi {
     overviewAsked: 0,
     tab: 'details',
     menuOpen: false,
-    sendOpen: false,
+    sendAsked: false,
     howToOpen: false,
     shortcutsOpen: false,
     composer: 0,
@@ -241,11 +243,14 @@ export function createUi(): UiApi {
       if (about !== undefined) store.setState({ overviewAbout: undefined })
       return about
     },
-    // A layer that opens over the page takes the Send popover with it, so two never wait for Escape.
-    setMenuOpen: (menuOpen) => store.setState(menuOpen ? { menuOpen, sendOpen: false } : { menuOpen }),
-    setSendOpen: (sendOpen) => store.setState({ sendOpen }),
-    setHowToOpen: (howToOpen) => store.setState(howToOpen ? { howToOpen, sendOpen: false } : { howToOpen }),
-    setShortcutsOpen: (shortcutsOpen) => store.setState(shortcutsOpen ? { shortcutsOpen, sendOpen: false } : { shortcutsOpen }),
+    setMenuOpen: (menuOpen) => store.setState({ menuOpen }),
+    askSend: () => {
+      store.setState({ tab: 'notes', sendAsked: true })
+      api.setSidebarOpen(true)
+    },
+    takeSendAsked: () => store.setState({ sendAsked: false }),
+    setHowToOpen: (howToOpen) => store.setState({ howToOpen }),
+    setShortcutsOpen: (shortcutsOpen) => store.setState({ shortcutsOpen }),
     askComposer: (draft) => store.setState((s) => ({ composer: s.composer + 1, composerDraft: draft })),
     setTool: (tool) => store.setState({ tool }),
     setSpaceHand: (spaceHand) => store.setState({ spaceHand }),

@@ -102,6 +102,14 @@
   display: block;
 }
 
+/* What was deleted has no words left, so it is one line, on the edge of the words. */
+.withdrawn {
+  padding: var(--space-1) var(--space-2) var(--space-1) calc(var(--space-2) + 48px + var(--space-3));
+  color: var(--fg-3);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
 .on {
   padding: 0;
   border: 0;
@@ -231,7 +239,7 @@
   }
 }
 
-/* The review feed: one card per item, 24 apart, more than any space inside one. Its actions are always in view. */
+/* The feed of answers: one card per item, 24 apart, more than any space inside one. Its actions are always in view. */
 .feed {
   display: grid;
   gap: var(--space-6);
@@ -402,19 +410,6 @@
   }
 }
 
-/* The pinned end of the review. */
-.footer {
-  display: grid;
-  padding: var(--space-3) var(--space-6);
-  padding-bottom: max(var(--space-3), env(safe-area-inset-bottom));
-  border-top: 1px solid var(--border);
-  background: var(--panel);
-}
-
-.footerAction {
-  width: 100%;
-}
-
 /* The wrapper that hears a click on the choice takes no box of its own. */
 .kind {
   display: contents;
@@ -427,6 +422,10 @@
   .feedItem,
   .answer {
     --text-edge: var(--space-2);
+  }
+
+  .withdrawn {
+    padding-left: var(--space-2);
   }
 
   .note,
