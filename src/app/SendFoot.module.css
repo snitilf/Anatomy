@@ -8,7 +8,7 @@
   background: var(--panel);
 }
 
-/* In a narrow panel, as at 200% zoom, Send goes under the words, so they keep whole lines. */
+/* In the narrowest panel, as at 200% zoom, Send goes under the words, so they keep whole lines. */
 .row {
   display: flex;
   flex-wrap: wrap;
@@ -22,7 +22,7 @@
 }
 
 .row > .says {
-  flex: 1 1 9rem;
+  flex: 1 1 7.5rem;
 }
 
 .says {

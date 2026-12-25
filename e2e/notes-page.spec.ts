@@ -126,26 +126,23 @@ test('Mod+Enter and Enter send, the page says so, and what went waits for the ag
   await expect(notesButton(page)).toBeFocused()
 })
 
-test.describe('at 200% zoom', () => {
-  test.use({ viewport: { width: 960, height: 540 } })
-
-  test('Send stands under what it says, so every line stays whole', async ({ page }) => {
-    await openEvery(page)
-    await notesButton(page).click()
-    await expect(send(page, 3)).toBeInViewport({ ratio: 1 })
-    const top = (await send(page, 3).boundingBox())!.y
-    for (const words of ['Copies a prompt for your agent.', 'Also sends 1 again, not answered yet.', 'Leaves out 1 not finished']) {
-      const line = panel(page).getByText(words, { exact: true })
-      const lines = await line.evaluate((el) => {
+test('at 200% zoom Send stands under what it says, so every line stays whole', async ({ page }) => {
+  await openEvery(page)
+  await page.setViewportSize({ width: 720, height: 450 })
+  await notesButton(page).click()
+  await expect(send(page, 3)).toBeInViewport({ ratio: 1 })
+  for (const words of ['Copies a prompt for your agent.', 'Also sends 1 again, not answered yet.', 'Leaves out 1 not finished']) {
+    const line = panel(page).getByText(words, { exact: true })
+    const lines = () =>
+      line.evaluate((el) => {
         const range = document.createRange()
         range.selectNodeContents(el)
         return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size
       })
-      expect(lines, words).toBe(1)
-      const box = (await line.boundingBox())!
-      expect(box.y + box.height, words).toBeLessThanOrEqual(top)
-    }
-  })
+    await expect.poll(lines, words).toBe(1)
+    const box = (await line.boundingBox())!
+    expect(box.y + box.height, words).toBeLessThanOrEqual((await send(page, 3).boundingBox())!.y)
+  }
 })
 
 test('a prompt that the browser could not copy is shown, so it can be copied by hand', async ({ page }) => {
