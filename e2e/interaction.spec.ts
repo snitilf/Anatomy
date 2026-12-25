@@ -1,8 +1,9 @@
 import type { Page } from '@playwright/test'
 import { bareSpot, changed, look, rested, start, STATES, type Action, type Look } from './interaction.ts'
+import { sendButton } from './helpers.ts'
 import { expect, test } from './test.ts'
 
-/** Escape never takes more steps than this: a thing in hand, a tool, a walkthrough, a selection, Review, the drawer. */
+/** Escape never takes more steps than this: a thing in hand, a tool, a walkthrough, a selection, the notes, the drawer. */
 const STEPS = 6
 
 /** Presses once, and waits until the page shows what the table says. A change that comes late is as wrong as none. */
@@ -87,9 +88,12 @@ test('from the board to a sent note with the keyboard alone', async ({ page }) =
   await expect(page.locator('[data-composer]')).toHaveValue('')
   // With nothing left to add, the same key goes on to Send.
   await page.keyboard.press('ControlOrMeta+Enter')
-  await expect(page.getByRole('dialog', { name: 'Send to agent' })).toBeVisible()
+  await expect(sendButton(page)).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page.getByText('Sent 5 items')).toBeVisible()
+  // Escape lets go of the part, and the next one closes the notes.
   await page.keyboard.press('Escape')
-  await expect.poll(async () => (await look(page)).focus).toBe('textarea Add a note')
+  await expect.poll(async () => (await look(page)).focus).toBe('the panel heading')
+  await page.keyboard.press('Escape')
+  await expect.poll(async () => (await look(page)).focus).toBe('button Notes 3 (3 new answers)')
 })

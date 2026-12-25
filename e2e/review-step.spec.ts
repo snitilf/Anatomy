@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 /**
- * Review step-through: J and K walk the answers that wait for a decision, one card at a time, and the map
+ * The step-through of the answers: J and K walk the answers that wait for a decision, one card at a time, and the map
  * follows each step. Every card carries Keep, Dismiss, and Reply, and each one lands where the round trip needs it.
  */
 import { readFile } from 'node:fs/promises'
@@ -11,10 +11,10 @@ import {
   nextFrame,
   openedView,
   openStandInFolder,
-  reviewButton,
+  notesButton,
   sendButton,
   settleMap,
-  showReview,
+  showNotes,
   standInFileText,
   writeStandInFile,
 } from './helpers.ts'
@@ -33,7 +33,7 @@ interface Pending {
 const re = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 const review = (page: Page) => page.getByRole('complementary')
-const answers = (page: Page) => review(page).getByRole('region', { name: 'Answers' })
+const answers = (page: Page) => review(page).getByRole('region', { name: 'New answers' })
 const banner = (page: Page) => page.getByRole('status', { name: 'Revision update' })
 const card = (page: Page, id: string) => page.locator(`.react-flow__node-card[data-id="${id}"]`)
 const part = (page: Page, label: string) => page.getByRole('group', { name: new RegExp(`^${re(label)}(,|$)`) })
@@ -59,16 +59,20 @@ async function askAbout(page: Page, label: string, text: string) {
   await expect(panel.getByText(text).first()).toBeVisible()
 }
 
-/** Sends the questions, has the agent answer them in the next revision, and opens the Review tab. */
+/** Sends the questions, has the agent answer them in the next revision, and opens the notes. */
 async function reviewWithAnswers(page: Page, file: string, pending: Pending[]) {
   const board = await openStandInFolder(page, file)
   for (const q of pending) await askAbout(page, q.part.label, q.text)
 
+  await showNotes(page)
   await sendButton(page).click()
-  const popover = page.getByRole('dialog', { name: 'Send to agent' })
-  await popover.getByRole('button', { name: 'Send', exact: true }).click()
-  await expect(popover.getByText(`Sent ${pending.length} item${pending.length === 1 ? '' : 's'}`)).toBeVisible()
-  await page.keyboard.press('Escape')
+  await expect(
+    review(page)
+      .getByRole('status')
+      .getByText(`Sent ${pending.length} item${pending.length === 1 ? '' : 's'}`),
+  ).toBeVisible()
+  // The banner says what arrived only while the notes are closed.
+  await review(page).getByRole('button', { name: 'Close notes' }).click()
 
   const sent = JSON.parse((await standInFileText(page, 'feedback.json')) ?? 'null') as { id: string; items: { id: string; text: string }[] }
   const next = structuredClone(board)
@@ -86,7 +90,7 @@ async function reviewWithAnswers(page: Page, file: string, pending: Pending[]) {
     timeout: 15_000,
   })
 
-  await banner(page).getByRole('button', { name: 'Review' }).click()
+  await banner(page).getByRole('button', { name: 'Open notes' }).click()
   await expect(banner(page)).toHaveCount(0)
   await expect(answers(page).locator('li')).toHaveCount(pending.length)
   return next
@@ -175,7 +179,7 @@ for (const file of BOARDS) {
     await field.click()
     await page.keyboard.type('jk')
     await expect(field).toHaveValue(/jk/)
-    await showReview(page)
+    await showNotes(page)
     await page.keyboard.press('j')
     await stepIs(page, first)
   })
@@ -191,7 +195,7 @@ test('Keep leaves the item on the map with its answer, out of the review', async
   await group.locator('li').filter({ hasText: first.text }).getByRole('button', { name: 'Keep' }).click()
   await expect(group.locator('li')).toHaveCount(1)
   await expect(group).not.toContainText(first.text)
-  await expect(reviewButton(page)).toHaveAccessibleName('Review 1 (1 answer)')
+  await expect(notesButton(page)).toHaveAccessibleName('Notes 1 (1 new answer)')
 
   // The question is still on the map, with its answer next to it.
   await part(page, first.part.label).click()
@@ -201,13 +205,13 @@ test('Keep leaves the item on the map with its answer, out of the review', async
 
   // One undo brings the card back to the answers that wait.
   await page.keyboard.press('ControlOrMeta+z')
-  await expect(reviewButton(page)).toHaveAccessibleName('Review 2 (2 answers)')
-  await showReview(page)
+  await expect(notesButton(page)).toHaveAccessibleName('Notes 2 (2 new answers)')
+  await showNotes(page)
   await expect(group.locator('li')).toHaveCount(2)
   await expect(group.getByText(second.text)).toBeVisible()
 })
 
-test('Dismiss takes the item and its answer off the map, into the archive, and back', async ({ page }) => {
+test('Dismiss takes the item and its answer off the map, to the older ones, and back', async ({ page }) => {
   const file = BOARDS[0]!
   const board = await readBoard(file)
   const [first, second] = questionsFor(board)
@@ -221,12 +225,12 @@ test('Dismiss takes the item and its answer off the map, into the archive, and b
   await part(page, first.part.label).click()
   await expect(review(page).getByRole('region', { name: 'Notes' })).toHaveCount(0)
 
-  // It waits in the archive, and Restore brings it back with its answer.
-  await showReview(page)
-  const archive = review(page).getByRole('region', { name: 'Archive' })
-  await archive.getByRole('button', { name: /Archive 1/ }).click()
-  await expect(archive).toContainText(first.text)
-  await archive.getByRole('button', { name: 'Restore question' }).click()
+  // It waits with the older ones, and Restore brings it back with its answer.
+  await showNotes(page)
+  const older = review(page).getByRole('region', { name: 'Older' })
+  await older.getByRole('button', { name: /Older 1/ }).click()
+  await expect(older).toContainText(first.text)
+  await older.getByRole('button', { name: 'Restore question' }).click()
   await expect(group.locator('li')).toHaveCount(2)
   await expect(group.getByText(first.answer)).toBeVisible()
 })
@@ -262,7 +266,7 @@ test('Reply opens an empty question on the same part, so Add alone makes no copy
 
 const AT = '2026-11-14T00:00:00.000Z'
 
-/** Opens the shortener with items the agent has already answered, on the map, with the Review tab in front. */
+/** Opens the shortener with items the agent has already answered, on the map, with the notes in front. */
 async function openAnswered(page: Page, items: Record<string, unknown[]>, replies: { id: string; text: string }[]) {
   const text = await readFile(SHORTENER, 'utf8')
   const board = JSON.parse(text) as FolderFile
@@ -283,7 +287,7 @@ async function openAnswered(page: Page, items: Record<string, unknown[]>, replie
   // A crowded window opens on the Overview. The steps are on the map.
   if ((await openedView(page)) === 'overview') await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' }).click()
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
-  await showReview(page)
+  await showNotes(page)
   await expect(answers(page).locator('li')).toHaveCount(replies.length)
   return board
 }
@@ -415,7 +419,7 @@ test('Keep and Dismiss hand the focus to the next card, and J goes on from there
   await expect(answers(page).locator('li')).toHaveCount(2)
   await expect(row('Domain and routing')).toBeFocused()
   await expect(card(page, 'edge-dns').locator('[data-card]')).toHaveAttribute('data-selected')
-  // The kept question no longer says its answer waits in Review: the description of its card says kept.
+  // The kept question no longer says its answer waits: the description of its card says kept.
   await expect(card(page, 'link-store')).toHaveAttribute('aria-description', /from you, kept/)
 
   // J goes on from the card in front, around the end.
@@ -432,19 +436,19 @@ test('Keep and Dismiss hand the focus to the next card, and J goes on from there
   await expect(answers(page).locator('li')).toHaveCount(1)
   await expect(row('Web form')).toBeFocused()
 
-  // The last one kept: nothing is left to step to, and the focus waits on the title of Review, not on the page.
+  // The last one kept: nothing is left to step to, and the focus waits on the title of the notes, not on the page.
   await page.keyboard.press('Tab')
   await page.keyboard.press('Enter')
   await expect(answers(page)).toHaveCount(0)
-  await expect(review(page).getByRole('heading', { level: 2, name: 'Review' })).toBeFocused()
+  await expect(review(page).getByRole('heading', { level: 2, name: 'Notes', exact: true })).toBeFocused()
 })
 
-test('J opens the Answers group when it was closed', async ({ page }) => {
+test('J opens the New answers group when it was closed', async ({ page }) => {
   const text = await readFile(SHORTENER, 'utf8')
   const board = JSON.parse(text) as FolderFile
   const notes = [questionOn(board, 'note-open00001', 'web-form', 'Who owns the form?')]
   await openAnswered(page, { notes }, [{ id: notes[0]!.id, text: 'Team A.' }])
-  const toggle = answers(page).getByRole('button', { name: /^Answers/ })
+  const toggle = answers(page).getByRole('button', { name: /^New answers/ })
   await toggle.click()
   await expect(toggle).toHaveAttribute('aria-expanded', 'false')
   await page.keyboard.press('j')

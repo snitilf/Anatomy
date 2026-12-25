@@ -107,7 +107,7 @@ export type Action =
   /** These layers are copies on the disk now. */
   | { type: 'copiesKept'; layers: readonly Layer[] }
   | { type: 'roundApproved' }
-  /** The banner for the latest revision goes. The changes stay for the Review tab. */
+  /** The banner for the latest revision goes. The changes stay for the notes. */
   | { type: 'revisionNoticeDismissed' }
   /** The latest file could not be opened, or, with `undefined`, it is no longer a problem. */
   | { type: 'boardProblem'; problem: BoardProblemNotice | undefined }

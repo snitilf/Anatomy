@@ -44,7 +44,7 @@ describe('the notice for a new revision', () => {
     const revised = run(open(board), { type: 'boardOpened', board: next(board), warnings: [], previous: board, now })
     expect(revised.revisionNotice).toBeDefined()
     expect(run(revised, { type: 'revisionNoticeDismissed' }).revisionNotice).toBeUndefined()
-    // The changes stay for the Review tab when only the banner is dismissed.
+    // The changes stay for the page of the notes when only the banner is dismissed.
     expect(run(revised, { type: 'revisionNoticeDismissed' }).changes).toBeDefined()
     expect(run(revised, { type: 'roundApproved' }).revisionNotice).toBeUndefined()
     expect(run(revised, { type: 'closed' }).revisionNotice).toBeUndefined()

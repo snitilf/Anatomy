@@ -2,7 +2,7 @@
 import { readFile } from 'node:fs/promises'
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { drawerRested, openedMap, pickPart, reviewButton, showReview, showSidebar } from './helpers.ts'
+import { drawerRested, openedMap, pickPart, notesButton, showNotes, showSidebar } from './helpers.ts'
 import { fingerprintPart, fingerprintValue, seedFolder } from './states.ts'
 
 /*
@@ -213,10 +213,7 @@ for (const size of SIZES) {
 
         // The circle: what it touches, in a sentence of long names.
         const sidebar = page.getByTestId('inspector')
-        await sidebar
-          .getByRole('button', { name: /Circle/ })
-          .first()
-          .click()
+        await page.locator('[data-mark]').first().press('Enter')
         const touches = sidebar.locator('dl > div', {
           has: page.getByText('Touches', { exact: true }),
         })
@@ -226,11 +223,11 @@ for (const size of SIZES) {
         if (await more.count()) await more.click()
         await expectClean(page, `${file} circle`)
 
-        // Review, with the three answers.
-        await showReview(page)
-        await expectClean(page, `${file} review`)
-        await reviewButton(page).click()
-        await expect(reviewButton(page)).toHaveAttribute('aria-pressed', 'false')
+        // The notes, with the three answers.
+        await showNotes(page)
+        await expectClean(page, `${file} notes`)
+        await notesButton(page).click()
+        await expect(notesButton(page)).toHaveAttribute('aria-pressed', 'false')
 
         // A part with an answered note.
         await pickPart(page, part)

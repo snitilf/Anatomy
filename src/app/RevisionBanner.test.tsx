@@ -66,7 +66,7 @@ describe('the revision banner', () => {
     mount(store)
     const banner = screen.getByRole('status', { name: 'Revision update' })
     expect(banner).toHaveTextContent('2 changes')
-    expect(within(banner).getByRole('button', { name: 'Review' })).toBeInTheDocument()
+    expect(within(banner).getByRole('button', { name: 'Open notes' })).toBeInTheDocument()
     expect(within(banner).getByRole('button', { name: 'Dismiss' })).toBeInTheDocument()
     act(() => {
       store.dispatch({ type: 'select', selection: { type: 'board' } })
@@ -74,7 +74,7 @@ describe('the revision banner', () => {
     expect(screen.getByRole('status', { name: 'Revision update' })).toBeInTheDocument()
   })
 
-  it('opens the Review tab on the map, and goes', () => {
+  it('opens the page of the notes on the map, and goes', () => {
     const store = arrived()
     mount(store)
     act(() => {
@@ -82,15 +82,15 @@ describe('the revision banner', () => {
       ui.setSidebarOpen(false)
       ui.setViewState('map')
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Review' }))
-    expect(ui.store.getState().tab).toBe('review')
+    fireEvent.click(screen.getByRole('button', { name: 'Open notes' }))
+    expect(ui.store.getState().tab).toBe('notes')
     expect(ui.store.getState().sidebar.open).toBe(true)
     expect(screen.queryByRole('status', { name: 'Revision update' })).not.toBeInTheDocument()
     // The changes themselves stay until they are marked seen.
     expect(store.store.getState().changes).toBeDefined()
   })
 
-  it('goes with Dismiss and leaves the Review tab as it was', () => {
+  it('goes with Dismiss and leaves the page of the notes as it was', () => {
     const store = arrived()
     mount(store)
     act(() => ui.setTab('details'))
@@ -108,7 +108,7 @@ describe('the revision banner', () => {
     expect(screen.getByRole('status', { name: 'Revision update' })).toBeInTheDocument()
   })
 
-  it('goes when the Review tab opens by hand, because the tab says the same', () => {
+  it('goes when the page of the notes opens by hand, because the tab says the same', () => {
     const store = arrived()
     mount(store)
     act(() => {
@@ -116,7 +116,7 @@ describe('the revision banner', () => {
       ui.setSidebarOpen(true)
     })
     expect(screen.getByRole('status', { name: 'Revision update' })).toBeInTheDocument()
-    act(() => ui.setTab('review'))
+    act(() => ui.setTab('notes'))
     expect(screen.queryByRole('status', { name: 'Revision update' })).not.toBeInTheDocument()
     // The count in the title is the round, and the banner is not.
     expect(document.title).toBe('(2) Anatomy')
@@ -126,12 +126,12 @@ describe('the revision banner', () => {
     expect(screen.queryByRole('status', { name: 'Revision update' })).not.toBeInTheDocument()
   })
 
-  it('stays when the Review tab is selected but the sidebar is closed', () => {
+  it('stays when the page of the notes is selected but the sidebar is closed', () => {
     const store = arrived()
     mount(store)
     act(() => {
       ui.setSidebarOpen(false)
-      ui.setTab('review')
+      ui.setTab('notes')
     })
     expect(screen.getByRole('status', { name: 'Revision update' })).toBeInTheDocument()
   })

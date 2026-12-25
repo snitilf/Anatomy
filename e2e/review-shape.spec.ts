@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 /**
- * The shape of the Review tab.
+ * The shape of the page of the notes.
  * Each item sits in one group only, its actions are always in view, the user's words sit beside the blue glyph of their
  * kind with the status on the answer's line, an action hands the focus on, and the panel's headings make an outline
  * with no skipped level.
@@ -8,7 +8,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './test.ts'
 import { box, expectEdge, expectNear, fontsReady, textLeft } from './geometry.ts'
-import { reviewButton, settleMap, showReview, showSidebar, writeStandInFile } from './helpers.ts'
+import { notesButton, settleMap, showNotes, showSidebar, writeStandInFile } from './helpers.ts'
 import { everyState, fingerprintPart, RELINK_TEXT, seedFolder } from './states.ts'
 
 const DECLINED = 'Note the agent declined'
@@ -17,11 +17,11 @@ const LONG_QUESTION = 'Does the loop stop after a failed tool call?'
 const RELINK_ANSWER = 'Attach it to the store, where every short link and the address it points to now live.'
 
 /**
- * The every-state board, with two overlaps the review must not show twice: the declined note's part changed after it
+ * The every-state board, with two overlaps the page must not show twice: the declined note's part changed after it
  * was written (so it is answered and maybe outdated), and the note whose part left the board has an answer too.
  * The answered question is a 44-character question, which fits on one line at the panel's default width.
  */
-async function openReview(page: Page, size = { width: 1440, height: 900 }) {
+async function openNotes(page: Page, size = { width: 1440, height: 900 }) {
   await page.setViewportSize(size)
   const { text, layer } = await everyState()
   const notes = (layer.notes as Record<string, unknown>[]).map((n) => {
@@ -37,39 +37,42 @@ async function openReview(page: Page, size = { width: 1440, height: 900 }) {
   const sidebar = page.getByTestId('inspector')
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
   await showSidebar(page)
-  await showReview(page)
-  await expect(sidebar.getByRole('region', { name: 'Answers' })).toBeVisible()
+  await showNotes(page)
+  await expect(sidebar.getByRole('region', { name: 'New answers' })).toBeVisible()
   await fontsReady(page)
   return sidebar
 }
 
-const answers = (sidebar: Locator) => sidebar.getByRole('region', { name: 'Answers' })
+const answers = (sidebar: Locator) => sidebar.getByRole('region', { name: 'New answers' })
 const itemOf = (sidebar: Locator, words: string) =>
   answers(sidebar)
     .locator('li')
     .filter({ has: sidebar.page().getByText(words, { exact: true }) })
 
-test('an item whose answer waits is listed once, under Answers, with its outdated or relinking line there', async ({ page }) => {
-  const sidebar = await openReview(page)
-  // The declined note and its answer appear once in the whole panel, and the outdated line sits in its Answers item.
+test('an item whose answer waits is listed once, under New answers, with its outdated or relinking line there', async ({ page }) => {
+  const sidebar = await openNotes(page)
+  // The declined note and its answer appear once in the whole panel, and the outdated line sits in its item.
   await expect(sidebar.getByText(DECLINED, { exact: true })).toHaveCount(1)
   await expect(sidebar.getByText('The agent declined it.', { exact: true })).toHaveCount(1)
   await expect(itemOf(sidebar, DECLINED)).toContainText(/ changed(:|\.)/)
   await expect(itemOf(sidebar, DECLINED).getByRole('button', { name: 'Still true' })).toBeVisible()
-  // The same for the note whose part left the board: once, under Answers, with the way to attach it there.
+  // The same for the note whose part left the board: once, under New answers, with the way to attach it there.
   await expect(sidebar.getByText(RELINK_TEXT, { exact: true })).toHaveCount(1)
   await expect(itemOf(sidebar, RELINK_TEXT)).toContainText('was removed')
   await expect(itemOf(sidebar, RELINK_TEXT).getByRole('button', { name: 'Attach to' })).toBeVisible()
-  // The other groups keep only what is theirs: the outdated note with no answer.
-  await expect(sidebar.getByRole('region', { name: 'Maybe outdated' }).locator('li')).toHaveCount(1)
-  await expect(sidebar.getByRole('region', { name: 'Detached' })).toHaveCount(0)
-  // And the Review tab counts each decision once: four answers and one outdated note.
-  await expect(reviewButton(page)).toHaveAccessibleName('Review 5 (4 answers, 1 note to check)')
+  // The other sections keep only what is theirs: the two notes that are not sent, the outdated one first.
+  const unsent = sidebar.getByRole('region', { name: 'Not sent' }).locator('li')
+  await expect(unsent).toHaveCount(2)
+  await expect(unsent.first()).toContainText('Note on a part that changed')
+  await expect(unsent.first().getByRole('button', { name: 'Still true' })).toBeVisible()
+  await expect(unsent.last().getByRole('button', { name: 'Still true' })).toHaveCount(0)
+  // And the bar counts each item once: four answers and two notes.
+  await expect(notesButton(page)).toHaveAccessibleName('Notes 6 (4 new answers, 2 not sent)')
 })
 
 test('Keep, Dismiss, and Reply are in view on every answer with no hover, at once under reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  const sidebar = await openReview(page)
+  const sidebar = await openNotes(page)
   await page.mouse.move(4, 4)
   const items = answers(sidebar).locator('li')
   const count = await items.count()
@@ -89,10 +92,10 @@ for (const size of [
   { name: 'one-column', width: 1024, height: 768 },
 ] as const) {
   test(`the answers keep one rhythm and two edges at ${size.name}`, async ({ page }) => {
-    const sidebar = await openReview(page, size)
+    const sidebar = await openNotes(page, size)
     const region = await box(answers(sidebar))
     // The words of the title are on the edge of the content, 24px in from the panel.
-    const edge = await textLeft(sidebar.getByRole('heading', { level: 2, name: 'Review' }))
+    const edge = await textLeft(sidebar.getByRole('heading', { level: 2, name: 'Notes', exact: true }))
     // In the drawer at mid width the word You or Agent stands above the words, which start on the content edge too.
     const wordsEdge = size.name === 'wide' ? edge + 60 : edge
     const items = answers(sidebar).locator('li')
@@ -100,7 +103,7 @@ for (const size of [
 
     for (let i = 0; i < count; i++) {
       const item = items.nth(i)
-      const row = item.locator('[data-review-item]')
+      const row = item.locator('[data-thread]')
       const words = item.locator('p[id]')
       const wordsBox = await box(words)
       const where = `${size.name}, item ${i + 1}`
@@ -122,7 +125,7 @@ for (const size of [
       // The box of the first button stands on the edge of the messages.
       expectEdge((await box(item.getByRole('button', { name: 'Keep' }))).left, textEdge, `${where}: the Keep button`)
       // The status word stands 8 under the answer.
-      const status = item.locator('p', { has: page.locator('svg[data-state]') }).first()
+      const status = answer.locator('xpath=following::p[1]').filter({ has: page.locator('svg[data-state]') })
       expectNear((await box(status)).top - (await box(answer)).bottom, 8, `${where}: the status under the answer`)
       const line = await Promise.all(['Keep', 'Dismiss', 'Reply'].map(async (name) => (await box(item.getByRole('button', { name }))).top))
       expect(new Set(line.map(Math.round)).size, `${where}: Keep, Dismiss and Reply on one line`).toBe(1)
@@ -150,8 +153,8 @@ for (const size of [
     const question = itemOf(sidebar, LONG_QUESTION).getByText(LONG_QUESTION, { exact: true })
     expect((await box(question)).height, 'the question takes one line').toBeLessThanOrEqual(21)
 
-    // A note in Maybe outdated keeps the same two edges: its words and its state line one lead in from the panel's edge.
-    const outdated = sidebar.getByRole('region', { name: 'Maybe outdated' })
+    // A note that is not sent keeps the same two edges: its words and its state line one lead in from the panel's edge.
+    const outdated = sidebar.getByRole('region', { name: 'Not sent' })
     expectEdge(await textLeft(outdated.getByText('Note on a part that changed', { exact: true })), wordsEdge, `${size.name}: the outdated note's words`)
     expectEdge(
       (
@@ -168,21 +171,21 @@ for (const size of [
   })
 }
 
-test('the Review headings make an outline with no skipped level, and a count is not part of a heading name', async ({ page }) => {
-  const sidebar = await openReview(page)
+test('the headings of the notes make an outline with no skipped level, and a count is not part of a heading name', async ({ page }) => {
+  const sidebar = await openNotes(page)
   const levels = await sidebar.evaluate((el) => [...el.querySelectorAll('h1, h2, h3, h4, h5, h6')].map((h) => Number(h.tagName[1])))
   expect(levels[0], 'the panel starts with an h2').toBe(2)
   for (let i = 1; i < levels.length; i++) expect(levels[i]! - levels[i - 1]!, `heading ${i + 1} after heading ${i}`).toBeLessThanOrEqual(1)
-  await expect(sidebar.getByRole('heading', { level: 2, name: 'Review', exact: true })).toBeVisible()
-  await expect(sidebar.getByRole('heading', { level: 3, name: 'Maybe outdated', exact: true })).toBeVisible()
-  await expect(sidebar.getByRole('heading', { level: 3, name: 'Answers', exact: true })).toBeVisible()
+  await expect(sidebar.getByRole('heading', { level: 2, name: 'Notes', exact: true })).toBeVisible()
+  await expect(sidebar.getByRole('heading', { level: 3, name: 'Not sent', exact: true })).toBeVisible()
+  await expect(sidebar.getByRole('heading', { level: 3, name: 'New answers', exact: true })).toBeVisible()
   // The group shows how many answers wait.
-  await expect(sidebar.getByRole('region', { name: 'Answers' }).getByRole('button', { name: /^Answers/ })).toContainText('4')
+  await expect(sidebar.getByRole('region', { name: 'New answers' }).getByRole('button', { name: /^New answers/ })).toContainText('4')
 })
 
 test('J moves to the next answer, and Keep is one Tab from it', async ({ page }) => {
-  const sidebar = await openReview(page)
-  const rows = answers(sidebar).locator('[data-review-item]')
+  const sidebar = await openNotes(page)
+  const rows = answers(sidebar).locator('[data-thread]')
   await page.keyboard.press('j')
   await expect(rows.first()).toBeFocused()
   await page.keyboard.press('j')
@@ -193,12 +196,12 @@ test('J moves to the next answer, and Keep is one Tab from it', async ({ page })
 })
 
 /*
- * The focus after an action in an Answers card: every decision hands the focus on. An action that changes the
+ * The focus after an action in a card of the answers: every decision hands the focus on. An action that changes the
  * card leaves the focus in it, and one that removes the card hands it to the card before or after.
  */
 
 test("Still true from the keyboard leaves the focus on the card's Keep", async ({ page }) => {
-  const sidebar = await openReview(page)
+  const sidebar = await openNotes(page)
   const card = itemOf(sidebar, DECLINED)
   await card.getByRole('button', { name: 'Still true' }).focus()
   await page.keyboard.press('Enter')
@@ -207,9 +210,9 @@ test("Still true from the keyboard leaves the focus on the card's Keep", async (
 })
 
 test('Edit opens the field on the edges of the panel, and Escape, Cancel, and Save each give the focus back to the card', async ({ page }) => {
-  const sidebar = await openReview(page)
+  const sidebar = await openNotes(page)
   const region = await box(answers(sidebar))
-  const edge = await textLeft(sidebar.getByRole('heading', { level: 2, name: 'Review' }))
+  const edge = await textLeft(sidebar.getByRole('heading', { level: 2, name: 'Notes', exact: true }))
   const card = itemOf(sidebar, DECLINED)
   const keep = card.getByRole('button', { name: 'Keep' })
   for (const close of ['Escape', 'Cancel', 'Save'] as const) {
@@ -233,12 +236,12 @@ test('Edit opens the field on the edges of the panel, and Escape, Cancel, and Sa
       await sidebar.getByRole('button', { name: 'Save' }).click()
     }
     const after = close === 'Save' ? itemOf(sidebar, `${DECLINED}, said again`) : card
-    await expect(after.locator('[data-review-item]'), `after ${close}`).toBeFocused()
+    await expect(after.locator('[data-thread]'), `after ${close}`).toBeFocused()
   }
 })
 
 test("Attach to on a note whose part left keeps the focus on the card's Keep", async ({ page }) => {
-  const sidebar = await openReview(page)
+  const sidebar = await openNotes(page)
   const card = itemOf(sidebar, RELINK_TEXT)
   await card.getByRole('button', { name: 'Attach to' }).focus()
   await page.keyboard.press('Enter')
@@ -251,23 +254,23 @@ test("Attach to on a note whose part left keeps the focus on the card's Keep", a
 })
 
 test('Delete on a note whose part left hands the focus to the card before it', async ({ page }) => {
-  const sidebar = await openReview(page)
+  const sidebar = await openNotes(page)
   await itemOf(sidebar, RELINK_TEXT).getByRole('button', { name: 'Delete' }).focus()
   await page.keyboard.press('Enter')
   await expect(itemOf(sidebar, RELINK_TEXT)).toHaveCount(0)
-  await expect(itemOf(sidebar, DECLINED).locator('[data-review-item]')).toBeFocused()
+  await expect(itemOf(sidebar, DECLINED).locator('[data-thread]')).toBeFocused()
 })
 
 /*
  * A revision that removes a part the user wrote on, after the agent answered the note, and that changes and adds
- * parts, so the Review shows the answered note with no part and what changed.
+ * parts, so the page shows the answered note with no part and what changed.
  */
 const GONE = 'Should this stay warm?'
 const goneCard = (sidebar: Locator) =>
   answers(sidebar)
     .locator('li')
-    .filter({ has: sidebar.page().locator('[data-review-item="note-gone0001"]') })
-async function openRevisedReview(page: Page) {
+    .filter({ has: sidebar.page().locator('[data-thread="note-gone0001"]') })
+async function openRevised(page: Page) {
   await page.setViewportSize({ width: 1440, height: 900 })
   const { board, text, layer } = await everyState()
   const AT = '2026-11-14T00:00:00.000Z'
@@ -307,7 +310,7 @@ async function openRevisedReview(page: Page) {
   await writeStandInFile(page, 'board.json', JSON.stringify(next, null, 2))
 
   const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
-  await showReview(page)
+  await showNotes(page)
   await expect(sidebar.getByRole('region', { name: 'Changes' })).toBeVisible({ timeout: 15_000 })
   await expect(answers(sidebar)).toBeVisible()
   await fontsReady(page)
@@ -315,7 +318,7 @@ async function openRevisedReview(page: Page) {
 }
 
 test('an answered note whose part left in this revision names that part in its state line', async ({ page }) => {
-  const sidebar = await openRevisedReview(page)
+  const sidebar = await openRevised(page)
   const card = goneCard(sidebar)
   await expect(card).toContainText(GONE)
   await expect(card).toContainText('Cache (not decided) was removed.')
@@ -323,7 +326,7 @@ test('an answered note whose part left in this revision names that part in its s
 })
 
 test("Attach to on an answered note whose part left in this revision keeps the focus on the card's Keep", async ({ page }) => {
-  const sidebar = await openRevisedReview(page)
+  const sidebar = await openRevised(page)
   const card = goneCard(sidebar)
   await card.getByRole('button', { name: 'Attach to' }).focus()
   await page.keyboard.press('Enter')
@@ -336,15 +339,15 @@ test("Attach to on an answered note whose part left in this revision keeps the f
 })
 
 test('Delete on an answered note whose part left in this revision hands the focus to the card before it', async ({ page }) => {
-  const sidebar = await openRevisedReview(page)
+  const sidebar = await openRevised(page)
   await goneCard(sidebar).getByRole('button', { name: 'Delete' }).focus()
   await page.keyboard.press('Enter')
   await expect(goneCard(sidebar)).toHaveCount(0)
-  await expect(itemOf(sidebar, DECLINED).locator('[data-review-item]')).toBeFocused()
+  await expect(itemOf(sidebar, DECLINED).locator('[data-thread]')).toBeFocused()
 })
 
 test('the headings of what changed are h4s named by their words alone, each over a list', async ({ page }) => {
-  const sidebar = await openRevisedReview(page)
+  const sidebar = await openRevised(page)
   const levels = await sidebar.evaluate((el) => [...el.querySelectorAll('h1, h2, h3, h4, h5, h6')].map((h) => Number(h.tagName[1])))
   expect(levels[0], 'the panel starts with an h2').toBe(2)
   expect(levels, 'the outline has h4s').toContain(4)
@@ -361,12 +364,12 @@ test('the headings of what changed are h4s named by their words alone, each over
     // The count is shown beside the words, and the list under the heading keeps its list role for screen readers.
     // The bead before the words holds its own copy of the word, which is not shown here, so the text ends in the word and the count.
     await expect(heading, `${name}: its count`).toHaveText(new RegExp(`${name}${count}$`))
-    await expect(heading.locator('xpath=following-sibling::ul[1]'), `${name}: the list under it`).toHaveAttribute('role', 'list')
+    await expect(heading.locator('xpath=following-sibling::*[1]/descendant-or-self::ul'), `${name}: the list under it`).toHaveAttribute('role', 'list')
   }
 })
 
 test('the user words wrap as late as the agent words do, at 1211 wide', async ({ page }) => {
-  const sidebar = await openReview(page, { width: 1211, height: 800 })
+  const sidebar = await openNotes(page, { width: 1211, height: 800 })
   const words = answers(sidebar).locator('p[id]')
   for (let i = 0; i < (await words.count()); i++) {
     const wrap = await words.nth(i).evaluate((p) => {
@@ -395,13 +398,13 @@ test('the user words wrap as late as the agent words do, at 1211 wide', async ({
 
 for (const press of ['the name of a thread', 'the words of the user'] as const) {
   test(`a press on ${press} shows the part on the map`, async ({ page }) => {
-    const sidebar = await openReview(page)
+    const sidebar = await openNotes(page)
     const item = itemOf(sidebar, DECLINED)
     const selected = page.locator('[data-card][data-selected]')
     await expect(selected).toHaveCount(0)
-    await (press === 'the name of a thread' ? item.locator('[data-review-item]') : item.getByText(DECLINED, { exact: true })).click()
+    await (press === 'the name of a thread' ? item.locator('[data-thread]') : item.getByText(DECLINED, { exact: true })).click()
     await expect(selected).toHaveCount(1)
-    // The panel stays in Review, as a press on the words did before.
-    await expect(sidebar.getByRole('heading', { level: 2, name: 'Review' })).toBeVisible()
+    // The panel stays on the notes, as a press on the words did before.
+    await expect(sidebar.getByRole('heading', { level: 2, name: 'Notes', exact: true })).toBeVisible()
   })
 }

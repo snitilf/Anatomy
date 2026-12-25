@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './test.ts'
 import { box, expectEdge, expectNear, fontsReady } from './geometry.ts'
-import { open, openStandInFolder, pickPart, quiet, settleMap, showReview, showSidebar, writeStandInFile } from './helpers.ts'
+import { open, openStandInFolder, pickPart, quiet, settleMap, showNotes, showSidebar, writeStandInFile } from './helpers.ts'
 import { everyState, seedFolder } from './states.ts'
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
@@ -180,7 +180,7 @@ test.describe('the panel scroll across revisions', () => {
 
   /**
    * The agent writes the next revision, with the words of a part no note is on changed. It has arrived when the banner
-   * says so, or, with Review open (which takes the banner's place), when it lists what changed.
+   * says so, or, with the notes open (which takes the banner's place), when it lists what changed.
    */
   async function nextRevision(page: Page, board: Awaited<ReturnType<typeof openStates>>) {
     const next = structuredClone(board)
@@ -196,10 +196,10 @@ test.describe('the panel scroll across revisions', () => {
     await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
   }
 
-  test('a new revision opens Review at the top', async ({ page }) => {
+  test('a new revision opens the notes at the top', async ({ page }) => {
     const board = await openStates(page)
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
-    await showReview(page)
+    await showNotes(page)
     const scroller = sidebar.locator('[data-scroll]')
     await scrollDown(scroller)
     await nextRevision(page, board)

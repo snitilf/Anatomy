@@ -1,5 +1,5 @@
 /** What makes an element findable, focusable or lit. A picture has none of it. */
-const LIVE = ['id', 'tabindex', 'data-testid', 'data-flash', 'data-review-item']
+const LIVE = ['id', 'tabindex', 'data-testid', 'data-flash', 'data-thread']
 
 /**
  * A copy of an element for show only, taken while the element goes away. It keeps the attributes that draw it, such as the

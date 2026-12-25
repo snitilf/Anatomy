@@ -2,7 +2,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
 import type { Page } from '@playwright/test'
-import { nextFrame, open, pickConnection, standInFolder } from './helpers.ts'
+import { nextFrame, notesButton, open, pickConnection, showNotes, standInFolder } from './helpers.ts'
 
 const WORST = 'e2e/fixtures/worst-text.board.json'
 
@@ -156,40 +156,30 @@ test('every form field has a name or an id', async ({ page }) => {
   expect(unnamed).toEqual([])
 })
 
-test('the Send to agent tooltip does not come back when the popover closes', async ({ page }) => {
+test('the tooltip of Notes does not come back when the notes close', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, 'e2e/fixtures/refund-approval.board.json')
-  const trigger = page.getByRole('button', { name: /^Send to agent/ })
-  await trigger.click()
-  await expect(page.getByRole('dialog', { name: 'Send to agent' })).toBeVisible()
-  await page.mouse.click(600, 500)
-  await expect(page.getByRole('dialog', { name: 'Send to agent' })).toBeHidden()
-  await page.waitForTimeout(700)
-  await expect(page.getByRole('tooltip')).toHaveCount(0)
-  // Escape returns focus to the button too.
-  await trigger.click()
+  await showNotes(page)
+  await page.mouse.move(600, 500)
   await page.keyboard.press('Escape')
-  await expect(trigger).toBeFocused()
+  await expect(notesButton(page)).toHaveAttribute('aria-pressed', 'false')
   await page.waitForTimeout(700)
   await expect(page.getByRole('tooltip')).toHaveCount(0)
   // Opened and closed from the keyboard.
   await page.keyboard.press('ControlOrMeta+Enter')
-  await expect(page.getByRole('dialog', { name: 'Send to agent' })).toBeVisible()
+  await expect(notesButton(page)).toHaveAttribute('aria-pressed', 'true')
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('dialog', { name: 'Send to agent' })).toBeHidden()
+  await expect(notesButton(page)).toBeFocused()
   await page.waitForTimeout(700)
   await expect(page.getByRole('tooltip')).toHaveCount(0)
 })
 
-test('the Send tooltip appears on deliberate keyboard refocus after closing', async ({ page }) => {
+test('the tooltip of Notes shows its key when Tab comes back to it', async ({ page }) => {
   await open(page, 'e2e/fixtures/refund-approval.board.json')
-  const trigger = page.getByRole('button', { name: /^Send to agent/ })
-  await trigger.click()
-  await page.keyboard.press('Escape')
-  await expect(trigger).toBeFocused()
+  await notesButton(page).focus()
   await page.keyboard.press('Tab')
   await page.keyboard.press('Shift+Tab')
-  await expect(trigger).toBeFocused()
+  await expect(notesButton(page)).toBeFocused()
   await expect(page.getByRole('tooltip').filter({ hasText: '↵' })).toBeVisible()
 })
 

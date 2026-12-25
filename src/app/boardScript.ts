@@ -4,10 +4,10 @@ import { frameBundle } from '../canvas/bundleFrame'
 import { currentTrail, noteSelection, rememberStep, walkStep } from '../commands/walk'
 import { connectionLines } from '../feedback/build'
 import { Sidebar } from '../inspector/Sidebar'
-import { ReviewButton } from '../inspector/ReviewButton'
+import { NotesButton } from '../inspector/NotesButton'
 import { endTrail } from '../inspector/trail'
 import { laidOutApart, tidyLayout } from '../layer/places'
-import { anythingToReview, hasChanges, pendingAnswers, roundCounts } from '../layer/round'
+import { hasChanges, pendingAnswers, roundCounts } from '../layer/round'
 import { deletedMessage } from '../notes/deletedName'
 import { stepAnswer } from '../notes/review'
 import { approveRound, deletedToast } from '../notes/undoToast'
@@ -22,15 +22,13 @@ import { watchBoard, watchLayer } from '../workspace/watch'
 import { BoardStart } from './BoardBar'
 import { trailOf } from './crumbs'
 import { RevisionBanner } from './RevisionBanner'
-import { SendMenu } from './SendMenu'
-import { clearSelection, closeDrawer, leaveReview, putAllAway, showOnMap, showReview } from './stepBack'
+import { clearSelection, closeDrawer, leaveNotes, putAllAway, showOnMap, showNotes } from './stepBack'
 
 // An arrow of an older layer ends on the line the map draws, which the layer cannot work out by itself.
 provideConnectionLines(connectionLines)
 
 export { reduceBoard } from './boardState'
 export {
-  anythingToReview,
   approveRound,
   BoardStart,
   clearSelection,
@@ -45,7 +43,7 @@ export {
   frameBundle,
   hasChanges,
   laidOutApart,
-  leaveReview,
+  leaveNotes,
   makeExport,
   noteSelection,
   parseBoard,
@@ -55,13 +53,12 @@ export {
   readLayer,
   RevisionBanner,
   rememberStep,
-  ReviewButton,
+  NotesButton,
   roundCounts,
-  SendMenu,
   serializeExport,
   share,
   showOnMap,
-  showReview,
+  showNotes,
   Sidebar,
   stepAnswer,
   tidyLayout,

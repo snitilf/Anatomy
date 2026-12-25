@@ -5,7 +5,7 @@ import { expect, test } from './test.ts'
 import { nextFrame, open } from './helpers.ts'
 
 /*
- * The Places bar: the board name with its menu, Map and Overview, then Search, Send to agent, the sidebar and Help.
+ * The Places bar: the board name with its menu, Map and Overview, then Search, Notes, the sidebar and Help.
  * It is 48px high in both views, nothing moves when the view changes, and it folds by what it measures, never by the width of the window.
  */
 
@@ -71,10 +71,10 @@ async function select(page: Page) {
   await expect(page.getByRole('navigation', { name: 'Where you are' })).toBeVisible()
 }
 
-test('the bar lists the board name, Map and Overview, then Search, Send, the sidebar and Help, in that order', async ({ page }) => {
+test('the bar lists the board name, Map and Overview, then Search, Notes, the sidebar and Help, in that order', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, REFUND)
-  const names = ['board', 'map', 'overview', 'Search', 'Send to agent', 'sidebar', 'Help']
+  const names = ['board', 'map', 'overview', 'Search', 'Notes', 'sidebar', 'Help']
   const found = await boxes(page)
   const order = names.map((n) => found.find((b) => b.name.startsWith(n) || b.name === n))
   for (const [i, box] of order.entries()) expect(box, `${names[i]} is in the bar`).toBeDefined()
@@ -204,7 +204,7 @@ test('the keys agree with the bar: G O and G M move the lit place, ] moves the s
     ['Overview', /Go to Overview/],
     ['sidebar', /^Sidebar/],
     ['shortcuts', /Keyboard shortcuts/],
-    ['Send', /Send to agent/],
+    ['Notes', /Go to Notes/],
   ] as const) {
     await menu.getByRole('combobox').fill(typed)
     await expect(menu.getByRole('option', { name: option }).first()).toBeVisible()

@@ -230,8 +230,8 @@
   color: var(--fg-3);
 }
 
-/* Send to agent is the one filled surface of the bar, with no outline. It is only as wide as its words, and grows when a count comes. */
-.bar .send {
+/* Notes is the one filled surface of the bar, with no outline. It is only as wide as its words, and grows when a count comes. */
+.bar .notes {
   --size: var(--control-lg);
   --pad: var(--space-3);
   padding: 0 var(--pad);
@@ -263,7 +263,7 @@
     color: var(--fg);
   }
 
-  .bar .send:not(:disabled):hover {
+  .bar .notes:not(:disabled):hover {
     border-color: transparent;
   }
 }

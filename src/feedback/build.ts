@@ -60,7 +60,7 @@ export function solveMap(board: Board, layer: Layer): { scene: MapScene; geometr
 }
 
 /**
- * The last map solved for a board and a layer. The Send menu, the Yours list and the Overview each ask for the same map
+ * The last map solved for a board and a layer. The notes and the Overview each ask for the same map
  * when no map is open, so they share one solve. It is kept for the same board object and the same layer object: an edit
  * makes a new layer and a revision makes a new board. The map holds the cards and the routed lines, and neither reads the
  * width of a text, so a font that finishes loading cannot make it stale (`solveOnce.test.ts` proves it).
@@ -319,7 +319,7 @@ export function unsentCount(draft: FeedbackDraft): number {
 
 /**
  * What a send would hold now. The ID and the time are stand-ins: the real ones are made when the user sends. Every surface
- * that shows what a send would do reads this one draft, so the Send count, the Yours count and the Overview agree.
+ * that shows what a send would do reads this one draft, so the count in the bar, the notes and the Overview agree.
  */
 export function previewFeedback(board: Board, layer: Layer, scene?: MapScene): FeedbackDraft {
   return buildFeedback(board, layer, { id: 'feedback-preview', now: new Date(0), scene })

@@ -8,8 +8,6 @@ import { Shellless } from '../test/Shellless'
 import { BoardView } from './BoardView'
 import { PanelContext } from './panelContext'
 import type { Board } from '../board/schema'
-import { buildFeedback, solveMap, unsentCount, previewFeedback } from '../feedback/build'
-import type { Mark } from '../layer/model'
 
 let ui: UiApi
 function Spy() {
@@ -70,7 +68,6 @@ describe('the first view of the panel', () => {
   it('draws no Waiting section and no line about it when nothing waits', () => {
     mount(refundBoard())
     expect(section('Waiting for you')).toBeNull()
-    expect(section('Waiting for agent')).toBeNull()
     expect(screen.queryByText(/Nothing is waiting/)).toBeNull()
   })
 
@@ -82,37 +79,11 @@ describe('the first view of the panel', () => {
     expect(goal.compareDocumentPosition(section('Walkthroughs')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('lists each unsent note of the user as You, Not sent and where, and goes to it', () => {
+  it('has no second list of the notes: one on a part is on the page of that part, and on the page of the notes', () => {
     const store = mount(refundBoard())
     addPartNote(store, 'note-aaaaaa', 'Is this the only place?')
-    const waiting = within(section('Waiting for you')!)
-    const row = waiting.getByRole('button', { name: /Is this the only place\?/ })
-    expect(row).toHaveTextContent(/You\s*· Not sent · /)
-  })
-
-  it('lists what is sent and has no answer under Waiting for agent, and takes it away once it is answered', () => {
-    const board = refundBoard()
-    const store = mount(board)
-    addPartNote(store, 'note-cccccc', 'Why this part?')
-    addNote(store, 'note-bbbbbb', 'About the board')
-    const { sent: record } = buildFeedback(board, store.store.getState().layer!, { id: 'feedback-aaaaaa', now })
-    act(() => store.dispatch({ type: 'feedbackSent', sent: record }))
+    expect(screen.queryByText('Is this the only place?')).toBeNull()
     expect(section('Waiting for you')).toBeNull()
-    const sent = within(section('Waiting for agent')!)
-    // The note on the whole board is in Notes under it, and not here too.
-    const rows = sent.getAllByRole('listitem')
-    expect(rows).toHaveLength(1)
-    expect(rows[0]).toHaveTextContent(/Why this part\?You · /)
-    expect(sent.getByRole('button', { name: /^Waiting for agent/ })).toHaveTextContent('1')
-    fireEvent.click(sent.getByRole('button', { name: /Why this part/ }))
-    expect(store.store.getState().selection).toEqual({ type: 'component', id: board.components[0]!.id })
-    const answered = {
-      ...board,
-      revision: board.revision + 1,
-      responses: { respondsTo: 'feedback-aaaaaa', items: [{ feedbackId: 'note-cccccc', status: 'answered' as const, text: 'Because.', changed: [] }] },
-    }
-    act(() => store.dispatch({ type: 'boardOpened', board: answered, warnings: [], previous: board, now }))
-    expect(section('Waiting for agent')).toBeNull()
   })
 
   it('leaves a note on the whole board to Notes, which is closed and says it is not sent', () => {
@@ -127,7 +98,7 @@ describe('the first view of the panel', () => {
     expect(section('Notes')).toHaveTextContent('About the board')
   })
 
-  it('shows all that Review holds as one row into Review', () => {
+  it('shows what the agent sent as one row that leads to the page of the notes', () => {
     const board = refundBoard()
     const store = mount(board)
     addNote(store, 'note-aaaaaa', 'Why?', 'question')
@@ -144,44 +115,7 @@ describe('the first view of the panel', () => {
     expect(rows[0]).toHaveTextContent('Agent')
     expect(ui.store.getState().tab).toBe('details')
     fireEvent.click(rows[0]!)
-    expect(ui.store.getState().tab).toBe('review')
-  })
-
-  it('agrees with the Send count: a row for each unsent item, none for a mark that Send leaves out', () => {
-    const board = refundBoard()
-    const store = mount(board)
-    addPartNote(store, 'note-aaaaaa', 'One')
-    const loose: Mark = { id: 'mark-loose01', createdAt: now.toISOString(), kind: 'ellipse', x: -9000, y: -9000, width: 20, height: 20 }
-    act(() => store.dispatch({ type: 'markAdded', mark: loose }))
-    const draft = previewFeedback(board, store.store.getState().layer!)
-    const rows = within(section('Waiting for you')!).getAllByRole('listitem')
-    expect(rows).toHaveLength(unsentCount(draft))
-    expect(rows[0]).toHaveTextContent('One')
-  })
-
-  it('says the kind of a drawing with no words once', () => {
-    const board = refundBoard()
-    const store = mount(board)
-    const r = solveMap(board, store.store.getState().layer!).scene.rects[board.components[0]!.id]!
-    const circle: Mark = {
-      id: 'mark-circle01',
-      createdAt: now.toISOString(),
-      kind: 'ellipse',
-      x: r.x - 8,
-      y: r.y - 8,
-      width: r.width + 16,
-      height: r.height + 16,
-    }
-    act(() => store.dispatch({ type: 'markAdded', mark: circle }))
-    const row = within(section('Waiting for you')!).getByRole('listitem')
-    expect(row.textContent?.match(/Circle/g)).toHaveLength(1)
-    expect(row).toHaveTextContent(/You\s*· Not sent$/)
-  })
-
-  it('shows three of the unsent items and keeps the rest behind Show all', () => {
-    const store = mount(refundBoard())
-    for (const n of ['a', 'b', 'c', 'd', 'e']) addPartNote(store, `note-${n.repeat(6)}`, `Note ${n}`)
-    expect(within(section('Waiting for you')!).getByRole('button', { name: 'Show all 5' })).toBeInTheDocument()
+    expect(ui.store.getState().tab).toBe('notes')
   })
 
   it('has the same sections on every example board', () => {

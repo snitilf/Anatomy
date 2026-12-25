@@ -10,7 +10,7 @@ const monoAllowed = new Set([
   'src/index.css', // The code and samp rule.
   'src/inspector/view.module.css', // Code in a part's explanation, and the paths of its references.
   'src/app/EmptyState.module.css', // The path of the folder the app watches.
-  'src/app/SendMenu.module.css', // The path line, and the prompt well.
+  'src/app/SendFoot.module.css', // The prompt well.
   'src/app/Notices.module.css', // The file name a notice is about.
   'src/app/HowToDialog.module.css', // The path line, and the prompt well of the dialog.
   'src/app/RevisionBanner.module.css', // The words of the check, in a code element.

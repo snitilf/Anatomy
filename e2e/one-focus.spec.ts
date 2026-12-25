@@ -11,7 +11,7 @@ async function reset(page: Page) {
   for (let i = 0; i < 8; i++) {
     const now = await lit(page)
     const tool = await page.evaluate(() => document.querySelector<HTMLElement>('[data-tool]')?.dataset.tool)
-    if (now.things.length === 0 && now.box === 'none' && !now.review && tool === 'select') return
+    if (now.things.length === 0 && now.box === 'none' && !now.notes && tool === 'select') return
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
     await page.keyboard.press('Escape')
     await rest(page)

@@ -146,7 +146,7 @@ export const layerSchema = z.object({
   archive: z.array(archiveEntry).max(LAYER_LIMITS.archive),
   /** Answers the agent gave to items still on the map. Layers written before answers were kept have none. */
   answers: z.array(answer).max(LAYER_LIMITS.answers).default([]),
-  /** The answers the user kept, by item ID. The answer stays next to its item and stops waiting in the Review tab. */
+  /** The answers the user kept, by item ID. The answer stays next to its item and leaves New answers. */
   kept: keptIds,
   sent: sent.optional(),
   /**

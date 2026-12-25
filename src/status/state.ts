@@ -41,7 +41,7 @@ type StateLayer = Pick<Layer, 'answers' | 'sent'> & Partial<Pick<Layer, 'notes' 
 let kept: [readonly string[], Set<string>] = [[], new Set()]
 const keptSet = (list: readonly string[]) => (kept[0] === list ? kept : (kept = [list, new Set(list)]))[1]
 
-/** The agent's status for the item, when it has answered it. A reply the user kept no longer waits in Review. */
+/** The agent's status for the item, when it has answered it. A reply the user kept no longer waits in New answers. */
 function answerState(layer: Pick<Layer, 'answers'> & Partial<Pick<Layer, 'kept'>>, id: string): ItemState | undefined {
   const status = layer.answers.find((a) => a.id === id)?.response.status
   return status === 'answered' && layer.kept && keptSet(layer.kept).has(id) ? 'kept' : status

@@ -98,7 +98,7 @@
       "id": "human-overlay",
       "label": "Your layer",
       "summary": "Everything you add on top of the board: moved cards, notes, questions, and drawings.",
-      "explanation": "It is saved to `.anatomy/layer.json` a moment after each change, and stays in this browser when no folder is open. It is kept apart from the board, so a new revision never overwrites your work. A layer file that Anatomy cannot read is copied into `.anatomy/kept/` before a new one starts. Keep it out of version control.\n\nEverything you make is drawn in your color, apart from the agent's content.\n\nEach item has a state: not sent, sent, answered, kept, adopted, declined, possibly outdated, or needs relinking. Items the agent adopted move to an archive once the board shows the change. Declined and answered items keep their answer until you settle them. Anatomy deletes nothing on its own, and you can restore anything from the archive.\n\nEvery change is one step of undo, up to 100 steps. Opening a revision and sending are barriers that undo does not cross.",
+      "explanation": "It is saved to `.anatomy/layer.json` a moment after each change, and stays in this browser when no folder is open. It is kept apart from the board, so a new revision never overwrites your work. A layer file that Anatomy cannot read is copied into `.anatomy/kept/` before a new one starts. Keep it out of version control.\n\nEverything you make is drawn in your color, apart from the agent's content.\n\nEach item has a state: not sent, sent, answered, kept, adopted, declined, possibly outdated, or needs relinking. Items the agent adopted move to the older ones once the board shows the change. Declined and answered items keep their answer until you settle them. Anatomy deletes nothing on its own, and you can restore anything from **Older**, under your notes.\n\nEvery change is one step of undo, up to 100 steps. Opening a revision and sending are barriers that undo does not cross.",
       "group": "marking",
       "inputs": [
         "Your marks and notes",
@@ -172,7 +172,7 @@
       "id": "send-to-agent",
       "label": "Send to agent",
       "summary": "Shows what will go, writes your new and changed items to the feedback file, and copies a short prompt for your agent.",
-      "explanation": "Press **Cmd+Enter** or **Ctrl+Enter**. Items with no answer yet go again with the next send, so a second send never drops them. Until the agent writes back, the button reads **Waiting for the agent**. If you opened an example or a board from Recent, Anatomy downloads `feedback.json` instead of writing it into a folder.",
+      "explanation": "It stands under your notes: click **Notes**, or press **Cmd+Enter** or **Ctrl+Enter**. Items with no answer yet go again with the next send, so a second send never drops them. Until the agent writes back, they are listed under **Waiting for agent**. If you opened an example or a board from Recent, Anatomy downloads `feedback.json` instead of writing it into a folder.",
       "group": "marking",
       "inputs": [
         "Your items"
@@ -185,16 +185,16 @@
         "kind": "agent-explanation",
         "references": [
           {
-            "label": "The send menu",
-            "path": "src/app/SendMenu.tsx"
+            "label": "Send, under the notes",
+            "path": "src/app/SendFoot.tsx"
           },
           {
             "label": "Builds the feedback",
             "path": "src/feedback/build.ts"
           },
           {
-            "label": "Waiting for the agent",
-            "path": "src/feedback/waiting.ts"
+            "label": "Sent, not sent, waiting",
+            "path": "src/feedback/sections.ts"
           },
           {
             "label": "The prompts",
@@ -289,7 +289,7 @@
       "id": "update-review",
       "label": "Review",
       "summary": "Compares a new revision with the one you had. It shows the agent's answers next to your items and marks what changed.",
-      "explanation": "A banner names what came, for example \"5 answers, 2 changes.\" On the map, new and changed parts and connections carry a tab, and a removed part stays as a faint ghost. The marks stay until you click **Approve**, even after a reload, and **Undo** brings them back. In the Review tab, each answer has **Keep**, **Dismiss**, and **Reply**, and **J** and **K** step through them.\n\nEach part and connection has a fingerprint, a short code made from what it says. A note whose part changed is marked possibly outdated. A note whose part left the board asks to be attached again.",
+      "explanation": "A banner names what came, for example \"5 answers, 2 changes.\" On the map, new and changed parts and connections carry a tab, and a removed part stays as a faint ghost. The marks stay until you click **Approve**, even after a reload, and **Undo** brings them back. On the page **Notes**, each answer has **Keep**, **Dismiss**, and **Reply**, and **J** and **K** step through them.\n\nEach part and connection has a fingerprint, a short code made from what it says. A note whose part changed is marked possibly outdated. A note whose part left the board asks to be attached again.",
       "group": "marking",
       "inputs": [
         "The old and new revision",
@@ -308,15 +308,15 @@
           },
           {
             "label": "The banner counts",
-            "path": "src/layer/revisionSummary.ts"
+            "path": "src/layer/round.ts"
           },
           {
             "label": "The marks on the map",
             "path": "src/canvas/revisionMarkers.ts"
           },
           {
-            "label": "The Review groups",
-            "path": "src/notes/review.ts"
+            "label": "The sections of the notes",
+            "path": "src/feedback/sections.ts"
           }
         ]
       }
@@ -441,7 +441,7 @@
       "id": "inspector",
       "label": "Sidebar",
       "summary": "Shows the board or your selection: what goes in and out of a part, its explanation, open items, notes, and the agent's answers.",
-      "explanation": "It has two tabs, Details and Review. On a window 1100 px wide or more, it sits beside the map. Between 760 and 1100 px, it is a drawer over the right edge of the map. The drawer starts closed, opens when you select something, and closes with **Esc** or **]**.",
+      "explanation": "It shows what you selected, or your notes when you click **Notes**. On a window 1100 px wide or more, it sits beside the map. Between 760 and 1100 px, it is a drawer over the right edge of the map. The drawer starts closed, opens when you select something, and closes with **Esc** or **]**.",
       "group": "marking",
       "inputs": [
         "The selection"
@@ -461,8 +461,8 @@
             "path": "src/app/useMid.ts"
           },
           {
-            "label": "The Review tab",
-            "path": "src/inspector/Review.tsx"
+            "label": "The page of the notes",
+            "path": "src/inspector/NotesPage.tsx"
           }
         ]
       }
@@ -787,7 +787,7 @@
           ]
         },
         {
-          "caption": "Send to agent shows what will go, then writes the feedback file and copies a prompt.",
+          "caption": "Send stands under your notes. It writes the feedback file and copies a prompt.",
           "highlight": [
             "send-to-agent",
             "send-reads-layer",
@@ -843,7 +843,7 @@
           ]
         },
         {
-          "caption": "The agent adopted your note, so it moves to the archive. In the Review tab, you keep, dismiss, or reply to each answer.",
+          "caption": "The agent adopted your note, so it moves to the older ones. On the page Notes, you keep, dismiss, or reply to each answer.",
           "highlight": [
             "update-review",
             "inspector"

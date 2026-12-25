@@ -1,15 +1,15 @@
 /// <reference lib="dom" />
 /**
- * Every count and every width of Review. With 0, 1, 3 and 40 answers, and with one answer of 600 characters of Markdown (the
+ * Every count and every width of the notes. With 0, 1, 3 and 40 answers, and with one answer of 600 characters of Markdown (the
  * most a board file holds) to a note of 2,000 characters,
- * the number in the bar, the line at the head of Review and the footer button agree, and nothing runs past the panel, at
+ * the number in the bar, the number of the section and Approve agree, and nothing runs past the panel, at
  * 1024, 1211 and 1440 wide and at 720 by 450 (a 1440 window at 200% zoom).
  */
 import { readFile } from 'node:fs/promises'
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
 import { fontsReady } from './geometry.ts'
-import { reviewButton, showReview, showSidebar, standInFileText, writeStandInFile } from './helpers.ts'
+import { notesButton, showNotes, showSidebar, standInFileText, writeStandInFile } from './helpers.ts'
 import { fingerprintPart, fingerprintValue, SHORTENER, seedFolder } from './states.ts'
 
 const AT = '2026-11-14T00:00:00.000Z'
@@ -118,7 +118,7 @@ for (const size of SIZES) {
   for (const c of CASES) {
     // The numbers agree or not at any width. What can run past the panel is a long list or long words, at every width.
     if (size.width !== 1440 && c.count < 40 && !('long' in c)) continue
-    test(`${c.name} and 3 changes agree in the bar, the head and the footer, and fit at ${size.width}x${size.height}`, async ({ page }) => {
+    test(`${c.name} and 3 changes agree in the bar and on the page, and fit at ${size.width}x${size.height}`, async ({ page }) => {
       await page.setViewportSize(size)
       const board = await seeded(
         page,
@@ -133,19 +133,23 @@ for (const size of SIZES) {
       await expect.poll(() => standInFileText(page, 'layer.json')).toContain('"reviewed"')
       await writeStandInFile(page, 'board.json', JSON.stringify(revise(board)))
       const line = [c.count > 0 && plural(c.count, 'answer', 'answers'), '3 changes'].filter(Boolean).join(', ')
-      await expect(reviewButton(page)).toHaveAccessibleName(`Review ${c.count + 3} (${line})`, { timeout: 15_000 })
-      await showReview(page)
+      // A narrow window opens on the Overview, which says it in its own page and not in the banner.
+      if (size.width === 720) await expect(page.getByRole('button', { name: '3 changes to approve' })).toBeVisible({ timeout: 15_000 })
+      else await expect(page.getByRole('status', { name: 'Revision update' })).toContainText(line, { timeout: 15_000 })
+      const bar = c.count > 0 ? `Notes ${c.count} (${plural(c.count, 'new answer', 'new answers')})` : 'Notes'
+      await expect(notesButton(page)).toHaveAccessibleName(bar)
+      await showNotes(page)
       const sidebar = page.getByTestId('inspector')
       await fontsReady(page)
-      // The bar number, the head line and the footer read the same round.
-      await expect(reviewButton(page).locator('span').first()).toHaveText(String(c.count + 3))
-      await expect(sidebar.getByText(line, { exact: true })).toBeVisible()
+      // The changes are not notes, so they have their own section and Approve under it, and the bar does not count them.
+      await expect(sidebar.getByRole('region', { name: 'Changes' }).getByRole('button', { name: /^Changes/ })).toContainText('3')
       await expect(sidebar.getByRole('button', { name: 'Approve 3 changes' })).toBeVisible()
       // The group shows the same count of answers.
-      if (c.count > 0) await expect(sidebar.getByRole('region', { name: 'Answers' }).getByRole('button', { name: /^Answers/ })).toContainText(String(c.count))
-      else await expect(sidebar.getByRole('region', { name: 'Answers' })).toHaveCount(0)
+      if (c.count > 0)
+        await expect(sidebar.getByRole('region', { name: 'New answers' }).getByRole('button', { name: /^New answers/ })).toContainText(String(c.count))
+      else await expect(sidebar.getByRole('region', { name: 'New answers' })).toHaveCount(0)
       // One thread for each answer.
-      if (c.count > 0) await expect(sidebar.getByRole('region', { name: 'Answers' }).locator('[data-review-item]')).toHaveCount(c.count)
+      if (c.count > 0) await expect(sidebar.getByRole('region', { name: 'New answers' }).locator('[data-thread]')).toHaveCount(c.count)
       expect(await overflow(page), 'nothing runs past the right edge of the panel').toEqual({ wide: [], sideways: [] })
       if ('long' in c && c.long) {
         // The question an answer waits on is shown whole, with nothing to open, and it still fits the panel.
@@ -154,14 +158,13 @@ for (const size of SIZES) {
         await expect(words).toBeVisible()
         expect((await words.boundingBox())!.height, 'all of its lines are shown').toBeGreaterThan(100)
       }
-      // The footer is pinned under the list and as wide as the panel's content.
-      const footer = await sidebar.getByRole('button', { name: 'Approve 3 changes' }).boundingBox()
-      const aside = (await sidebar.boundingBox())!
-      expect(footer!.width, 'the footer button takes the width of the panel').toBeGreaterThan(aside.width - 80)
-      expect(footer!.y + footer!.height, 'the footer is inside the window').toBeLessThanOrEqual(size.height)
-      // Scrolled to the end of a long list, the footer is still there.
+      // Send stands under the list, whatever its length, so it is in view with the list at its top and at its end.
+      const foot = sidebar.getByRole('button', { name: 'Copy prompt' })
+      if (c.count === 0) return
+      await expect(foot).toBeInViewport()
       await sidebar.locator('[data-scroll]').evaluate((el) => el.scrollTo(0, el.scrollHeight))
       await expect(sidebar.getByRole('button', { name: 'Approve 3 changes' })).toBeInViewport()
+      await expect(foot).toBeInViewport()
     })
   }
 }

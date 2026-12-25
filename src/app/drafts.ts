@@ -54,7 +54,7 @@ export function useFieldDraft(matches: (draft: Draft) => boolean) {
     setOwn(undefined)
   }
 
-  /** Takes the draft with this key, as a press on it in Review asks. */
+  /** Takes the draft with this key, as a press on it on the page of the notes asks. */
   function take(key: string) {
     const found = drafts.find((d) => d.key === key)
     if (found) setOwn({ scope, draft: found })

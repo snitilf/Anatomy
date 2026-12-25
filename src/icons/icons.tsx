@@ -40,7 +40,6 @@ import {
   mapTrifold,
   minus,
   notePencil,
-  paperPlaneTilt,
   pencilSimple,
   percent,
   playFill,
@@ -94,7 +93,6 @@ export const MagnifyingGlass: IconComponent = (props) => <Icon d={magnifyingGlas
 export const MapTrifold: IconComponent = (props) => <Icon d={mapTrifold} {...props} />
 export const Minus: IconComponent = (props) => <Icon d={minus} {...props} />
 export const NotePencil: IconComponent = (props) => <Icon d={notePencil} {...props} />
-export const PaperPlaneTilt: IconComponent = (props) => <Icon d={paperPlaneTilt} {...props} />
 export const PencilSimple: IconComponent = (props) => <Icon d={pencilSimple} {...props} />
 export const Percent: IconComponent = (props) => <Icon d={percent} {...props} />
 /** Filled, because it plays. */

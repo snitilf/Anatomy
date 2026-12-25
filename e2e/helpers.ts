@@ -469,8 +469,8 @@ export const zoomOrZero = async (page: Page) => {
   return match ? Number(match[1]) : 0
 }
 
-/** The Send to agent button in the top bar. */
-export const sendButton = (page: Page) => page.getByRole('banner').getByRole('button', { name: /^Send to agent/ })
+/** Send, at the foot of the page of the notes. It is there while something is not sent. */
+export const sendButton = (page: Page) => page.getByTestId('inspector').getByRole('button', { name: /^Send \d+ to agent$/ })
 
 /** Every card on the map, with its box on screen. */
 export const cards = (page: Page) =>
@@ -603,16 +603,16 @@ export async function pointAt(page: Page, row: Locator) {
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 2 })
 }
 
-/** The button in the bar that shows Review in the panel and takes it away again. */
-export const reviewButton = (page: Page) => page.getByRole('banner').getByRole('button', { name: /^Review/ })
+/** The button in the bar that shows the notes in the panel and takes it away again. */
+export const notesButton = (page: Page) => page.getByRole('banner').getByRole('button', { name: /^Notes/ })
 
-/** Shows Review in the panel, from the bar. */
-export async function showReview(page: Page) {
-  const button = reviewButton(page)
+/** Shows the notes in the panel, from the bar. */
+export async function showNotes(page: Page) {
+  const button = notesButton(page)
   if ((await button.getAttribute('aria-pressed')) !== 'true') await button.click()
   await expect(button).toHaveAttribute('aria-pressed', 'true')
-  // Review loads on its first opening, so its title is what says it is there.
-  await expect(page.getByTestId('inspector').getByRole('heading', { level: 2, name: 'Review' })).toBeVisible()
+  // The page loads on its first opening, so its title is what says it is there.
+  await expect(page.getByTestId('inspector').getByRole('heading', { level: 2, name: 'Notes', exact: true })).toBeVisible()
   await viewArrived(page)
 }
 

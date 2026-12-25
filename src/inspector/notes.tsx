@@ -1,6 +1,6 @@
 import { clsx } from 'clsx'
 import { NotePencil, Trash } from '../icons/icons'
-import { useEffect, useRef, useState, type HTMLAttributes } from 'react'
+import { useEffect, useRef, useState, type HTMLAttributes, type MouseEvent } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import buttons from '../app/buttons.module.css'
 import { Excerpt } from '../app/Fold'
@@ -16,7 +16,7 @@ import { prefersStillness } from '../canvas/cameraContext'
 import { changedFields } from '../layer/diff'
 import { newId } from '../layer/edits'
 import { markTitle } from '../layer/markWords'
-import { LAYER_LIMITS, type UserItem, type Note, type NoteStatus, type Response, type StepTarget, type Target } from '../layer/model'
+import { LAYER_LIMITS, type UserItem, type Note, type NoteStatus, type Response, type Target } from '../layer/model'
 import { pendingAnswers, plural } from '../layer/round'
 import { noteStatus, wasSent } from '../layer/status'
 import { isDraft, isNewDraft, useDrafts, useEditing, useFieldDraft } from '../app/drafts'
@@ -35,6 +35,7 @@ import { partName, shortDate } from './names'
 import styles from './notes.module.css'
 import view from './view.module.css'
 import { usePanel } from './panelContext'
+import { spotOf, spotProps } from './spotlight'
 import { Picker } from './Picker'
 import { useGoToStep } from './walkthroughStep'
 
@@ -77,7 +78,7 @@ export function AgentAnswer({ board, answer, onDismiss }: { board: Board; answer
   )
 }
 
-/** What the user wrote, as the first message of a thread: cut to two lines, or `whole` for the question that an answer in Review waits on. */
+/** What the user wrote, as the first message of a thread: cut to two lines, or `whole` for the question that an answer on the page of the notes waits on. */
 export function YouLine({ entry, id, whole = false, ...rest }: { entry: UserItem; id?: string | undefined; whole?: boolean } & HTMLAttributes<HTMLDivElement>) {
   const question = entry.type === 'note' && entry.item.kind === 'question'
   return (
@@ -195,7 +196,7 @@ export function StatusLine({
 }
 
 /** A note's words, held to six lines with a button that shows the rest. */
-function NoteText({ text }: { text: string }) {
+export function NoteText({ text }: { text: string }) {
   return (
     <Excerpt lines={6}>
       <p className={styles.text}>{text}</p>
@@ -282,8 +283,12 @@ export function NoteEditor({ note, onClose, focus }: { note: Note; onClose: () =
   )
 }
 
-/** One note or question: a block in the user's color, with its state and the agent's answer under it. */
-export function NoteBlock({ note, board, showTarget = false }: { note: Note; board: Board; showTarget?: boolean }) {
+/**
+ * One note or question: a block in the user's color, with its state and the agent's answer under it. `listed` is for the page
+ * of the notes, which has the notes of the whole board under what state they are in: the block says what it is about instead,
+ * and a press on its words shows that.
+ */
+export function NoteBlock({ note, board, listed = false }: { note: Note; board: Board; listed?: boolean }) {
   const dispatch = useAppDispatch()
   const store = useAppStoreApi()
   const state = useAppStore((s) => (s.layer ? noteState(board, s.layer, note) : 'unsent'))
@@ -296,6 +301,12 @@ export function NoteBlock({ note, board, showTarget = false }: { note: Note; boa
   const kind = note.kind === 'note' ? 'Note' : 'Question'
   const isRecent = recentNoteId === note.id
   const flashing = isRecent && !prefersStillness()
+  const show = () => (note.target.type === 'step' ? goToStep(note.target, choose) : choose(selectionOfTarget(note.target)))
+  // A press on the words shows the thing as a press on its name does, unless it is on a control or ends a selection.
+  const press = {
+    onClick: (e: MouseEvent) => !(e.target as Element).closest('button, textarea') && window.getSelection()?.isCollapsed !== false && show(),
+    ...spotProps(spotOf(selectionOfTarget(note.target))),
+  }
 
   // After Add, scroll the new note fully above the composer; instant when reduced motion is on.
   useEffect(() => {
@@ -342,7 +353,7 @@ export function NoteBlock({ note, board, showTarget = false }: { note: Note; boa
 
   return (
     <li ref={itemRef} className={styles.item} data-status={status} data-yours="" data-flash={flashing ? '' : undefined}>
-      <div className={styles.note}>
+      <div className={styles.note} {...(listed && status !== 'needs-relinking' ? press : {})}>
         <span className={styles.who} data-from="you">
           You<span className="sr-only">{note.kind === 'note' ? ':' : ', question:'} </span>
         </span>
@@ -361,36 +372,42 @@ export function NoteBlock({ note, board, showTarget = false }: { note: Note; boa
           ) : (
             <NoteText text={note.text} />
           )}
-          <div className={styles.meta}>
-            {/* A note on a step says where it is everywhere, on a line of its own, and leads back to it. One whose step is gone says so below. */}
-            {note.target.type === 'step'
-              ? status !== 'needs-relinking' && (
-                  <button type="button" className={clsx(styles.on, styles.onStep)} onClick={() => goToStep(note.target as StepTarget, choose)}>
-                    {noteWhere(board, note.target)}
-                  </button>
-                )
-              : showTarget &&
-                note.target.type !== 'board' && (
-                  <>
-                    <button type="button" className={styles.on} onClick={() => choose(selectionOfTarget(note.target))}>
-                      {targetName(board, note.target)}
+          <div className={styles.foot}>
+            <div className={styles.meta}>
+              {/* A note on a step says where it is everywhere, on a line of its own, and leads back to it. One whose step is gone says so below. */}
+              {note.target.type === 'step'
+                ? status !== 'needs-relinking' && (
+                    <button type="button" className={clsx(styles.on, styles.onStep)} onClick={show}>
+                      {noteWhere(board, note.target)}
                     </button>
-                    <span aria-hidden="true">·</span>
-                  </>
-                )}
-            {note.kind === 'question' && (
-              <>
-                <span>Question</span>
-                <span aria-hidden="true">·</span>
-              </>
-            )}
-            <span>{shortDate(note.updatedAt)}</span>
-            {(state === 'unsent' || state === 'sent') && (
-              <>
-                <span aria-hidden="true">·</span>
-                <StatusWord state={state} />
-              </>
-            )}
+                  )
+                : listed &&
+                  status !== 'needs-relinking' && (
+                    <>
+                      {note.target.type === 'board' ? (
+                        <span>{targetName(board, note.target)}</span>
+                      ) : (
+                        <button type="button" className={styles.on} onClick={show}>
+                          {targetName(board, note.target)}
+                        </button>
+                      )}
+                      <span aria-hidden="true">·</span>
+                    </>
+                  )}
+              {note.kind === 'question' && (
+                <>
+                  <span>Question</span>
+                  <span aria-hidden="true">·</span>
+                </>
+              )}
+              <span>{shortDate(note.updatedAt)}</span>
+              {!listed && (state === 'unsent' || state === 'sent') && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <StatusWord state={state} />
+                </>
+              )}
+            </div>
             {!editing && (
               <div className={styles.tools}>
                 <Tip label="Edit">
@@ -555,7 +572,7 @@ export function Composer({ target, onFocusChange }: { target: Target; onFocusCha
                 event.preventDefault()
                 // An empty field has nothing to add, so the key does what it does everywhere else.
                 if (!empty) submit(true)
-                else if (!event.repeat) ui.setSendOpen(true)
+                else if (!event.repeat) ui.askSend()
               } else if (event.key === 'Escape') leaveField(event.currentTarget)
             }}
           />

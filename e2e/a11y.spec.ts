@@ -1,8 +1,8 @@
 /// <reference lib="dom" />
 /**
- * Accessibility checks with axe: the map, the sidebar with its first view and Review, a part open in Details, and the
+ * Accessibility checks with axe: the map, the sidebar with its first view and the notes, a part open in Details, and the
  * Overview, at a wide window and at mid width, where the sidebar is a drawer.
- * The board has a note in every state, so the Review panel has every group.
+ * The board has a note in every state, so the page of the notes has every section.
  * Each surface is its own test, so no test scans long enough to time out on a loaded machine.
  */
 import { AxeBuilder } from '@axe-core/playwright'
@@ -16,7 +16,7 @@ import {
   openStandInFolder,
   pickPart,
   settleMap,
-  showReview,
+  showNotes,
   showSidebar,
   storedLayer,
   walkStart,
@@ -74,13 +74,13 @@ for (const size of WINDOWS) {
     expect(await scan(page, 'part')).toEqual([])
   })
 
-  test(`axe finds no violation on the sidebar Review panel at ${size.width}`, async ({ page }) => {
+  test(`axe finds no violation on the page of the notes at ${size.width}`, async ({ page }) => {
     await openEveryState(page, size)
     await showSidebar(page)
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
-    await showReview(page)
-    await expect(sidebar.getByRole('region', { name: 'Answers' })).toBeVisible()
-    expect(await scan(page, 'review')).toEqual([])
+    await showNotes(page)
+    await expect(sidebar.getByRole('region', { name: 'New answers' })).toBeVisible()
+    expect(await scan(page, 'notes')).toEqual([])
   })
 
   test(`axe finds no violation on the shortcut sheet at ${size.width}`, async ({ page }) => {
@@ -184,32 +184,40 @@ test('a step from the arrow keys on the map moves focus to its card, which says 
 })
 
 test.describe('focus in the panels after an action takes its row away', () => {
-  test('Still true in Maybe outdated, with no row left, goes to the panel heading', async ({ page }) => {
+  test('Still true in the notes keeps the note, which is not sent, with the focus on it', async ({ page }) => {
     const sidebar = await openStates(page)
-    await showReview(page)
-    await sidebar.getByRole('region', { name: 'Maybe outdated' }).getByRole('button', { name: 'Still true' }).click()
-    await expect(sidebar.getByRole('region', { name: 'Maybe outdated' })).toHaveCount(0)
-    await expect(sidebar.getByRole('heading', { level: 2, name: 'Review' })).toBeFocused()
+    await showNotes(page)
+    const unsent = sidebar.getByRole('region', { name: 'Not sent' })
+    const before = await unsent.getByRole('listitem').count()
+    await unsent.getByRole('button', { name: 'Still true' }).click()
+    await expect(unsent.getByRole('button', { name: 'Still true' })).toHaveCount(0)
+    await expect(unsent.getByRole('listitem')).toHaveCount(before)
+    await expect(unsent.locator(':focus')).toHaveCount(1)
   })
 
-  test('Delete in Detached goes to the next row, then to the panel heading when the group is gone', async ({ page }) => {
+  test('Delete in the notes goes to the next row, then to the panel heading when the section is gone', async ({ page }) => {
     await page.setViewportSize(WINDOWS[0])
     const { text, layer } = await everyState()
-    const lost = { ...(layer.notes.at(-1) as Record<string, unknown>), id: 'note-lost0001', text: 'A second note with no part' }
-    await seedFolder(page, text, { ...layer, notes: [...layer.notes, lost] })
+    const lost = layer.notes.at(-1) as Record<string, unknown>
+    await seedFolder(page, text, {
+      ...layer,
+      notes: [lost, { ...lost, id: 'note-lost0001', text: 'A second note with no part' }],
+      answers: [],
+      sent: undefined,
+    })
     await page.goto('/')
     await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
     await showSidebar(page)
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
-    await showReview(page)
-    const group = sidebar.getByRole('region', { name: 'Detached' })
+    await showNotes(page)
+    const group = sidebar.getByRole('region', { name: 'Not sent' })
     await expect(group.locator('li')).toHaveCount(2)
     await group.locator('li').first().getByRole('button', { name: 'Delete', exact: true }).click()
     await expect(group.locator('li')).toHaveCount(1)
     await expect(group.locator('li').first().getByRole('button').first()).toBeFocused()
     await group.getByRole('button', { name: 'Delete', exact: true }).click()
     await expect(group).toHaveCount(0)
-    await expect(sidebar.getByRole('heading', { level: 2, name: 'Review' })).toBeFocused()
+    await expect(sidebar.getByRole('heading', { level: 2, name: 'Notes', exact: true })).toBeFocused()
   })
 
   test("Escape in a note field in Details puts focus back on the note's Edit button", async ({ page }) => {

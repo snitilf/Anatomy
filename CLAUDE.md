@@ -36,7 +36,7 @@ The board goes in the user's project, never in the Anatomy repository.
 
 ## Answer feedback
 
-When the user clicks **Send to agent**, Anatomy writes `.anatomy/feedback.json` in the project.
+When the user clicks **Notes** and then **Send**, Anatomy writes `.anatomy/feedback.json` in the project.
 The user then gives you this prompt:
 
 ```text

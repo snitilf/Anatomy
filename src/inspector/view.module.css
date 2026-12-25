@@ -1,4 +1,4 @@
-/* Every view of the sidebar: the board view, a selection, and the review. */
+/* Every view of the sidebar: the board view, a selection, and the notes. */
 
 .view {
   --title-line: 32px;
@@ -171,6 +171,7 @@
 
 /* The heading is a disclosure: no fill, the ink color under the pointer. */
 .groupToggle {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--space-1);
@@ -187,6 +188,14 @@
   text-align: left;
   cursor: pointer;
   transition: color var(--dur-quick) var(--ease-out);
+}
+
+/* The hit area grows to --hit, as it does for a button. */
+.groupToggle::after {
+  content: '';
+  position: absolute;
+  inset-block: min(0px, calc((var(--control-sm) - var(--hit)) / 2));
+  inset-inline: 0;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -310,11 +319,6 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow-wrap: anywhere;
-}
-
-/* The word "You": the user's blue, and a word, so it is not color alone. */
-.you {
-  color: var(--yours-text);
 }
 
 .wraps {
@@ -486,7 +490,7 @@
   box-shadow: var(--ring);
 }
 
-/* The review's one line of summary. */
+/* The line under a title: what to do on a page that is empty. */
 .summary {
   margin: 0;
   color: var(--fg-2);

@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 import type { Page } from '@playwright/test'
-import { open, showReview } from './helpers.ts'
+import { open, showNotes } from './helpers.ts'
 import { bareSpot, middle, onLine } from './interaction.ts'
 import { expect, test } from './test.ts'
 
@@ -131,22 +131,17 @@ const SURFACES: readonly { name: string; open: (page: Page) => Promise<unknown>;
     },
   },
   {
-    name: 'Review',
+    name: 'Notes',
     open: async (page) => {
-      // Review is there once something waits in it, such as words that were typed and left.
+      // Words that were typed and left are in the notes, and so is a note that is not sent, with Send under them.
       await pickCard(page)
       await page.keyboard.press('c')
+      await page.keyboard.type('Because.')
+      await page.keyboard.press('ControlOrMeta+Enter')
       await page.keyboard.type('Why?')
       await page.keyboard.press('Escape')
-      await showReview(page)
+      await showNotes(page)
     },
-  },
-  {
-    name: 'Send',
-    open: (page) =>
-      banner(page)
-        .getByRole('button', { name: /^Send to agent/ })
-        .click(),
   },
   { name: 'title menu', open: (page) => banner(page).locator('[aria-haspopup]').first().click() },
   { name: 'Help menu', open: (page) => banner(page).getByRole('button', { name: 'Help', exact: true }).click() },

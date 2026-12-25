@@ -59,7 +59,7 @@ function useFold(bar: RefObject<HTMLElement | null>) {
   }, [bar])
 }
 
-/** 48px high in both views and in every state: the name of the board and its places at the left, then Search, Send to agent, and the sidebar and Help. */
+/** 48px high in both views and in every state: the name of the board and its places at the left, then Search, Notes, and the sidebar and Help. */
 export function TopBar() {
   const barRef = useRef<HTMLElement>(null)
   useFold(barRef)
@@ -102,8 +102,7 @@ export function TopBar() {
             )}
           </button>
         </Tip>
-        {code && <code.ReviewButton />}
-        {code && <code.SendMenu className={styles.send} />}
+        {code && <code.NotesButton className={styles.notes} />}
         <div className={styles.cluster}>
           {hasBoard && (
             <Tip label={sidebarName} keys={sidebar.shortcut}>

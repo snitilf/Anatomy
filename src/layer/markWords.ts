@@ -6,7 +6,7 @@ export const MARK_WORDS: Record<Mark['kind'], string> = {
   ellipse: 'Circle',
 }
 
-/** The words that stand for a mark in a list, the same in Yours and in Review: what the user said about it, else the name of its kind. */
+/** The words that stand for a mark in a list, the same on a page of a part and in the notes: what the user said about it, else the name of its kind. */
 export function markTitle(mark: Mark): string {
   return mark.note ?? MARK_WORDS[mark.kind]
 }

@@ -103,7 +103,7 @@ describe('folder mode with a file that is too large', () => {
     next.components[0]!.summary = 'Says something new.'
     await first.write(FILES.board, JSON.stringify(next))
     await act(() => vi.advanceTimersByTimeAsync(6100))
-    fireEvent.click(await screen.findByRole('button', { name: /^Review/, pressed: false }))
+    fireEvent.click(await screen.findByRole('button', { name: /^Notes/, pressed: false }))
     expect(await panel().findByRole('heading', { name: 'Changes' })).toBeInTheDocument()
   })
 
@@ -332,7 +332,7 @@ describe('folder mode', () => {
     for (const name of folder.files.keys()) expect(name).toMatch(/^(?:guide\/)?[a-z0-9][a-z0-9.-]*$/i)
   })
 
-  it('shows a new revision through the update review and keeps the notes', async () => {
+  it('shows a new revision through the notes and keeps the notes', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const folder = repo()
     app(memoryFolderAccess(folder))
@@ -343,9 +343,9 @@ describe('folder mode', () => {
     next.components[0]!.summary = 'Says something new.'
     await folder.write(FILES.board, JSON.stringify(next))
     await act(() => vi.advanceTimersByTimeAsync(4100))
-    fireEvent.click(await screen.findByRole('button', { name: /^Review/, pressed: false }))
+    fireEvent.click(await screen.findByRole('button', { name: /^Notes/, pressed: false }))
     expect(await panel().findByRole('heading', { name: 'Changes' })).toBeInTheDocument()
-    fireEvent.click(panel().getByRole('button', { name: 'Close review' }))
+    fireEvent.click(panel().getByRole('button', { name: 'Close notes' }))
     expect(within(panel().getByRole('region', { name: 'Notes' })).getByText('Still mine')).toBeInTheDocument()
   })
 

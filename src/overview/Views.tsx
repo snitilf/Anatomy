@@ -42,7 +42,6 @@ function About({
 
 /** The board title and goal, what waits for the user, the way into the first walkthrough, and what the board is made of. */
 export function GoalView({ board }: { board: Board }) {
-  const ui = useUiApi()
   const actions = useOverviewActions()
   const layer = useAppStore((s) => s.layer)
   const changes = useAppStore((s) => s.changes)
@@ -53,10 +52,10 @@ export function GoalView({ board }: { board: Board }) {
     return { answers: round.answers, changes: round.changes, notes: round.notes, unsent: unsentCount(previewFeedback(board, layer, camera.get()?.scene())) }
   }, [board, layer, changes, camera])
   const links: { key: string; text: string; run: () => void }[] = []
-  if (waiting.answers > 0) links.push({ key: 'answers', text: `${plural(waiting.answers, 'answer', 'answers')} from Agent`, run: actions.openReview })
-  if (waiting.changes > 0) links.push({ key: 'changes', text: `${plural(waiting.changes, 'change', 'changes')} to approve`, run: actions.openReview })
-  if (waiting.notes > 0) links.push({ key: 'notes', text: `${plural(waiting.notes, 'note', 'notes')} to check`, run: actions.openReview })
-  if (waiting.unsent > 0) links.push({ key: 'unsent', text: `${plural(waiting.unsent, 'note', 'notes')} of yours not sent`, run: () => ui.setSendOpen(true) })
+  if (waiting.answers > 0) links.push({ key: 'answers', text: `${plural(waiting.answers, 'answer', 'answers')} from Agent`, run: actions.openNotes })
+  if (waiting.changes > 0) links.push({ key: 'changes', text: `${plural(waiting.changes, 'change', 'changes')} to approve`, run: actions.openNotes })
+  if (waiting.notes > 0) links.push({ key: 'notes', text: `${plural(waiting.notes, 'note', 'notes')} to check`, run: actions.openNotes })
+  if (waiting.unsent > 0) links.push({ key: 'unsent', text: `${plural(waiting.unsent, 'note', 'notes')} of yours not sent`, run: actions.openNotes })
   const first = board.scenarios[0]
   return (
     <>

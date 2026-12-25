@@ -5,32 +5,37 @@ import { useShallow } from 'zustand/react/shallow'
 import buttons from '../app/buttons.module.css'
 import rowsCss from '../app/rows.module.css'
 import type { Action, Selection } from '../app/state'
-import { useEditing } from '../app/drafts'
+import { useDrafts, useEditing } from '../app/drafts'
+import { CappedList } from '../app/Fold'
+import { showOnMap } from '../app/stepBack'
 import { useAppDispatch, useAppStore, useAppStoreApi } from '../app/store'
 import { useUiApi } from '../app/ui'
 import { useCommands } from '../commands/context'
-import { frontReviewCard, reviewRow } from '../commands/list'
+import { frontAnswer, threadRow } from '../commands/list'
 import type { Board } from '../board/schema'
 import type { BoardDiff } from '../layer/diff'
-import { type ArchiveEntry, type UserItem, type Layer, type Note } from '../layer/model'
+import type { ArchiveEntry, Layer, Mark, UserItem } from '../layer/model'
 import { noteStatus } from '../layer/status'
-import { adoptedNow, hasChanges, pendingAnswers, roundApproved, roundCounts, roundLine, reviewGroups } from '../layer/round'
+import { adoptedNow, hasChanges, pendingAnswers, plural, roundApproved, roundCounts } from '../layer/round'
 import { sameSelection, selectionOf } from '../notes/review'
 import { deletedMessage, thingWord, type Deleted } from '../notes/deletedName'
 import { approveRound, deletedToast } from '../notes/undoToast'
 import { answerFor } from './answers'
+import { StatusWord } from '../status/StatusGlyph'
 import { RevisionMark } from '../status/RevisionMark'
 import { REVISION_WORDS } from '../status/revisionWords'
 import { Group, Heading, SubHead } from './bits'
-import { useDrafts } from '../app/drafts'
-import { Drafts } from './Drafts'
+import { DraftItem } from './Drafts'
+import { draftsOf } from './draftsOf'
 import { MARK_WORDS, markTitle } from '../layer/markWords'
 import { targetName } from '../notes/targets'
-import { AgentAnswer, NoteBlock, NoteEditor, StatusLine, YouLine } from './notes'
+import { AgentAnswer, NoteBlock, NoteEditor, NoteText, StatusLine, YouLine } from './notes'
 import notes from './notes.module.css'
+import { shortDate } from './names'
 import { usePanel } from './panelContext'
 import { spotOf, spotProps } from './spotlight'
 import styles from './view.module.css'
+import { useNoteSections } from './useNoteSections'
 import { useGoToStep } from './walkthroughStep'
 
 function aboutName(board: Board, entry: UserItem): string {
@@ -55,13 +60,20 @@ function ThreadHead({ board, entry, id, onShow }: { board: Board; entry: UserIte
     <button
       type="button"
       className={clsx(rowsCss.row, rowsCss.nav, notes.feedRow)}
-      data-review-item={entry.item.id}
+      data-thread={entry.item.id}
       onClick={onShow}
       {...spotProps(spotOf(selectionOf(entry)))}
     >
       {name}
     </button>
   )
+}
+
+/** Shows an item where it is: a note on a step plays the step, and everything else is selected on the map. */
+function useShow() {
+  const { choose } = usePanel()
+  const goToStep = useGoToStep()
+  return (entry: UserItem) => (entry.type === 'note' && entry.item.target.type === 'step' ? goToStep(entry.item.target, choose) : choose(selectionOf(entry)))
 }
 
 /** The quiet text actions under a card that left the map: Restore and Delete. */
@@ -106,7 +118,7 @@ interface Settling {
   onRemove?: (() => () => void) | undefined
 }
 
-/** An answered item whose target changed or left the board says so inside its card, since the card is its one place in the review. */
+/** An answered item whose target changed or left the board says so inside its card, since the card is its one place on the page. */
 function TargetState({
   board,
   entry,
@@ -126,9 +138,10 @@ const quietAction = clsx(buttons.button, buttons.quiet, buttons.small)
 
 /**
  * One answer that waits for a decision: the user's words, the agent's answer, and the three ways to settle it.
- * Keep leaves both on the map, Dismiss archives them, and Reply writes a follow-up where the item lives.
+ * Keep leaves both on the map, Dismiss archives them, and Reply writes a follow-up where the item lives. `fresh` is for words
+ * that were changed after the answer, which go with the next send.
  */
-function PendingItem({ board, layer, entry }: { board: Board; layer: Layer; entry: UserItem }) {
+function PendingItem({ board, layer, entry, fresh }: { board: Board; layer: Layer; entry: UserItem; fresh: boolean }) {
   const dispatch = useAppDispatch()
   const store = useAppStoreApi()
   const ui = useUiApi()
@@ -136,7 +149,8 @@ function PendingItem({ board, layer, entry }: { board: Board; layer: Layer; entr
   const { choose } = usePanel()
   const goToStep = useGoToStep()
   const titleId = useId()
-  const show = () => (entry.type === 'note' && entry.item.target.type === 'step' ? goToStep(entry.item.target, choose) : choose(selectionOf(entry)))
+  const showItem = useShow()
+  const show = () => showItem(entry)
   const keepRef = useRef<HTMLButtonElement>(null)
   const { editing, asked, setEditing } = useEditing(entry.item.id)
   const answer = answerFor(layer, entry.item.id)
@@ -159,14 +173,14 @@ function PendingItem({ board, layer, entry }: { board: Board; layer: Layer; entr
     const onMap = sameSelection(store.getState().selection, selectionOf(entry))
     return () => {
       if (next && onMap) {
-        frontReviewCard(context(), next.item.id)
+        frontAnswer(context(), next.item.id)
         return
       }
-      // Without a card left, the heading of the list, or the title of Review once the list is gone.
+      // Without a card left, the heading of the list, or the title of the page once the list is gone.
       requestAnimationFrame(() =>
         (
-          (next && reviewRow(next.item.id)) ??
-          document.querySelector<HTMLElement>('[aria-label=Answers] [aria-expanded]') ??
+          (next && threadRow(next.item.id)) ??
+          document.querySelector<HTMLElement>('[aria-label="New answers"] [aria-expanded]') ??
           document.querySelector<HTMLElement>('[aria-label=Sidebar] [data-scroll] h2')
         )?.focus(),
       )
@@ -186,7 +200,7 @@ function PendingItem({ board, layer, entry }: { board: Board; layer: Layer; entr
   /** The note field closed, by Save, Cancel, or Escape: the focus goes back to the words it held. */
   function closeEditor() {
     setEditing(false)
-    requestAnimationFrame(() => reviewRow(entry.item.id)?.focus())
+    requestAnimationFrame(() => threadRow(entry.item.id)?.focus())
   }
 
   function reply() {
@@ -216,6 +230,13 @@ function PendingItem({ board, layer, entry }: { board: Board; layer: Layer; entr
           {...spotProps(spotOf(selectionOf(entry)))}
         />
       )}
+      {fresh && (
+        <div className={notes.state}>
+          <p className={notes.stateLine}>
+            <StatusWord state="unsent" />
+          </p>
+        </div>
+      )}
       <AgentAnswer board={board} answer={answer} />
       <TargetState board={board} entry={entry} onEdit={() => setEditing(true)} editing={editingNote} onSettled={stay} onRemove={handOff} />
       <div className={clsx(notes.feedActions, notes.decide)}>
@@ -244,78 +265,65 @@ function PendingItem({ board, layer, entry }: { board: Board; layer: Layer; entr
   )
 }
 
-/** The answers that wait for a decision. */
-function Answers({ board, layer }: { board: Board; layer: Layer }) {
-  const pending = pendingAnswers(layer)
-  if (pending.length === 0) return null
+/** An item that was answered and kept: settled, and still where it was. */
+function KeptItem({ board, layer, entry }: { board: Board; layer: Layer; entry: UserItem }) {
+  const show = useShow()
+  const answer = answerFor(layer, entry.item.id)
   return (
-    <Group name="answers" title="Answers" count={pending.length}>
-      <ul className={notes.feed}>
-        {pending.map((entry) => (
-          <PendingItem key={entry.item.id} board={board} layer={layer} entry={entry} />
-        ))}
-      </ul>
-    </Group>
+    <li className={notes.feedItem}>
+      <ThreadHead board={board} entry={entry} onShow={() => show(entry)} />
+      {!saysOnlyItsName(entry) && <YouLine entry={entry} />}
+      {answer && <AgentAnswer board={board} answer={answer} />}
+    </li>
   )
 }
 
-/** What the agent took over in this revision: nothing to decide, and restorable. */
-function Adopted({ board, layer }: { board: Board; layer: Layer }) {
-  const adopted = adoptedNow(board, layer)
-  if (adopted.length === 0) return null
+/** A drawing in a list: its words if it has some, and its kind, which leads to it. One that a send leaves out has the way to finish it. */
+function MarkBlock({ mark, wordless = false }: { mark: Mark; wordless?: boolean }) {
+  const ui = useUiApi()
+  const { choose } = usePanel()
+  const { context } = useCommands()
+  const selection: Selection = { type: 'mark', id: mark.id }
+  /** Its page has the note field, so the panel goes there. */
+  function addNote() {
+    showOnMap(context(), selection)
+    requestAnimationFrame(() => ui.askComposer())
+  }
   return (
-    <Group name="adopted" title="Done" count={adopted.length}>
-      <ul className={notes.feed}>
-        {adopted.map((entry) => (
-          <ArchivedItem key={entry.item.id} board={board} entry={entry} />
-        ))}
-      </ul>
-    </Group>
+    <li className={notes.item} data-yours="">
+      <div className={notes.note} {...spotProps(spotOf(selection))}>
+        <span className={notes.who} data-from="you">
+          You<span className="sr-only">: </span>
+        </span>
+        <div className={notes.body}>
+          {mark.note !== undefined && <NoteText text={mark.note} />}
+          <div className={notes.meta}>
+            <button type="button" className={notes.on} onClick={() => choose(selection)}>
+              {MARK_WORDS[mark.kind]}
+            </button>
+            <span aria-hidden="true">·</span>
+            <span>{shortDate(mark.createdAt)}</span>
+          </div>
+        </div>
+      </div>
+      {wordless && (
+        <div className={notes.feedActions}>
+          <button type="button" className={textAction} onClick={addNote}>
+            Add a note to send
+          </button>
+        </div>
+      )}
+    </li>
   )
 }
 
-/** Everything archived before this revision's answers: dismissed items and earlier adoptions. Closed, and restorable. */
-function Archive({ board, layer }: { board: Board; layer: Layer }) {
-  const now = new Set(adoptedNow(board, layer))
-  const older = layer.archive.filter((e) => !now.has(e)).reverse()
-  if (older.length === 0) return null
-  return (
-    <Group name="archive" title="Archive" count={older.length} defaultOpen={false}>
-      <ul className={notes.feed}>
-        {older.map((entry) => (
-          <ArchivedItem key={entry.item.id} board={board} entry={entry} deletable />
-        ))}
-      </ul>
-    </Group>
-  )
-}
+const itemBlock = (board: Board, entry: UserItem) =>
+  entry.type === 'note' ? <NoteBlock key={entry.item.id} note={entry.item} board={board} listed /> : <MarkBlock key={entry.item.id} mark={entry.item} />
 
-function NoteGroup({
-  board,
-  name,
-  title,
-  list,
-  showTarget = false,
-}: {
-  board: Board
-  name: string
-  title: string
-  list: Note[]
-  showTarget?: boolean | undefined
-}) {
-  if (list.length === 0) return null
-  return (
-    <Group name={name} title={title} count={list.length}>
-      <ul className={notes.list}>
-        {list.map((note) => (
-          <NoteBlock key={note.id} note={note} board={board} showTarget={showTarget} />
-        ))}
-      </ul>
-    </Group>
-  )
-}
+/** How many changes of a kind show before "Show all", so a large revision leaves the notes under it in reach. */
+const CHANGES_SHOWN = 5
 
-function Changes({ board, previous, changes }: { board: Board; previous: Board | undefined; changes: BoardDiff }) {
+function Changes({ board, previous, changes, count }: { board: Board; previous: Board | undefined; changes: BoardDiff; count: number }) {
   const { choose } = usePanel()
   const was = previous ?? board
   const names = (b: Board, id: string) => b.components.find((c) => c.id === id)?.label ?? id
@@ -340,7 +348,7 @@ function Changes({ board, previous, changes }: { board: Board; previous: Board |
     { kind: 'removed', parts: changes.removed.components, lines: changes.removed.relationships, removed: true },
   ] as const
   return (
-    <Group name="changes" title="Changes">
+    <Group name="changes" title="Changes" count={count}>
       {changes.boardChanged && <p className={styles.empty}>Title, goal or scope changed.</p>}
       {groups.map((g) =>
         g.parts.length + g.lines.length === 0 ? null : (
@@ -349,40 +357,44 @@ function Changes({ board, previous, changes }: { board: Board; previous: Board |
               {REVISION_WORDS[g.kind]}
             </SubHead>
             {/* A list with no markers loses its list role in some browsers; the role keeps the number of entries read. */}
-            <ul className={styles.rows} role="list">
-              {g.parts.map((id) =>
-                row(`c-${id}`, g.removed && names(was, id), { type: 'component', id }, <span className={styles.rowTitle}>{names(board, id)}</span>),
-              )}
-              {g.lines.map((id) => {
-                const before = was.relationships.find((r) => r.id === id)
-                const after = board.relationships.find((r) => r.id === id)
-                const moved = before && after && (before.from !== after.from || before.to !== after.to)
-                return row(
-                  `r-${id}`,
-                  g.removed && line(was, id),
-                  { type: 'relationship', id },
-                  <span className={styles.rowMain}>
-                    <span className={styles.rowTitle}>{after?.label ?? id}</span>
-                    {moved && before && after ? (
-                      <span className={clsx(styles.rowMeta, styles.wraps)}>
-                        <s>
-                          {names(was, before.from)} to {names(was, before.to)}
-                        </s>
-                        <ArrowRight className={styles.inlineArrow} size={12} />
-                        <span className="sr-only"> now </span>
-                        {names(board, after.from)} to {names(board, after.to)}
-                      </span>
-                    ) : (
-                      after && (
-                        <span className={styles.rowMeta}>
+            <CappedList
+              limit={CHANGES_SHOWN}
+              listProps={{ className: styles.rows, role: 'list' }}
+              rows={[
+                ...g.parts.map((id) =>
+                  row(`c-${id}`, g.removed && names(was, id), { type: 'component', id }, <span className={styles.rowTitle}>{names(board, id)}</span>),
+                ),
+                ...g.lines.map((id) => {
+                  const before = was.relationships.find((r) => r.id === id)
+                  const after = board.relationships.find((r) => r.id === id)
+                  const moved = before && after && (before.from !== after.from || before.to !== after.to)
+                  return row(
+                    `r-${id}`,
+                    g.removed && line(was, id),
+                    { type: 'relationship', id },
+                    <span className={styles.rowMain}>
+                      <span className={styles.rowTitle}>{after?.label ?? id}</span>
+                      {moved && before && after ? (
+                        <span className={clsx(styles.rowMeta, styles.wraps)}>
+                          <s>
+                            {names(was, before.from)} to {names(was, before.to)}
+                          </s>
+                          <ArrowRight className={styles.inlineArrow} size={12} />
+                          <span className="sr-only"> now </span>
                           {names(board, after.from)} to {names(board, after.to)}
                         </span>
-                      )
-                    )}
-                  </span>,
-                )
-              })}
-            </ul>
+                      ) : (
+                        after && (
+                          <span className={styles.rowMeta}>
+                            {names(board, after.from)} to {names(board, after.to)}
+                          </span>
+                        )
+                      )}
+                    </span>,
+                  )
+                }),
+              ]}
+            />
           </div>
         ),
       )}
@@ -390,52 +402,111 @@ function Changes({ board, previous, changes }: { board: Board; previous: Board |
   )
 }
 
-/** Everything that needs a look after a new revision: answers, notes that lost their part, and what changed. */
-export function Review() {
-  const { board, layer, previous, changes } = useAppStore(
-    useShallow((s) => ({ board: s.board, layer: s.layer, previous: s.previousBoard, changes: s.changes })),
-  )
-  const { drafts } = useDrafts()
-  if (!board || !layer) return null
-  const { outdated, needsRelinking } = reviewGroups(board, layer)
-  const line = roundLine(roundCounts(board, layer, changes))
-  const empty = line === undefined && drafts.length === 0
-  return (
-    <div className={styles.view}>
-      <div className={styles.head}>
-        <Heading>Review</Heading>
-        {line !== undefined && <p className={styles.summary}>{line}</p>}
-        {empty && <p className={styles.summary}>Nothing left to review.</p>}
-      </div>
-      <Drafts board={board} layer={layer} />
-      <Answers board={board} layer={layer} />
-      <Adopted board={board} layer={layer} />
-      <NoteGroup board={board} name="relinking" title="Detached" list={needsRelinking} />
-      <NoteGroup board={board} name="outdated" title="Maybe outdated" list={outdated} showTarget />
-      {hasChanges(changes) && <Changes board={board} previous={previous} changes={changes} />}
-      <Archive board={board} layer={layer} />
-    </div>
-  )
-}
-
-/** The pinned end of the review: one press approves the round, as one step of undo that the toast offers back. */
-export function ReviewFooter() {
+/** Approves the round, as one step of undo that the toast offers back: the changes, and what the agent took over. */
+function Approve({ board, layer, changed }: { board: Board; layer: Layer; changed: number }) {
   const dispatch = useAppDispatch()
   const store = useAppStoreApi()
   const { headingRef } = usePanel()
-  const { board, layer, changes } = useAppStore(useShallow((s) => ({ board: s.board, layer: s.layer, changes: s.changes })))
-  if (!board || !layer || roundApproved(board, layer)) return null
-  const changed = roundCounts(board, layer, changes).changes
-  if (changed === 0 && adoptedNow(board, layer).length === 0) return null
+  if (roundApproved(board, layer) || (changed === 0 && adoptedNow(board, layer).length === 0)) return null
   const approve = () => {
     headingRef.current?.focus()
     approveRound(dispatch, store)
   }
   return (
-    <div className={notes.footer}>
-      <button type="button" className={clsx(buttons.button, buttons.primary, notes.footerAction)} onClick={approve}>
-        {changed > 0 ? `Approve ${changed} ${changed === 1 ? 'change' : 'changes'}` : 'Approve'}
+    <div>
+      <button type="button" className={buttons.button} onClick={approve}>
+        {changed > 0 ? `Approve ${plural(changed, 'change', 'changes')}` : 'Approve'}
       </button>
+    </div>
+  )
+}
+
+/**
+ * The one place of the notes: what the agent answered and changed, what is not sent, what waits for the agent, and what is
+ * settled, closed. A section with nothing in it is not drawn. Send stands under it (`SendFoot`).
+ */
+export function NotesPage() {
+  const { board, layer, previous, changes } = useAppStore(
+    useShallow((s) => ({ board: s.board, layer: s.layer, previous: s.previousBoard, changes: s.changes })),
+  )
+  const { drafts } = useDrafts()
+  const found = useNoteSections()
+  if (!board || !layer || !found) return null
+  const { answers, adopted, done, check, unsent, withdrawn, wordless, waiting, kept, archive } = found.sections
+  const fresh = new Set(found.draft.fresh)
+  const unfinished = draftsOf(drafts, layer, found.sections)
+  const changed = roundCounts(board, layer, changes).changes
+  const nothing =
+    changed + withdrawn === 0 && [answers, adopted, done, check, unsent, wordless, waiting, kept, archive, unfinished].every((list) => list.length === 0)
+  return (
+    <div className={styles.view}>
+      <div className={styles.head}>
+        <Heading>Notes</Heading>
+        {nothing && <p className={styles.summary}>No notes yet. Write one on the board or on a part, then send it from here.</p>}
+      </div>
+      {answers.length + adopted.length > 0 && (
+        <Group name="answers" title="New answers" count={answers.length + adopted.length}>
+          <ul className={notes.feed}>
+            {answers.map((entry) => (
+              <PendingItem key={entry.item.id} board={board} layer={layer} entry={entry} fresh={fresh.has(entry.item.id)} />
+            ))}
+            {adopted.map((entry) => (
+              <ArchivedItem key={entry.item.id} board={board} entry={entry} />
+            ))}
+          </ul>
+        </Group>
+      )}
+      {hasChanges(changes) && <Changes board={board} previous={previous} changes={changes} count={changed} />}
+      <Approve board={board} layer={layer} changed={changed} />
+      {check.length > 0 && (
+        <Group name="check" title="To check" count={check.length}>
+          <ul className={notes.list}>{check.map((item) => itemBlock(board, { type: 'note', item }))}</ul>
+        </Group>
+      )}
+      {unsent.length + withdrawn > 0 && (
+        <Group name="unsent" title="Not sent" count={unsent.length + withdrawn}>
+          <ul className={notes.list}>
+            {unsent.map((entry) => itemBlock(board, entry))}
+            {withdrawn > 0 && <li className={notes.withdrawn}>{withdrawn} deleted since the last send.</li>}
+          </ul>
+        </Group>
+      )}
+      {wordless.length + unfinished.length > 0 && (
+        <Group name="unfinished" title="Not finished" count={wordless.length + unfinished.length}>
+          <ul className={notes.list}>
+            {unfinished.map((draft) => (
+              <DraftItem key={draft.key} board={board} layer={layer} draft={draft} />
+            ))}
+            {wordless.map((entry) => entry.type === 'mark' && <MarkBlock key={entry.item.id} mark={entry.item} wordless />)}
+          </ul>
+        </Group>
+      )}
+      {waiting.length > 0 && (
+        <Group name="sent" title="Waiting for agent" count={waiting.length}>
+          <ul className={notes.list}>{waiting.map((entry) => itemBlock(board, entry))}</ul>
+        </Group>
+      )}
+      {done.length > 0 && (
+        <Group name="done" title="Done" count={done.length}>
+          <ul className={notes.feed}>
+            {done.map((entry) => (
+              <ArchivedItem key={entry.item.id} board={board} entry={entry} />
+            ))}
+          </ul>
+        </Group>
+      )}
+      {kept.length + archive.length > 0 && (
+        <Group name="older" title="Older" count={kept.length + archive.length} defaultOpen={false}>
+          <ul className={notes.feed}>
+            {kept.map((entry) => (
+              <KeptItem key={entry.item.id} board={board} layer={layer} entry={entry} />
+            ))}
+            {archive.map((entry) => (
+              <ArchivedItem key={entry.item.id} board={board} entry={entry} deletable />
+            ))}
+          </ul>
+        </Group>
+      )}
     </div>
   )
 }

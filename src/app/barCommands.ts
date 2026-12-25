@@ -6,6 +6,6 @@ export const BAR_COMMANDS = {
   search: 'menu',
   map: 'view.map',
   overview: 'view.overview',
-  send: 'send',
+  notes: 'goto.notes',
   sidebar: 'sidebar.toggle',
 } as const

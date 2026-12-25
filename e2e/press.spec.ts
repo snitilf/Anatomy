@@ -2,7 +2,7 @@
 import { expect, test } from './test.ts'
 import { readFile } from 'node:fs/promises'
 import { holdEach } from './holdEach.ts'
-import { open, openKept, pickConnection, pickPart, play, raw, showReview, showSidebar, toFar, viewArrived } from './helpers.ts'
+import { open, openKept, pickConnection, pickPart, play, raw, showNotes, showSidebar, toFar, viewArrived } from './helpers.ts'
 import { openStates } from './states.ts'
 
 /*
@@ -51,11 +51,11 @@ test('a walkthrough playing', async ({ page }) => {
   await holdEach(page)
 })
 
-test('Review with a note in every state, and the way back of a toast', async ({ page }) => {
+test('the notes with a note in every state, and the way back of a toast', async ({ page }) => {
   await openStates(page)
-  await showReview(page)
+  await showNotes(page)
   await holdEach(page, 'aside[data-testid="inspector"]')
-  // Review holds what needs a decision, so the note to delete is the one whose part was removed.
+  // The first Delete is of a note that needs a look, so the note to delete is the one whose part was removed.
   await page.getByTestId('inspector').getByText('Note whose part was removed').hover()
   await page.getByTestId('inspector').getByRole('button', { name: 'Delete' }).first().click()
   await expect(page.locator('[data-sonner-toast] [data-button]')).toBeVisible()
@@ -80,7 +80,6 @@ for (const view of ['goal', 'scope', 'walkthroughs', 'open items', 'references']
 for (const [name, trigger] of [
   ['the menu of the board', /^url shortener/i],
   ['Help', /^Help/],
-  ['Send to agent', /^Send to agent/],
 ] as const) {
   test(`the popover of ${name}`, async ({ page }) => {
     await openStates(page)

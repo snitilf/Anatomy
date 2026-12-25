@@ -144,11 +144,11 @@ function round(base: Board) {
 describe('the sidebar shows no Markdown source', () => {
   beforeEach(() => window.localStorage.clear())
 
-  it.each(loaded)('$name: the Review, each part with an answer, and the Before and Now fields', async ({ board }) => {
+  it.each(loaded)('$name: the notes, each part with an answer, and the Before and Now fields', async ({ board }) => {
     const { store, parts } = round(board)
     mount(store)
-    act(() => ui.setTab('review'))
-    expectNoMarkdown(document.body, 'review')
+    act(() => ui.setTab('notes'))
+    expectNoMarkdown(document.body, 'notes')
     act(() => ui.setTab('details'))
     for (const [i, id] of parts.entries()) {
       act(() =>

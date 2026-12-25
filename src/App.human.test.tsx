@@ -306,34 +306,34 @@ describe('a new version of a board you already have', () => {
     await saved()
 
     await write(modifiedRefund())
-    // A new revision does not switch tabs. A banner says what arrived and offers the review.
+    // A new revision does not switch tabs. A banner says what arrived and leads to the notes.
     expect(await screen.findByRole('status', { name: 'Revision update' })).toHaveTextContent(/^\d+ (answers?|changes?)/)
-    const reviewButton = await screen.findByRole('button', { name: /^Review/, pressed: false })
-    expect(reviewButton).toHaveTextContent('2')
+    const notesButton = await screen.findByRole('button', { name: /^Notes/, pressed: false })
+    expect(notesButton).toHaveTextContent('2')
     expect(panel().getByRole('heading', { name: refund.title })).toBeInTheDocument()
-    fireEvent.click(within(screen.getByRole('status', { name: 'Revision update' })).getByRole('button', { name: 'Review' }))
+    fireEvent.click(within(screen.getByRole('status', { name: 'Revision update' })).getByRole('button', { name: 'Open notes' }))
 
     const changes = await panel().findByRole('region', { name: 'Changes' })
     expect(within(changes).getByRole('button', { name: part('payout-preview').label })).toBeInTheDocument()
     expect(within(changes).getByText(part('spending-limit').label)).toBeInTheDocument()
 
-    const outdatedGroup = panel().getByRole('region', { name: 'Maybe outdated' })
-    const outdated = within(outdatedGroup).getByText('Check the wording').closest('li')!
+    const unsent = panel().getByRole('region', { name: 'Not sent' })
+    const outdated = within(unsent).getByText('Check the wording').closest('li')!
     expect(within(outdated).getByText(/Payout preview changed: summary\./)).toBeInTheDocument()
-    const relinking = panel().getByRole('region', { name: 'Detached' })
-    const homeless = within(relinking).getByText('Where does the date come from?').closest('li')!
+    const homeless = within(unsent).getByText('Where does the date come from?').closest('li')!
     expect(within(homeless).getByText(/was removed\./)).toBeInTheDocument()
 
     fireEvent.click(within(outdated).getByRole('button', { name: 'Still true' }))
-    expect(panel().queryByRole('region', { name: 'Maybe outdated' })).not.toBeInTheDocument()
+    expect(within(unsent).queryByText(/Payout preview changed/)).not.toBeInTheDocument()
 
     press(within(homeless).getByRole('button', { name: 'Attach to' }))
     await pick(/^Policy check/)
-    expect(panel().queryByRole('region', { name: 'Detached' })).not.toBeInTheDocument()
+    expect(within(unsent).queryByText(/was removed\./)).not.toBeInTheDocument()
 
     fireEvent.click(panel().getByRole('button', { name: /^Approve/ }))
-    // With nothing left to review, the Review switch leaves the header and the details show.
-    await waitFor(() => expect(panel().queryByRole('tab', { name: /Review/ })).not.toBeInTheDocument())
+    // The changes go, and both notes are still there to send.
+    await waitFor(() => expect(panel().queryByRole('region', { name: 'Changes' })).not.toBeInTheDocument())
+    expect(notesButton).toHaveAccessibleName('Notes 2 (2 not sent)')
 
     await selectPart('policy-check')
     expect(panel().getByText('Where does the date come from?')).toBeInTheDocument()
@@ -346,9 +346,9 @@ describe('a new version of a board you already have', () => {
     backToBoard()
     await saved()
     await write(modifiedRefund())
-    fireEvent.click(await screen.findByRole('button', { name: /^Review/, pressed: false }))
+    fireEvent.click(await screen.findByRole('button', { name: /^Notes/, pressed: false }))
     fireEvent.click(await panel().findByRole('button', { name: /^Approve/ }))
-    const relinking = panel().getByRole('region', { name: 'Detached' })
+    const relinking = panel().getByRole('region', { name: 'Not sent' })
     expect(within(relinking).getByText('Orphan')).toBeInTheDocument()
   })
 })

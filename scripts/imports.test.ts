@@ -208,7 +208,7 @@ const MODULES: Record<Folder, Module> = {
     packages: ['clsx'],
   },
   inspector: {
-    owns: "The sidebar: a view for every kind of selection, notes and the agent's answers, and the Review tab.",
+    owns: "The sidebar: a view for every kind of selection, notes and the agent's answers, and the page of the notes.",
     pure: false,
     folders: ['app', 'board', 'canvas', 'commands', 'feedback', 'icons', 'layer', 'notes', 'overview', 'scenarios', 'status', 'text', 'util'],
     packages: ['@base-ui/react', 'clsx', 'cmdk', 'react', 'zustand'],

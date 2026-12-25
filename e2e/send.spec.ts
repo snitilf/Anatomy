@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { expect, test } from './test.ts'
-import { cards, dragLine, reviewButton, sendButton, settleMap, showReview, standInFileText, writeStandInFile, standInFolder } from './helpers.ts'
+import { cards, dragLine, notesButton, sendButton, settleMap, showNotes, standInFileText, writeStandInFile, standInFolder } from './helpers.ts'
 import type { Page } from '@playwright/test'
 
 // The key src/workspace/testFolder.ts reads: a stand-in repository folder kept in localStorage.
@@ -56,11 +56,9 @@ test('send to the agent, get answers in the next revision, dismiss, restore, and
   await standInFolder(page, boardText, 'shortener')
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
   await settleMap(page)
-  await expect(sendButton(page)).toHaveAccessibleName('Send to agent')
+  await expect(notesButton(page)).toHaveAccessibleName('Notes')
 
-  // The header row is always there, with no Review switch while there is nothing to review.
   const panelTop = async () => (await page.getByRole('complementary').locator('[data-scroll]').boundingBox())!.y
-  await expect(reviewButton(page)).toHaveCount(0)
   const scrollTopBefore = await panelTop()
 
   // A question about the board.
@@ -108,14 +106,19 @@ test('send to the agent, get answers in the next revision, dismiss, restore, and
   await addNote(page, 'Note', 'Point this connection at another part.')
   await page.keyboard.press('Escape')
 
-  // The button counts what is new, and the popover lists it.
-  await expect(sendButton(page)).toHaveAccessibleName('Send to agent, 3 new')
+  // The button counts what is new, and the page of the notes lists it, over Send.
+  await expect(notesButton(page)).toHaveAccessibleName('Notes 3 (3 not sent)')
   await page.keyboard.press('ControlOrMeta+Enter')
-  const popover = page.getByRole('dialog', { name: 'Send to agent' })
-  await expect(popover.getByRole('listitem')).toHaveText([/Notes\s*1/, /Questions\s*1/, /Drawings\s*1/])
-  await popover.getByRole('button', { name: 'Send', exact: true }).click()
-  await expect(popover.getByText('Sent 3 items')).toBeVisible()
-  await expect(popover.getByText('Prompt copied. Paste it to your agent.')).toBeVisible()
+  const side = page.getByRole('complementary')
+  const said = side.getByRole('status')
+  await expect(side.getByRole('region', { name: 'Not sent' }).getByRole('listitem')).toHaveText([
+    /Where are the short codes kept\?/,
+    /Point this connection at another part\./,
+    /Circle/,
+  ])
+  await side.getByRole('button', { name: 'Send 3 to agent' }).click()
+  await expect(said.getByText('Sent 3 items')).toBeVisible()
+  await expect(said.getByText('Prompt copied. Paste it to your agent.')).toBeVisible()
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(PROMPT)
   const first = await feedback(page)
   expect(first.items.map((i) => i.type).sort()).toEqual(['note', 'question', 'shape'])
@@ -135,15 +138,18 @@ test('send to the agent, get answers in the next revision, dismiss, restore, and
     stdout: expect.stringMatching(/^\.anatomy\/board\.json: valid, revision 1, 2 warnings\nrelationships: [^\n]*\ntitle: [^\n]*\n$/),
   })
   await page.keyboard.press('Escape')
-  // Until the agent writes its revision, the button says it is waiting.
-  await expect(sendButton(page)).toHaveAccessibleName('Send to agent, waiting for agent')
+  // Until the agent writes its revision, there is nothing to do, and the page says what waits.
+  await expect(notesButton(page)).toHaveAccessibleName('Notes')
 
   // A second send before the agent answers carries the first items again.
   await addNote(page, 'Note', 'The redirect should be cached.')
+  await showNotes(page)
+  await expect(side.getByRole('region', { name: 'Waiting for agent' }).getByRole('listitem')).toHaveCount(3)
+  // What is new and what goes again add up to what the page says it sent.
+  await expect(side.getByRole('button', { name: 'Send 1 to agent', exact: true })).toBeVisible()
+  await expect(side.getByText('Also sends 3 again, not answered yet.')).toBeVisible()
   await sendButton(page).click()
-  await expect(popover.getByText('Includes 3 already sent, not answered.')).toBeVisible()
-  await popover.getByRole('button', { name: 'Send', exact: true }).click()
-  await expect(popover.getByText('Sent 4 items')).toBeVisible()
+  await expect(said.getByText('Sent 4 items')).toBeVisible()
   const second = await feedback(page)
   expect(second.id).not.toBe(first.id)
   expect(second.items.map((i) => i.id).sort()).toEqual(
@@ -178,33 +184,35 @@ test('send to the agent, get answers in the next revision, dismiss, restore, and
   await expect(page.getByRole('status', { name: 'Revision update' })).toContainText('3 answers, 1 change', { timeout: 15_000 })
   await expect(page.locator(`[data-label][data-edge="${line.id}"]`)).toHaveAttribute('data-ends', `${line.ends[0]} ${other.id}`)
 
-  // Nothing in the panel moved when the review became available.
-  await expect(reviewButton(page)).toBeEnabled()
+  // Nothing in the panel moved when the answers came.
+  await expect(notesButton(page)).toBeEnabled()
   expect(await panelTop()).toBe(scrollTopBefore)
 
-  // Review shows each answer.
-  await showReview(page)
+  // The notes show each answer.
+  await showNotes(page)
   const review = page.getByRole('complementary')
-  const answers = review.getByRole('region', { name: 'Answers' })
+  const answers = review.getByRole('region', { name: 'New answers' })
   await expect(answers.getByText('In the link store.')).toBeVisible()
   await expect(answers.getByText('They are separate on purpose.')).toBeVisible()
-  await expect(answers.getByText('The call goes there now.')).toHaveCount(0)
-  const adopted = review.getByRole('region', { name: 'Done' }).getByRole('listitem').filter({ hasText: 'The call goes there now.' })
+  // What the agent took over is with them, last, with nothing to decide.
+  const adopted = answers.getByRole('listitem').filter({ hasText: 'The call goes there now.' })
+  await expect(answers.getByRole('listitem').last()).toContainText('The call goes there now.')
+  await expect(adopted.getByRole('button', { name: 'Keep' })).toHaveCount(0)
   await expect(adopted.getByText('Done', { exact: true })).toBeVisible()
   // The head of an adopted item is no button, and it is as high as the head of an open answer and starts where its item starts.
   const [item, head, open] = await Promise.all([
     adopted.boundingBox(),
     adopted.locator('p').first().boundingBox(),
-    answers.locator('[data-review-item]').first().boundingBox(),
+    answers.locator('[data-thread]').first().boundingBox(),
   ])
   expect(head!.height).toBe(open!.height)
   expect(head!.y).toBe(item!.y)
 
-  // Dismiss the declined circle: it leaves the map and waits in the archive.
+  // Dismiss the declined circle: it leaves the map and waits with the older ones.
   const declined = answers.getByRole('listitem').filter({ hasText: 'They are separate on purpose.' })
   await declined.getByRole('button', { name: 'Dismiss' }).click()
   await expect(page.locator('[data-mark]')).toHaveCount(0)
-  await review.getByRole('button', { name: /^Archive/ }).click()
+  await review.getByRole('button', { name: /^Older/ }).click()
   const archived = review.getByRole('listitem').filter({ hasText: 'They are separate on purpose.' })
   // Delete removes it for good, and the toast's Undo brings it back.
   await archived.getByRole('button', { name: 'Delete' }).click()
@@ -222,16 +230,18 @@ test('send to the agent, get answers in the next revision, dismiss, restore, and
   await expect(page.locator('[data-mark]')).toHaveCount(1)
 
   // Nothing new since the last send. The note with no answer stays sent, not new.
-  await sendButton(page).click()
-  await expect(popover.getByText(/^Waiting for \d+ answers?\.$/)).toBeVisible()
-  await expect(popover.getByText('Paste this to your agent if you have not yet.')).toBeVisible()
-  await expect(popover.getByText('Nothing new to send.')).toHaveCount(0)
-  await expect(popover.getByText(PROMPT)).toBeVisible()
+  await showNotes(page)
+  await expect(side.getByText(/^Waiting for \d+ answers?\.$/)).toBeVisible()
+  await expect(side.getByText('Paste the prompt to your agent if you have not yet.')).toBeVisible()
+  await expect(side.getByText('Nothing new to send.')).toHaveCount(0)
+  await page.evaluate(() => navigator.clipboard.writeText(''))
+  await side.getByRole('button', { name: 'Copy prompt' }).click()
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(PROMPT)
 
   // Send again writes the file once more with every item that has no answer.
   const before = await feedback(page)
-  await popover.getByRole('button', { name: 'Send again' }).click()
-  await expect(popover.getByText(/^Sent \d+ items?$/)).toBeVisible()
+  await side.getByRole('button', { name: 'Send again' }).click()
+  await expect(said.getByText(/^Sent \d+ items?$/)).toBeVisible()
   const again = await feedback(page)
   expect(again.id).not.toBe(before.id)
   expect(again.items.length).toBeGreaterThan(0)

@@ -51,7 +51,7 @@ async function solve(board: Parameters<typeof bundleSteps>[0], rects: Parameters
 /**
  * The picture of a board as the map would show it from far away when it opens: the board is parsed, the layer is read with it (a layer that does not
  * read, or that belongs to another board, counts as none), and the real reducer opens the board, so places, answers and changes are
- * what the map shows. `waiting` is the line of Review. Pure: it reads text and writes nothing.
+ * what the map shows. `waiting` is what the notes of the board hold for the user. Pure: it reads text and writes nothing.
  */
 export async function previewOf(boardText: string, layerValue: unknown, options: PreviewOptions = {}): Promise<MapPreview> {
   // The rules of a board are part of the board code, which the home page does not carry.

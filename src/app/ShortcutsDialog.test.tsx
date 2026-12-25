@@ -42,17 +42,17 @@ describe('the shortcut sheet', () => {
   it('names the sections in order and ends with the mouse', () => {
     const sheet = renderSheet()
     const headings = sheet.getAllByRole('heading', { level: 3, hidden: true }).map((h) => h.textContent)
-    expect(headings).toEqual(['General', 'Go to', 'Map', 'Selection', 'Tools', 'Walkthrough', 'Review', 'Overview', 'Mouse and trackpad'])
+    expect(headings).toEqual(['General', 'Go to', 'Map', 'Selection', 'Tools', 'Walkthrough', 'Notes', 'Overview', 'Mouse and trackpad'])
   })
 
-  it('puts J and K for the answers in Review, and the keys 1 to 5 for the views in Overview', () => {
+  it('puts J and K for the answers in Notes, and the keys 1 to 5 for the views in Overview', () => {
     const sheet = renderSheet()
     const section = (name: string) => sheet.getByRole('heading', { level: 3, name, hidden: true }).parentElement!
     const rows = (name: string) =>
       within(section(name))
         .getAllByRole('listitem', { hidden: true })
         .map((row) => row.textContent)
-    expect(rows('Review')).toEqual(['Next answerJ', 'Previous answerK'])
+    expect(rows('Notes')).toEqual(['Next answerJ', 'Previous answerK'])
     expect(within(section('Go to')).queryByText('Next answer')).not.toBeInTheDocument()
     expect(rows('Overview')).toEqual(['Goal1', 'Scope2', 'Walkthroughs3', 'Open items4', 'References5'])
   })

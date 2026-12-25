@@ -1,11 +1,11 @@
 /// <reference lib="dom" />
 /**
  * A half-written note is never lost: it stays with what it is about, across panels, pages, reloads, and revisions, and
- * Review shows that it waits.
+ * the page of the notes shows that it waits.
  */
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { open, openStandInFolder, pickPart, showReview, walkStart, writeStandInFile, type FolderFile } from './helpers.ts'
+import { open, openStandInFolder, pickPart, showNotes, walkStart, writeStandInFile, type FolderFile } from './helpers.ts'
 
 const BOARD = 'e2e/fixtures/refund-approval.board.json'
 const WORDS = 'half a thought about this'
@@ -21,7 +21,7 @@ async function choose(page: Page, id: string) {
   await expect(card(page, id)).toHaveClass(/selected/)
 }
 
-/** A revision that changes one summary, so the Review tab has something to show. */
+/** A revision that changes one summary, so the notes have something to show. */
 function revise(board: FolderFile, revision: number): string {
   const next = structuredClone(board)
   next.revision = revision
@@ -31,14 +31,14 @@ function revise(board: FolderFile, revision: number): string {
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
-test('the words stay when Review is opened', async ({ page }) => {
+test('the words stay when the notes are opened', async ({ page }) => {
   const board = await openStandInFolder(page, BOARD)
   await writeStandInFile(page, 'board.json', revise(board, 2))
   await expect(page.getByRole('status', { name: 'Revision update' })).toBeVisible({ timeout: 15_000 })
   await pickPart(page, 'policy-check')
   await field(page).fill(WORDS)
-  await showReview(page)
-  await sidebar(page).getByRole('button', { name: 'Close review' }).click()
+  await showNotes(page)
+  await sidebar(page).getByRole('button', { name: 'Close notes' }).click()
   await expect(field(page)).toHaveValue(WORDS)
 })
 
@@ -118,8 +118,12 @@ test('a note written on a step is about that step, and leads back to it', async 
   await field(page).fill(WORDS)
   await field(page).press('ControlOrMeta+Enter')
   await bar.getByRole('button', { name: 'Next' }).click()
+  await showNotes(page)
   await sidebar(page)
-    .getByRole('button', { name: /on Approve and pay, step 2/ })
+    .getByRole('button', { name: /^on Approve and pay, step 2/ })
     .click()
+  // The step plays again, and the notes stay open until the user closes them.
+  await expect(bar.getByText(/^Step 2 of/)).toBeVisible()
+  await sidebar(page).getByRole('button', { name: 'Close notes' }).click()
   await expect(sidebar(page).getByRole('heading', { name: /Notes on step 2/ })).toBeVisible()
 })

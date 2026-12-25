@@ -92,7 +92,7 @@ const LAST: Record<string, (page: Page, stand: Stand) => Promise<unknown>> = {
   'an open item on the Overview': (page) => click(page, '[data-testid="overview"] [data-about-link]'),
   'the first walkthrough on the Overview': (page) => click(page, '[data-testid="overview"] button', 'Start the first'),
   'Start on the Overview': (page) => click(page, '[data-walk]:nth-child(2) button'),
-  'the link to Review on the Overview': (page) => click(page, '[data-waiting-for="answers"]'),
+  'the link to the notes on the Overview': (page) => click(page, '[data-waiting-for="answers"]'),
   'a part in the search': (page, s) => click(page, '[role="option"]', s.names[s.a]!),
   'the buttons of the Overview and the Map': (page) => click(page, 'nav[aria-label="Places"] button', 'Map'),
   'Back in the browser': (page) => page.evaluate(() => window.history.back()),
@@ -120,7 +120,7 @@ test.describe('from the Overview to the map is one movement', () => {
         for (const [name, press] of Object.entries(LAST)) {
           await page.reload()
           await page.locator('.react-flow[data-opened]').waitFor({ state: 'attached' })
-          await page.locator('[data-review-button]').waitFor()
+          await page.locator('[data-notes-button]').waitFor()
           if ((await page.evaluate(() => document.querySelector('main')?.dataset.view)) !== 'map') await click(page, 'nav[aria-label="Places"] button', 'Map')
           await rest(page)
           await STATES.find((s) => s.name === from)!.enter(page, stand)

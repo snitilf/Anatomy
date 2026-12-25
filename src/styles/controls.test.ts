@@ -172,10 +172,6 @@ describe('the buttons at rest', () => {
   const buttons = strip(readFileSync(resolve('src/app/buttons.module.css'), 'utf8'))
   const rule = (selector: string) => buttons.match(new RegExp(`(?:^|\\n)\\${selector}\\s*\\{([^}]*)\\}`))?.[1] ?? ''
 
-  it('draws the Send button as the standard button while there is nothing new to send', () => {
-    expect(strip(readFileSync(resolve('src/app/SendMenu.module.css'), 'utf8'))).not.toMatch(/:not\(\[data-new\]\)/)
-  })
-
   it('draws every button flat', () => {
     for (const flat of ['.button', '.primary', '.quiet', '.link']) expect(rule(flat), flat).not.toMatch(/box-shadow: (?!none)/)
   })
@@ -205,7 +201,7 @@ describe('the focus ring', () => {
 describe('surfaces that open at once', () => {
   const read = (file: string) => strip(readFileSync(resolve(process.cwd(), file), 'utf8'))
 
-  it.each(['src/app/menu.module.css', 'src/app/OpenMenu.module.css', 'src/app/SendMenu.module.css', 'src/inspector/Picker.module.css'])(
+  it.each(['src/app/menu.module.css', 'src/app/OpenMenu.module.css', 'src/inspector/Picker.module.css'])(
     'leaves the motion of %s to the one rule in index.css that they all share',
     (file) => {
       expect(read(file)).not.toMatch(/transition|starting-style|ending-style/)
@@ -246,14 +242,14 @@ describe('surfaces that open at once', () => {
     expect(rule.slice(0, rule.indexOf('{', rule.indexOf('{') + 1))).toContain('*::backdrop')
   })
 
-  it.each(['src/app/HelpMenu.tsx', 'src/app/SendMenu.tsx', 'src/app/OpenMenu.tsx'])(
+  it.each(['src/app/HelpMenu.tsx', 'src/app/OpenMenu.tsx'])(
     'opens the menu of %s 4px under its button, so it does not land on the top line of the page',
     (file) => {
       expect(readFileSync(resolve(process.cwd(), file), 'utf8').match(/sideOffset=\{\d+\}/g)).toEqual(['sideOffset={4}'])
     },
   )
 
-  it.each(['src/app/menu.module.css', 'src/app/OpenMenu.module.css', 'src/app/SendMenu.module.css'])('lays the menu of %s over a notice', (file) => {
+  it.each(['src/app/menu.module.css', 'src/app/OpenMenu.module.css'])('lays the menu of %s over a notice', (file) => {
     // A menu is portaled to the end of the body, so it wins a tie with the notices, which come before it.
     const level = (path: string, selector: string) => Number(read(path).match(new RegExp(`^\\${selector} \\{[^}]*?z-index: (\\d+)`, 'm'))?.[1])
     expect(level(file, '.positioner')).toBeGreaterThanOrEqual(level('src/app/Shell.module.css', '.notices'))

@@ -5,7 +5,7 @@ import { emptyLayer, type Layer, type Response } from '../layer/model'
 import { layerSchema } from '../layer/schema'
 import { anatomyBoard } from '../test/testBoards'
 import { diffBoards } from '../layer/diff'
-import { adoptedNow, anythingToReview, pendingAnswers, reviewGroups, roundCounts, roundLine } from '../layer/round'
+import { adoptedNow, pendingAnswers, roundCounts, roundLine } from '../layer/round'
 import { stepAnswer } from './review'
 
 const t0 = new Date('2026-01-01T00:00:00.000Z')
@@ -108,9 +108,6 @@ describe('one item, one place', () => {
     expect(counts.answers).toBe(1)
     expect(counts.notes).toBe(0)
     expect(counts.total).toBe(1)
-    const groups = reviewGroups(board, layer)
-    expect(groups.pending.map((e) => e.item.id)).toEqual(['note-quest0'])
-    expect(groups.outdated).toEqual([])
   })
 
   it('counts an answered note whose part left the board once, as an answer, and not as needing relinking', () => {
@@ -127,20 +124,17 @@ describe('one item, one place', () => {
     expect(counts.answers).toBe(1)
     expect(counts.notes).toBe(0)
     expect(counts.total).toBe(1)
-    const groups = reviewGroups(next, layer)
-    expect(groups.needsRelinking).toEqual([])
   })
 
-  it('lists an outdated note under Maybe outdated again once its answer is kept', () => {
+  it('counts an outdated note as one to check once its answer is kept', () => {
     const { board, layer } = outdatedAnswer(anatomyBoard())
     const kept = { ...layer, kept: ['note-quest0'] }
     const counts = roundCounts(board, kept, undefined)
     expect(counts.answers).toBe(0)
     expect(counts.notes).toBe(1)
-    expect(reviewGroups(board, kept).outdated.map((n) => n.id)).toEqual(['note-quest0'])
   })
 
-  it('lists a note whose part left the board under Detached again once its answer is kept', () => {
+  it('counts a note whose part left the board as one to check once its answer is kept', () => {
     const board = anatomyBoard()
     const part = board.components[0]!
     let layer = addNote(emptyLayer(board.id), board, { kind: 'note', text: 'Keep this part.', target: { type: 'component', id: part.id } }, t0, 'note-gone00')
@@ -153,7 +147,6 @@ describe('one item, one place', () => {
     const counts = roundCounts(next, layer, undefined)
     expect(counts.answers).toBe(0)
     expect(counts.notes).toBe(1)
-    expect(reviewGroups(next, layer).needsRelinking.map((n) => n.id)).toEqual(['note-gone00'])
   })
 })
 
@@ -218,15 +211,6 @@ describe('the count of one round', () => {
     const approved = roundCounts(board, { ...layer, reviewed: board }, undefined)
     expect(approved).toMatchObject({ answers: 0, archive: 0, total: 0 })
     expect(adoptedNow(board, layer)).toHaveLength(2)
-  })
-
-  it('keeps Review reachable when adopted answers are all there is and the round is approved at open', () => {
-    const { board, layer } = adopted(anatomyBoard(), 3)
-    const counts = roundCounts(board, { ...layer, reviewed: board }, undefined)
-    expect(counts).toMatchObject({ total: 0, archive: 0 })
-    expect(roundLine(counts)).toBeUndefined()
-    expect(anythingToReview(board, { ...layer, reviewed: board }, undefined)).toBe(true)
-    expect(anythingToReview(board, emptyLayer(board.id), undefined)).toBe(false)
   })
 
   it('counts a round once: an adopted answer that changed a part is one answer and its changes', () => {

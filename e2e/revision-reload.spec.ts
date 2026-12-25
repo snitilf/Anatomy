@@ -33,7 +33,7 @@ async function expectMarked(page: Page, gone: { label: string }, summarized: { l
   await expect(part(page, 'Rate limiter').locator('[data-bead="new"]')).toBeVisible()
   await expect(part(page, summarized.label).locator('[data-bead="changed"]')).toBeVisible()
   await expect(banner(page)).toContainText('4 changes')
-  await banner(page).getByRole('button', { name: 'Review' }).click()
+  await banner(page).getByRole('button', { name: 'Open notes' }).click()
   const list = page.getByRole('complementary').getByRole('region', { name: 'Changes' })
   await expect(list).toContainText('Rate limiter')
   await expect(list).toContainText(summarized.label)
