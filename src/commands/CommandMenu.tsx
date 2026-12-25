@@ -141,11 +141,11 @@ function MenuBody({ onClose }: { onClose: () => void }) {
           </Cmdk.Group>
         )}
         {GROUP_ORDER.map((group) => {
-          const rows = shown.filter((c) => c.group === group)
-          if (rows.length === 0) return null
+          const inGroup = shown.filter((c) => c.group === group)
+          if (inGroup.length === 0) return null
           return (
             <Cmdk.Group key={group} heading={group} className={styles.group}>
-              {rows.map((c) => (
+              {inGroup.map((c) => (
                 <Row key={c.id} command={c} ctx={ctx} onRun={go} />
               ))}
             </Cmdk.Group>

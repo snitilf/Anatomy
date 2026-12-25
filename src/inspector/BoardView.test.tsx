@@ -111,8 +111,8 @@ describe('the first view of the panel', () => {
     act(() => store.dispatch({ type: 'boardOpened', board: revised, warnings: [], previous: board, now }))
     const rows = within(within(section('Waiting for you')!).getByRole('list')).getAllByRole('button')
     expect(rows).toHaveLength(1)
-    expect(rows[0]).toHaveTextContent('1 answer, 1 change')
-    expect(rows[0]).toHaveTextContent('Agent')
+    // The changes are of the round and not the agent's to be named by, so the row says what waits and nothing else.
+    expect(rows[0]).toHaveTextContent(/^1 new answer, 1 change$/)
     expect(ui.store.getState().tab).toBe('details')
     fireEvent.click(rows[0]!)
     expect(ui.store.getState().tab).toBe('notes')

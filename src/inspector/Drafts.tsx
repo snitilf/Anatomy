@@ -1,9 +1,7 @@
 import { clsx } from 'clsx'
-import { Question } from '../icons/icons'
 import { createElement } from 'react'
 import { toast } from '../app/toast'
 import buttons from '../app/buttons.module.css'
-import rowsCss from '../app/rows.module.css'
 import { useAppDispatch, useAppStore } from '../app/store'
 import { useUiApi } from '../app/ui'
 import type { Board } from '../board/schema'
@@ -16,16 +14,15 @@ import { selectionOfTarget } from '../notes/review'
 import { noteWhere, targetName } from '../notes/targets'
 import { StatusGlyph } from '../status/StatusGlyph'
 import { notesGroup } from './hooks'
-import { MARK_ICONS, NOTE_ICON } from './markIcons'
+import { MARK_ICONS } from './markIcons'
 import notes from './notes.module.css'
 import { usePanel } from './panelContext'
 import { Picker } from './Picker'
-import styles from './view.module.css'
 import { useGoToStep } from './walkthroughStep'
 
 const textAction = clsx(buttons.button, buttons.link, buttons.small, notes.textAction)
 
-/** One unfinished note: its words, what it is about, and a press that leads back to the field that holds them. */
+/** One unfinished note, as a message of the user: its words, what it is about, and a press that leads back to the field that holds them. */
 export function DraftItem({ board, layer, draft }: { board: Board; layer: Layer; draft: Draft }) {
   const dispatch = useAppDispatch()
   const ui = useUiApi()
@@ -41,8 +38,6 @@ export function DraftItem({ board, layer, draft }: { board: Board; layer: Layer;
   // Only a new one can have nowhere to go: a saved note whose target left has its field on this page (`draftsOf`).
   const gone = fresh && lost
   const where = mark ? markName(mark, board, was) : noteWhere(board, target)
-  const icon = mark ? MARK_ICONS[mark.kind] : draft.kind === 'note' ? NOTE_ICON : Question
-
   function open() {
     if (mark) dispatch({ type: 'select', selection: { type: 'mark', id: mark.id }, alone: true })
     else if (target.type === 'step') {
@@ -65,25 +60,40 @@ export function DraftItem({ board, layer, draft }: { board: Board; layer: Layer;
     toast('Draft deleted', { action: { label: 'Undo', onClick: () => writeDraft(scope, draft) } })
   }
 
+  const asks = !mark && draft.kind === 'question'
+
   const content = (
     <>
-      {createElement(icon, { className: clsx(rowsCss.icon, notes.yoursGlyph), size: 14 })}
-      <span className={styles.rowMain}>
-        <span className={clsx(styles.rowTitle, styles.wraps)}>{draft.text}</span>
-        {!gone && <span className={clsx(styles.rowMeta, styles.wraps)}>{where}</span>}
-      </span>
+      <span className={notes.text}>{draft.text}</span>
+      {(!gone || asks) && (
+        <span className={notes.meta}>
+          {!gone && (
+            <span className={notes.draftPlace}>
+              {mark && createElement(MARK_ICONS[mark.kind], { className: notes.markIcon, size: 14 })}
+              {where}
+            </span>
+          )}
+          {!gone && asks && <span aria-hidden="true">·</span>}
+          {asks && <span>Question</span>}
+        </span>
+      )}
     </>
   )
 
   return (
-    <li className={notes.feedItem}>
-      {gone ? (
-        <p className={clsx(rowsCss.row, notes.feedRow, styles.staticRow)}>{content}</p>
-      ) : (
-        <button type="button" className={clsx(rowsCss.row, notes.feedRow)} onClick={open}>
-          {content}
-        </button>
-      )}
+    <li className={notes.item} data-yours="">
+      <div className={notes.note}>
+        <span className={notes.who} data-from="you">
+          You<span className="sr-only">{asks ? ', question:' : ':'} </span>
+        </span>
+        {gone ? (
+          <p className={clsx(notes.body, notes.draft)}>{content}</p>
+        ) : (
+          <button type="button" className={clsx(notes.body, notes.draft)} onClick={open}>
+            {content}
+          </button>
+        )}
+      </div>
       {gone && (
         <div className={notes.state}>
           <p className={notes.stateLine} data-tone="danger">

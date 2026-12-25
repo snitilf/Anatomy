@@ -8,6 +8,7 @@ import { lastInputWasKeyboard } from '../app/inputMode'
 import { EASE_OUT } from '../app/curves'
 import { DUR } from '../app/motion'
 import { toast } from '../app/toast'
+import { isNewDraft, useDrafts } from '../app/drafts'
 import { useOnDemand } from '../app/onDemand'
 import { isThing, type Selection } from '../app/state'
 import { useAppDispatch, useAppStore, useAppStoreApi } from '../app/store'
@@ -18,6 +19,7 @@ import { prefersStillness, SIDEBAR_MOVES, type SidebarMove } from '../canvas/cam
 import { findItem } from '../layer/edits'
 import type { Layer, StepTarget, Target } from '../layer/model'
 import { currentTargetOf } from '../layer/steps'
+import { sameTarget, stepPlace } from '../notes/targets'
 import type { Board } from '../board/schema'
 import { PanelHead } from './BackRow'
 import { BundleView } from './BundleView'
@@ -27,6 +29,7 @@ import { PanelContext } from './panelContext'
 import { PartView } from './PartView'
 import { picture } from './picture'
 import { Composer } from './notes'
+import { useOnePress } from './onePress'
 import { ViewSwap } from './ViewSwap'
 import { useSpotlightReset } from './spotlight'
 import { endTrail, trailStore, watchTrail } from './trail'
@@ -59,6 +62,31 @@ function composerTarget(board: Board | undefined, layer: Layer | undefined, s: S
   if (s?.type === 'relationship' && board.relationships.some((r) => r.id === s.id)) return { type: 'relationship', id: s.id }
   if (s && layer && s.type === 'mark' && findItem(layer, s.id)) return undefined
   return step ?? { type: 'board' }
+}
+
+/**
+ * The step that the note field is about: the one on the map. Half a note stays in the field when its walkthrough ends, and the
+ * field stays on its step, until the words are added or deleted or the user goes elsewhere (`shown` is false). The words
+ * themselves say so, and not the focus, which is also gone when the user is in another window.
+ */
+function useStepOfField(shown: boolean): StepTarget | undefined {
+  const store = useAppStoreApi()
+  const { board, layer } = useAppStore(useShallow((s) => ({ board: s.board, layer: s.layer })))
+  const { drafts } = useDrafts()
+  const onMap = useUi((u) => u.view === 'map')
+  const playing = usePlayingStepTarget()
+  const [last, setLast] = useState<StepTarget>()
+  const begun = last && board && layer && drafts.some((d) => isNewDraft(d, layer) && sameTarget(board, d.target, last))
+  const held = begun && shown && onMap ? last : undefined
+  if ((playing ?? held) !== last) setLast(playing ?? held)
+  const now = held && board && currentTargetOf(board, held)
+  const lost = playing || now ? undefined : held
+  useEffect(() => {
+    const { previousBoard } = store.getState()
+    if (!lost || !previousBoard) return
+    toast(`${stepPlace(previousBoard, lost)} was removed. Your words are in Notes.`)
+  }, [lost, store])
+  return playing ?? now
 }
 
 const KIND_WORD = { board: 'Board', component: 'Part', relationship: 'Connection', mark: 'Mark', bundle: 'Bundle' } as const
@@ -190,14 +218,11 @@ function Body() {
   }
   useOnDemand(notesScript, reading, failed)
   useOnDemand(sendFootScript, reading, () => undefined)
+  useOnePress(scrollRef)
   // A page that Back returns to arrives from the left.
   const restoring = useStore(trailStore(ui), (s) => s.restoring)
   const content = reading ? <NotesPage /> : <Details />
-  // A new revision ends the walkthrough. While the user writes on a step, the field stays on that step.
-  const playing = usePlayingStepTarget()
-  const [writingOn, setWritingOn] = useState<StepTarget>()
-  const step = playing ?? (writingOn && board ? currentTargetOf(board, writingOn) : undefined)
-  const target = composerTarget(board, layer, selection, step)
+  const target = composerTarget(board, layer, selection, useStepOfField(!reading && !isThing(selection)))
   return (
     <PanelContext.Provider value={panel}>
       {board && <PanelHead board={board} />}
@@ -209,9 +234,9 @@ function Body() {
       ) : (
         target && (
           <Composer
-            key={`${target.type}:${'id' in target ? target.id : ''}`}
+            // One field for the board and the steps on it, so it keeps the focus as a walkthrough ends.
+            key={target.type === 'component' || target.type === 'relationship' ? `${target.type}:${target.id}` : 'board'}
             target={target}
-            onFocusChange={(focused) => setWritingOn(focused && target.type === 'step' ? target : undefined)}
           />
         )
       )}

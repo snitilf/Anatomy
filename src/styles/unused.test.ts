@@ -5,7 +5,7 @@ import { filesUnder, parse } from '../../scripts/lib/css.ts'
 
 /*
  * A style that nothing reads is taken out, not kept. `npm run unused` holds the same rule for files and exports, and cannot see
- * inside a style sheet.
+ * inside a style sheet. A class that code reads and no sheet has styles nothing, and the type check does not see it either.
  */
 const files = filesUnder(['src'])
 const read = (path: string) => readFileSync(path, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
@@ -69,6 +69,14 @@ function unusedClasses(sources: ReadonlyMap<string, string>): string[] {
     )
 }
 
+/** The classes that code or `composes` names and their sheet does not have, as `path .name`. */
+function unknownClasses(sources: ReadonlyMap<string, string>): string[] {
+  const styled = new Set(
+    [...sources].flatMap(([path, source]) => (path.endsWith('.css') ? [...styledClasses(path, source).keys()].map((n) => `${path} .${n}`) : [])),
+  )
+  return [...readClasses(sources).named].filter((name) => !styled.has(name)).sort()
+}
+
 /**
  * The custom properties that are set and never read, as `path:line --name`. A `var(--name)`, or a name in a string such as
  * `getPropertyValue('--name')`, reads one, and `--name-${n}` reads every name that starts so. `library` answers for a property
@@ -122,6 +130,22 @@ describe('a class of a style sheet', () => {
       ['src/a/a.tsx', "import a from './a.module.css'\nimport c from './c.module.css'\nexport const x = [a.dot, a['key'], c[name]]\n"],
     ])
     expect(unusedClasses(sources)).toEqual(['src/a/a.module.css:8 .dead', 'src/a/b.module.css:5 .left'])
+  })
+})
+
+describe('a class that is read from a style sheet', () => {
+  it('is in that sheet', () => {
+    const sources = new Map([...sheets, ...product].map((path) => [path, read(path)]))
+    expect(unknownClasses(sources), 'Unknown classes: no rule styles them. Write the rule, or take the name out of the code.').toEqual([])
+  })
+
+  it('is found when the sheet lacks it, through dots, brackets and composes, also when the whole sheet is read elsewhere', () => {
+    const sources = new Map([
+      ['src/a/a.module.css', ".dot {\n  top: 0;\n}\n.key {\n  composes: base from './b.module.css';\n}\n:global(.other) .own {\n  top: 0;\n}\n"],
+      ['src/a/b.module.css', '.left {\n  top: 0;\n}\n'],
+      ['src/a/a.tsx', "import a from './a.module.css'\nexport const x = [a.dot, a.own, a['gone'], a.lost, a.other, a[name]]\n"],
+    ])
+    expect(unknownClasses(sources)).toEqual(['src/a/a.module.css .gone', 'src/a/a.module.css .lost', 'src/a/a.module.css .other', 'src/a/b.module.css .base'])
   })
 })
 

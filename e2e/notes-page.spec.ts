@@ -26,12 +26,14 @@ const settled = (id: string, text: string) => ({
 })
 
 /** A board with an item in every state: three answers, three that are not sent, one that waits, a loose drawing, and two older ones. */
-async function openEvery(page: Page) {
-  const { text, layer } = await everyState()
+async function openEvery(page: Page, change: (board: Awaited<ReturnType<typeof everyState>>['board']) => object = () => ({})) {
+  const { board, layer } = await everyState()
+  const more = change(board)
   const kept = { ...(layer.notes[2] as object), id: 'note-kept00001', text: 'A question whose answer was kept' }
   const response = { respondsTo: 'feedback-state01', status: 'answered', text: 'Keep it so.', changed: [] }
-  await seedFolder(page, text, {
+  await seedFolder(page, JSON.stringify(board), {
     ...layer,
+    ...more,
     notes: [...layer.notes, kept],
     marks: [CIRCLE],
     answers: [...layer.answers, { id: 'note-kept00001', response }],
@@ -167,4 +169,75 @@ test('the search finds the page by its name and by both old ones', async ({ page
     await expect(send(page, 3)).toBeVisible()
     await panel(page).getByRole('button', { name: 'Close notes' }).click()
   }
+})
+
+/** What is off the edges and the gaps of the page of the notes. Boxes and texts are read in one pass, of what is in view or not. */
+const offTheLines = (page: Page) =>
+  panel(page).evaluate((el) => {
+    const off: string[] = []
+    const wrong = (what: string, is: number, should: readonly number[]) => {
+      if (!should.some((n) => Math.abs(is - n) <= 0.75)) off.push(`${what}: ${Math.round(is * 10) / 10} and not ${should.join(' or ')}`)
+    }
+    /** Where the first words of an element start. */
+    const words = (node: Node) => {
+      const text = document.createTreeWalker(node, NodeFilter.SHOW_TEXT)
+      const range = document.createRange()
+      for (let at = node.nodeType === Node.TEXT_NODE ? node : text.nextNode(); at; at = text.nextNode()) {
+        range.selectNodeContents(at)
+        const [first] = range.getClientRects()
+        if (first && first.width > 1) return first.left
+      }
+      return Number.NaN
+    }
+    const edge = words(el.querySelector('h2')!) + 60
+    for (const glyph of el.querySelectorAll('svg[data-state]'))
+      wrong(`from the symbol to "${glyph.parentElement!.textContent}"`, words(glyph.nextSibling!) - glyph.getBoundingClientRect().right, [4])
+
+    const acts = /^(Keep$|Still true|Attach to|Delete|Restore|Add a note)/
+    for (const item of el.querySelectorAll('section:not([aria-label="Changes"]) li')) {
+      const speaker = item.querySelector('[data-from]')
+      const lines = [...item.querySelectorAll('p, button:not([aria-label^="Edit"], [aria-label^="Delete"]), div > span:not([data-from])')]
+        .filter((e) => e.getBoundingClientRect().width > 1 && !e.parentElement!.closest('button, p'))
+        .map((e) => ({ e, box: e.getBoundingClientRect(), says: e.textContent.slice(0, 30), act: acts.test(e.textContent) }))
+        .sort((a, b) => a.box.top - b.box.top || a.box.left - b.box.left)
+        // Things beside each other are one line, and the first of them stands on the edge.
+        .filter((line, i, all) => i === 0 || line.box.top >= all[i - 1]!.box.bottom - 8)
+      lines.forEach(({ e, box, says, act }, i) => {
+        // A button with a box stands on the edge with it, and the name of the item stands over the word You.
+        const boxed = act && !getComputedStyle(e).borderTopColor.endsWith(', 0)')
+        const name = speaker && e.compareDocumentPosition(speaker) & Node.DOCUMENT_POSITION_FOLLOWING
+        if (!name) wrong(`the left edge of "${says}"`, boxed ? box.left : (e.querySelector('svg')?.getBoundingClientRect().left ?? words(e)), [edge])
+        // The word You is higher than the small line it may stand beside, and belongs to it.
+        const above = lines[i - 1]
+        const said = speaker!.getBoundingClientRect()
+        const bottom = above && (above.box.top < said.bottom && said.top < above.box.bottom ? Math.max(above.box.bottom, said.bottom) : above.box.bottom)
+        if (bottom !== undefined) wrong(`from "${above!.says}" to "${says}"`, box.top - bottom, act ? [8] : [4, 8, 12])
+      })
+    }
+    const changes = el.querySelector('section[aria-label="Changes"]')!
+    for (const line of changes.querySelectorAll('p, li, [aria-expanded="false"]'))
+      wrong(`the left edge of the change "${line.textContent}"`, words(line), [
+        words([...changes.querySelector('h4')!.childNodes].find((n) => n.nodeType === Node.TEXT_NODE)!),
+      ])
+    return off
+  })
+
+test('every kind of item has one gap after a symbol, one step between lines, and one left edge', async ({ page }) => {
+  await openEvery(page, (board) => {
+    const reviewed = structuredClone(board)
+    for (const c of board.components) c.summary += ' Changed.'
+    const items = [{ feedbackId: 'note-state03', status: 'adopted', text: 'The agent adopted it.', changed: board.components.slice(0, 2).map((c) => c.id) }]
+    Object.assign(board, { title: 'Another title', responses: { respondsTo: 'feedback-state01', items } })
+    return { reviewed }
+  })
+  await panel(page).getByRole('textbox', { name: 'Add a note' }).fill('Half a thought')
+  await panel(page).getByRole('textbox', { name: 'Add a note' }).blur()
+  await notesButton(page).click()
+  await panel(page)
+    .getByRole('button', { name: /^Older/ })
+    .click()
+  await expect(panel(page).getByText('A note that was dismissed')).toBeVisible()
+  await expect(panel(page).getByRole('region', { name: 'Not finished' }).getByText('Half a thought')).toBeVisible()
+  await expect(panel(page).getByText('Title, goal or scope changed.')).toBeVisible()
+  expect(await offTheLines(page)).toEqual([])
 })

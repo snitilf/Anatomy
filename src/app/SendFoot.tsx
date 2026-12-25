@@ -15,7 +15,7 @@ import { buildFeedback, serializeFeedback, unsentCount } from '../feedback/build
 import { newId } from '../layer/edits'
 import { StatusGlyph } from '../status/StatusGlyph'
 import { STOPPED_MESSAGE } from '../workspace/bridge'
-import { draftsOf } from '../inspector/draftsOf'
+import { draftsOf, openEdits } from '../inspector/draftsOf'
 import { usePanel } from '../inspector/panelContext'
 import styles from './SendFoot.module.css'
 import { useNoteSections } from '../inspector/useNoteSections'
@@ -63,7 +63,9 @@ export function SendFoot() {
   const { draft, sections } = found
   const count = unsentCount(draft)
   const again = draft.again.length
-  const left = sections.wordless.length + draftsOf(drafts, layer, sections).length
+  // A note whose field is open goes with the words it was saved with, so the new ones stay behind too.
+  const edits = openEdits(drafts, layer, sections)
+  const left = sections.wordless.length + draftsOf(drafts, layer, sections).length + edits.length
   const inFolder = origin === 'folder' && folder?.state === 'open'
   const prompt = inFolder ? SEND_PROMPT : downloadedPrompt(board.title)
   // The agent has written since, or the send was undone: what was said about it is over.
@@ -104,10 +106,19 @@ export function SendFoot() {
     }
   }
 
+  /** To the field that is open, if there is one, and else to the section of what is not finished. */
   const showLeft = () => {
-    ui.showGroup('unfinished')
+    const [edit] = edits
+    ui.showGroup(edit?.group ?? 'unfinished')
+    if (edit) return requestAnimationFrame(() => document.querySelector<HTMLElement>(`textarea[data-note-edit="${CSS.escape(edit.id)}"]`)?.focus())
     requestAnimationFrame(() => document.querySelector('[aria-label="Sidebar"] section[aria-label="Not finished"]')?.scrollIntoView({ block: 'nearest' }))
   }
+
+  const leavesOut = left > 0 && (
+    <button type="button" className={clsx(buttons.button, buttons.link, buttons.small, styles.left)} onClick={showLeft}>
+      {`Leaves out ${left} not finished`}
+    </button>
+  )
 
   const well = copied === false && (
     <p className={styles.prompt} aria-label="Prompt">
@@ -141,11 +152,7 @@ export function SendFoot() {
           <div className={styles.says}>
             <p>Copies a prompt for your agent.</p>
             {again > 0 && <p>{`Also sends ${again} again, not answered yet.`}</p>}
-            {left > 0 && (
-              <button type="button" className={clsx(buttons.button, buttons.link, buttons.small, styles.left)} onClick={showLeft}>
-                {`Leaves out ${left} not finished`}
-              </button>
-            )}
+            {leavesOut}
           </div>
           <button ref={sendRef} type="button" className={clsx(buttons.button, buttons.primary, buttons.large)} disabled={busy} onClick={() => void send()}>
             {inFolder ? `Send ${count} to agent` : `Download ${count} for agent`}
@@ -171,6 +178,7 @@ export function SendFoot() {
       <>
         <p className={styles.heading}>{again === 1 ? 'Waiting for 1 answer.' : `Waiting for ${again} answers.`}</p>
         <p>Paste the prompt to your agent if you have not yet.</p>
+        {leavesOut}
       </>
     )
   else

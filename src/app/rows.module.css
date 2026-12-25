@@ -23,6 +23,8 @@
   width: 100%;
   min-height: var(--row);
   padding: var(--space-3);
+  /* `--row-in` is for a list under a head with a mark: its words stand under the words of the head, and the fill does not move. */
+  padding-left: calc(var(--space-3) + var(--row-in, 0px));
   border: 0;
   border-radius: var(--row-radius, var(--radius-sm));
   background: none;

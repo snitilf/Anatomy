@@ -161,6 +161,17 @@ describe('a new note that is not added', () => {
     expect(screen.queryByRole('region', { name: 'Not finished' })).toBeNull()
   })
 
+  it('is a message of the user like every other, and says which one is a question', async () => {
+    sidebar()
+    type('Add a note', 'half a thought')
+    fireEvent.click(screen.getByRole('radio', { name: 'Question' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Notes/, pressed: false }))
+    const item = within(await screen.findByRole('region', { name: 'Not finished' })).getByRole('listitem')
+    expect(item).toHaveTextContent(/^You, question: half a thought\s*The whole board\s*·\s*Question\s*Delete$/)
+    expect(item.querySelector('[data-from="you"]')).toHaveTextContent('You')
+    expect(item).toHaveAttribute('data-yours')
+  })
+
   it('stays when its part is gone, and can be attached to another', async () => {
     const t = sidebar()
     act(() =>

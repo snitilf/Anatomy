@@ -1,7 +1,7 @@
 import type { Board } from '../board/schema'
 import type { FeedbackDraft } from './build'
 import { userItemsOf, type ArchiveEntry, type Layer, type Note, type UserItem } from '../layer/model'
-import { adoptedNow, pendingAnswers, plural, roundApproved } from '../layer/round'
+import { adoptedNow, notesToCheck, pendingAnswers, roundApproved, waitsIn } from '../layer/round'
 import { noteStatus } from '../layer/status'
 
 /**
@@ -47,19 +47,18 @@ export function noteSections(board: Board, layer: Layer, draft: Pick<FeedbackDra
   const answered = new Set(layer.answers.map((a) => a.id))
   const fresh = new Set(draft.fresh)
   const skipped = new Set(draft.skipped.map((s) => s.id))
-  const check: Note[] = []
+  const check = notesToCheck(board, layer)
+  const checked = new Set(check.map((n) => n.id))
   const unsent: UserItem[] = []
   const wordless: UserItem[] = []
   const waiting: UserItem[] = []
   const kept: UserItem[] = []
   for (const entry of userItemsOf(layer)) {
     const { id } = entry.item
-    if (pending.has(id)) continue
+    if (pending.has(id) || checked.has(id)) continue
     if (fresh.has(id)) unsent.push(entry)
-    else if (answered.has(id)) {
-      if (entry.type === 'note' && noteStatus(board, entry.item) !== 'current') check.push(entry.item)
-      else kept.push(entry)
-    } else if (skipped.has(id)) wordless.push(entry)
+    else if (answered.has(id)) kept.push(entry)
+    else if (skipped.has(id)) wordless.push(entry)
     else waiting.push(entry)
   }
   return {
@@ -77,9 +76,9 @@ export function noteSections(board: Board, layer: Layer, draft: Pick<FeedbackDra
 }
 
 /** What the user can act on, which is the number in the bar, and the words for it. */
-export function toActOn(s: NoteSections): { count: number; words: string } {
+export function toActOn(s: NoteSections): { count: number; words: string; unsent: number } {
   const answers = s.answers.length + s.adopted.length
   const unsent = s.unsent.length + s.withdrawn
-  const words = [answers > 0 && plural(answers, 'new answer', 'new answers'), unsent > 0 && `${unsent} not sent`]
-  return { count: answers + unsent, words: words.filter(Boolean).join(', ') }
+  const words = waitsIn({ answers, unsent }).map((w) => w.words)
+  return { count: answers + unsent, words: words.join(', '), unsent }
 }

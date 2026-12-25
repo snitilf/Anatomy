@@ -16,12 +16,12 @@ import { prefersStillness } from '../canvas/cameraContext'
 import { changedFields } from '../layer/diff'
 import { newId } from '../layer/edits'
 import { LAYER_LIMITS, type UserItem, type Note, type NoteStatus, type Response, type Target } from '../layer/model'
-import { pendingAnswers, plural } from '../layer/round'
+import { pendingAnswers, WAITS } from '../layer/round'
 import { noteStatus, wasSent } from '../layer/status'
 import { isDraft, isNewDraft, useDrafts, useEditing, useFieldDraft } from '../app/drafts'
-import { noteWhere, sameTarget, targetName } from '../notes/targets'
+import { noteWhere, sameTarget, stepPlace, targetName } from '../notes/targets'
 import { deletedMessage } from '../notes/deletedName'
-import { deletedToast } from '../notes/undoToast'
+import { deletedToast, DISMISSED } from '../notes/undoToast'
 import { selectionOfTarget } from '../notes/review'
 import { StatusGlyph, StatusWord } from '../status/StatusGlyph'
 import { Markdown, plainText } from '../text/markdown'
@@ -51,7 +51,7 @@ export function AgentAnswer({ board, answer, onDismiss }: { board: Board; answer
       </span>
       <div className={styles.messageBody}>
         {answer.text !== '' && <Markdown source={answer.text} className={clsx(view.prose, styles.answerText)} />}
-        <div>
+        <div className={styles.outcome}>
           <p className={styles.meta} aria-hidden="true">
             <StatusWord state={answer.status} />
           </p>
@@ -97,11 +97,14 @@ export function YouLine({ entry, id, whole = false, ...rest }: { entry: UserItem
 /** The answer to an item still on the map, with Dismiss. Nothing when the agent has not answered it. */
 export function ItemAnswer({ board, id }: { board: Board; id: string }) {
   const dispatch = useAppDispatch()
+  const store = useAppStoreApi()
   const answer = useAppStore((s) => answerFor(s.layer, id))
   if (!answer) return null
-  return (
-    <AgentAnswer board={board} answer={answer} onDismiss={() => dispatch({ type: 'itemsArchived', answers: [{ id, response: answer }], now: new Date() })} />
-  )
+  const dismiss = () => {
+    dispatch({ type: 'itemsArchived', answers: [{ id, response: answer }], now: new Date() })
+    deletedToast(DISMISSED, dispatch, store)
+  }
+  return <AgentAnswer board={board} answer={answer} onDismiss={dismiss} />
 }
 
 /**
@@ -252,6 +255,7 @@ export function NoteEditor({ note, onClose, focus }: { note: Note; onClose: () =
       <textarea
         className={styles.textarea}
         name="note-edit"
+        data-note-edit={note.id}
         aria-label={`Edit ${kind}`}
         value={draft}
         maxLength={LAYER_LIMITS.noteText}
@@ -373,26 +377,19 @@ export function NoteBlock({ note, board, listed = false }: { note: Note; board: 
           )}
           <div className={styles.foot}>
             <div className={styles.meta}>
-              {/* A note on a step says where it is everywhere, on a line of its own, and leads back to it. One whose step is gone says so below. */}
-              {note.target.type === 'step'
-                ? status !== 'needs-relinking' && (
-                    <button type="button" className={clsx(styles.on, styles.onStep)} onClick={show}>
+              {/* A step's name is long, so it has a line of its own. A note whose target is gone says so below. */}
+              {listed && status !== 'needs-relinking' && (
+                <>
+                  {note.target.type === 'board' ? (
+                    <span>{targetName(board, note.target)}</span>
+                  ) : (
+                    <button type="button" className={clsx(styles.on, note.target.type === 'step' && styles.onStep)} onClick={show}>
                       {noteWhere(board, note.target)}
                     </button>
-                  )
-                : listed &&
-                  status !== 'needs-relinking' && (
-                    <>
-                      {note.target.type === 'board' ? (
-                        <span>{targetName(board, note.target)}</span>
-                      ) : (
-                        <button type="button" className={styles.on} onClick={show}>
-                          {targetName(board, note.target)}
-                        </button>
-                      )}
-                      <span aria-hidden="true">·</span>
-                    </>
                   )}
+                  {note.target.type !== 'step' && <span aria-hidden="true">·</span>}
+                </>
+              )}
               {note.kind === 'question' && (
                 <>
                   <span>Question</span>
@@ -465,7 +462,7 @@ const KINDS: readonly SegmentedOption<Note['kind']>[] = [
  * it grows, with the kind and the Add button under it. C focuses it from anywhere. Cmd or Ctrl with Enter adds. Words not
  * added are a draft of their target, so they are here when the user comes back to it.
  */
-export function Composer({ target, onFocusChange }: { target: Target; onFocusChange?: (focused: boolean) => void }) {
+export function Composer({ target }: { target: Target }) {
   const dispatch = useAppDispatch()
   const store = useAppStoreApi()
   const ui = useUiApi()
@@ -503,12 +500,6 @@ export function Composer({ target, onFocusChange }: { target: Target; onFocusCha
     focusedAsked.current = asked
     field.current?.focus()
   }, [asked])
-  // A field that goes from the page is not written in any more, and no blur says so.
-  const leave = useRef(onFocusChange)
-  useEffect(() => {
-    leave.current = onFocusChange
-  })
-  useEffect(() => () => leave.current?.(false), [])
   const empty = text.trim().length === 0
   const active = focused || !empty
   const on = target.type === 'step' ? ` on step ${target.step + 1}` : ''
@@ -544,16 +535,13 @@ export function Composer({ target, onFocusChange }: { target: Target; onFocusCha
         onSubmit={(event) => {
           event.preventDefault()
         }}
-        onFocus={() => {
-          setFocused(true)
-          onFocusChange?.(true)
-        }}
+        onFocus={() => setFocused(true)}
         onBlur={(event) => {
-          if (form.current?.contains(event.relatedTarget)) return
-          setFocused(false)
-          onFocusChange?.(false)
+          if (!form.current?.contains(event.relatedTarget)) setFocused(false)
         }}
       >
+        {/* The words took the place of the line in the field that says it, and the walkthrough may be over by now. */}
+        {board && target.type === 'step' && !empty && <p className={styles.composerOn}>{`On ${stepPlace(board, target)}`}</p>}
         <div className={styles.composeBox}>
           <textarea
             ref={field}
@@ -621,17 +609,16 @@ function NewInNotes({ notes }: { notes: readonly Note[] }) {
     useShallow(({ layer }) => {
       if (!layer) return { answers: 0, unsent: 0 }
       const pending = new Set(pendingAnswers(layer).map((e) => e.item.id))
-      const answered = new Set(layer.answers.map((a) => a.id))
       return {
         answers: notes.filter((n) => pending.has(n.id)).length,
-        unsent: notes.filter((n) => !answered.has(n.id) && !wasSent(layer, n)).length,
+        unsent: notes.filter((n) => !pending.has(n.id) && !wasSent(layer, n)).length,
       }
     }),
   )
   return (
     <>
-      {answers > 0 && <span style={stateTextColor('answered')}>{` · ${plural(answers, 'answer', 'answers')}`}</span>}
-      {unsent > 0 && <span style={stateTextColor('unsent')}>{` · ${unsent} not sent`}</span>}
+      {answers > 0 && <span style={stateTextColor('answered')}>{` · ${WAITS.answers(answers)}`}</span>}
+      {unsent > 0 && <span style={stateTextColor('unsent')}>{` · ${WAITS.unsent(unsent)}`}</span>}
     </>
   )
 }
@@ -662,7 +649,8 @@ export function NotesSection({ target }: { target: Target }) {
       name={name}
       defaultOpen={target.type !== 'board' || overview}
       closedSays={<NewInNotes notes={mine} />}
-      title={target.type === 'step' ? `Notes on step ${target.step + 1}` : 'Notes'}
+      // The bar of the walkthrough says which step. Its number here would run into the count.
+      title={target.type === 'step' ? 'Notes on this step' : 'Notes'}
       count={mine.length + answered.length}
     >
       <ul className={styles.list}>

@@ -28,7 +28,6 @@ function Waiting({ board, layer }: { board: Board; layer: Layer }) {
           <button type="button" className={rowsCss.row} onClick={() => ui.setTab('notes')}>
             <span className={styles.rowMain}>
               <span className={clsx(styles.rowTitle, styles.twoLines)}>{line}</span>
-              <span className={styles.rowMeta}>Agent</span>
             </span>
           </button>
         </li>

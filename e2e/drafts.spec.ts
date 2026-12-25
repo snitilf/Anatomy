@@ -125,5 +125,5 @@ test('a note written on a step is about that step, and leads back to it', async 
   // The step plays again, and the notes stay open until the user closes them.
   await expect(bar.getByText(/^Step 2 of/)).toBeVisible()
   await sidebar(page).getByRole('button', { name: 'Close notes' }).click()
-  await expect(sidebar(page).getByRole('heading', { name: /Notes on step 2/ })).toBeVisible()
+  await expect(sidebar(page).getByRole('heading', { name: 'Notes on this step' })).toBeVisible()
 })

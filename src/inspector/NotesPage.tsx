@@ -19,7 +19,7 @@ import { noteStatus } from '../layer/status'
 import { adoptedNow, hasChanges, pendingAnswers, plural, roundApproved, roundCounts } from '../layer/round'
 import { sameSelection, selectionOf } from '../notes/review'
 import { deletedMessage, thingWord, type Deleted } from '../notes/deletedName'
-import { approveRound, deletedToast } from '../notes/undoToast'
+import { approveRound, deletedToast, DISMISSED, KEPT } from '../notes/undoToast'
 import { answerFor } from './answers'
 import type { SkipReason } from '../feedback/types'
 import { SKIP_WORDS } from './skipWords'
@@ -190,10 +190,11 @@ function PendingItem({ board, layer, entry, fresh }: { board: Board; layer: Laye
     }
   }
 
-  /** Keeps or dismisses the item, and hands the focus on. */
-  function settle(action: Action) {
+  /** Keeps or dismisses the item, with the way back, and hands the focus on. */
+  function settle(action: Action, message: string) {
     const leave = handOff()
     dispatch(action)
+    deletedToast(message, dispatch, store)
     leave()
   }
 
@@ -240,15 +241,16 @@ function PendingItem({ board, layer, entry, fresh }: { board: Board; layer: Laye
           </p>
         </div>
       )}
-      <AgentAnswer board={board} answer={answer} />
+      {/* What is asked about the note stands with the note, and what is asked about the answer stands with the answer. */}
       <TargetState board={board} entry={entry} onEdit={() => setEditing(true)} editing={editingNote} onSettled={stay} onRemove={handOff} />
+      <AgentAnswer board={board} answer={answer} />
       <div className={clsx(notes.feedActions, notes.decide)}>
         <button
           type="button"
           ref={keepRef}
           className={clsx(buttons.button, buttons.small)}
           aria-describedby={describedBy}
-          onClick={() => settle({ type: 'answerKept', id: entry.item.id })}
+          onClick={() => settle({ type: 'answerKept', id: entry.item.id }, KEPT)}
         >
           Keep
         </button>
@@ -256,7 +258,7 @@ function PendingItem({ board, layer, entry, fresh }: { board: Board; layer: Laye
           type="button"
           className={quietAction}
           aria-describedby={describedBy}
-          onClick={() => settle({ type: 'itemsArchived', answers: [{ id: entry.item.id, response: answer }], now: new Date() })}
+          onClick={() => settle({ type: 'itemsArchived', answers: [{ id: entry.item.id, response: answer }], now: new Date() }, DISMISSED)}
         >
           Dismiss
         </button>
@@ -364,10 +366,10 @@ function Changes({ board, previous, changes, count }: { board: Board; previous: 
   ] as const
   return (
     <Group name="changes" title="Changes" count={count}>
-      {changes.boardChanged && <p className={styles.empty}>Title, goal or scope changed.</p>}
+      {changes.boardChanged && <p className={clsx(styles.empty, notes.changeLine)}>Title, goal or scope changed.</p>}
       {groups.map((g) =>
         g.parts.length + g.lines.length === 0 ? null : (
-          <div key={g.kind}>
+          <div key={g.kind} className={notes.changeKind}>
             <SubHead count={g.parts.length + g.lines.length} lead={<RevisionMark kind={g.kind} />}>
               {REVISION_WORDS[g.kind]}
             </SubHead>

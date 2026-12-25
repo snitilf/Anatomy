@@ -15,6 +15,10 @@ export function sameTarget(board: Board, a: Target, b: Target): boolean {
 /** The parts a step names in its short form. More than this are counted. */
 const NAMED = 4
 
+/** The place of a step: `Approve and pay, step 4`. A step that is gone has the number it was written about. */
+export const stepPlace = (board: Board, target: StepTarget): string =>
+  `${board.scenarios.find((s) => s.id === target.id)?.title ?? target.id}, step ${(findStep(board, target) ?? target.step) + 1}`
+
 /** A step in words: `Approve and pay, step 4 (Payments, Ledger)`. A step that is gone is named as it was written about. */
 function stepName(board: Board, target: StepTarget): string {
   const walkthrough = board.scenarios.find((s) => s.id === target.id)
@@ -23,7 +27,7 @@ function stepName(board: Board, target: StepTarget): string {
   const names = focusParts(board, highlight).map((id) => board.components.find((c) => c.id === id)?.label ?? id)
   const more = names.length > NAMED + 1 ? names.length - NAMED : 0
   const list = more > 0 ? [...names.slice(0, NAMED), `${more} more`] : names
-  return `${walkthrough?.title ?? target.id}, step ${(at ?? target.step) + 1}${list.length > 0 ? ` (${list.join(', ')})` : ''}`
+  return `${stepPlace(board, target)}${list.length > 0 ? ` (${list.join(', ')})` : ''}`
 }
 
 /** Where a note is, as a line beside it says: a step reads `on <walkthrough>, step 4 (<parts>)`. */

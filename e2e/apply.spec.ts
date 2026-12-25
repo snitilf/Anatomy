@@ -100,10 +100,10 @@ test('a patch from anatomy apply opens in the app and the notes of the user stay
   await showNotes(page)
   const adopted = panel.getByRole('region', { name: 'New answers' }).getByRole('listitem').filter({ hasText: 'It is on disk too now.' })
   await expect(adopted.getByText('It is on disk too now.')).toBeVisible()
-  // "Changed: ..." stands on the line under "Done", at one line height.
+  // "Changed: ..." stands on the line under "Done", with the 4px that every line has to the line it says more about.
   const shape = (text: RegExp) => adopted.getByText(text).evaluate((el) => [Math.round(el.getBoundingClientRect().top), getComputedStyle(el).lineHeight])
   const [top, leading] = await shape(/^Done$/)
-  expect(await shape(/^Changed/)).toEqual([Number(top) + 16, leading])
+  expect(await shape(/^Changed/)).toEqual([Number(top) + 20, leading])
 
   // The note is still the user's: it is in the layer by its ID, and the app wrote no board file of its own.
   const after = await files(page)
