@@ -35,9 +35,10 @@ import { newId } from '../layer/edits'
 import type { Board } from '../board/schema'
 import type { Boxes } from '../layer/arrow'
 import type { Mark } from '../layer/model'
+import { cleanMark } from '../whiteboard/cleanMark'
 import { DrawSurface, type Drawn } from '../whiteboard/DrawSurface'
 import { markBounds, type Scene } from '../whiteboard/geometry'
-import { InkLayer } from '../whiteboard/InkLayer'
+import { InkLayer, type Tidied } from '../whiteboard/InkLayer'
 import { LitContext, LitStore, type Pointed } from './litLabels'
 import { LitPlacer } from './LitPlacer'
 import { Toolbar } from '../whiteboard/Toolbar'
@@ -1505,18 +1506,33 @@ export function Canvas() {
     [dispatch],
   )
 
-  /** Something drawn is saved at once. */
+  const [tidied, setTidied] = useState<Tidied | undefined>(undefined)
+  const boxesNow = useRef(boxes)
+  useLayoutEffect(() => {
+    boxesNow.current = boxes
+  })
+  /**
+   * Something drawn is saved at once. A line of the pen that is clearly a shape is tidied after it, as a step of its own: the first
+   * undo gives the drawn line back, and the next one takes it away.
+   */
   const onDrawn = useCallback(
     (drawn: Drawn) => {
-      const id = newId('mark')
-      dispatch({ type: 'markAdded', mark: { ...drawn, id, createdAt: new Date().toISOString() } })
+      const mark: Mark = { ...drawn, id: newId('mark'), createdAt: new Date().toISOString() }
+      const before = store.getState().layer?.marks.at(-1)
+      dispatch({ type: 'markAdded', mark })
+      const zoom = flowRef.current?.getZoom() ?? 1
+      const clean = mark.kind === 'stroke' ? cleanMark(mark, before, zoom, boxesNow.current) : undefined
+      if (clean) dispatch({ type: 'markTidied', lines: clean.lines.map((l) => l.id), mark: clean.mark })
+      const { id } = clean?.mark ?? mark
+      const saved = store.getState().layer?.marks.find((m) => m.id === id)
+      setTidied(clean && saved && !prefersStillness() ? { id, mark: saved, lines: clean.lines.map((l) => l.points) } : undefined)
       // A drawing is selected once it is drawn, so the sidebar offers its note at once. The pen and the arrow stay in hand.
       selectQuietly('mark', id)
       dispatch({ type: 'select', selection: { type: 'mark', id } })
       // The surface takes no focus, so it goes to the map, and the keys go on working.
       focusByHand(mapItself())
     },
-    [dispatch],
+    [dispatch, store],
   )
 
   const onInkSelect = useCallback((id: string) => dispatch({ type: 'select', selection: { type: 'mark', id } }), [dispatch])
@@ -1657,6 +1673,7 @@ export function Canvas() {
               board={board}
               marks={marks ?? NOTHING_DRAWN}
               boxes={boxes}
+              tidied={tidied}
               selected={selection?.type === 'mark' ? selection.id : undefined}
               interactive={activeTool === 'select' || activeTool === 'hand'}
               movable={activeTool === 'select'}

@@ -7,6 +7,7 @@ import { aimOf, arrowAt, REACH, reaimed, ringOf, settled, type Boxes, type Ends 
 import { markName } from '../layer/markWords'
 import type { Arrow, Mark } from '../layer/model'
 import { markBounds, translateMark } from './geometry'
+import { Settling } from './Settling'
 import { arrowPath, cachedStrokePath, centerLine } from './stroke'
 import styles from './whiteboard.module.css'
 
@@ -48,12 +49,15 @@ function shapeOf(mark: Mark): { ink: ReactNode; hit: ReactNode } {
 const InkMark = memo(function InkMark({
   mark,
   name,
+  drawn,
   selected,
   offset,
   handlers,
 }: {
   mark: Mark
   name: string
+  /** The lines that this mark was just made of. It takes their place in a short change. */
+  drawn: Tidied['lines'] | undefined
   selected: boolean
   offset: Point | undefined
   handlers: Handlers
@@ -74,7 +78,13 @@ const InkMark = memo(function InkMark({
       onClick={() => handlers.interactive && !handlers.movable && handlers.onSelect(mark.id)}
       onKeyDown={(e) => handlers.onKey(e, mark)}
     >
-      {ink}
+      {drawn ? (
+        <Settling lines={drawn} mark={mark}>
+          {ink}
+        </Settling>
+      ) : (
+        ink
+      )}
       {hit}
     </g>
   )
@@ -87,12 +97,14 @@ const spoken = (mark: Mark, board: Board) => (mark.kind === 'arrow' && mark.from
 const Drawings = memo(function Shapes({
   board,
   marks,
+  tidied,
   selected,
   moving,
   handlers,
 }: {
   board: Board
   marks: readonly Mark[]
+  tidied: Tidied | undefined
   selected: string | undefined
   moving: Moving | undefined
   handlers: Handlers
@@ -104,6 +116,7 @@ const Drawings = memo(function Shapes({
           key={m.id}
           mark={m}
           name={spoken(m, board)}
+          drawn={tidied?.id === m.id ? tidied.lines : undefined}
           selected={m.id === selected}
           offset={moving?.id === m.id && !moving.ends ? { x: moving.dx, y: moving.dy } : undefined}
           handlers={handlers}
@@ -114,7 +127,7 @@ const Drawings = memo(function Shapes({
 })
 
 /** Radius of the dot at an end of the chosen arrow, and of the place around it that takes the pointer, in screen pixels. */
-const END = { dot: 5, hit: 12 } as const
+const END = { dot: 4, hit: 12 } as const
 
 /** The two ends of the chosen arrow, the same size at every zoom. */
 function EndHandles({ arrow, onPress }: { arrow: Arrow; onPress(event: PointerEvent<SVGGElement>, arrow: Arrow, end: keyof Ends): void }) {
@@ -127,11 +140,20 @@ function EndHandles({ arrow, onPress }: { arrow: Arrow; onPress(event: PointerEv
   ))
 }
 
+/** A clean shape that has just taken the place of lines of the pen. */
+export interface Tidied {
+  id: string
+  /** The mark as the layer holds it. After an undo the layer holds another, which is drawn as it is. */
+  mark: Mark
+  lines: readonly (readonly Point[])[]
+}
+
 export interface InkLayerProps {
   board: Board
   marks: readonly Mark[]
   /** Where the parts and the groups are now, also while one is dragged: an arrow follows them. */
   boxes: Boxes
+  tidied: Tidied | undefined
   selected: string | undefined
   /** The marks take the pointer: under Select, and under Hand. */
   interactive: boolean
@@ -145,7 +167,7 @@ export interface InkLayerProps {
  * The pen lines, circles and arrows, in one SVG in board coordinates above the cards.
  * Only the lines take the pointer, through a wide invisible copy of each, so the cards under a circle stay reachable.
  */
-export function InkLayer({ board, marks, boxes, selected, interactive, movable, onSelect, onMoved }: InkLayerProps) {
+export function InkLayer({ board, marks, boxes, tidied, selected, interactive, movable, onSelect, onMoved }: InkLayerProps) {
   const flow = useReactFlow()
   const [moving, setMoving] = useState<Moving | undefined>(undefined)
   const latest = useRef({ onSelect, onMoved, movable, marks, boxes })
@@ -240,7 +262,9 @@ export function InkLayer({ board, marks, boxes, selected, interactive, movable, 
     return placed.every((m, i) => m === marks[i]) ? marks : placed
   }, [marks, boxes, moving])
   const chosen = selected ? drawn.find((m) => m.id === selected) : undefined
-  const box = chosen && chosen.kind !== 'arrow' ? markBounds(moving?.id === chosen.id ? translateMark(chosen, moving.dx, moving.dy) : chosen) : undefined
+  // The ends of an arrow show that it is chosen, where they can be taken.
+  const box =
+    chosen && (chosen.kind !== 'arrow' || !movable) ? markBounds(moving?.id === chosen.id ? translateMark(chosen, moving.dx, moving.dy) : chosen) : undefined
 
   return (
     <ViewportPortal>
@@ -250,9 +274,16 @@ export function InkLayer({ board, marks, boxes, selected, interactive, movable, 
             const ring = ringOf(boxes, moving.ends?.[end].on)
             return ring && <rect key={end} className={styles.target} data-on="" {...ring} />
           })}
-        <Drawings board={board} marks={drawn} selected={selected} moving={moving} handlers={handlers} />
+        <Drawings
+          board={board}
+          marks={drawn}
+          tidied={tidied && marks.includes(tidied.mark) ? tidied : undefined}
+          selected={selected}
+          moving={moving}
+          handlers={handlers}
+        />
         {box && <rect className={styles.selection} {...inflate(box, 6)} rx={4} />}
-        {chosen?.kind === 'arrow' && <EndHandles arrow={chosen} onPress={onEndPress} />}
+        {chosen?.kind === 'arrow' && movable && <EndHandles arrow={chosen} onPress={onEndPress} />}
       </svg>
     </ViewportPortal>
   )

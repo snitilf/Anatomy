@@ -150,22 +150,40 @@ export function headOf(from: Point, to: Point, scale = 1): [Point, Point] {
   return [at(HEAD_ANGLE), at(-HEAD_ANGLE)]
 }
 
-/** How often a corner is repeated, so the pen of an older Anatomy, which smooths a line, reaches it. */
+/** How often a corner is written, and how many steps a side has. The pen smooths a line, and draws it even and sharp only so. */
 const CORNER = 8
+const STEPS = 24
+
+/** Straight sides between corners, as the points of a line of the pen. */
+export function sharpLine([first, ...corners]: readonly [Point, ...Point[]]): Point[] {
+  let from = first
+  return [
+    first,
+    ...corners.flatMap((to) => {
+      const a = from
+      from = to
+      const side = Array.from({ length: STEPS - 1 }, (_, i) => ({ x: a.x + ((to.x - a.x) * (i + 1)) / STEPS, y: a.y + ((to.y - a.y) * (i + 1)) / STEPS }))
+      return [...side, ...Array.from({ length: CORNER }, () => to)].map(roundPoint)
+    }),
+  ]
+}
+
+/** The points of a line with four sides: the shaft of an arrow, one side of its head, back to the tip, and the other side. */
+const ARROW_POINTS = 1 + 4 * (STEPS - 1 + CORNER)
 
 /**
- * The arrow as one line of the pen: the shaft, then both sides of the head. An older Anatomy draws the file with it, and no hand
- * repeats a point like this, so it also says that the line is an arrow.
+ * The arrow as one line of the pen: the shaft, then both sides of the head. An older Anatomy draws the file with it. No hand draws
+ * steps and corners like these, so the line also says that it is an arrow.
  */
 export function strokeOf(from: Point, to: Point): Point[] {
-  const [left, right] = headOf(from, to).map(roundPoint) as [Point, Point]
-  return [from, ...[to, left, to, right].flatMap((p) => Array.from({ length: CORNER }, () => ({ x: p.x, y: p.y })))]
+  const [left, right] = headOf(from, to)
+  return sharpLine([from, to, left, to, right])
 }
 
 /** The two ends that a line of the pen was made from with `strokeOf`, or nothing for a line that was drawn. */
 export function arrowIn(points: readonly Point[]): [Point, Point] | undefined {
-  const [from, to] = points
-  if (!from || !to || points.length !== 1 + 4 * CORNER) return undefined
+  const [from, to] = [points[0], points[STEPS]]
+  if (!from || !to || points.length !== ARROW_POINTS) return undefined
   const near = (p: Point, q: Point | undefined) => q !== undefined && Math.abs(p.x - q.x) < 0.11 && Math.abs(p.y - q.y) < 0.11
   return strokeOf(from, to).every((p, i) => near(p, points[i])) ? [from, to] : undefined
 }

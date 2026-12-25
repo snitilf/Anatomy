@@ -19,7 +19,7 @@ The pen tidies a line that is clearly an arrow, a square or a circle, by geometr
 The tidied shape is a step of its own, so the first undo gives the drawn line back.
 The circle tool is gone, and the circles that exist stay.
 
-In the file, an arrow is a mark of the kind `stroke`: the shaft and the head as one line, with each corner written eight times.
+In the file, an arrow is a mark of the kind `stroke`: the shaft and the head as one line, with 24 even steps on each side and each corner written eight times.
 What its ends stick to is in the top-level field `arrows`, by the ID of the mark.
 Only the page holds an arrow as a kind of its own, and `src/layer/stored.ts` turns one into the other.
 
