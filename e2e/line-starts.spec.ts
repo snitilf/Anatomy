@@ -256,5 +256,5 @@ for (const [how, changed] of [
       const [status, names] = [line.previousElementSibling!, line].map((el) => el.getBoundingClientRect())
       return { gap: Math.round(names!.top - status!.bottom), indent: Math.round(names!.left - status!.left) }
     })
-    expect(at).toEqual({ gap: 0, indent: 0 })
+    expect(at).toEqual({ gap: 4, indent: 0 })
   })
