@@ -255,7 +255,9 @@ function ShellBody() {
     const origin = playOrigin.current
     // A Play button in the drawer is out of reach once the drawer has closed. Then the map itself and not a card on it:
     // the map pans to a focused card, which would cut the glide back to the whole board.
-    const target = origin?.isConnected && !origin.closest('[inert]') ? origin : (boardCode().boardFocus.mapItself() ?? sidebarHeading())
+    // Another row of the list may be open since, with a Play button of its own in the same place.
+    const starts = origin?.closest('[data-play]') ? document.querySelectorAll<HTMLElement>('[data-play] > button') : []
+    const target = [origin, ...starts].find((el) => el?.isConnected && !el.closest('[inert]')) ?? boardCode().boardFocus.mapItself() ?? sidebarHeading()
     target?.focus({ focusVisible: ringsShow(), preventScroll: true })
   }, [walkthrough, sidebarHeading])
 
@@ -268,7 +270,7 @@ function ShellBody() {
         boardCode().endTrail(uiApi)
       },
       playWalkthrough: (id, { next = false, stay = false } = {}) => {
-        // The next walkthrough, played from the bar of the last one, gives focus back where the first one started.
+        // The next walkthrough, played from the bar of the last one, gives focus back to the list where the first one started.
         if (!next) {
           const active = document.activeElement
           playOrigin.current = active instanceof HTMLElement && active !== document.body ? active : null

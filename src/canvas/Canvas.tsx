@@ -1683,9 +1683,10 @@ export function Canvas() {
               onMoved={onInkMoved}
             />
             {isDrawing(activeTool) && <DrawSurface tool={activeTool} boxes={boxes} onDrawn={onDrawn} />}
+            {/* Tab goes from left to right: the zoom bar, then the tools. */}
+            <ZoomBar />
             {!walkthrough && <Toolbar />}
             <SpaceHand />
-            <ZoomBar />
             <HiddenDetail detail={detail} quiet={quiet} heldBack={heldBackLabels} noRoomAt={noRoomAt} />
             <WheelZoom parts={holding} />
             <LabelScale detail={detail} />

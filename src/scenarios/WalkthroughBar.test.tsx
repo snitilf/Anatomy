@@ -104,7 +104,7 @@ describe('walkthroughs', () => {
 
   it('offers the next walkthrough on the last step, and plays it with focus on Next', async () => {
     await renderRefund()
-    const start = play()
+    play()
     const player = within(bar())
     const after = refund.scenarios[1]!
     // Not before the last step.
@@ -119,14 +119,14 @@ describe('walkthroughs', () => {
     expect(within(next).getByText(`Step 1 of ${after.steps.length}`)).toBeInTheDocument()
     expect(within(next).getByText(after.steps[0]!.caption)).toBeInTheDocument()
     await waitFor(() => expect(within(next).getByRole('button', { name: 'Next' })).toHaveFocus())
-    // Closing it gives focus back to where the first walkthrough started, not to the gone offer.
+    // Its row is the open one now and stays open, so closing gives the focus to the Start in it, not to the gone offer.
     fireEvent.click(within(next).getByRole('button', { name: 'Close walkthrough' }))
-    await waitFor(() => expect(start).toHaveFocus())
+    await waitFor(() => expect(screen.getByRole('button', { name: `Start ${after.title}` })).toHaveFocus())
   })
 
-  it('gives focus back to where the first walkthrough started, even when a click on the next walkthrough does not focus it', async () => {
+  it('gives focus back to the open row of the list where the first walkthrough started, even when a click on the next walkthrough does not focus it', async () => {
     await renderRefund()
-    const start = play()
+    play()
     const player = within(bar())
     const after = refund.scenarios[1]!
     for (let step = 1; step < walk.steps.length; step++) fireEvent.click(player.getByRole('button', { name: 'Next' }))
@@ -137,7 +137,7 @@ describe('walkthroughs', () => {
     const next = screen.getByRole('region', { name: `Walkthrough: ${after.title}` })
     await waitFor(() => expect(within(next).getByRole('button', { name: 'Next' })).toHaveFocus())
     fireEvent.click(within(next).getByRole('button', { name: 'Close walkthrough' }))
-    await waitFor(() => expect(start).toHaveFocus())
+    await waitFor(() => expect(screen.getByRole('button', { name: `Start ${after.title}` })).toHaveFocus())
   })
 
   it('offers nothing after the last walkthrough of the board', async () => {

@@ -51,6 +51,24 @@ describe('a pointer that stands still', () => {
     expect(still()).toBe(false)
   })
 
+  it('is marked when another control comes up under it, and not when it goes to one or stays on one', () => {
+    move({ movementX: 3 })
+    const [a, b] = [document.createElement('button'), document.createElement('button')]
+    const words = a.appendChild(document.createElement('span'))
+    document.body.append(a, b)
+    const over = (el: Element, x: number) => el.dispatchEvent(Object.assign(new Event('pointerover', { bubbles: true }), { clientX: x, clientY: 5 }))
+    over(a, 5)
+    over(b, 6)
+    expect(still(), 'the pointer went from one to the other').toBe(false)
+    over(a, 7)
+    over(words, 7)
+    expect(still(), 'the words of a control are the control').toBe(false)
+    over(b, 7)
+    expect(still()).toBe(true)
+    a.remove()
+    b.remove()
+  })
+
   it('is marked at a touch, which has no pointer to take away', () => {
     window.dispatchEvent(Object.assign(new Event('pointerdown'), { pointerType: 'touch' }))
     move({ movementX: 3, pointerType: 'touch' })

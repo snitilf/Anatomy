@@ -55,7 +55,23 @@
   text-wrap: pretty;
 }
 
-/* The buttons set their own display, which would draw a hidden one. */
-.body > [hidden] {
-  display: none;
+/* Start and the words that stand in for it share one place, as large as the button. */
+.play {
+  display: grid;
+  align-items: center;
+  justify-items: start;
+}
+
+.play > * {
+  grid-area: 1 / 1;
+}
+
+/* The buttons set their own display, so a hidden one keeps its room. */
+.play > [hidden] {
+  visibility: hidden;
+}
+
+.at {
+  margin: 0;
+  color: var(--fg-3);
 }

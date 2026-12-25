@@ -54,6 +54,8 @@ export interface AppState {
   boardProblem?: BoardProblemNotice
   /** The walkthrough that the user is in, and its step. `playingOf` says whether the map shows it. */
   walkthrough?: { id: string; step: number }
+  /** The walkthrough that is open in the list of the panel: the one started last or the row picked since. None is the first, null is no row. */
+  walkOpen?: string | null
   /** The key of the project folder that is open, or none for the browser. Drafts are kept by it. */
   place?: string
 }
@@ -126,6 +128,7 @@ export type Action =
   /** Chosen on the map or in the panel beside it, it puts a walkthrough aside. Chosen anywhere else, it stands `alone`: a walkthrough ends. */
   | { type: 'select'; selection: Selection | undefined; alone?: true }
   | { type: 'walkthroughStarted'; id: string }
+  | { type: 'walkthroughPicked'; id: string | null }
   | { type: 'walkthroughMoved'; index: number }
   | { type: 'walkthroughNext' }
   | { type: 'walkthroughPrevious' }

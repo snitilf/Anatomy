@@ -40,8 +40,6 @@ export interface UiState {
   overviewScroll: number
   /** Counts the times a place of the Overview was asked for, so a page that shows already goes there. */
   overviewAsked: number
-  /** The walkthrough that is open in Start here, in the panel and on the Overview. Not kept. The first one until the user picks, null for none. */
-  walkOpen?: string | null | undefined
   tab: 'details' | 'notes'
   menuOpen: boolean
   /** The shortcut of Send asked for the page of the notes, which puts the focus on Send once it is there. */
@@ -144,7 +142,6 @@ export interface UiApi {
   setGroup(name: string, open: boolean): void
   /** Opens a group for something in it. What the user chose for the group stays as it is stored. */
   showGroup(name: string): void
-  setWalkOpen(id: string | null): void
   setTab(tab: UiState['tab']): void
   /** Only the state. The address is written by the shell. */
   setViewState(view: View): void
@@ -226,7 +223,6 @@ export function createUi(): UiApi {
       writeSidebar(store.getState().sidebar, store.getState().groups)
     },
     showGroup: (name) => store.setState((s) => ({ shown: { ...s.shown, [name]: true } })),
-    setWalkOpen: (walkOpen) => store.setState({ walkOpen }),
     setTab: (tab) => store.setState({ tab }),
     setViewState: (view) => {
       if (store.getState().view === view) return

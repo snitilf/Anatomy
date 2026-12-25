@@ -341,7 +341,8 @@ export const STATES: readonly State[] = [
       Enter: [],
       Space: [],
       ArrowRight: [],
-      Tab: ['layers: tooltip SelectV; focus: button Select'],
+      // The foot of the map starts at its left. There is a drawing to undo.
+      Tab: [`layers: tooltip Undo${cap.mod}Z; focus: button Undo`],
     },
     enter: async (page) => {
       await drawOne(page)

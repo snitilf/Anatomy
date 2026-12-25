@@ -43,14 +43,14 @@ for (const [name, file] of [
       if (card) card.__same = true
     })
     await row!.hover()
-    const lit = await page.evaluate(() =>
-      [...document.querySelectorAll('style')].some((s) => s.textContent?.includes('var(--lit') && s.textContent.includes('data-edge')),
-    )
-    expect(lit).toBe(true)
+    // The map writes its rules once the pointer has settled on the row.
+    const lit = () =>
+      page.evaluate(() => [...document.querySelectorAll('style')].some((s) => s.textContent?.includes('var(--lit') && s.textContent.includes('data-edge')))
+    await expect.poll(lit).toBe(true)
     // Moving off the row clears it.
     await page.mouse.move(5, 5)
-    const cleared = await page.evaluate(() => [...document.querySelectorAll('style')].some((s) => s.textContent?.includes('data-edge')))
-    expect(cleared).toBe(false)
+    const some = () => page.evaluate(() => [...document.querySelectorAll('style')].some((s) => s.textContent?.includes('data-edge')))
+    await expect.poll(some).toBe(false)
     const same = await page.evaluate(
       () => (document.querySelector('.react-flow__node [data-card]') as (HTMLElement & { __same?: boolean }) | null)?.__same === true,
     )

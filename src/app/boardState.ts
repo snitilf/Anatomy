@@ -225,6 +225,7 @@ export function reduceBoard(state: AppState, action: BoardAction): AppState {
         if (state.toKeep) next.toKeep = state.toKeep
         if (state.merged) next.merged = state.merged
       }
+      if (state.walkOpen !== undefined && state.board?.id === board.id) next.walkOpen = state.walkOpen
       if (was && changes) {
         next.previousBoard = was
         next.changes = changes
@@ -289,8 +290,10 @@ export function reduceBoard(state: AppState, action: BoardAction): AppState {
     }
     case 'walkthroughStarted': {
       if (!state.board?.scenarios.some((s) => s.id === action.id)) return state
-      return { ...state, walkthrough: { id: action.id, step: 0 }, ...(isThing(state.selection) ? { selection: { type: 'board' } } : {}) }
+      return { ...state, walkthrough: { id: action.id, step: 0 }, walkOpen: action.id, ...(isThing(state.selection) ? { selection: { type: 'board' } } : {}) }
     }
+    case 'walkthroughPicked':
+      return { ...state, walkOpen: action.id }
     case 'walkthroughMoved':
       return withStep(state, action.index)
     case 'walkthroughNext':
