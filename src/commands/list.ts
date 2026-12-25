@@ -223,6 +223,20 @@ export const COMMANDS: readonly Command[] = [
     },
   },
   {
+    id: 'goto.notes',
+    // The first row of the search with nothing typed, so Enter there opens the notes and changes nothing.
+    group: 'Board',
+    label: 'Go to Notes',
+    icon: Chats,
+    keys: ['Mod+Enter'],
+    keywords: ['review', 'send to agent', 'feedback', 'answers', 'export', 'prompt'],
+    visible: hasBoard,
+    run: (c) => {
+      c.uiApi.setMenuOpen(false)
+      c.uiApi.askSend()
+    },
+  },
+  {
     id: 'undo',
     group: 'Board',
     label: 'Undo',
@@ -341,19 +355,6 @@ export const COMMANDS: readonly Command[] = [
     keywords: ['canvas', 'board'],
     visible: (c) => hasBoard(c) && c.ui.view !== 'map',
     run: (c) => showView(c.uiApi, c.state.board?.id, 'map'),
-  },
-  {
-    id: 'goto.notes',
-    group: 'Go to',
-    label: 'Go to Notes',
-    icon: Chats,
-    keys: ['Mod+Enter'],
-    keywords: ['review', 'send to agent', 'feedback', 'answers', 'export', 'prompt'],
-    visible: hasBoard,
-    run: (c) => {
-      c.uiApi.setMenuOpen(false)
-      c.uiApi.askSend()
-    },
   },
   {
     id: 'answer.next',
