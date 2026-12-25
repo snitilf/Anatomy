@@ -90,6 +90,6 @@ describe('the line that stands for an arrow in the file', () => {
   })
 
   it('is not seen in a line that a hand drew', () => {
-    expect(arrowIn(Array.from({ length: 33 }, (_, i) => ({ x: i * 4, y: Math.sin(i) * 3 })))).toBeUndefined()
+    expect(arrowIn(Array.from({ length: strokeOf({ x: 0, y: 0 }, { x: 9, y: 9 }).length }, (_, i) => ({ x: i * 4, y: Math.sin(i) * 3 })))).toBeUndefined()
   })
 })
