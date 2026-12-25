@@ -172,6 +172,11 @@
   gap: var(--space-2);
 }
 
+/* The line under a note keeps clear of the Save and Cancel above it. */
+.editor + .foot {
+  margin-top: var(--space-2);
+}
+
 .editorActions,
 .stateActions {
   display: flex;
