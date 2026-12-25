@@ -2,7 +2,7 @@
 import { expect, test } from './test.ts'
 import type { Locator, Page } from '@playwright/test'
 import { rested } from './geometry.ts'
-import { grabbable, open, openedView, sendButton, tokenColor } from './helpers.ts'
+import { grabbable, open, openedView, sendButton, showNotes, tokenColor, viewArrived } from './helpers.ts'
 import { everyState, seedFolder } from './states.ts'
 
 /*
@@ -143,9 +143,10 @@ const ring = (button: Locator) => button.evaluate((el) => getComputedStyle(el).b
 /** A popover eases open and follows its anchor, so geometry is read once its box has come to rest. */
 const settled = (panel: Locator) => rested(panel)
 
-const popover = (page: Page) => page.getByRole('dialog', { name: 'Send to agent' })
+/** The panel, which has the notes with Send at their foot. */
+const panelOf = (page: Page) => page.getByTestId('inspector')
 
-/** The shortener with a note to send and one drawing that has no note, which the popover leaves out. */
+/** The shortener with a note to send and one drawing that has no note, which a send leaves out. */
 async function openWithItems(page: Page) {
   const { text, layer } = await everyState()
   const own = layer as unknown as Record<string, unknown>
@@ -271,28 +272,26 @@ test.describe('with a fine pointer', () => {
     await expect.poll(() => paneCursors(pane)).toEqual({ pane: 'default', layer: 'default' })
   })
 
-  test('the Send popover: the main action is large and primary, and a quiet line has no dead control', async ({ page }) => {
+  test('the notes: Send is large and primary, and what it says after a press has no dead control', async ({ page }) => {
     await openWithItems(page)
-    await sendButton(page).click()
-    const panel = popover(page)
-    await expect(panel).toBeVisible()
-    await settled(panel)
-    const main = panel.getByRole('button', { name: 'Send', exact: true })
+    await showNotes(page)
+    const panel = panelOf(page)
+    const main = sendButton(page)
     expect((await main.boundingBox())!.height).toBe(32)
     await expectSizes(panel)
     // Nothing is left to send after the press, and the result reads as a result.
     await main.click()
     await expect(panel.getByRole('status')).toContainText(/Sent \d+ items?/)
-    await settled(panel)
+    await viewArrived(page)
     await expectSizes(panel)
   })
 
-  test('the Send popover with nothing new', async ({ page }) => {
+  test('the notes with nothing in them', async ({ page }) => {
     await open(page, REFUND)
-    await sendButton(page).click()
-    await expect(popover(page).getByText('Nothing new to send.')).toBeVisible()
-    await settled(popover(page))
-    await expectSizes(popover(page))
+    await showNotes(page)
+    await expect(panelOf(page).getByText(/^No notes yet\./)).toBeVisible()
+    await expect(sendButton(page)).toHaveCount(0)
+    await expectSizes(panelOf(page))
   })
 
   test('the menu of the title: its rows are 32 high', async ({ page }) => {
@@ -438,9 +437,8 @@ test.describe('with a fine pointer', () => {
 
   test('a press on the link variant changes its color', async ({ page }) => {
     await openWithItems(page)
-    await sendButton(page).click()
-    await settled(popover(page))
-    const link = popover(page).getByRole('button', { name: 'Show', exact: true })
+    await showNotes(page)
+    const link = panelOf(page).getByRole('button', { name: 'Add a note', exact: true })
     await expect(link).toBeVisible()
     expect((await link.boundingBox())!.height).toBe(24)
     // At rest it is underlined, so it reads as an action without hover or color.
@@ -478,8 +476,8 @@ test.describe('with a fine pointer', () => {
 
   test('Tab reaches the link variant and shows the ring', async ({ page }) => {
     await openWithItems(page)
-    await sendButton(page).click()
-    const link = popover(page).getByRole('button', { name: 'Show', exact: true })
+    await showNotes(page)
+    const link = panelOf(page).getByRole('button', { name: 'Add a note', exact: true })
     await link.focus()
     await page.keyboard.press('Shift+Tab')
     await page.keyboard.press('Tab')
@@ -557,13 +555,10 @@ test.describe('with a coarse pointer', () => {
     await expectHitAreas(page)
   })
 
-  test('the Send popover and the Open menu: every hit area is at least 44 px', async ({ page }) => {
+  test('the notes and the Open menu: every hit area is at least 44 px', async ({ page }) => {
     await openWithItems(page)
-    await sendButton(page).click()
-    await expect(popover(page)).toBeVisible()
-    await settled(popover(page))
-    await expectHitAreas(page, popover(page))
-    await page.keyboard.press('Escape')
+    await showNotes(page)
+    await expectHitAreas(page, panelOf(page))
     await page.getByRole('banner').locator('[data-board-menu]').click()
     await expect(page.getByRole('dialog', { name: 'Open' })).toBeVisible()
     await settled(page.getByRole('dialog', { name: 'Open' }))

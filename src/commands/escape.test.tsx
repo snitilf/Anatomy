@@ -9,7 +9,7 @@ import { Sidebar } from '../inspector/Sidebar'
 import { refundBoard } from '../test/testBoards'
 import { stubMatchMedia } from '../test/matchMedia'
 import { Shellless } from '../test/Shellless'
-import { clearSelection, closeReview } from '../app/stepBack'
+import { clearSelection, closeNotes } from '../app/stepBack'
 import { ESCAPE } from './escape'
 import { COMMANDS } from './list'
 
@@ -30,8 +30,8 @@ afterEach(() => {
 })
 
 describe('the order in which Escape is taken', () => {
-  it('is the tool, the walkthrough, the selection, Review, then the drawer', () => {
-    expect(ESCAPE.map((c) => c.id)).toEqual(['tool.cancel', 'walkthrough.close', 'goto.board', 'review.close', 'sidebar.close'])
+  it('is the tool, the walkthrough, the selection, Notes, then the drawer', () => {
+    expect(ESCAPE.map((c) => c.id)).toEqual(['tool.cancel', 'walkthrough.close', 'goto.board', 'notes.close', 'sidebar.close'])
     expect(COMMANDS.filter((c) => ESCAPE.includes(c))).toEqual(ESCAPE)
   })
 
@@ -55,7 +55,7 @@ describe('clearing the selection', () => {
     expect(visible()).toBe(true)
   })
 
-  it('stays in Review, with the focus on its heading', async () => {
+  it('stays in Notes, with the focus on its heading', async () => {
     const store = createAppStore()
     store.dispatch({ type: 'boardOpened', board: refundBoard(), warnings: [], now })
     store.dispatch({ type: 'noteAdded', kind: 'question', text: 'why this part', target: { type: 'component', id: part }, id: 'note-rrrrrr', now })
@@ -72,15 +72,15 @@ describe('clearing the selection', () => {
         </Shellless>
       </AppStoreContext.Provider>,
     )
-    // As after a press on a row of Review: something is selected, and Review is in front.
+    // As after a press on a row of Notes: something is selected, and Notes is in front.
     act(() => store.dispatch({ type: 'select', selection: { type: 'component', id: part } }))
-    act(() => ui!.setTab('review'))
-    const heading = await screen.findByRole('heading', { level: 2, name: 'Review' })
-    const inside = screen.getByRole('button', { name: 'Close review' })
+    act(() => ui!.setTab('notes'))
+    const heading = await screen.findByRole('heading', { level: 2, name: 'Notes' })
+    const inside = screen.getByRole('button', { name: 'Close notes' })
     act(() => inside.focus())
     await act(async () => fireEvent.keyDown(inside, { key: 'Escape' }))
     expect(store.store.getState().selection).toEqual({ type: 'board' })
-    expect(ui!.store.getState().tab).toBe('review')
+    expect(ui!.store.getState().tab).toBe('notes')
     expect(heading).toHaveFocus()
   })
 })
@@ -107,28 +107,28 @@ describe('the drawer at mid width', () => {
     expect(cleared(ui)).toBe(true)
   })
 
-  it('stays while Review is in it, and goes when Review closes with nothing picked', () => {
+  it('stays while Notes is in it, and goes when Notes closes with nothing picked', () => {
     const ui = createUi()
-    ui.setTab('review')
+    ui.setTab('notes')
     ui.setSidebarOpen(true)
     expect(cleared(ui)).toBe(true)
-    closeReview(ui, { type: 'board' })
+    closeNotes(ui, { type: 'board' })
     expect(ui.store.getState()).toMatchObject({ tab: 'details', drawer: false })
   })
 
-  it('that the user opened stays when Review closes', () => {
+  it('that the user opened stays when Notes closes', () => {
     const ui = createUi()
     ui.toggleSidebar()
-    ui.setTab('review')
-    closeReview(ui, undefined)
+    ui.setTab('notes')
+    closeNotes(ui, undefined)
     expect(ui.store.getState().drawer).toBe(true)
   })
 
-  it('that opened for Review stays when it closes onto a selection', () => {
+  it('that opened for Notes stays when it closes onto a selection', () => {
     const ui = createUi()
-    ui.setTab('review')
+    ui.setTab('notes')
     ui.setSidebarOpen(true)
-    closeReview(ui, { type: 'component', id: part })
+    closeNotes(ui, { type: 'component', id: part })
     expect(ui.store.getState().drawer).toBe(true)
   })
 })

@@ -1,5 +1,5 @@
 import type { Board } from '../board/schema'
-import type { FeedbackDraft } from '../feedback/build'
+import type { FeedbackDraft } from './build'
 import { userItemsOf, type ArchiveEntry, type Layer, type Note, type UserItem } from '../layer/model'
 import { adoptedNow, pendingAnswers, plural, roundApproved } from '../layer/round'
 import { noteStatus } from '../layer/status'

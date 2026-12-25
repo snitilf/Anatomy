@@ -2,7 +2,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
 import type { Locator, Page } from '@playwright/test'
-import { open, tokenColor } from './helpers.ts'
+import { notesButton, open, sendButton, showNotes, tokenColor } from './helpers.ts'
 import { everyState, seedFolder } from './states.ts'
 import { box, fontsReady, rested, textBox, textLeft } from './geometry.ts'
 
@@ -182,15 +182,14 @@ async function openWithItems(page: Page) {
   own.marks = [{ id: 'mark-skip00001', kind: 'ellipse', x: 4200, y: 4200, width: 120, height: 80, createdAt: AT }]
   await seedFolder(page, text, own)
   await page.goto('/')
-  await expect(page.getByRole('banner').getByRole('button', { name: /^Send to agent/ })).toBeVisible()
+  await expect(notesButton(page)).toBeVisible()
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
 }
 
-test('with a count, Send to agent grows to hold it and stays only as wide as its words', async ({ page }) => {
+test('with a count, Notes grows to hold it and stays only as wide as its words', async ({ page }) => {
   await openWithItems(page)
-  const trigger = page.getByRole('banner').getByRole('button', { name: /^Send to agent/ })
-  await expect(trigger).toHaveAttribute('data-new', '')
-  const fit = await trigger.evaluate((el) => {
+  await expect(notesButton(page)).toContainText('1')
+  const fit = await notesButton(page).evaluate((el) => {
     const s = getComputedStyle(el)
     const range = document.createRange()
     range.selectNodeContents(el)
@@ -204,28 +203,19 @@ test('with a count, Send to agent grows to hold it and stays only as wide as its
   expect(Math.abs(fit.width - (fit.words + fit.inset + fit.border))).toBeLessThanOrEqual(1)
 })
 
-test('the Send popover holds one footer row: caption left, button right, centers aligned', async ({ page }) => {
+test('the foot of the notes is one row: what Send does at the left, Send at the right, in the middle of each other', async ({ page }) => {
   await openWithItems(page)
-  const trigger = page.getByRole('banner').getByRole('button', { name: /^Send to agent/ })
   for (const size of WIDTHS) {
     await page.setViewportSize(size)
-    await trigger.click()
-    const panel = page.getByRole('dialog', { name: 'Send to agent' })
-    await expect(panel).toBeVisible()
-    await settled(panel)
-    const caption = panel.getByText('Copies a prompt for your agent.')
-    const send = panel.getByRole('button', { name: 'Send', exact: true })
-    const captionBox = await box(caption)
-    const sendBox = await box(send)
-    const panelBox = await box(panel)
-    // One row: the two share their vertical center, the caption reads at the left edge of the content, the button answers at the right.
-    expectNear(captionBox.top + captionBox.height / 2, sendBox.top + sendBox.height / 2, `${size.name}: the footer centers`)
-    expectNear(captionBox.left, panelBox.left + 16, `${size.name}: the caption on the content edge`)
+    await showNotes(page)
+    const panel = page.getByTestId('inspector')
+    const send = sendButton(page)
+    const says = panel.locator('div', { has: page.getByText('Copies a prompt for your agent.') }).last()
+    const [saysBox, sendBox, panelBox] = [await box(says), await box(send), await box(panel)]
+    expectNear(saysBox.top + saysBox.height / 2, sendBox.top + sendBox.height / 2, `${size.name}: the centers`)
+    expectNear(saysBox.left, panelBox.left + 16, `${size.name}: the words on the content edge`)
     expectNear(sendBox.right, panelBox.right - 16, `${size.name}: the button on the content edge`)
-    // The 348 px of room between the popover's padding holds the caption, at most on two lines.
-    expect(captionBox.height, `${size.name}: the caption wraps to two lines at most`).toBeLessThanOrEqual(2 * 16 + 1)
-    await page.keyboard.press('Escape')
-    await expect(panel).toBeHidden()
+    await notesButton(page).click()
   }
 })
 

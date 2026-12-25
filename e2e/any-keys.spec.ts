@@ -103,7 +103,7 @@ for (const [name, begin] of BOARDS)
             now.walk === '-' &&
             now.held === '-' &&
             now.drawer !== 'drawer open' &&
-            now.panel !== 'Review'
+            now.panel !== 'Notes'
           )
         }
         let presses = 0

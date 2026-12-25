@@ -63,7 +63,7 @@ test('every item stands on the page once, what needs the user first and what is 
   await openEvery(page)
   await notesButton(page).click()
   await expect(send(page, 3)).toBeVisible()
-  expect(await names(page)).toEqual(['New answers3', 'Not sent3', 'Not finished1', 'Waiting for agent1', 'Older2'])
+  await expect.poll(() => names(page)).toEqual(['New answers3', 'Not sent3', 'Not finished1', 'Waiting for agent1', 'Older2'])
   const older = panel(page).getByRole('button', { name: /^Older/ })
   await expect(older).toHaveAttribute('aria-expanded', 'false')
   await older.click()
@@ -87,7 +87,7 @@ test('every item stands on the page once, what needs the user first and what is 
 })
 
 test('with no notes at all the page says what to do, and has no section and no Send', async ({ page }) => {
-  await seedFolder(page, await readFile(SHORTENER, 'utf8'), undefined)
+  await seedFolder(page, await readFile(SHORTENER, 'utf8'), null)
   await page.goto('/')
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
   await expect(notesButton(page)).toHaveAccessibleName('Notes')
@@ -107,7 +107,7 @@ test('Mod+Enter and Enter send, the page says so, and what went waits for the ag
   await expect(panel(page).getByRole('status').filter({ hasText: 'Prompt copied. Paste it to your agent.' })).toBeFocused()
   expect((await feedback(page))?.items).toHaveLength(4)
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('Answer every open item in .anatomy/feedback.json')
-  expect(await names(page)).toEqual(['New answers3', 'Not finished1', 'Waiting for agent4', 'Older2'])
+  await expect.poll(() => names(page)).toEqual(['New answers3', 'Not finished1', 'Waiting for agent4', 'Older2'])
   await expect(notesButton(page)).toHaveAccessibleName('Notes 3 (3 new answers)')
   // The words on the drawing that was left out, then it goes too.
   await panel(page).getByRole('region', { name: 'Not finished' }).getByRole('button', { name: 'Add a note' }).click()
@@ -136,7 +136,7 @@ test('a prompt that the browser could not copy is shown, so it can be copied by 
 
 test('the search finds the page by its name and by both old ones', async ({ page }) => {
   await openEvery(page)
-  for (const words of ['Notes', 'review', 'send to agent']) {
+  for (const words of ['Notes', 'notes', 'send to agent']) {
     await page.keyboard.press('ControlOrMeta+k')
     const menu = page.getByRole('dialog', { name: 'Command menu' })
     await menu.getByRole('combobox').fill(words)

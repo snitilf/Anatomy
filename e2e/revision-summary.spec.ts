@@ -5,7 +5,7 @@
  */
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { type FolderFile, openStandInFolder, reviewButton, writeStandInFile } from './helpers.ts'
+import { type FolderFile, openStandInFolder, notesButton, writeStandInFile } from './helpers.ts'
 
 const BOARD = 'e2e/fixtures/url-shortener.board.json'
 
@@ -93,7 +93,7 @@ for (const size of [
 test.describe('with reduced motion', () => {
   test.use({ reducedMotion: 'reduce' })
 
-  test('the banner is at rest, and its Review button works from the keyboard', async ({ page }) => {
+  test('the banner is at rest, and its button works from the keyboard', async ({ page }) => {
     const board = await openFolder(page)
     const next = structuredClone(board)
     next.revision = 2
@@ -105,9 +105,9 @@ test.describe('with reduced motion', () => {
       running: el.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').length,
     }))
     expect(rest).toEqual({ opacity: 1, running: 0 })
-    await banner(page).getByRole('button', { name: 'Review' }).focus()
+    await banner(page).getByRole('button', { name: 'Open notes' }).focus()
     await page.keyboard.press('Enter')
     await expect(banner(page)).toHaveCount(0)
-    await expect(reviewButton(page)).toHaveAttribute('aria-pressed', 'true')
+    await expect(notesButton(page)).toHaveAttribute('aria-pressed', 'true')
   })
 })

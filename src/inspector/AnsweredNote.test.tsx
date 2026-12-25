@@ -7,7 +7,7 @@ import { clone, refundBoard } from '../test/testBoards'
 import { Shellless } from '../test/Shellless'
 import { NotesSection } from './notes'
 import { PanelContext } from './panelContext'
-import { ReviewButton } from './ReviewButton'
+import { NotesButton } from './NotesButton'
 
 const now = new Date('2026-11-28T10:00:00.000Z')
 
@@ -88,17 +88,17 @@ describe('an answered note stays with its target', () => {
   })
 })
 
-describe('the way into Review', () => {
-  it('stays in the bar, with no number, when adopted answers are all that Review lists and the round is approved', () => {
+describe('the way to the notes', () => {
+  it('does not count what the agent took over once the round is approved', () => {
     const { store } = adopted()
     store.dispatch({ type: 'roundApproved' })
     render(
       <AppStoreContext.Provider value={store}>
         <Shellless>
-          <ReviewButton />
+          <NotesButton />
         </Shellless>
       </AppStoreContext.Provider>,
     )
-    expect(screen.getByRole('button', { name: 'Review' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Notes 1 (1 not sent)' })).toBeInTheDocument()
   })
 })

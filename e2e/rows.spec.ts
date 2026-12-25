@@ -7,7 +7,7 @@
  */
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { nextFrame, open, pointAt, settle, showReview, showSidebar, tagRows, RING_SHOWN } from './helpers.ts'
+import { nextFrame, open, pointAt, settle, showNotes, showSidebar, tagRows, RING_SHOWN } from './helpers.ts'
 import { everyState, seedFolder } from './states.ts'
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
@@ -70,7 +70,7 @@ const KINDS: Kind[] = [
     },
   },
   {
-    name: 'Review',
+    name: 'notes',
     size: 'both',
     setup: async (page) => {
       const { text, layer } = await everyState()
@@ -78,7 +78,7 @@ const KINDS: Kind[] = [
       await page.goto('/')
       await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
       await showSidebar(page)
-      await showReview(page)
+      await showNotes(page)
       return inspector(page)
     },
   },
@@ -105,7 +105,7 @@ const KINDS: Kind[] = [
       await page.goto('/')
       await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
       await showSidebar(page)
-      await showReview(page)
+      await showNotes(page)
       await inspector(page)
         .getByRole('button', { name: /^Attach to/ })
         .first()

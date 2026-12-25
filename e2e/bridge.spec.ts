@@ -3,7 +3,7 @@ import { cp, mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile
 import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { ticketStore } from '../scripts/release/tickets.mjs'
-import { openRemembered } from './helpers.ts'
+import { openRemembered, sendButton, showNotes } from './helpers.ts'
 import { openBoardNotes } from '../src/test/boardNotes.ts'
 import { expect, test } from './test.ts'
 import type { Page, TestInfo } from '@playwright/test'
@@ -81,19 +81,15 @@ test('a reload opens the same folder', async ({ page }, testInfo) => {
   await opened(page)
 })
 
-test('Send to agent writes feedback.json in the project', async ({ page }, testInfo) => {
+test('Send writes feedback.json in the project', async ({ page }, testInfo) => {
   const { project } = await makeProject(testInfo)
   await openRemembered(page, project)
   await opened(page)
   const text = `Is the short code unique? ${testInfo.workerIndex}`
   await addNote(page, text)
-  await page
-    .getByRole('banner')
-    .getByRole('button', { name: /^Send to agent/ })
-    .click()
-  const popover = page.getByRole('dialog', { name: 'Send to agent' })
-  await popover.getByRole('button', { name: 'Send', exact: true }).click()
-  await expect(popover.getByText(/^Sent \d+ items?$/)).toBeVisible()
+  await showNotes(page)
+  await sendButton(page).click()
+  await expect(page.getByRole('status').getByText(/^Sent \d+ items?$/)).toBeVisible()
   await expect.poll(() => diskText(join(project, '.anatomy', 'feedback.json'))).toContain(text)
 })
 

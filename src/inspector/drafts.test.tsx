@@ -7,7 +7,7 @@ import { LAYER_LIMITS, type Layer } from '../layer/model'
 import { refundBoard } from '../test/testBoards'
 import { draftScope, readDrafts } from '../workspace/drafts'
 import { Shellless } from '../test/Shellless'
-import { ReviewButton } from './ReviewButton'
+import { NotesButton } from './NotesButton'
 import { Sidebar } from './Sidebar'
 
 const now = new Date('2026-01-01T00:00:00.000Z')
@@ -31,7 +31,7 @@ function sidebar() {
   render(
     <AppStoreContext.Provider value={store}>
       <Shellless>
-        <ReviewButton />
+        <NotesButton />
         <Sidebar />
       </Shellless>
     </AppStoreContext.Provider>,
@@ -149,16 +149,16 @@ describe('a new note that is not added', () => {
     expect(screen.getByRole('textbox', { name: 'Add a question' })).toHaveValue('why')
   })
 
-  it('shows in Review, under Drafts, and can be deleted and brought back', async () => {
+  it('shows in the notes, under Not finished, and can be deleted and brought back', async () => {
     sidebar()
     type('Add a note', 'half a thought')
-    fireEvent.click(screen.getByRole('button', { name: /^Review/ }))
-    const drafts = await screen.findByRole('region', { name: 'Drafts' })
+    fireEvent.click(screen.getByRole('button', { name: /^Notes/, pressed: false }))
+    const drafts = await screen.findByRole('region', { name: 'Not finished' })
     expect(within(drafts).getByText('half a thought')).toBeVisible()
     expect(within(drafts).getByText('The whole board')).toBeVisible()
     fireEvent.click(within(drafts).getByRole('button', { name: 'Delete' }))
     expect(words()).toEqual([])
-    expect(screen.queryByRole('tab', { name: /^Review/ })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Not finished' })).toBeNull()
   })
 
   it('stays when its part is gone, and can be attached to another', async () => {
@@ -180,8 +180,8 @@ describe('a new note that is not added', () => {
         now,
       }),
     )
-    fireEvent.click(screen.getByRole('button', { name: /^Review/ }))
-    const drafts = await screen.findByRole('region', { name: 'Drafts' })
+    fireEvent.click(screen.getByRole('button', { name: /^Notes/, pressed: false }))
+    const drafts = await screen.findByRole('region', { name: 'Not finished' })
     expect(within(drafts).getByText(`${board.components[0]!.label} was removed.`)).toBeVisible()
     expect(within(drafts).getByRole('button', { name: 'Attach to' })).toBeVisible()
     expect(words()).toEqual(['half a thought'])
@@ -205,8 +205,8 @@ describe('a new note that is not added', () => {
         now,
       }),
     )
-    fireEvent.click(screen.getByRole('button', { name: /^Review/ }))
-    const drafts = await screen.findByRole('region', { name: 'Drafts' })
+    fireEvent.click(screen.getByRole('button', { name: /^Notes/, pressed: false }))
+    const drafts = await screen.findByRole('region', { name: 'Not finished' })
     expect(within(drafts).getByText(/step 1.* was removed\.$/)).toBeVisible()
     expect(within(drafts).getByRole('button', { name: 'Attach to' })).toBeVisible()
     expect(words()).toEqual(['about this step'])
@@ -328,7 +328,7 @@ describe('a change to a note that is not saved', () => {
     expect(screen.getByRole('textbox', { name: 'Edit note' })).toHaveValue('typed words')
   })
 
-  it('is in Review when a new revision takes away the part of its note', async () => {
+  it('is in the notes when a new revision takes away the part of its note', async () => {
     const t = sidebar()
     act(() =>
       t.dispatch({
@@ -357,9 +357,9 @@ describe('a change to a note that is not saved', () => {
         now,
       }),
     )
-    fireEvent.click(screen.getByRole('button', { name: /^Review/ }))
-    fireEvent.click(within(await screen.findByRole('region', { name: 'Drafts' })).getByRole('button', { name: /typed words/ }))
-    expect(screen.getByRole('textbox', { name: 'Edit note' })).toHaveValue('typed words')
+    fireEvent.click(screen.getByRole('button', { name: /^Notes/, pressed: false }))
+    const unsent = await screen.findByRole('region', { name: 'Not sent' })
+    expect(within(unsent).getByRole('textbox', { name: 'Edit note' })).toHaveValue('typed words')
     expect(t.notes()).toEqual(['first words'])
   })
 
@@ -448,13 +448,13 @@ describe('a change that is not saved, when another window deletes what it change
     act(() => t.dispatch({ type: 'select', selection: { type: 'component', id: part } }))
     act(() => t.dispatch({ type: 'noteAdded', kind: 'note', text: 'first words', target: { type: 'component', id: part }, id: 'note-aaaaaa', now }))
     act(() => t.dispatch({ type: 'boardOpened', board: withoutPart(), warnings: [], previous: refundBoard(), now }))
-    fireEvent.click(screen.getByRole('button', { name: /^Review/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'Edit note' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Notes/, pressed: false }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit note' }))
     type('Edit note', 'typed words')
     comesIn(t, () => ({ notes: [] }))
     expect(t.notes()).toEqual([])
     expect(words()).toEqual(['typed words'])
-    expect(within(screen.getByRole('region', { name: 'Drafts' })).getByRole('button', { name: 'Attach to' })).toBeVisible()
+    expect(within(screen.getByRole('region', { name: 'Not finished' })).getByRole('button', { name: 'Attach to' })).toBeVisible()
   })
 
   it('stays as a draft when the note cannot be put back because the list is full', () => {

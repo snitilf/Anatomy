@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { fingerprintPart, fingerprintValue, seedFolder } from './states.ts'
 
 /*
- * The one table of the focus of the map: every way to reach a part, a line, a group, a drawing, a step or Review (`WAYS`),
+ * The one table of the focus of the map: every way to reach a part, a line, a group, a drawing, a step or the notes (`WAYS`),
  * and every state it can be used in (`STATES`). `one-focus.spec.ts` crosses the two on every board and reads what is lit.
  * `scripts/ways.test.ts` counts the places in the code that choose something, so a new one that no way here names fails.
  */
@@ -18,7 +18,7 @@ export interface Lit {
   step: boolean
   /** The box of the walkthrough: whole, one line that says where the user was, or not there. */
   box: 'whole' | 'line' | 'none'
-  review: boolean
+  notes: boolean
   /** A drawing tool is in hand. It takes the pointer from everything on the map. */
   drawing: boolean
   /** The notice that a new revision came, over the map. */
@@ -41,7 +41,7 @@ export const lit = (page: Page): Promise<Lit> =>
       things,
       step: whole || document.querySelector('.react-flow [data-highlighted]') !== null,
       box: !box ? ('none' as const) : whole ? ('whole' as const) : ('line' as const),
-      review: document.querySelector('[data-review-button]')?.getAttribute('aria-pressed') === 'true',
+      notes: document.querySelector('[data-notes-button]')?.getAttribute('aria-pressed') === 'true',
       drawing: document.querySelector('[data-draw-surface]') !== null,
       notice: document.querySelector('[data-notice="revision"]') !== null,
     }
@@ -154,7 +154,7 @@ export async function openStand(page: Page, stand: Stand) {
   await page.goto('/')
   await page.locator('.react-flow__node-card').first().waitFor({ state: 'attached', timeout: 30_000 })
   await page.locator('.react-flow[data-opened]').waitFor({ state: 'attached' })
-  await page.locator('[data-review-button]').waitFor()
+  await page.locator('[data-notes-button]').waitFor()
   await toView(page, 'Map')
   await rest(page)
 }
@@ -247,21 +247,16 @@ async function search(page: Page, words: string, row: string) {
 const side = 'aside[data-testid="inspector"]'
 
 /** Opens Send, and waits until it has the focus: a key before that is still for the page. */
-async function openSend(page: Page) {
-  await key(page, 'ControlOrMeta+Enter')
-  await page.waitForFunction(() => Boolean(document.activeElement?.closest('[role="dialog"]')), undefined, { timeout: 2000 })
-}
-
 async function openPanel(page: Page) {
   if (await page.evaluate((s) => document.querySelector(`${s}:not([inert])`) !== null, side)) return
   await key(page, ']')
   await there(page, `${side}:not([inert])`)
 }
 
-async function review(page: Page) {
-  if (!(await lit(page)).review) await click(page, '[data-review-button]')
+async function notes(page: Page) {
+  if (!(await lit(page)).notes) await click(page, '[data-notes-button]')
   await openPanel(page)
-  await there(page, '[data-review-item]')
+  await there(page, '[data-thread]')
 }
 
 /** The page of the board in the panel, where the walkthroughs and the notes of the user are listed. */
@@ -269,8 +264,8 @@ async function boardPage(page: Page) {
   await toView(page, 'Map')
   await openPanel(page)
   for (let i = 0; i < 2; i++) {
-    const cross = await page.evaluate((s) => document.querySelector(`${s} [aria-label="Close"], ${s} [aria-label="Close review"]`) !== null, side)
-    if (cross) await click(page, `${side} [aria-label="Close"], ${side} [aria-label="Close review"]`)
+    const cross = await page.evaluate((s) => document.querySelector(`${s} [aria-label="Close"], ${s} [aria-label="Close notes"]`) !== null, side)
+    if (cross) await click(page, `${side} [aria-label="Close"], ${side} [aria-label="Close notes"]`)
   }
 }
 
@@ -455,17 +450,9 @@ export const WAYS: readonly Way[] = [
     },
   },
   {
-    name: 'a note of the user in the panel',
-    leaves: 'beside',
-    go: async (page) => {
-      await boardPage(page)
-      await click(page, `${side} li > button`, 'Way: a note on a part, not sent')
-    },
-  },
-  {
     name: 'the cross of the panel',
     leaves: 'clear',
-    closed: (now) => now.review,
+    closed: (now) => now.notes,
     go: onMap(async (page) => {
       await openPanel(page)
       if ((await lit(page)).things.length > 0) await click(page, `${side} [aria-label="Close"]`)
@@ -482,14 +469,6 @@ export const WAYS: readonly Way[] = [
       await click(page, `${side} [aria-label="Start ${s.walks[1]!.title.replaceAll('"', '\\"')}"]:not([hidden])`)
     },
   },
-  {
-    name: 'a note on a step in the panel',
-    leaves: 'step',
-    go: async (page) => {
-      await boardPage(page)
-      await click(page, `${side} li > button`, 'Way: a note on a step, not sent')
-    },
-  },
   { name: 'a walkthrough in the search', leaves: 'step', go: (page, s) => search(page, s.walks[0]!.title, s.walks[0]!.title) },
   {
     name: 'the first walkthrough on the Overview',
@@ -498,11 +477,23 @@ export const WAYS: readonly Way[] = [
   },
   { name: 'Start on the Overview', leaves: 'step', go: onOverview('3', (page) => click(page, '[data-walk]:nth-child(2) button')) },
   {
-    name: 'an answer to a note on a step in Review',
+    name: 'an answer to a note on a step in the notes',
     leaves: 'step',
     go: onMap(async (page) => {
-      await review(page)
-      await click(page, '[data-review-item="note-way00002"]')
+      await notes(page)
+      await click(page, '[data-thread="note-way00002"]')
+    }),
+  },
+  {
+    name: 'a note on a step in the notes',
+    leaves: 'step',
+    go: onMap(async (page, s) => {
+      await notes(page)
+      await click(
+        page,
+        `${side} li:has-text("Way: a note on a step, not sent") button`,
+        new RegExp(`^${s.walks[0]!.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}, step`),
+      )
     }),
   },
   {
@@ -536,11 +527,12 @@ export const WAYS: readonly Way[] = [
       await click(page, `${side} [data-reach]`)
     }),
   },
-  { name: 'the link to Review on the Overview', leaves: 'any', go: onOverview('1', (page) => click(page, '[data-waiting-for="answers"]')) },
+  { name: 'the link to the notes on the Overview', leaves: 'any', go: onOverview('1', (page) => click(page, '[data-waiting-for="answers"]')) },
   // By search and by key.
   { name: 'a part in the search', leaves: 'away', go: (page, s) => search(page, s.names[s.a]!, s.names[s.a]!) },
   { name: 'a line in the search', leaves: 'away', needs: 'line', go: (page, s) => search(page, s.names[s.line!]!, s.names[s.line!]!) },
-  { name: 'Review in the search', leaves: 'any', go: (page) => search(page, 'Go to Review', 'Go to Review') },
+  { name: 'the notes in the search', leaves: 'any', go: (page) => search(page, 'Go to Notes', 'Go to Notes') },
+  { name: 'the key of the notes', leaves: 'any', go: (page) => key(page, 'ControlOrMeta+Enter') },
   {
     name: 'a walk along the lines, by key',
     leaves: 'beside',
@@ -555,33 +547,33 @@ export const WAYS: readonly Way[] = [
   { name: 'Space', leaves: 'any', go: (page) => key(page, 'Space') },
   { name: 'the fit button', leaves: 'all', go: onMap((page) => click(page, '[data-zoom="fit"]')) },
   { name: 'the key of the fit button', leaves: 'all', go: onMap((page) => key(page, 'Shift+Digit1')) },
-  // In Review and Send.
+  // In the notes.
   {
-    name: 'an answer in Review',
+    name: 'an answer in the notes',
     leaves: 'away',
     go: onMap(async (page) => {
-      await review(page)
-      await click(page, '[data-review-item="note-way00001"]')
+      await notes(page)
+      await click(page, '[data-thread="note-way00001"]')
     }),
   },
   {
-    name: 'Reply in Review',
+    name: 'Reply in the notes',
     leaves: 'away',
     go: onMap(async (page) => {
-      await review(page)
-      await click(page, 'li:has([data-review-item="note-way00001"]) button', 'Reply')
+      await notes(page)
+      await click(page, 'li:has([data-thread="note-way00001"]) button', 'Reply')
     }),
   },
   {
-    name: 'a change in Review',
+    name: 'a change in the notes',
     leaves: 'away',
     go: onMap(async (page) => {
-      await review(page)
+      await notes(page)
       await click(page, `${side} section[aria-label="Changes"] li > button`)
     }),
   },
   {
-    name: 'words not saved, in Review',
+    name: 'words not saved, in the notes',
     leaves: 'away',
     closed: drawing,
     go: onMap(async (page, s) => {
@@ -590,36 +582,43 @@ export const WAYS: readonly Way[] = [
       await there(page, '[data-composer]:focus')
       await page.keyboard.type('Half')
       await click(page, '.react-flow__pane')
-      await review(page)
-      await click(page, `${side} section[aria-label="Drafts"] li button`, new RegExp(`^Half\\s*${s.names[s.a]!.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`))
+      await notes(page)
+      await click(page, `${side} section[aria-label="Not finished"] li button`, new RegExp(`^Half\\s*${s.names[s.a]!.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`))
     }),
   },
   {
-    name: 'the drawing that Send leaves out',
+    name: 'a note in the notes',
     leaves: 'away',
     go: onMap(async (page) => {
-      await openSend(page)
-      await click(page, '[role="dialog"] button', 'Show')
-      await page.waitForFunction((s) => document.querySelector(s) === null, LAYER)
+      await notes(page)
+      await click(page, `${side} li p`, 'Way: a note on a part, not sent')
     }),
   },
   {
-    name: 'Review on the notice of a new revision',
+    name: 'the drawing that a send leaves out',
+    leaves: 'away',
+    go: onMap(async (page) => {
+      await notes(page)
+      await click(page, `${side} section[aria-label="Not finished"] li button`, 'Add a note')
+    }),
+  },
+  {
+    name: 'the notes on the notice of a new revision',
     leaves: 'look',
     closed: (now) => !now.notice,
-    go: onMap((page) => click(page, '[data-notice="revision"] button', 'Review')),
+    go: onMap((page) => click(page, '[data-notice="revision"] button', 'Open notes')),
   },
   {
     name: 'the next answer, by key',
     leaves: 'any',
     go: onMap(async (page) => {
-      await review(page)
+      await notes(page)
       await key(page, 'j')
       await rest(page)
       await rest(page)
     }),
   },
-  { name: 'the button of Review', leaves: 'look', go: (page) => click(page, '[data-review-button]') },
+  { name: 'the button of the notes', leaves: 'look', go: (page) => click(page, '[data-notes-button]') },
   // The bar, the pages before this one and the views.
   {
     name: 'the name of the part in the bar',
@@ -663,7 +662,7 @@ export const WAYS: readonly Way[] = [
     go: async (page) => {
       await page.reload()
       await page.locator('.react-flow[data-opened]').waitFor({ state: 'attached', timeout: 30_000 })
-      await page.locator('[data-review-button]').waitFor()
+      await page.locator('[data-notes-button]').waitFor()
       await rest(page)
     },
   },
@@ -707,15 +706,15 @@ export const STATES: readonly State[] = [
       await click(page, '[data-mark]')
     },
   },
-  { name: 'Review', enter: review },
+  { name: 'the notes', enter: notes },
   {
-    name: 'Review, over a step',
+    name: 'the notes, over a step',
     enter: async (page, s) => {
       await step(page, s)
-      await review(page)
+      await notes(page)
     },
   },
-  { name: 'an answer in Review', enter: way('an answer in Review') },
+  { name: 'an answer in the notes', enter: way('an answer in the notes') },
   { name: 'the Overview', enter: (page) => toView(page, 'Overview') },
   {
     name: 'the Overview, over a part',
@@ -744,13 +743,6 @@ export const STATES: readonly State[] = [
     enter: async (page, s) => {
       await step(page, s)
       await click(page, 'header [aria-haspopup]')
-    },
-  },
-  {
-    name: 'Send, over a step',
-    enter: async (page, s) => {
-      await step(page, s)
-      await openSend(page)
     },
   },
   { name: 'the pen', enter: (page) => key(page, 'p') },

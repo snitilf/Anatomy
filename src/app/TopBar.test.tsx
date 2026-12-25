@@ -28,9 +28,9 @@ describe('the top bar', () => {
     window.history.replaceState(null, '', '/')
   })
 
-  it('holds the board name, the two places, Search, Send, the sidebar and Help, in that order', async () => {
+  it('holds the board name, the two places, Search, Notes, the sidebar and Help, in that order', async () => {
     const bar = await loadRefund()
-    const names = [/^Refund approval/, 'Map', 'Overview', /^Search/, /^Send/, 'Hide sidebar', 'Help']
+    const names = [/^Refund approval/, 'Map', 'Overview', /^Search/, /^Notes/, 'Hide sidebar', 'Help']
     const found = names.map((name) => bar.getByRole('button', { name }))
     for (const [i, el] of found.entries()) {
       const next = found[i + 1]
@@ -83,7 +83,7 @@ describe('the top bar', () => {
     // The command menu itself is the one that is not listed in itself.
     for (const id of ids.filter((id) => id !== BAR_COMMANDS.search)) expect(COMMANDS.find((c) => c.id === id)?.unlisted, `${id} is in the menu`).not.toBe(true)
     // Where a key is set, it is one key per command: no other command takes it on the same view.
-    for (const id of [BAR_COMMANDS.map, BAR_COMMANDS.overview, BAR_COMMANDS.sidebar, BAR_COMMANDS.send]) {
+    for (const id of [BAR_COMMANDS.map, BAR_COMMANDS.overview, BAR_COMMANDS.sidebar, BAR_COMMANDS.notes]) {
       expect(COMMANDS.find((c) => c.id === id)?.keys?.length, `${id} has keys`).toBeGreaterThan(0)
     }
   })

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { expect, test } from './test.ts'
-import { settleMap, showReview } from './helpers.ts'
+import { sendButton, settleMap, showNotes } from './helpers.ts'
 import type { Page } from '@playwright/test'
 
 // The key src/workspace/testFolder.ts reads: a stand-in repository folder kept in localStorage.
@@ -66,13 +66,9 @@ test('a patch from anatomy apply opens in the app and the notes of the user stay
   await panel.getByRole('textbox', { name: 'Add a question' }).fill('Why is this kept in memory?')
   await panel.getByRole('button', { name: 'Add', exact: true }).click()
   await expect(panel.getByText('Why is this kept in memory?').first()).toBeVisible()
-  await page
-    .getByRole('banner')
-    .getByRole('button', { name: /^Send to agent/ })
-    .click()
-  const popover = page.getByRole('dialog', { name: 'Send to agent' })
-  await popover.getByRole('button', { name: 'Send', exact: true }).click()
-  await expect(popover.getByText('Sent 1 item')).toBeVisible()
+  await showNotes(page)
+  await sendButton(page).click()
+  await expect(page.getByRole('status').getByText('Sent 1 item')).toBeVisible()
   await page.keyboard.press('Escape')
 
   const feedback = JSON.parse((await files(page))['feedback.json']!.text) as { items: { id: string }[] }
@@ -101,7 +97,7 @@ test('a patch from anatomy apply opens in the app and the notes of the user stay
   )
 
   await expect(page.getByRole('status', { name: 'Revision update' })).toContainText(/\d+ (answers?|changes?)/, { timeout: 15_000 })
-  await showReview(page)
+  await showNotes(page)
   const adopted = panel.getByRole('region', { name: 'Done' }).getByRole('listitem').filter({ hasText: 'It is on disk too now.' })
   await expect(adopted.getByText('It is on disk too now.')).toBeVisible()
   // "Changed: ..." stands on the line under "Done", at one line height.

@@ -6,8 +6,9 @@ import { clone, refundBoard } from '../test/testBoards'
 import { Shellless } from '../test/Shellless'
 import { BoardView } from './BoardView'
 import { PanelContext } from './panelContext'
-import { Review, ReviewFooter } from './Review'
-import { ReviewButton } from './ReviewButton'
+import { NotesButton } from './NotesButton'
+import { NotesPage } from './NotesPage'
+import { SendFoot } from '../app/SendFoot'
 
 const now = new Date('2026-11-28T10:00:00.000Z')
 
@@ -63,11 +64,11 @@ function round(): {
   render(
     <AppStoreContext.Provider value={store}>
       <Shellless>
-        <ReviewButton />
+        <NotesButton />
         <PanelContext.Provider value={{ choose: () => {}, headingRef: heading }}>
           <BoardView board={next} />
-          <Review />
-          <ReviewFooter />
+          <NotesPage />
+          <SendFoot />
         </PanelContext.Provider>
       </Shellless>
     </AppStoreContext.Provider>,
@@ -75,17 +76,19 @@ function round(): {
   return { store, heading }
 }
 
+const section = (name: string) => document.querySelector<HTMLElement>(`section[aria-label="${name}"]`)
+
 describe('one round, one count', () => {
   beforeEach(() => window.localStorage.clear())
 
-  it('reads the same in the bar, the Waiting rows, the head line of Review and the footer', () => {
+  it('reads the same in the bar, the row of the board page, and the sections and the Approve of the notes', () => {
     round()
-    const bar = screen.getByRole('button', { name: /^Review/ })
-    expect(bar).toHaveTextContent('5')
-    expect(bar).toHaveAccessibleName('Review 5 (2 answers, 3 changes)')
-    const waiting = within(document.querySelector<HTMLElement>('section[aria-label="Waiting for you"]')!)
+    // The bar counts what is to decide. A change is not a note, so it is on the page and not in the number.
+    expect(screen.getByRole('button', { name: /^Notes \d/ })).toHaveAccessibleName('Notes 2 (2 new answers)')
+    const waiting = within(section('Waiting for you')!)
     expect(waiting.getByRole('button', { name: /^2 answers, 3 changes/ })).toBeInTheDocument()
-    expect(screen.getAllByText('2 answers, 3 changes').length).toBeGreaterThan(0)
+    expect(within(section('New answers')!).getByRole('button', { name: /^New answers/ })).toHaveTextContent('2')
+    expect(within(section('Changes')!).getByRole('button', { name: /^Changes/ })).toHaveTextContent('3')
     expect(screen.getByRole('button', { name: 'Approve 3 changes' })).toBeInTheDocument()
   })
 
@@ -99,10 +102,10 @@ describe('one round, one count', () => {
     expect(store.store.getState().changes).toBeUndefined()
     expect(document.activeElement).toBe(heading.current)
     expect(screen.queryByRole('button', { name: /^Approve( \d+ changes?)?$/ })).toBeNull()
-    expect(screen.getByRole('button', { name: /^Review/ })).toHaveAccessibleName('Review 2 (2 answers)')
+    expect(section('Changes')).toBeNull()
     act(() => store.dispatch({ type: 'undo' }))
     expect(store.store.getState().changes).toBeDefined()
     expect(screen.getByRole('button', { name: 'Approve 3 changes' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^Review/ })).toHaveAccessibleName('Review 5 (2 answers, 3 changes)')
+    expect(section('Changes')).not.toBeNull()
   })
 })

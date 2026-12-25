@@ -1,6 +1,6 @@
 import type { Locator } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { open, pickConnection, pickPart, viewport } from './helpers.ts'
+import { notesButton, open, pickConnection, pickPart, viewport } from './helpers.ts'
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
 const SIXTEEN = 'e2e/fixtures/sixteen-parts.board.json'
@@ -204,7 +204,7 @@ test('the top bar is 48px high with 32px controls and 32px icon buttons, in two 
     return found!
   }
   const gap = (a: { x: number; width: number }, b: { x: number }) => Math.round(b.x - (a.x + a.width))
-  // On the start screen there is no Send group: Search, then Help.
+  // On the start screen there are no notes: Search, then Help.
   expect(gap(await box('Search'), await box('Help'))).toBe(16)
 
   await open(page, REFUND)
@@ -213,26 +213,26 @@ test('the top bar is 48px high with 32px controls and 32px icon buttons, in two 
   const name = (await bar.locator('[data-board-menu]').boundingBox())!
   const places = (await bar.getByRole('navigation', { name: 'Places' }).boundingBox())!
   const search = await box('Search')
-  const send = await box(/^Send to agent/)
+  const notes = await box(/^Notes/)
   const toggle = await box(/sidebar$/)
   const help = await box('Help')
-  for (const control of [name, places, search, send]) expect(control.height).toBe(32)
+  for (const control of [name, places, search, notes]) expect(control.height).toBe(32)
   for (const control of [toggle, help]) {
     expect(control.height).toBe(32)
     expect(control.width).toBe(32)
   }
-  // Two zones: the name and the places at the left, then Search, Send and the two icon buttons at the right.
+  // Two zones: the name and the places at the left, then Search, Notes and the two icon buttons at the right.
   // Groups of controls are 16px apart, and the buttons of one cluster 4px.
   expect(gap(name, places)).toBe(12)
   expect(places.x + places.width).toBeLessThan(search.x)
-  expect(gap(search, send)).toBe(16)
-  expect(gap(send, toggle)).toBe(16)
+  expect(gap(search, notes)).toBe(16)
+  expect(gap(notes, toggle)).toBe(16)
   expect(gap(toggle, help)).toBe(4)
   // The search trigger says what it is.
   await expect(bar.getByRole('button', { name: 'Search' })).toContainText('Search')
 })
 
-test('the Map place stays where it is across selections, views and the Send count of one board', async ({ page }) => {
+test('the Map place stays where it is across selections, views and the count of the notes of one board', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   const mapLeft = async () => Math.round((await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' }).boundingBox())!.x)
 
@@ -252,17 +252,17 @@ test('the Map place stays where it is across selections, views and the Send coun
   await expect(page.getByTestId('overview')).toBeVisible()
   expect(await mapLeft()).toBe(baseline)
 
-  // With a Send count (add a note on the map).
+  // With a count (add a note on the map).
   await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' }).click()
   await page.keyboard.press('c')
   const composer = page.locator('[data-composer]')
-  await composer.fill('A note for the send count')
+  await composer.fill('A note for the count')
   await composer.press('ControlOrMeta+Enter')
-  await expect(page.getByRole('banner').getByRole('button', { name: /^Send to agent, 1 new/ })).toBeVisible()
+  await expect(notesButton(page)).toHaveAccessibleName('Notes 1 (1 not sent)')
   expect(await mapLeft()).toBe(baseline)
 })
 
-test('Help keeps its place when a note is added, Search and Send move left by exactly the room of the count, and nothing moves when the view changes', async ({
+test('Help keeps its place when a note is added, Search and Notes move left by exactly the room of the count, and nothing moves when the view changes', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -270,23 +270,23 @@ test('Help keeps its place when a note is added, Search and Send move left by ex
   const bar = page.getByRole('banner')
   const xs = async () => ({
     search: Math.round((await bar.getByRole('button', { name: 'Search' }).boundingBox())!.x),
-    send: Math.round((await bar.getByRole('button', { name: /^Send to agent/ }).boundingBox())!.x),
+    notes: Math.round((await notesButton(page).boundingBox())!.x),
     help: Math.round((await bar.getByRole('button', { name: 'Help' }).boundingBox())!.x),
   })
   const before = await xs()
 
-  // Add a note so the Send count chip appears.
+  // Add a note so the count appears.
   await page.keyboard.press('c')
   const composer = page.locator('[data-composer]')
   await composer.fill('Keep controls still')
   await composer.press('ControlOrMeta+Enter')
-  await expect(bar.getByRole('button', { name: /^Send to agent, 1 new/ })).toBeVisible()
-  // Send is only as wide as its words, so the count widens it to the left: Search moves with it, the rest stays.
+  await expect(notesButton(page)).toHaveAccessibleName('Notes 1 (1 not sent)')
+  // Notes is only as wide as its word, so the count widens it to the left: Search moves with it, the rest stays.
   const counted = await xs()
-  const room = before.send - counted.send
+  const room = before.notes - counted.notes
   expect(room).toBeGreaterThan(0)
   expect(room).toBeLessThanOrEqual(32)
-  expect(counted).toEqual({ search: before.search - room, send: before.send - room, help: before.help })
+  expect(counted).toEqual({ search: before.search - room, notes: before.notes - room, help: before.help })
 
   // Switch to Overview (where the sidebar toggle stays) and back to Map.
   await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
@@ -372,13 +372,13 @@ test('keyboard path on the top bar: arrows move between the places, Enter switch
 test.describe('top bar with reduced motion', () => {
   test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
 
-  test('pressing the Send trigger does not scale it and switching views settles immediately', async ({ page }) => {
+  test('pressing Notes does not scale it and switching views settles immediately', async ({ page }) => {
     await open(page, REFUND)
-    const send = page.getByRole('banner').getByRole('button', { name: /^Send to agent/ })
-    const box = (await send.boundingBox())!
+    const notes = notesButton(page)
+    const box = (await notes.boundingBox())!
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
     await page.mouse.down()
-    const transform = await send.evaluate((el) => getComputedStyle(el).transform)
+    const transform = await notes.evaluate((el) => getComputedStyle(el).transform)
     await page.mouse.move(box.x + box.width + 40, box.y + box.height + 40)
     await page.mouse.up()
     expect(transform).toBe('none')

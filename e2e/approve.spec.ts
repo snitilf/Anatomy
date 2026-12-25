@@ -8,7 +8,7 @@ import { cp, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { BrowserContext, Page, TestInfo } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { openRemembered, openStandInFolder, reviewButton, settleMap, showReview, standInFileText, writeStandInFile, type FolderFile } from './helpers.ts'
+import { openRemembered, openStandInFolder, notesButton, settleMap, showNotes, standInFileText, writeStandInFile, type FolderFile } from './helpers.ts'
 import { everyState, seedFolder } from './states.ts'
 
 const BOARD = 'e2e/fixtures/url-shortener.board.json'
@@ -54,7 +54,7 @@ async function round(page: Page) {
   await expect.poll(() => savedNotes(page)).toEqual(['Keep this note'])
   await writeStandInFile(page, 'board.json', JSON.stringify(revise(board), null, 2))
   await expect(page.getByRole('status', { name: 'Revision update' })).toContainText('3 changes', SEEN)
-  await showReview(page)
+  await showNotes(page)
   await expect(approve(page)).toBeVisible()
 }
 
@@ -96,8 +96,8 @@ test('Reply opens one question on the part when Enter is pressed once, and Keep,
   await seedFolder(page, text, layer)
   await page.goto('/')
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
-  await showReview(page)
-  const card = panel(page).getByRole('region', { name: 'Answers' }).locator('li').filter({ hasText: 'Question the agent answered' })
+  await showNotes(page)
+  const card = panel(page).getByRole('region', { name: 'New answers' }).locator('li').filter({ hasText: 'Question the agent answered' })
   for (const name of ['Keep', 'Dismiss', 'Reply']) {
     await expect(card.getByRole('button', { name, exact: true })).toHaveAccessibleName(name)
     await expect(card.getByRole('button', { name, exact: true })).toHaveAccessibleDescription('Question the agent answered')
@@ -107,7 +107,7 @@ test('Reply opens one question on the part when Enter is pressed once, and Keep,
   await expect(panel(page).getByRole('textbox', { name: 'Add a question' })).toBeFocused()
   await expect(panel(page).getByRole('textbox', { name: /^Add a (note|question)$/ })).toHaveCount(1)
   // The answer still waits: Reply decides nothing.
-  await showReview(page)
+  await showNotes(page)
   await expect(card.getByRole('button', { name: 'Keep', exact: true })).toBeVisible()
 })
 
@@ -135,7 +135,7 @@ test('Approve in one window clears the changes in the other', async ({ context }
   await writeFile(file, JSON.stringify(revise(board), null, 2))
   for (const page of [first, second]) {
     await expect(page.getByRole('status', { name: 'Revision update' })).toContainText('3 changes', SEEN)
-    await showReview(page)
+    await showNotes(page)
     await expect(changed(page)).toBeVisible()
   }
   await approve(first).click()
@@ -143,7 +143,7 @@ test('Approve in one window clears the changes in the other', async ({ context }
   await expect(changed(second)).toHaveCount(0, SEEN)
   await expect(approve(second)).toHaveCount(0)
   await expect(panel(second).getByText('Nothing left to review.')).toBeVisible()
-  await expect(reviewButton(second)).toHaveCount(0)
+  await expect(notesButton(second)).toHaveCount(0)
   // The layer on disk holds the approval once.
   const layer = JSON.parse(await readFile(join(project, '.anatomy', 'layer.json'), 'utf8')) as { reviewed?: { revision: number } }
   expect(layer.reviewed?.revision).toBe(2)

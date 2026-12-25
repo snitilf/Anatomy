@@ -1,0 +1,125 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { copyText } from './clipboard'
+import { downloadText } from './download'
+import { AppStoreContext, createAppStore } from './store'
+import { useWorkspace, WorkspaceContext } from './workspaceContext'
+import { refundBoard } from '../test/testBoards'
+import { Shellless } from '../test/Shellless'
+import { PanelContext } from '../inspector/panelContext'
+import { SendFoot } from './SendFoot'
+
+vi.mock('./clipboard', () => ({ copyText: vi.fn(() => Promise.resolve(true)) }))
+vi.mock('./download', () => ({ downloadText: vi.fn() }))
+
+const now = new Date('2026-11-28T10:00:00.000Z')
+const write = vi.fn((_name: string, _text: string) => Promise.resolve(true))
+
+function InFolder({ children }: { children: ReactNode }) {
+  const workspace = useWorkspace()
+  return (
+    <WorkspaceContext.Provider value={{ ...workspace, origin: 'folder', folder: { state: 'open' } as never, writeFolderFile: write }}>
+      {children}
+    </WorkspaceContext.Provider>
+  )
+}
+
+/** The foot of the notes of a board with one question, which is not sent. */
+function open(folder: boolean, asked = true) {
+  const store = createAppStore()
+  store.dispatch({ type: 'boardOpened', board: refundBoard(), warnings: [], now })
+  if (asked) store.dispatch({ type: 'noteAdded', kind: 'question', text: 'Why?', target: { type: 'board' }, id: 'note-aaaaaa', now })
+  const foot = (
+    <PanelContext.Provider value={{ choose: () => {}, headingRef: { current: null } }}>
+      <SendFoot />
+    </PanelContext.Provider>
+  )
+  const view = render(
+    <AppStoreContext.Provider value={store}>
+      <Shellless>{folder ? <InFolder>{foot}</InFolder> : foot}</Shellless>
+    </AppStoreContext.Provider>,
+  )
+  return { ...store, ...view }
+}
+
+const press = (name: string) => act(async () => void fireEvent.click(screen.getByRole('button', { name })))
+const written = () => write.mock.calls.filter(([name]) => name === 'feedback.json').map(([, text]) => JSON.parse(text) as { items: { text: string }[] })
+
+beforeEach(() => {
+  window.localStorage.clear()
+  vi.clearAllMocks()
+  write.mockImplementation(() => Promise.resolve(true))
+})
+
+describe('after a send', () => {
+  it('has the focus on what to do next, then what was sent, and shows no prompt that is in the clipboard', async () => {
+    open(true)
+    await press('Send 1 to agent')
+    const status = await screen.findByRole('status')
+    await waitFor(() => expect(status).toHaveFocus())
+    expect(status.firstElementChild).toHaveTextContent('Prompt copied. Paste it to your agent.')
+    expect(status).toHaveTextContent(/Sent 1 item$/)
+    expect(screen.queryByLabelText('Prompt')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Copy prompt' })).toBeInTheDocument()
+  })
+
+  it('asks for the prompt to be copied by hand when the copy failed, in a download too', async () => {
+    vi.mocked(copyText).mockResolvedValueOnce(false)
+    open(false)
+    await press('Download 1 for agent')
+    const status = await screen.findByRole('status')
+    expect(status.firstElementChild).toHaveTextContent('Copy this prompt for your agent.')
+    expect(status).toHaveTextContent('Sent 1 item. feedback.json is in your downloads.')
+    expect(status.compareDocumentPosition(screen.getByLabelText('Prompt')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+})
+
+describe('a send that did not work', () => {
+  it('says so, sends nothing, and tries again with the notes as they are by then', async () => {
+    write.mockImplementation((name) => Promise.resolve(name !== 'feedback.json'))
+    const { store, dispatch } = open(true)
+    await press('Send 1 to agent')
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not write .anatomy/feedback.json.')
+    expect(store.getState().layer!.sent).toBeUndefined()
+    act(() => dispatch({ type: 'noteAdded', kind: 'note', text: 'One more.', target: { type: 'board' }, id: 'note-bbbbbb', now }))
+    write.mockImplementation(() => Promise.resolve(true))
+    await press('Try again')
+    expect(
+      written()
+        .at(-1)!
+        .items.map((i) => i.text),
+    ).toEqual(['Why?', 'One more.'])
+    expect(await screen.findByRole('status')).toHaveTextContent('Sent 2 items')
+  })
+
+  it('can be a download instead', async () => {
+    write.mockImplementation((name) => Promise.resolve(name !== 'feedback.json'))
+    open(true)
+    await press('Send 1 to agent')
+    await press('Download instead')
+    expect(vi.mocked(downloadText)).toHaveBeenCalledWith('feedback.json', expect.stringContaining('Why?'))
+    expect(await screen.findByRole('status')).toHaveTextContent('feedback.json is in your downloads.')
+  })
+})
+
+describe('opened again with no answer yet', () => {
+  it('says it waits for the agent, not that there is nothing to send, and can send again', async () => {
+    const first = open(true)
+    await press('Send 1 to agent')
+    const { layer } = first.store.getState()
+    first.unmount()
+    const again = open(true, false)
+    act(() => again.dispatch({ type: 'boardOpened', board: refundBoard(), layer: layer!, warnings: [], now }))
+    expect(screen.getByText('Waiting for 1 answer.')).toBeInTheDocument()
+    expect(screen.queryByText('Nothing new to send.')).toBeNull()
+    await press('Send again')
+    expect(written()).toHaveLength(2)
+    expect(written()[1]!.items.map((i) => i.text)).toEqual(['Why?'])
+  })
+})
+
+it('is not there before there is something to send', () => {
+  const { container } = open(true, false)
+  expect(container).toBeEmptyDOMElement()
+})

@@ -4,14 +4,13 @@ import { describe, expect, it } from 'vitest'
 import { WAYS } from '../e2e/ways.ts'
 
 /**
- * Every place in the code that chooses something on the map, starts a walkthrough or brings Review, file by file and in the
+ * Every place in the code that chooses something on the map, starts a walkthrough or brings the notes, file by file and in the
  * order of the file, with the ways of `e2e/ways.ts` that go through it. `one-focus.spec.ts` crosses those ways with every
  * state of the app, so a new place needs a way there, and then its row here.
  * A link in the panel calls `choose` of the panel, which is one place (`Sidebar.tsx`), so a new link is no new place.
  */
 const PLACES: Record<string, readonly (readonly [code: string, ...ways: string[]])[]> = {
-  'app/RevisionBanner.tsx': [["setTab('review')", 'Review on the notice of a new revision']],
-  'app/SendMenu.tsx': [['showOnMap(', 'the drawing that Send leaves out']],
+  'app/RevisionBanner.tsx': [["setTab('notes')", 'the notes on the notice of a new revision']],
   'app/Shell.tsx': [
     // The start screen has no map, so its first walkthrough has no state before it: the board opens as it does on a reload.
     ["type: 'walkthroughStarted'", 'a reload'],
@@ -22,8 +21,8 @@ const PLACES: Record<string, readonly (readonly [code: string, ...ways: string[]
     ["type: 'select'", 'a click on the empty map', 'Escape'],
     ["type: 'select'", 'the fit button', 'the key of the fit button', 'Space'],
     ["type: 'select'", 'a part on the Overview', 'a part in the search'],
-    ["type: 'select'", 'the link to Review on the Overview', 'Review in the search'],
-    ["setTab('review')", 'the link to Review on the Overview', 'Review in the search'],
+    ["type: 'select'", 'the link to the notes on the Overview'],
+    ["setTab('notes')", 'the link to the notes on the Overview'],
   ],
   'canvas/Canvas.tsx': [
     ["type: 'select'", 'a bundle of the far view'],
@@ -38,7 +37,7 @@ const PLACES: Record<string, readonly (readonly [code: string, ...ways: string[]
   'canvas/RelationshipEdge.tsx': [["type: 'select'", 'a click on the words of a line']],
   'commands/list.ts': [
     ["type: 'select'", 'a walk along the lines, by key'],
-    ['showReview(', 'Review in the search'],
+    ['.askSend(', 'the notes in the search', 'the key of the notes'],
     ['putAllAway(', 'the fit button', 'the key of the fit button', 'Space'],
     ['playWalkthrough(', 'a walkthrough in the search'],
     ['showOnMap(', 'a part in the search'],
@@ -50,36 +49,41 @@ const PLACES: Record<string, readonly (readonly [code: string, ...ways: string[]
     ["type: 'select'", 'Back in the panel'],
   ],
   'inspector/BoardView.tsx': [
-    ['goToStep(', 'a note on a step in the panel'],
-    ["setTab('review')", 'the button of Review'],
+    ["setTab('notes')", 'the button of the notes'],
     ['playWalkthrough(', 'Start in the panel'],
   ],
   'inspector/Drafts.tsx': [
-    ["type: 'select'", 'words not saved, in Review'],
-    ['goToStep(', 'an answer to a note on a step in Review'],
-    ["type: 'select'", 'words not saved, in Review'],
+    ["type: 'select'", 'words not saved, in the notes'],
+    ['goToStep(', 'an answer to a note on a step in the notes'],
+    ["type: 'select'", 'words not saved, in the notes'],
   ],
-  'inspector/Review.tsx': [
-    ['goToStep(', 'an answer to a note on a step in Review'],
-    ['goToStep(', 'an answer to a note on a step in Review'],
-    ["type: 'select'", 'Reply in Review'],
+  'inspector/NotesButton.tsx': [["setTab('notes')", 'the button of the notes']],
+  'inspector/NotesPage.tsx': [
+    ['goToStep(', 'an answer to a note on a step in the notes'],
+    ['goToStep(', 'an answer to a note on a step in the notes'],
+    ["type: 'select'", 'Reply in the notes'],
+    ['showOnMap(', 'the drawing that a send leaves out'],
   ],
-  'inspector/ReviewButton.tsx': [["setTab('review')", 'the button of Review']],
-  'inspector/Sidebar.tsx': [["type: 'select'", 'a part in the connections of a part', 'a part in the panel beside the Overview', 'an answer in Review']],
-  'inspector/notes.tsx': [['goToStep(', 'a note on a step in the panel']],
-  'inspector/walkthroughStep.ts': [['playWalkthrough(', 'a note on a step in the panel']],
+  'inspector/Sidebar.tsx': [
+    ["type: 'select'", 'a part in the connections of a part', 'a part in the panel beside the Overview', 'an answer in the notes', 'a note in the notes'],
+  ],
+  'inspector/notes.tsx': [
+    ['goToStep(', 'a note on a step in the notes'],
+    ['.askSend(', 'the key of the notes'],
+  ],
+  'inspector/walkthroughStep.ts': [['playWalkthrough(', 'a note on a step in the notes']],
   'overview/Views.tsx': [['showOnMap(', 'a part on the Overview', 'an open item on the Overview']],
   'overview/actions.ts': [
     ['showOnMap(', 'a part on the Overview'],
     ['playWalkthrough(', 'Start on the Overview', 'the first walkthrough on the Overview'],
-    ['showReview(', 'the link to Review on the Overview'],
+    ['showNotes(', 'the link to the notes on the Overview'],
   ],
   'scenarios/WalkthroughBar.tsx': [['playWalkthrough(', 'the next walkthrough, from the last step']],
 }
 
 /** What the code calls to choose something. The declarations of these names are not calls. */
 const CHOOSES =
-  /\{ type: 'select'|dispatch\(\{ type: 'walkthroughStarted'|(?<!function )\b(?:showOnMap|showReview|putAllAway|clearSelection|playWalkthrough|goToStep)\((?![a-z]+\??: )|setTab\('review'\)/g
+  /\{ type: 'select'|dispatch\(\{ type: 'walkthroughStarted'|(?<!function )\b(?:showOnMap|showNotes|putAllAway|clearSelection|playWalkthrough|goToStep)\((?![a-z]+\??: )|setTab\('notes'\)|\.askSend\(/g
 
 const src = join(import.meta.dirname, '../src')
 const found: Record<string, string[]> = {}

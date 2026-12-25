@@ -4,7 +4,7 @@ import { useAppStore, useAppStoreApi } from '../app/store'
 import { useUi } from '../app/ui'
 import { CameraSlotContext } from '../canvas/cameraContext'
 import { previewFeedback, type FeedbackDraft } from '../feedback/build'
-import { noteSections, type NoteSections } from '../notes/sections'
+import { noteSections, type NoteSections } from '../feedback/sections'
 
 /**
  * The sections of the notes and what a send would hold now, which the bar and the page both read, so their numbers agree.

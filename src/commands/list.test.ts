@@ -32,7 +32,7 @@ function makeContext(
     view?: 'map' | 'overview'
     selectedPart?: string
     layer?: Layer
-    tab?: 'details' | 'review'
+    tab?: 'details' | 'notes'
     workspace?: Partial<WorkspaceApi>
   } = {},
 ): {
@@ -116,7 +116,7 @@ describe('unified command naming', () => {
     expect(commandById('goto.board').group).toBe('Selection')
     expect(commandById('view.overview').label).toBe('Go to Overview')
     expect(commandById('view.map').label).toBe('Go to Map')
-    expect(commandById('goto.review').label).toBe('Go to Review')
+    expect(commandById('goto.notes').label).toBe('Go to Notes')
   })
 })
 
@@ -143,32 +143,32 @@ describe('review step commands', () => {
     }
   }
 
-  it('step with J and K only while the Review tab is in front and an answer waits', () => {
-    const on = makeContext({ hasBoard: true, layer: layer(), tab: 'review' })
-    expect(isListed(commandById('review.next'), on.ctx)).toBe(true)
-    expect(isListed(commandById('review.previous'), on.ctx)).toBe(true)
-    expect(commandById('review.next').keys).toEqual(['J'])
-    expect(commandById('review.previous').keys).toEqual(['K'])
+  it('step with J and K only while the notes are in front and an answer waits', () => {
+    const on = makeContext({ hasBoard: true, layer: layer(), tab: 'notes' })
+    expect(isListed(commandById('answer.next'), on.ctx)).toBe(true)
+    expect(isListed(commandById('answer.previous'), on.ctx)).toBe(true)
+    expect(commandById('answer.next').keys).toEqual(['J'])
+    expect(commandById('answer.previous').keys).toEqual(['K'])
 
     const details = makeContext({ hasBoard: true, layer: layer(), tab: 'details' })
-    expect(isListed(commandById('review.next'), details.ctx)).toBe(false)
+    expect(isListed(commandById('answer.next'), details.ctx)).toBe(false)
 
-    const nothingLeft = makeContext({ hasBoard: true, tab: 'review' })
-    expect(isListed(commandById('review.next'), nothingLeft.ctx)).toBe(false)
+    const nothingLeft = makeContext({ hasBoard: true, tab: 'notes' })
+    expect(isListed(commandById('answer.next'), nothingLeft.ctx)).toBe(false)
   })
 
-  it('does nothing when the Review tab holds no card for the step', () => {
-    const off = makeContext({ hasBoard: true, layer: layer(), tab: 'review' })
+  it('does nothing when the page of the notes holds no card for the step', () => {
+    const off = makeContext({ hasBoard: true, layer: layer(), tab: 'notes' })
     // No card is mounted in this test, so the step finds no row and changes nothing.
-    commandById('review.next').run(off.ctx)
+    commandById('answer.next').run(off.ctx)
     expect(off.dispatch).not.toHaveBeenCalled()
   })
 
-  it('opens the Answers group when the user had closed it, so the step has a card to land on', () => {
-    const closed = makeContext({ hasBoard: true, layer: layer(), tab: 'review' })
+  it('opens the New answers group when the user had closed it, so the step has a card to land on', () => {
+    const closed = makeContext({ hasBoard: true, layer: layer(), tab: 'notes' })
     closed.ctx.uiApi.setGroup('answers', false)
     closed.ctx.ui = closed.ctx.uiApi.store.getState()
-    commandById('review.previous').run(closed.ctx)
+    commandById('answer.previous').run(closed.ctx)
     expect(closed.ctx.uiApi.store.getState().shown.answers).toBe(true)
     // Their own choice is still what is kept.
     expect(closed.ctx.uiApi.store.getState().groups.answers).toBe(false)

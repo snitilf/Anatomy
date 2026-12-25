@@ -6,7 +6,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './test.ts'
 import { box, expectNear, fontsReady, textBox } from './geometry.ts'
-import { settleMap, showReview } from './helpers.ts'
+import { notesButton, settleMap, showNotes } from './helpers.ts'
 import { everyState, seedFolder } from './states.ts'
 
 const BOARD_TITLE = 'URL shortener: create and open a short link'
@@ -171,15 +171,14 @@ test('the first view says what waits and lists the walkthroughs, with no outline
   await expect(side.getByRole('region', { name: 'Walkthroughs' })).toBeVisible()
   await expect(side.getByRole('region', { name: 'Parts' })).toHaveCount(0)
   await expect(side.getByRole('region', { name: 'Yours' })).toHaveCount(0)
-  const row = side.getByRole('region', { name: 'Waiting for you' }).getByRole('button', { name: /Note that has not been sent/ })
-  await expect(row).toContainText('You')
-  await expect(row).toContainText('Not sent')
+  // The notes of the user have one list, on their own page.
+  await expect(side.getByText('Note that has not been sent')).toHaveCount(0)
   const answers = side.getByRole('region', { name: 'Waiting for you' }).getByRole('button', { name: /answer/ })
   await expect(answers).toContainText('Agent')
-  // A row that is in Review goes to Review.
+  // It leads to the notes, which list them.
   await answers.click()
-  await expect(side.getByRole('heading', { level: 2, name: 'Review' })).toBeVisible()
-  await side.getByRole('button', { name: 'Close review' }).click()
+  await expect(side.getByRole('heading', { level: 2, name: 'Notes', exact: true })).toBeVisible()
+  await side.getByRole('button', { name: 'Close notes' }).click()
   await expect(side.getByRole('region', { name: 'Waiting for you' })).toBeVisible()
 })
 
@@ -201,10 +200,10 @@ test('a thread names who wrote each message with the words You and Agent, in one
   await expect(notes).toContainText('Agent, answered: The agent answered it.')
 })
 
-test('Review with nothing left says so in one line, and closes with its cross', async ({ page }) => {
+test('the notes with nothing left to decide have only the older ones, and close with their cross', async ({ page }) => {
   await page.setViewportSize(SIZES[0]!)
   const { text, layer } = await everyState()
-  // One answered question and nothing else: settling it leaves Review empty.
+  // One answered question and nothing else: settling it leaves nothing to decide.
   const one = (layer.notes as { id: string }[]).filter((n) => n.id === 'note-state02')
   await seedFolder(page, text, {
     ...layer,
@@ -215,13 +214,12 @@ test('Review with nothing left says so in one line, and closes with its cross', 
   await page.goto('/')
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
   const side = panel(page)
-  await showReview(page)
+  await showNotes(page)
   await side.getByRole('button', { name: 'Keep' }).click()
-  await expect(side.getByText('Nothing left to review.')).toBeVisible()
-  await expect(side.getByRole('region')).toHaveCount(0)
-  // The button in the bar goes when nothing is in Review; the cross in the panel is the way out.
-  await expect(page.getByRole('banner').getByRole('button', { name: /^Review/ })).toHaveCount(0)
-  await side.getByRole('button', { name: 'Close review' }).click()
+  await expect(side.getByRole('region')).toHaveCount(1)
+  await expect(side.getByRole('region', { name: 'Older' }).getByRole('button', { name: /^Older/ })).toHaveAttribute('aria-expanded', 'false')
+  await expect(notesButton(page)).toHaveAccessibleName('Notes')
+  await side.getByRole('button', { name: 'Close notes' }).click()
   await expect(side.getByRole('region', { name: 'Walkthroughs' })).toBeVisible()
   await expect(side.getByRole('region', { name: 'Waiting for you' })).toHaveCount(0)
 })

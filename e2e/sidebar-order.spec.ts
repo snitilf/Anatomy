@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { open, openedMap, pickConnection, pickPart, reviewButton, showReview, showSidebar } from './helpers.ts'
+import { open, openedMap, pickConnection, pickPart, notesButton, showNotes, showSidebar } from './helpers.ts'
 import { everyState, seedFolder } from './states.ts'
 
 const WORST = 'e2e/fixtures/worst-text.board.json'
@@ -94,14 +94,14 @@ async function expectEdges(sidebar: Locator, most: number, where = 'the panel') 
   expect(edges.length, `${where}: the left edges are ${edges.join(', ')}`).toBeLessThanOrEqual(most)
 }
 
-test.describe('the Review button and the way back', () => {
+test.describe('the button of the notes and the way back', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
   for (const title of EXAMPLES) {
-    test(`"${title}" has no disabled control and no Review button in the bar`, async ({ page }) => {
+    test(`"${title}" has no disabled control, and no number on Notes in the bar`, async ({ page }) => {
       await openExample(page, title)
       const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
-      await expect(reviewButton(page)).toHaveCount(0)
+      await expect(notesButton(page)).toHaveAccessibleName('Notes')
       const disabled = await sidebar
         .locator('button:visible')
         .evaluateAll((els) =>
@@ -113,18 +113,18 @@ test.describe('the Review button and the way back', () => {
     })
   }
 
-  test('every-state fixture shows the Review 5 button in the bar, and it shows Review in the panel and takes it away again', async ({ page }) => {
+  test('every-state fixture shows Notes 6 in the bar, and a press shows the notes in the panel and takes them away again', async ({ page }) => {
     await openStates(page)
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
     await expect(sidebar.getByRole('tablist')).toHaveCount(0)
-    await expect(reviewButton(page)).toBeEnabled()
-    await expect(reviewButton(page)).toHaveAccessibleName('Review 5 (3 answers, 2 notes to check)')
-    await expect(reviewButton(page)).toHaveAttribute('aria-pressed', 'false')
-    await showReview(page)
-    await expect(sidebar.getByRole('region', { name: 'Answers' })).toBeVisible()
-    await reviewButton(page).click()
-    await expect(reviewButton(page)).toHaveAttribute('aria-pressed', 'false')
-    await expect(sidebar.getByRole('region', { name: 'Answers' })).toHaveCount(0)
+    await expect(notesButton(page)).toBeEnabled()
+    await expect(notesButton(page)).toHaveAccessibleName('Notes 6 (3 new answers, 3 not sent)')
+    await expect(notesButton(page)).toHaveAttribute('aria-pressed', 'false')
+    await showNotes(page)
+    await expect(sidebar.getByRole('region', { name: 'New answers' })).toBeVisible()
+    await notesButton(page).click()
+    await expect(notesButton(page)).toHaveAttribute('aria-pressed', 'false')
+    await expect(sidebar.getByRole('region', { name: 'New answers' })).toHaveCount(0)
   })
 
   test('with a part selected at 1440 px, the X, named Close, clears the selection', async ({ page }) => {
@@ -294,7 +294,7 @@ test.describe('new note visibility and reduced motion', () => {
 test.describe('two left edges across sidebar views', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
-  test('the first view, a connection and Review each use at most two distinct text left edges, and a part with a note three', async ({ page }) => {
+  test('the first view, a connection and the notes each use at most two distinct text left edges, and a part with a note three', async ({ page }) => {
     await openExample(page, EXAMPLES[0])
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
 
@@ -339,11 +339,11 @@ test.describe('two left edges across sidebar views', () => {
     expect(uniqueDd.length).toBe(1)
   })
 
-  test('Review on every-state uses at most two distinct text left edges', async ({ page }) => {
+  test('the notes on every-state uses at most two distinct text left edges', async ({ page }) => {
     await openStates(page)
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
-    await showReview(page)
-    await expect(sidebar.getByRole('region', { name: 'Answers' })).toBeVisible()
+    await showNotes(page)
+    await expect(sidebar.getByRole('region', { name: 'New answers' })).toBeVisible()
     await expectEdges(sidebar, 2)
   })
 })

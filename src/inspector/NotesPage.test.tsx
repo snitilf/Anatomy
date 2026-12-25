@@ -1,21 +1,22 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { AppStoreContext, createAppStore } from '../app/store'
+import { buildFeedback } from '../feedback/build'
 import type { Mark } from '../layer/model'
 import { clone, refundBoard } from '../test/testBoards'
 import { Shellless } from '../test/Shellless'
 import { Composer } from './notes'
 import { PanelContext } from './panelContext'
 import { PartView } from './PartView'
-import { Review } from './Review'
-import { ReviewButton } from './ReviewButton'
+import { NotesButton } from './NotesButton'
+import { NotesPage } from './NotesPage'
 
 const now = new Date('2026-11-28T10:00:00.000Z')
 const panel = { choose: () => {}, headingRef: { current: null } }
 const section = (name: string) => document.querySelector<HTMLElement>(`section[aria-label="${name}"]`)
 
-/** A drawing with no words and two questions, sent, and a revision that answers two of them and adopts the third. */
-function answered() {
+/** A drawing with no words and two questions, sent, and a revision that answers two of them and adopts the third, with a changed part if asked. */
+function answered(changed = false) {
   const board = refundBoard()
   const store = createAppStore()
   store.dispatch({ type: 'boardOpened', board, warnings: [], now })
@@ -24,12 +25,10 @@ function answered() {
   for (const id of ['note-aaaaaa', 'note-bbbbbb'])
     store.dispatch({ type: 'noteAdded', kind: 'question', text: `Why ${id}?`, target: { type: 'board' }, id, now })
   const ids = [circle.id, 'note-aaaaaa', 'note-bbbbbb']
-  store.dispatch({
-    type: 'feedbackSent',
-    sent: { feedbackId: 'feedback-aaaaaa', baseRevision: 1, at: now.toISOString(), items: ids.map((id) => ({ id, fingerprint: 'a' })) },
-  })
+  store.dispatch({ type: 'feedbackSent', sent: buildFeedback(board, store.store.getState().layer!, { id: 'feedback-aaaaaa', now }).sent })
   const next = clone(board)
   next.revision += 1
+  if (changed) next.components[0]!.summary += ' Changed.'
   next.responses = {
     respondsTo: 'feedback-aaaaaa',
     items: ids.map((feedbackId) => ({
@@ -44,7 +43,7 @@ function answered() {
     <AppStoreContext.Provider value={store}>
       <Shellless>
         <PanelContext.Provider value={panel}>
-          <Review />
+          <NotesPage />
         </PanelContext.Provider>
       </Shellless>
     </AppStoreContext.Provider>,
@@ -57,7 +56,7 @@ beforeEach(() => window.localStorage.clear())
 describe('an answer that waits', () => {
   it('is settled with buttons, and says nothing about whose turn it is', () => {
     answered()
-    const answers = within(section('Answers')!)
+    const answers = within(section('New answers')!)
     expect(answers.queryByText('Your turn')).toBeNull()
     for (const name of ['Keep', 'Dismiss', 'Reply']) {
       const button = answers.getAllByRole('button', { name })[0]!
@@ -70,7 +69,7 @@ describe('an answer that waits', () => {
 
   it('does not name a drawing with no words twice, and still names its actions by it', () => {
     answered()
-    const card = within(section('Answers')!)
+    const card = within(section('New answers')!)
       .getAllByRole('listitem')
       .find((li) => li.textContent?.startsWith('Circle'))!
     expect(within(card).getAllByText('Circle')).toHaveLength(1)
@@ -79,53 +78,69 @@ describe('an answer that waits', () => {
   })
 })
 
-describe('the groups of the answers', () => {
-  it('counts the answers that wait, and puts what was adopted in a group of its own under them', () => {
-    answered()
-    const answers = section('Answers')!
-    const adopted = section('Done')!
-    expect(within(answers).getByRole('button', { name: /^Answers/ })).toHaveTextContent('2')
-    expect(within(adopted).getByRole('button', { name: /^Done/ })).toHaveTextContent('1')
-    expect(within(answers).queryByText('Why note-bbbbbb?')).toBeNull()
-    expect(within(adopted).getByRole('button', { name: 'Restore question' })).toBeInTheDocument()
-    expect(answers.compareDocumentPosition(adopted) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+describe('what the agent took over', () => {
+  it('is with the answers, after those that wait, with a way back and nothing to decide', () => {
+    answered(true)
+    const answers = section('New answers')!
+    expect(within(answers).getByRole('button', { name: /^New answers/ })).toHaveTextContent('3')
+    const cards = within(answers).getAllByRole('listitem')
+    expect(cards).toHaveLength(3)
+    expect(cards[2]).toHaveTextContent('Why note-bbbbbb?')
+    expect(within(cards[2]!).getByRole('button', { name: 'Restore question' })).toBeInTheDocument()
+    expect(within(cards[2]!).queryByRole('button', { name: 'Keep' })).toBeNull()
   })
 
-  it('drops Answers once the last one is settled, and keeps Done', () => {
+  it('stays in view under Done once the revision is approved', () => {
+    answered(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Approve 1 change' }))
+    expect(within(section('New answers')!).getAllByRole('listitem')).toHaveLength(2)
+    expect(within(section('Done')!).getByText('Why note-bbbbbb?')).toBeVisible()
+    expect(within(section('Done')!).getByRole('button', { name: 'Restore question' })).toBeVisible()
+  })
+
+  it('is under Done from the start when the revision changed nothing, so it is never behind a closed fold unseen', () => {
     answered()
-    for (let i = 0; i < 2; i++) fireEvent.click(within(section('Answers')!).getAllByRole('button', { name: 'Keep' })[0]!)
-    expect(section('Answers')).toBeNull()
-    expect(section('Done')).not.toBeNull()
+    expect(within(section('Done')!).getByText('Why note-bbbbbb?')).toBeVisible()
+    expect(screen.queryByRole('button', { name: /^Approve/ })).toBeNull()
   })
 })
 
-describe('the Review button while a note is written', () => {
-  it('stays away while the words are typed, and comes once the focus has left the field', () => {
+describe('an answer that was kept', () => {
+  it('is with the older ones, closed, with its answer', () => {
+    answered()
+    for (let i = 0; i < 2; i++) fireEvent.click(within(section('New answers')!).getAllByRole('button', { name: 'Keep' })[0]!)
+    expect(section('New answers')).toBeNull()
+    const older = within(section('Older')!).getByRole('button', { name: /^Older/ })
+    expect(older).toHaveTextContent('2')
+    expect(older).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(older)
+    expect(within(section('Older')!).getByText('Why note-aaaaaa?')).toBeVisible()
+    expect(within(section('Older')!).getAllByText('Because.')).toHaveLength(2)
+  })
+})
+
+describe('the button of the notes while a note is written', () => {
+  it('is there before the first note, and stays as it is until the note is added', () => {
     const store = createAppStore()
     store.dispatch({ type: 'boardOpened', board: refundBoard(), warnings: [], now })
     render(
       <AppStoreContext.Provider value={store}>
         <Shellless>
-          <ReviewButton />
+          <NotesButton />
           <PanelContext.Provider value={panel}>
             <Composer target={{ type: 'board' }} />
           </PanelContext.Provider>
-          <button type="button">elsewhere</button>
         </Shellless>
       </AppStoreContext.Provider>,
     )
-    const bar = () => screen.queryByRole('button', { name: 'Review' })
+    const bar = () => screen.getByRole('button', { name: /^Notes/ })
+    expect(bar()).toHaveAccessibleName('Notes')
     const field = screen.getByRole('textbox', { name: 'Add a note' })
     act(() => field.focus())
     fireEvent.change(field, { target: { value: 'half a note' } })
-    expect(bar()).toBeNull()
-    act(() => screen.getByRole('button', { name: /^Add/ }).focus())
-    expect(bar()).toBeNull()
-    act(() => screen.getByRole('button', { name: 'elsewhere' }).focus())
-    expect(bar()).not.toBeNull()
-    expect(bar()!.className).not.toMatch(/small/)
-    act(() => field.focus())
-    expect(bar()).toBeNull()
+    expect(bar()).toHaveAccessibleName('Notes')
+    fireEvent.click(screen.getByRole('button', { name: /^Add/ }))
+    expect(bar()).toHaveAccessibleName('Notes 1 (1 not sent)')
   })
 })
 

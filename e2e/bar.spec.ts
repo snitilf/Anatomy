@@ -2,7 +2,7 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { nextFrame, open, pickPart } from './helpers.ts'
+import { nextFrame, notesButton, open, pickPart } from './helpers.ts'
 
 /* The top bar is one quiet surface: no box inside a box, Search is a quiet button, and where you are is a dot and two names. */
 
@@ -30,11 +30,10 @@ test('Search has no line and no fill at rest, and its shortcut is plain text', a
   expect(hint.border).toBe('0px')
 })
 
-test('Send to agent is only as wide as its words, with the inset of a button on each side', async ({ page }) => {
+test('Notes is only as wide as its word, with the inset of a button on each side', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, REFUND)
-  const send = page.getByRole('banner').getByRole('button', { name: /^Send to agent/ })
-  const fit = await send.evaluate((el) => {
+  const fit = await notesButton(page).evaluate((el) => {
     const s = getComputedStyle(el)
     const range = document.createRange()
     range.selectNodeContents(el)
