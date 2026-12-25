@@ -2,14 +2,14 @@
   "format": "anatomy-board",
   "schemaVersion": 1,
   "id": "anatomy-app",
-  "revision": 4,
+  "revision": 5,
   "title": "How a board becomes a map",
   "goal": "Understand how Anatomy turns a board file from your coding agent into a map you can read and mark up, how your notes go back to the agent, and how the agent answers in a new revision.",
   "scope": {
     "includes": [
       "Setting up a project, opening a board, and checking it before it is shown",
       "Reading the map: cards, lines, detail levels, walkthroughs, the Overview, and the sidebar",
-      "Marking the map up, sending your marks to the agent, and reading the answers in a new revision",
+      "Marking the map up, sending your notes to the agent, and reading the answers in a new revision",
       "The script that your agent runs to check and change the board"
     ],
     "excludes": [
@@ -37,7 +37,7 @@
     {
       "id": "marking",
       "label": "Marking and answering",
-      "description": "Your layer, what goes to the agent, and the sidebar where you write notes and review answers."
+      "description": "Your layer, the page of your notes with Send at its foot, and the sidebar that shows it."
     }
   ],
   "components": [
@@ -45,10 +45,10 @@
       "id": "feedback-file",
       "label": "Feedback file",
       "summary": "What you sent, in .anatomy/feedback.json. Every item says what you meant on the board, never a pixel position.",
-      "explanation": "A drawing becomes the parts it encloses and the lines it touches. Each item has an ID, and the agent answers each one by that ID. Items you deleted after you sent them are listed as withdrawn. Keep this file out of version control.",
+      "explanation": "A drawing becomes the parts it encloses and the lines it touches, and an arrow becomes the two things it joins. Each item has an ID, and the agent answers each one by that ID. Items you deleted after you sent them are listed as withdrawn. Keep this file out of version control.",
       "group": "project",
       "inputs": [
-        "Your items, from Send to agent"
+        "Your items, from Send"
       ],
       "outputs": [
         "Items for the agent to answer"
@@ -74,7 +74,7 @@
       "explanation": "Anatomy has no AI inside and sends nothing out. Your agent works in your project as it always does. It learns the rules from the agent kit that Anatomy writes into `.anatomy/`.\n\nTo give your agent the same steps as a skill, copy the `skills/anatomy` folder into its skills folder.",
       "inputs": [
         "What you ask it to explain",
-        "The prompt from Copy prompt or Send to agent"
+        "The prompt from Copy prompt or Send"
       ],
       "outputs": [
         "A board file",
@@ -97,8 +97,8 @@
     {
       "id": "human-overlay",
       "label": "Your layer",
-      "summary": "Everything you add on top of the board: moved cards, notes, questions, and drawings.",
-      "explanation": "It is saved to `.anatomy/layer.json` a moment after each change, and stays in this browser when no folder is open. It is kept apart from the board, so a new revision never overwrites your work. A layer file that Anatomy cannot read is copied into `.anatomy/kept/` before a new one starts. Keep it out of version control.\n\nEverything you make is drawn in your color, apart from the agent's content.\n\nEach item has a state: not sent, sent, answered, kept, adopted, declined, possibly outdated, or needs relinking. Items the agent adopted move to the older ones once the board shows the change. Declined and answered items keep their answer until you settle them. Anatomy deletes nothing on its own, and you can restore anything from **Older**, under your notes.\n\nEvery change is one step of undo, up to 100 steps. Opening a revision and sending are barriers that undo does not cross.",
+      "summary": "Everything you add on top of the board: moved cards, notes, questions, drawings, and arrows.",
+      "explanation": "It is saved to `.anatomy/layer.json` a moment after each change, and stays in this browser when no folder is open. It is kept apart from the board, so a new revision never overwrites your work. A layer file that Anatomy cannot read is copied into `.anatomy/kept/` before a new one starts. Keep it out of version control.\n\nEverything you make is blue, so it stays apart from the agent's content.\n\nEach item has a state: not sent, sent, answered, kept, done, declined, maybe outdated, or detached. An item the agent adopted leaves the map, because the board shows the change now. Declined and answered items keep their answer until you settle them. Anatomy deletes nothing on its own, and you can restore what left the map from **Done** and **Older**, at the end of your notes.\n\nEvery change is one step of undo, up to 100 steps. Opening a revision and sending are barriers that undo does not cross.",
       "group": "marking",
       "inputs": [
         "Your marks and notes",
@@ -170,9 +170,9 @@
     },
     {
       "id": "send-to-agent",
-      "label": "Send to agent",
-      "summary": "Shows what will go, writes your new and changed items to the feedback file, and copies a short prompt for your agent.",
-      "explanation": "It stands under your notes: click **Notes**, or press **Cmd+Enter** or **Ctrl+Enter**. Items with no answer yet go again with the next send, so a second send never drops them. Until the agent writes back, they are listed under **Waiting for agent**. If you opened an example or a board from Recent, Anatomy downloads `feedback.json` instead of writing it into a folder.",
+      "label": "Send",
+      "summary": "The button at the foot of the Notes page. It writes your new and changed items to the feedback file and copies a short prompt for your agent.",
+      "explanation": "It says how many items it sends, and what it leaves out because it is not finished. **Cmd+Enter** or **Ctrl+Enter** opens the notes with the focus on it.\n\nItems with no answer yet go again with the next send, so a second send never drops them. Until the agent writes back, they are listed under **Waiting for agent**. For an example, or a board that only this browser keeps, Anatomy downloads `feedback.json` instead of writing it into a folder.",
       "group": "marking",
       "inputs": [
         "Your items"
@@ -185,7 +185,7 @@
         "kind": "agent-explanation",
         "references": [
           {
-            "label": "Send, under the notes",
+            "label": "Send, at the foot of the notes",
             "path": "src/app/SendFoot.tsx"
           },
           {
@@ -207,7 +207,7 @@
       "id": "workspace",
       "label": "Folder access",
       "summary": "Opens your project when you run the anatomy command in its folder. It watches the board file and opens each new revision.",
-      "explanation": "The command hands the folder to the page, which reaches it through the local server. A tab keeps its folder after a reload. While the tab is visible, Anatomy looks at the board file every 2 seconds, and every 10 seconds while the tab is hidden. It reads the file once the file has stayed the same for two looks. An example board is built in and is not watched.\n\nAnatomy writes only inside `.anatomy/` and its `guide/` folder, and refuses any other file name.",
+      "explanation": "The command hands the folder to the page, which reaches it through the local server. A tab keeps its folder after a reload. While the tab is visible, Anatomy looks at the board file every 2 seconds, and every 10 seconds while the tab is hidden. It reads the file once the file has stayed the same for two looks. An example board is built in and is not watched.\n\nAnatomy writes only inside `.anatomy/` and its `guide/` and `kept/` folders, and refuses any other file name.",
       "group": "opening",
       "inputs": [
         "The folder the command opens",
@@ -287,9 +287,9 @@
     },
     {
       "id": "update-review",
-      "label": "Review",
-      "summary": "Compares a new revision with the one you had. It shows the agent's answers next to your items and marks what changed.",
-      "explanation": "A banner names what came, for example \"5 answers, 2 changes.\" On the map, new and changed parts and connections carry a tab, and a removed part stays as a faint ghost. The marks stay until you click **Approve**, even after a reload, and **Undo** brings them back. On the page **Notes**, each answer has **Keep**, **Dismiss**, and **Reply**, and **J** and **K** step through them.\n\nEach part and connection has a fingerprint, a short code made from what it says. A note whose part changed is marked possibly outdated. A note whose part left the board asks to be attached again.",
+      "label": "Notes page",
+      "summary": "Everything you wrote and the agent answered, on one page. It compares a new revision with the one you had and lists what changed.",
+      "explanation": "**Notes** in the top bar opens it. The number on that button counts what you can act on: new answers, and notes that are not sent.\n\nIt goes from what needs you to what is settled: **New answers**, **Changes**, **To check**, **Not sent**, **Not finished**, **Waiting for agent**, **Done**, and **Older**. A section with nothing in it is not there. **Send** is at the foot.\n\nWhen a revision arrives, a banner names what came, for example \"5 new answers, 2 changes\". On the map, new and changed parts and connections carry a mark, and a removed part stays as a hollow card. The marks stay until you click **Approve**, even after a reload, and **Undo** brings them back. Each new answer has **Keep**, **Dismiss**, and **Reply**, and **J** and **K** step through them.\n\nEach part and connection has a fingerprint, a short code made from what it says. A note whose part changed is marked maybe outdated. A note whose part left the board asks to be attached again.",
       "group": "marking",
       "inputs": [
         "The old and new revision",
@@ -302,6 +302,10 @@
       "source": {
         "kind": "agent-explanation",
         "references": [
+          {
+            "label": "The page",
+            "path": "src/inspector/NotesPage.tsx"
+          },
           {
             "label": "Compares two boards",
             "path": "src/layer/diff.ts"
@@ -325,16 +329,16 @@
       "id": "canvas",
       "label": "Map",
       "summary": "Draws each part as a card and each connection as a line that routes around the cards. You can pan, zoom, drag, resize, and draw on it.",
-      "explanation": "Cards flow from left to right along the connections. A card you move keeps its place, and a drop pushes the cards it covers aside. You can reach every card with the keyboard, and a screen reader hears its summary and how many connections it has.\n\nEvery line is solid, and a dashed line is planned, not built yet. The panel names what a line does. Connections between the same two parts share one label: the name that tells most, then **+2** for the two others.\n\nThe map shows less as you zoom out: full cards at 75% and up, titles only down to 45%, and below that the far view. There the groups are named blocks, and the lines bundle into one line for each pair of groups.\n\nA pen and a circle draw on top of the map, to point at things for your agent. The tool bar is not shown while a walkthrough plays.\n\nA walkthrough plays on the map, one step at a time. Each step lights its parts and lines and dims the rest. When a step names parts that are off screen, the camera glides to them and keeps them clear of notices and controls. When they are on screen, the camera stays still. Press **Esc** to stop, and the camera glides back to the whole board.",
+      "explanation": "Cards flow from left to right along the connections. A card you move keeps its place, and a drop pushes the cards it covers aside. You can reach every card with the keyboard, and a screen reader hears its summary and how many connections it has.\n\nEvery line is solid, and a dashed line is planned, not built yet. The panel names what a line does. Connections between the same two parts share one label: the name that tells most, then **+2** for the two others.\n\nThe map shows less as you zoom out: full cards at 75% and up, titles only down to 45%, and below that the far view. There the groups are named blocks, and the lines bundle into one line for each pair of groups.\n\nThe tools at the foot of the map are **Select**, **Hand**, **Pen**, and **Arrow**. An arrow sticks to the parts or groups at its ends and follows them when they move, so your agent reads what it joins. The pen makes a clear arrow, box, or circle clean, and one **Undo** gives back what you drew. The tools are not shown while a walkthrough plays.\n\nA walkthrough plays on the map, one step at a time. Each step lights its parts and lines and dims the rest. The camera glides to the parts of each step and keeps them clear of notices and controls. Press **Esc** to stop, and the camera glides back to the whole board.",
       "group": "reading",
       "inputs": [
         "Cards and lines",
         "A walkthrough step",
-        "Your drawing"
+        "Your drawings and arrows"
       ],
       "outputs": [
         "Clicks, drags, and drops",
-        "Drawings"
+        "Drawings and arrows"
       ],
       "source": {
         "kind": "agent-explanation",
@@ -373,15 +377,15 @@
     {
       "id": "overview",
       "label": "Overview",
-      "summary": "A page next to the map. It lists the goal, the scope, where to start, every part and connection, and the open questions.",
-      "explanation": "A section called Needs you appears only when something waits for you: answers, outdated notes, changes from a revision, or items you have not sent. Each open question names its part and links to it on the map. Start here lists the walkthroughs, and you can play one from there.",
+      "summary": "The board as pages of words, next to the map: its goal, its scope, its walkthroughs, its open items, and its references.",
+      "explanation": "**Goal** has the goal, a button that starts the first walkthrough, and each group with its parts. Under the goal, **Waiting for you** appears only when something does: new answers, changes, notes to check, or notes that are not sent.\n\n**Scope** says what the board covers and leaves out. **Walkthroughs** lists each one with its own **Start**. **Open items** puts each assumption and question beside the part it is about, and a click on the part shows it on the map. **References** lists the files that the parts cite.",
       "group": "reading",
       "inputs": [
         "The board",
         "Your layer"
       ],
       "outputs": [
-        "Rows that open a part on the map",
+        "Links that open a part on the map",
         "A walkthrough to play"
       ],
       "source": {
@@ -392,12 +396,12 @@
             "path": "src/overview/OverviewPage.tsx"
           },
           {
-            "label": "The rows and counts",
+            "label": "The list of its pages",
             "path": "src/overview/lists.ts"
           },
           {
-            "label": "Start here",
-            "path": "src/scenarios/WalkList.tsx"
+            "label": "The five pages",
+            "path": "src/overview/Views.tsx"
           }
         ]
       }
@@ -406,7 +410,7 @@
       "id": "validator",
       "label": "Validator",
       "summary": "Checks the size, format, fields, and IDs of a board, and that every connection points at a real part.",
-      "explanation": "A broken file is rejected with a list of problems. Each one has its place in the file, and often a hint such as \"Did you mean ...\". The board that was open stays on screen. The notice has a button, **Copy problems for your agent**. A valid file whose `revision` is not higher is not opened either.\n\nBoard text is shown as text, never as HTML. The built app tells the browser to load only its own files and to send nothing out.",
+      "explanation": "A broken file is rejected with a list of problems. Each one has its place in the file, and often a hint such as \"Did you mean ...\". The board that was open stays on screen. The notice has a button, **Copy for your agent**. A valid file whose `revision` is not higher is not opened either.\n\nBoard text is shown as text, never as HTML. The built app tells the browser to load only its own files and to send nothing out.",
       "group": "opening",
       "inputs": [
         "File text"
@@ -427,7 +431,7 @@
             "path": "src/board/schema.ts"
           },
           {
-            "label": "The notice and Copy problems",
+            "label": "The notice with the problems",
             "path": "src/app/Notices.tsx"
           },
           {
@@ -441,13 +445,13 @@
       "id": "inspector",
       "label": "Sidebar",
       "summary": "Shows the board or your selection: what goes in and out of a part, its explanation, open items, notes, and the agent's answers.",
-      "explanation": "It shows what you selected, or your notes when you click **Notes**. On a window 1100 px wide or more, it sits beside the map. Between 760 and 1100 px, it is a drawer over the right edge of the map. The drawer starts closed, opens when you select something, and closes with **Esc** or **]**.",
+      "explanation": "It shows what you selected, or the Notes page when you click **Notes**. You write a note in the field at its foot. In a window 1100 px wide or more, it sits beside the map. In a smaller window, it is a drawer over the right edge of the map. The drawer starts closed, opens when you select something, and closes with **Esc** or **]**.",
       "group": "marking",
       "inputs": [
         "The selection"
       ],
       "outputs": [
-        "Notes, questions, and links"
+        "Notes and questions"
       ],
       "source": {
         "kind": "agent-explanation",
@@ -461,7 +465,7 @@
             "path": "src/app/useMid.ts"
           },
           {
-            "label": "The page of the notes",
+            "label": "The Notes page",
             "path": "src/inspector/NotesPage.tsx"
           }
         ]
@@ -552,7 +556,7 @@
       "to": "overview",
       "kind": "sends-data-to",
       "label": "checked board",
-      "explanation": "The Overview is the second view of the same checked board. It lists the board and your layer.",
+      "explanation": "The Overview is the second view of the same checked board. It shows the board in words, and what waits for you in your layer.",
       "source": {
         "kind": "agent-explanation"
       }
@@ -574,7 +578,7 @@
       "to": "human-overlay",
       "kind": "sends-data-to",
       "label": "marks",
-      "explanation": "Every drawing and note is saved in your layer. Your marks stay apart from the agent's board.",
+      "explanation": "Every drawing, arrow, and moved card is saved in your layer. Your marks stay apart from the agent's board.",
       "source": {
         "kind": "agent-explanation"
       }
@@ -584,8 +588,8 @@
       "from": "inspector",
       "to": "human-overlay",
       "kind": "sends-data-to",
-      "label": "notes and links",
-      "explanation": "Notes and links you write in the sidebar go into your layer, attached to a part or a connection by its ID.",
+      "label": "notes",
+      "explanation": "Notes and questions you write in the sidebar go into your layer, attached to the board, a part, a connection, or a step of a walkthrough.",
       "source": {
         "kind": "agent-explanation"
       }
@@ -596,7 +600,7 @@
       "to": "human-overlay",
       "kind": "reads-from",
       "label": "your items",
-      "explanation": "Send to agent collects what is new or changed in your layer, and anything still waiting for an answer.",
+      "explanation": "Send collects what is new or changed in your layer, and anything still waiting for an answer.",
       "source": {
         "kind": "agent-explanation"
       }
@@ -629,7 +633,7 @@
       "to": "update-review",
       "kind": "triggers",
       "label": "new revision",
-      "explanation": "When a new revision passes the check, the Review starts. It compares the new board with the one you had.",
+      "explanation": "When a new revision passes the check, the Notes page compares the new board with the one you had.",
       "source": {
         "kind": "agent-explanation"
       }
@@ -639,8 +643,8 @@
       "from": "update-review",
       "to": "human-overlay",
       "kind": "sends-data-to",
-      "label": "answers and archive",
-      "explanation": "The agent's answers are placed next to the items they answer. Items that are settled move to an archive, so your layer stays short.",
+      "label": "answers",
+      "explanation": "The agent's answers are placed next to the items they answer. Items that the agent adopted or that you dismiss leave the map, and the page still lists them.",
       "source": {
         "kind": "agent-explanation"
       }
@@ -651,7 +655,7 @@
       "to": "canvas",
       "kind": "triggers",
       "label": "opens and plays",
-      "explanation": "A row of the Overview opens its part on the map, and a walkthrough you start from Start here plays on the map.",
+      "explanation": "The name of a part on the Overview opens it on the map, and a walkthrough you start there plays on the map.",
       "source": {
         "kind": "agent-explanation"
       }
@@ -739,13 +743,13 @@
       "summary": "Ways into a board: the Overview, a walkthrough, the lines, and the sidebar.",
       "steps": [
         {
-          "caption": "The Overview lists the goal, where to start, every part, and the open questions. What waits for you comes first, under Needs you.",
+          "caption": "The Overview has the goal, the scope, the walkthroughs, the open items, and the references. What waits for you stands under the goal.",
           "highlight": [
             "overview"
           ]
         },
         {
-          "caption": "You play a walkthrough from Start here. When a step names parts that are off screen, the camera glides to them. When you press Esc, it glides back to the whole board.",
+          "caption": "You start a walkthrough on the Overview. The camera glides to the parts of each step. When you press Esc, it glides back to the whole board.",
           "highlight": [
             "overview",
             "canvas"
@@ -778,7 +782,7 @@
       "title": "Mark it up and send it to the agent",
       "steps": [
         {
-          "caption": "You circle two parts, ask a question, and add a note that asks for a change. Anatomy saves your layer to .anatomy/layer.json.",
+          "caption": "You draw an arrow between two parts, ask a question, and add a note that asks for a change. Anatomy saves your layer to .anatomy/layer.json.",
           "highlight": [
             "canvas",
             "canvas-marks-layer",
@@ -787,7 +791,7 @@
           ]
         },
         {
-          "caption": "Send stands under your notes. It writes the feedback file and copies a prompt.",
+          "caption": "You open Notes and click Send at its foot. It writes the feedback file and copies a prompt.",
           "highlight": [
             "send-to-agent",
             "send-reads-layer",
@@ -825,7 +829,7 @@
           ]
         },
         {
-          "caption": "Folder access notices the new file, and the validator checks it. A passing board starts the Review.",
+          "caption": "Folder access notices the new file, and the validator checks it. When it passes, the Notes page compares it with the revision you had.",
           "highlight": [
             "board-to-workspace",
             "workspace",
@@ -843,7 +847,7 @@
           ]
         },
         {
-          "caption": "The agent adopted your note, so it moves to the older ones. On the page Notes, you keep, dismiss, or reply to each answer.",
+          "caption": "The agent adopted your note, so it needs nothing more from you. On the Notes page, you keep, dismiss, or reply to each other answer.",
           "highlight": [
             "update-review",
             "inspector"
