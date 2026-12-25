@@ -14,9 +14,7 @@ import {
 } from 'react'
 import { takeInHand } from '../app/inHand'
 import { inflate, type Point } from '../layout/geometry'
-import type { Board } from '../board/schema'
 import { aimOf, arrowAt, REACH, reaimed, ringOf, settled, type Boxes, type Ends } from '../layer/arrow'
-import { markName } from '../layer/markWords'
 import type { Arrow, Mark } from '../layer/model'
 import { markBounds, translateMark } from './geometry'
 import { Settling } from './Settling'
@@ -105,12 +103,9 @@ const InkMark = memo(function InkMark({
   )
 })
 
-/** What a screen reader calls a mark on the map. `X to Y` alone could be a connection of the agent. */
-const spoken = (mark: Mark, board: Board) => (mark.kind === 'arrow' && mark.from.on && mark.to.on ? `Arrow, ${markName(mark, board)}` : markName(mark, board))
-
 /** The saved drawings. They change only when the marks do, so a card drag never draws them again. */
 const Drawings = memo(function Shapes({
-  board,
+  nameOf,
   marks,
   scale,
   tidied,
@@ -118,7 +113,8 @@ const Drawings = memo(function Shapes({
   moving,
   handlers,
 }: {
-  board: Board
+  /** What a screen reader calls a mark. */
+  nameOf(mark: Mark): string
   marks: readonly Mark[]
   scale: number
   tidied: Tidied | undefined
@@ -132,7 +128,7 @@ const Drawings = memo(function Shapes({
         <InkMark
           key={m.id}
           mark={m}
-          name={spoken(m, board)}
+          name={nameOf(m)}
           scale={m.kind === 'arrow' ? scale : 1}
           drawn={tidied?.id === m.id ? tidied.lines : undefined}
           selected={m.id === selected}
@@ -167,7 +163,8 @@ export interface Tidied {
 }
 
 export interface InkLayerProps {
-  board: Board
+  /** What a screen reader calls a mark. */
+  nameOf(mark: Mark): string
   marks: readonly Mark[]
   /** Where the parts and the groups are now, also while one is dragged: an arrow follows them. */
   boxes: Boxes
@@ -185,7 +182,7 @@ export interface InkLayerProps {
  * The pen lines, circles and arrows, in one SVG in board coordinates above the cards.
  * Only the lines take the pointer, through a wide invisible copy of each, so the cards under a circle stay reachable.
  */
-export function InkLayer({ board, marks, boxes, tidied, selected, interactive, movable, onSelect, onMoved }: InkLayerProps) {
+export function InkLayer({ nameOf, marks, boxes, tidied, selected, interactive, movable, onSelect, onMoved }: InkLayerProps) {
   const flow = useReactFlow()
   const scale = useViewportStore((s) => inkScale(s.transform[2]))
   const [moving, setMoving] = useState<Moving | undefined>(undefined)
@@ -301,7 +298,7 @@ export function InkLayer({ board, marks, boxes, tidied, selected, interactive, m
         {/* A box around an arrow would frame half the map, so the chosen one has a glow along its line. */}
         {chosen?.kind === 'arrow' && <path className={styles.glow} d={arrowPath(chosen.from, chosen.to, scale)} />}
         <Drawings
-          board={board}
+          nameOf={nameOf}
           marks={drawn}
           scale={scale}
           tidied={tidied && marks.includes(tidied.mark) ? tidied : undefined}

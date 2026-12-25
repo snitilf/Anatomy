@@ -63,3 +63,28 @@ for (const part of [0, 1, 2])
     }
     expect(wrong).toEqual([])
   })
+
+for (const motion of ['no-preference', 'reduce'] as const)
+  test(`the change to the clean shape is ${motion === 'reduce' ? 'at once for a user who asks for less motion' : 'a short movement'}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: motion })
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await openStandInFolder(page, 'e2e/fixtures/one-part.board.json')
+    await settleMap(page)
+    // Every step of the movement writes the line again.
+    await page.evaluate(() => {
+      const page = window as unknown as { steps: number }
+      page.steps = 0
+      new MutationObserver((list) => (page.steps += list.filter((m) => (m.target as Element).closest('[data-mark]')).length)).observe(document.body, {
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['d'],
+      })
+    })
+    await page.keyboard.press('p')
+    const circle = thirty().find((l) => l.kind === 'circle')!
+    for (const stroke of circle.strokes) await draw(page, stroke, { x: 230, y: 420 })
+    await expect(page.locator('[data-mark] ellipse').first()).toBeAttached()
+    const steps = await page.evaluate(() => (window as unknown as { steps: number }).steps)
+    if (motion === 'reduce') expect(steps).toBe(0)
+    else expect(steps).toBeGreaterThan(1)
+  })

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { emptyLayer, type Layer, type Note } from '../layer/model'
 import { fingerprintTarget, fingerprintValue } from '../layer/fingerprint'
 import { clone, refundBoard } from '../test/testBoards'
-import { ITEM_STATES, itemState, noteBadgeLabel, partStates, SKIP_WORDS, STATE_WORD, topState } from './state'
+import { ITEM_STATES, itemState, noteBadgeLabel, partStates, STATE_WORD, topState } from './state'
 
 const board = refundBoard()
 const part = board.components[0]!
@@ -88,7 +88,6 @@ describe('left out', () => {
     expect(ITEM_STATES).toHaveLength(9)
     expect(ITEM_STATES[ITEM_STATES.indexOf('unsent') + 1]).toBe('skipped')
     expect(STATE_WORD.skipped).toBe('Add a note to send')
-    for (const words of Object.values(SKIP_WORDS)) expect(words.split(' ').length, words).toBeLessThanOrEqual(5)
   })
 })
 

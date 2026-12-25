@@ -22,3 +22,7 @@ export function markName(mark: Mark, board: Board, was?: Board): string {
   if (from !== undefined && to !== undefined) return `${from} to ${to}`
   return from !== undefined ? `Arrow from ${from}` : to !== undefined ? `Arrow to ${to}` : MARK_WORDS.arrow
 }
+
+/** What a screen reader calls a mark on the map. `X to Y` alone could be a connection of the agent. */
+export const spokenMark = (mark: Mark, board: Board): string =>
+  mark.kind === 'arrow' && mark.from.on && mark.to.on ? `Arrow, ${markName(mark, board)}` : markName(mark, board)

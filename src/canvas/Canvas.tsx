@@ -34,6 +34,7 @@ import { LANE } from '../layout/groupArea'
 import { newId } from '../layer/edits'
 import type { Board } from '../board/schema'
 import type { Boxes } from '../layer/arrow'
+import { spokenMark } from '../layer/markWords'
 import type { Mark } from '../layer/model'
 import { cleanMark } from '../whiteboard/cleanMark'
 import { DrawSurface, type Drawn } from '../whiteboard/DrawSurface'
@@ -1506,6 +1507,7 @@ export function Canvas() {
     [dispatch],
   )
 
+  const nameOfMark = useCallback((mark: Mark) => (board ? spokenMark(mark, board) : ''), [board])
   const [tidied, setTidied] = useState<Tidied | undefined>(undefined)
   const boxesNow = useRef(boxes)
   useLayoutEffect(() => {
@@ -1670,7 +1672,7 @@ export function Canvas() {
             )}
             <SnapGuides ref={guides} />
             <InkLayer
-              board={board}
+              nameOf={nameOfMark}
               marks={marks ?? NOTHING_DRAWN}
               boxes={boxes}
               tidied={tidied}

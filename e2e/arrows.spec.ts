@@ -90,6 +90,15 @@ test('an arrow follows its parts: a drag of a part or a group, undo, a reload an
   await dragLine(page, { x: name.x + name.width / 2, y: name.y + name.height / 2 }, { x: name.x + name.width / 2 + 40, y: name.y + 60 })
   await expectOnCards(page, 'refund-request', 'payout-ledger')
 
+  // Tidy layout puts the parts back, and the arrow comes along.
+  await page.keyboard.press('ControlOrMeta+k')
+  const menu = page.getByRole('dialog', { name: 'Command menu' })
+  await menu.getByRole('combobox').fill('Tidy layout')
+  await page.keyboard.press('Enter')
+  await expect(menu).toBeHidden()
+  await settleMap(page)
+  await expectOnCards(page, 'refund-request', 'payout-ledger')
+
   await expect(page.locator('[data-save-state="saved"]')).toBeAttached()
   await page.reload()
   await settleMap(page)
