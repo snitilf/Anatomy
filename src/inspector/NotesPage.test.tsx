@@ -80,6 +80,34 @@ describe('an answer that waits', () => {
   })
 })
 
+describe('an answer about a part that changed since the note', () => {
+  it('asks about the note under the words of the note, and about the answer under the answer', () => {
+    const board = refundBoard()
+    const store = createAppStore()
+    store.dispatch({ type: 'boardOpened', board, warnings: [], now })
+    store.dispatch({ type: 'noteAdded', kind: 'note', text: 'Say why.', target: { type: 'component', id: board.components[0]!.id }, id: 'note-aaaaaa', now })
+    store.dispatch({ type: 'feedbackSent', sent: buildFeedback(board, store.store.getState().layer!, { id: 'feedback-aaaaaa', now }).sent })
+    const next = clone(board)
+    next.revision += 1
+    next.components[0]!.summary += ' Changed.'
+    next.responses = { respondsTo: 'feedback-aaaaaa', items: [{ feedbackId: 'note-aaaaaa', status: 'answered', text: 'Because.', changed: [] }] }
+    store.dispatch({ type: 'boardOpened', board: next, warnings: [], previous: board, now })
+    render(
+      <AppStoreContext.Provider value={store}>
+        <Shellless>
+          <PanelContext.Provider value={panel}>
+            <NotesPage />
+          </PanelContext.Provider>
+        </Shellless>
+      </AppStoreContext.Provider>,
+    )
+    const said = section('New answers')!.querySelector('li')!.textContent
+    const order = ['Say why.', 'changed: summary', 'Still true', 'Edit', 'Because.', 'Keep', 'Dismiss', 'Reply'].map((words) => said.indexOf(words))
+    expect(order).toEqual(order.toSorted((a, b) => a - b))
+    expect(Math.min(...order)).toBeGreaterThan(-1)
+  })
+})
+
 describe('what the agent took over', () => {
   it('is with the answers, after those that wait, with a way back and nothing to decide', () => {
     answered(true)
