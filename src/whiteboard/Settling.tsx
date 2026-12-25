@@ -7,9 +7,9 @@ import { centerLine } from './stroke'
 import styles from './whiteboard.module.css'
 
 /** The corners of a clean shape, as pieces of line. */
-function piecesOf(mark: Mark): Point[][] {
+function piecesOf(mark: Mark, scale: number): Point[][] {
   if (mark.kind === 'arrow') {
-    const [left, right] = headOf(mark.from, mark.to)
+    const [left, right] = headOf(mark.from, mark.to, scale)
     return [
       [mark.from, mark.to],
       [left, mark.to, right],
@@ -56,13 +56,13 @@ function dense(line: readonly Point[]): Point[] {
  * The drawn lines go to the nearest place on the clean shape, in one short change that keeps the size and the place. Then the
  * shape itself, `children`, is there.
  */
-export function Settling({ lines, mark, children }: { lines: readonly (readonly Point[])[]; mark: Mark; children: ReactNode }) {
+export function Settling({ lines, mark, scale, children }: { lines: readonly (readonly Point[])[]; mark: Mark; scale: number; children: ReactNode }) {
   const path = useRef<SVGPathElement>(null)
   const [settled, setSettled] = useState(false)
   // Read once: a change of the mark while it settles is drawn when it has.
-  const start = useRef({ lines, mark })
+  const start = useRef({ lines, mark, scale })
   useLayoutEffect(() => {
-    const pieces = piecesOf(start.current.mark)
+    const pieces = piecesOf(start.current.mark, start.current.scale)
     const ways = start.current.lines.map((line) => dense(line).map((p) => ({ p, q: nearest(p, pieces) })))
     const draw = (t: number) =>
       path.current?.setAttribute('d', ways.map((way) => centerLine(way.map(({ p, q }) => ({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t })))).join(''))

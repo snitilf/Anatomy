@@ -52,25 +52,41 @@ export function holdAt(type: Hold['type'], id: string, box: Rect, p: Point): Hol
 
 export const boxOf = (boxes: Boxes, on: Hold | undefined): Rect | undefined => (on && Object.hasOwn(boxes[on.type], on.id) ? boxes[on.type][on.id] : undefined)
 
+/** How much farther than `reach` a box keeps an end that it has. */
+const HOLD = 1.5
+
+interface Near {
+  hold: Hold
+  far: number
+  size: number
+}
+
+/** The nearest box of one type within `reach`. The one that is held already is nearest until the pointer is `HOLD` times as far away. */
+function nearestOf(type: Hold['type'], boxes: Boxes, p: Point, reach: number, now: Hold | undefined, skip: (box: Rect) => boolean): Near | undefined {
+  let best: Near | undefined
+  for (const [id, box] of Object.entries(boxes[type])) {
+    if (skip(box)) continue
+    const away = outside(box, p)
+    const held = away > 0 && now?.type === type && now.id === id
+    if (away > (held ? reach * HOLD : reach)) continue
+    const far = held ? 0.001 : away
+    if (!best || far < best.far || (far === best.far && area(box) < best.size)) best = { hold: holdAt(type, id, box, p), far, size: area(box) }
+  }
+  return best
+}
+
 /**
- * What an end at `p` sticks to: the part under it, else a part within `reach`, else a group. The one it sticks to already stays until
- * the pointer is in another or twice as far away, so the end does not jump about between two that are near. A group that
- * holds the other end is only the ground that the arrow is drawn on.
+ * What an end at `p` sticks to: the part under it, else what is nearest within `reach`. In a group, a part must be twice as near,
+ * so the name of the group and the room between its parts are the group. What it sticks to already stays until the pointer is in
+ * another or well away, so the end does not jump about between two that are near. A group that holds the other end is only the
+ * ground that the arrow is drawn on.
  */
 export function pick(boxes: Boxes, p: Point, reach: number, other?: Point, now?: Hold): Hold | undefined {
-  for (const type of ['component', 'group'] as const) {
-    let best: { id: string; far: number; size: number } | undefined
-    for (const [id, box] of Object.entries(boxes[type])) {
-      if (type === 'group' && other && within(inflate(box, GAP), other)) continue
-      const away = outside(box, p)
-      const held = away > 0 && now?.type === type && now.id === id
-      if (away > (held ? reach * 2 : reach)) continue
-      const far = held ? 0.001 : away
-      if (!best || far < best.far || (far === best.far && area(box) < best.size)) best = { id, far, size: area(box) }
-    }
-    if (best) return holdAt(type, best.id, boxes[type][best.id] as Rect, p)
-  }
-  return undefined
+  const group = nearestOf('group', boxes, p, reach, now, (box) => other !== undefined && within(inflate(box, GAP), other))
+  const inside = group?.far === 0
+  const part = nearestOf('component', boxes, p, inside ? reach / 2 : reach, now, () => false)
+  if (!part || !group) return (part ?? group)?.hold
+  return inside || part.far <= group.far ? part.hold : group.hold
 }
 
 /** The share of the way from `a`, which is in `box`, to `b`, at which the line leaves the box. 0 when both are in it. */

@@ -10,8 +10,12 @@ const held = (p: { x: number; y: number }, now?: ReturnType<typeof pick>) => pic
 describe('what an end of an arrow sticks to', () => {
   it('is the part under the pointer, then a part that is near, then the group', () => {
     expect(held({ x: 50, y: 30 })).toBe('a')
-    expect(held({ x: 50, y: 70 })).toBe('a')
+    expect(held({ x: 50, y: 65 })).toBe('a')
+    // The room between the parts of a group is the group, and so is its name at the top.
+    expect(held({ x: 50, y: 70 })).toBe('g')
     expect(held({ x: 50, y: 85 })).toBe('g')
+    expect(held({ x: 50, y: -55 })).toBe('g')
+    expect(held({ x: 550, y: 370 })).toBe('far')
     expect(held({ x: 300, y: 400 })).toBeUndefined()
   })
 
@@ -21,6 +25,12 @@ describe('what an end of an arrow sticks to', () => {
     // Nearer to the other part, but not in it.
     expect(held({ x: 108, y: 30 }, now)).toBe('a')
     expect(held({ x: 111, y: 30 }, now)).toBe('b')
+  })
+
+  it('lets go of a part that the pointer crossed on its way to the name of the group', () => {
+    const now = pick(boxes, { x: 50, y: 10 }, 12)
+    expect(held({ x: 50, y: -8 }, now)).toBe('a')
+    expect(held({ x: 50, y: -10 }, now)).toBe('g')
   })
 
   it('leaves the group that holds the other end alone, since the arrow is drawn inside it', () => {

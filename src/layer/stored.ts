@@ -9,6 +9,9 @@ import type { Arrow, ArchiveEntry, ArrowEnd, Layer, Mark, StoredLayer } from './
  * format reads and draws, and what its ends stick to is in `arrows`, a field that an older version leaves out.
  */
 
+/** An end stands `GAP` away from its part. In a group, `pick` asks for a part twice as near as this. */
+const FOUND = GAP * 2 + 2
+
 type Entries = NonNullable<StoredLayer['arrows']>
 type FileMark = StoredLayer['marks'][number]
 
@@ -34,7 +37,7 @@ export function layerOf({ arrows = {}, ...rest }: StoredLayer, board: Board | un
   const find = (p: ArrowEnd, other: ArrowEnd): ArrowEnd => {
     if (!board || board.id !== rest.boardId) return p
     boxes ??= boxesOf(board, placeCards(board, rest))
-    const on = pick(boxes, p, GAP + 1, other)
+    const on = pick(boxes, p, FOUND, other)
     return on ? { ...p, on } : p
   }
   const mark = (stored: FileMark): Mark => {

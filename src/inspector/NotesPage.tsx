@@ -306,14 +306,14 @@ function MarkBlock({ board, mark, leftOut }: { board: Board; mark: Mark; leftOut
               {createElement(MARK_ICONS[mark.kind], { className: notes.markIcon, size: 14 })}
               {markName(mark, board, was)}
             </button>
-            <span aria-hidden="true">·</span>
-            <span>{shortDate(mark.createdAt)}</span>
             {leftOut !== undefined && leftOut !== 'touches-nothing' && (
               <>
                 <span aria-hidden="true">·</span>
                 <span>{SKIP_WORDS[leftOut]}</span>
               </>
             )}
+            <span aria-hidden="true">·</span>
+            <span>{shortDate(mark.createdAt)}</span>
           </div>
         </div>
       </div>

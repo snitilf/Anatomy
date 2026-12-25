@@ -1,5 +1,17 @@
 import { useReactFlow, useViewportStore, ViewportPortal } from '@xyflow/react'
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+} from 'react'
 import { takeInHand } from '../app/inHand'
 import { inflate, type Point } from '../layout/geometry'
 import type { Board } from '../board/schema'
@@ -8,7 +20,7 @@ import { markName } from '../layer/markWords'
 import type { Arrow, Mark } from '../layer/model'
 import { markBounds, translateMark } from './geometry'
 import { Settling } from './Settling'
-import { arrowPath, cachedStrokePath, centerLine } from './stroke'
+import { arrowPath, cachedStrokePath, centerLine, inkScale } from './stroke'
 import styles from './whiteboard.module.css'
 
 /** How far the pointer must travel before a press on a mark becomes a move. */
@@ -33,12 +45,12 @@ interface Handlers {
 }
 
 /** The visible ink and the wide invisible line that takes the pointer. Both follow the same outline. */
-function shapeOf(mark: Mark): { ink: ReactNode; hit: ReactNode } {
+function shapeOf(mark: Mark, scale: number): { ink: ReactNode; hit: ReactNode } {
   if (mark.kind === 'stroke') {
     return { ink: <path className={styles.pen} d={cachedStrokePath(mark)} />, hit: <path className={styles.hit} d={centerLine(mark.points)} /> }
   }
   if (mark.kind === 'arrow') {
-    const d = arrowPath(mark.from, mark.to)
+    const d = arrowPath(mark.from, mark.to, scale)
     return { ink: <path className={styles.shape} d={d} />, hit: <path className={styles.hit} d={d} /> }
   }
   const { x, y, width, height } = mark
@@ -49,6 +61,7 @@ function shapeOf(mark: Mark): { ink: ReactNode; hit: ReactNode } {
 const InkMark = memo(function InkMark({
   mark,
   name,
+  scale,
   drawn,
   selected,
   offset,
@@ -56,13 +69,15 @@ const InkMark = memo(function InkMark({
 }: {
   mark: Mark
   name: string
+  /** How much larger the head of an arrow is on a map that is far away. 1 for every other mark, so a zoom does not draw it again. */
+  scale: number
   /** The lines that this mark was just made of. It takes their place in a short change. */
   drawn: Tidied['lines'] | undefined
   selected: boolean
   offset: Point | undefined
   handlers: Handlers
 }) {
-  const { ink, hit } = shapeOf(mark)
+  const { ink, hit } = shapeOf(mark, scale)
   return (
     <g
       className={`${styles.mark} nopan nodrag`}
@@ -79,7 +94,7 @@ const InkMark = memo(function InkMark({
       onKeyDown={(e) => handlers.onKey(e, mark)}
     >
       {drawn ? (
-        <Settling lines={drawn} mark={mark}>
+        <Settling lines={drawn} mark={mark} scale={scale}>
           {ink}
         </Settling>
       ) : (
@@ -97,6 +112,7 @@ const spoken = (mark: Mark, board: Board) => (mark.kind === 'arrow' && mark.from
 const Drawings = memo(function Shapes({
   board,
   marks,
+  scale,
   tidied,
   selected,
   moving,
@@ -104,6 +120,7 @@ const Drawings = memo(function Shapes({
 }: {
   board: Board
   marks: readonly Mark[]
+  scale: number
   tidied: Tidied | undefined
   selected: string | undefined
   moving: Moving | undefined
@@ -116,6 +133,7 @@ const Drawings = memo(function Shapes({
           key={m.id}
           mark={m}
           name={spoken(m, board)}
+          scale={m.kind === 'arrow' ? scale : 1}
           drawn={tidied?.id === m.id ? tidied.lines : undefined}
           selected={m.id === selected}
           offset={moving?.id === m.id && !moving.ends ? { x: moving.dx, y: moving.dy } : undefined}
@@ -169,6 +187,7 @@ export interface InkLayerProps {
  */
 export function InkLayer({ board, marks, boxes, tidied, selected, interactive, movable, onSelect, onMoved }: InkLayerProps) {
   const flow = useReactFlow()
+  const scale = useViewportStore((s) => inkScale(s.transform[2]))
   const [moving, setMoving] = useState<Moving | undefined>(undefined)
   const latest = useRef({ onSelect, onMoved, movable, marks, boxes })
   useLayoutEffect(() => {
@@ -262,21 +281,29 @@ export function InkLayer({ board, marks, boxes, tidied, selected, interactive, m
     return placed.every((m, i) => m === marks[i]) ? marks : placed
   }, [marks, boxes, moving])
   const chosen = selected ? drawn.find((m) => m.id === selected) : undefined
-  // The ends of an arrow show that it is chosen, where they can be taken.
-  const box =
-    chosen && (chosen.kind !== 'arrow' || !movable) ? markBounds(moving?.id === chosen.id ? translateMark(chosen, moving.dx, moving.dy) : chosen) : undefined
+  const box = chosen && chosen.kind !== 'arrow' ? markBounds(moving?.id === chosen.id ? translateMark(chosen, moving.dx, moving.dy) : chosen) : undefined
 
   return (
     <ViewportPortal>
-      <svg className={styles.ink} data-interactive={interactive || undefined} data-movable={movable || undefined} aria-label="Drawings" role="group">
+      <svg
+        className={styles.ink}
+        style={{ '--ink-scale': scale } as CSSProperties}
+        data-interactive={interactive || undefined}
+        data-movable={movable || undefined}
+        aria-label="Drawings"
+        role="group"
+      >
         {moving?.ends &&
           moving.held?.map((end) => {
             const ring = ringOf(boxes, moving.ends?.[end].on)
             return ring && <rect key={end} className={styles.target} data-on="" {...ring} />
           })}
+        {/* A box around an arrow would frame half the map, so the chosen one has a glow along its line. */}
+        {chosen?.kind === 'arrow' && <path className={styles.glow} d={arrowPath(chosen.from, chosen.to, scale)} />}
         <Drawings
           board={board}
           marks={drawn}
+          scale={scale}
           tidied={tidied && marks.includes(tidied.mark) ? tidied : undefined}
           selected={selected}
           moving={moving}

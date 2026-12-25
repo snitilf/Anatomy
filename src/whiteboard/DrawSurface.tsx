@@ -5,7 +5,7 @@ import type { Point } from '../layout/geometry'
 import { arrowAt, pick, REACH, ringOf, type Boxes, type Ends } from '../layer/arrow'
 import { simplifyStroke } from '../layer/edits'
 import type { Hold, Mark } from '../layer/model'
-import { arrowPath, strokePath } from './stroke'
+import { arrowPath, inkScale, strokePath } from './stroke'
 import type { Tool } from './tools'
 import styles from './whiteboard.module.css'
 
@@ -36,6 +36,7 @@ interface Gesture {
 export function DrawSurface({ tool, boxes, onDrawn }: { tool: Tool; boxes: Boxes; onDrawn: (drawn: Drawn) => void }) {
   const flow = useReactFlow()
   const gesture = useRef<Gesture | undefined>(undefined)
+  const ink = useRef<SVGSVGElement>(null)
   const pen = useRef<SVGPathElement>(null)
   const arrow = useRef<SVGPathElement>(null)
   const tail = useRef<SVGRectElement>(null)
@@ -63,9 +64,11 @@ export function DrawSurface({ tool, boxes, onDrawn }: { tool: Tool; boxes: Boxes
     const g = gesture.current
     if (!g) return
     g.frame = 0
+    const scale = inkScale(flow.getViewport().zoom)
+    ink.current?.style.setProperty('--ink-scale', String(scale))
     if (tool === 'pen') pen.current?.setAttribute('d', strokePath(g.points, false))
     else if (g.arrow) {
-      arrow.current?.setAttribute('d', arrowPath(g.arrow.from, g.arrow.to))
+      arrow.current?.setAttribute('d', arrowPath(g.arrow.from, g.arrow.to, scale))
       light(tail, g.arrow.from.on)
       light(head, g.arrow.to.on)
     }
@@ -151,7 +154,7 @@ export function DrawSurface({ tool, boxes, onDrawn }: { tool: Tool; boxes: Boxes
         onContextMenu={(e) => e.preventDefault()}
       />
       <ViewportPortal>
-        <svg className={styles.ink} aria-hidden="true">
+        <svg ref={ink} className={styles.ink} aria-hidden="true">
           <rect ref={tail} className={styles.target} data-target="tail" />
           <rect ref={head} className={styles.target} data-target="head" />
           <path ref={pen} className={styles.previewPen} />
