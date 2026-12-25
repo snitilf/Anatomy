@@ -112,7 +112,7 @@ describe('a note on the step that plays', () => {
     const p = playing()
     lands(p, 'a first note')
     const group = screen.getByRole('region', { name: 'Notes on this step' })
-    expect(within(group).getByRole('button', { name: 'Notes on this step 1' })).toBeInTheDocument()
+    expect(within(group).getByRole('button', { name: /^Notes on this step/ })).toHaveTextContent(/^Notes on this step1$/)
     expect(within(group).getByText('a first note')).toBeVisible()
     expect(group).not.toHaveTextContent(first.title)
     act(() => p.ui.setTab('notes'))

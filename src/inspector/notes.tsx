@@ -377,26 +377,19 @@ export function NoteBlock({ note, board, listed = false }: { note: Note; board: 
           )}
           <div className={styles.foot}>
             <div className={styles.meta}>
-              {/* A note on a step says where it is everywhere, on a line of its own, and leads back to it. One whose step is gone says so below. */}
-              {note.target.type === 'step'
-                ? status !== 'needs-relinking' && (
-                    <button type="button" className={clsx(styles.on, styles.onStep)} onClick={show}>
+              {/* A step's name is long, so it has a line of its own. A note whose target is gone says so below. */}
+              {listed && status !== 'needs-relinking' && (
+                <>
+                  {note.target.type === 'board' ? (
+                    <span>{targetName(board, note.target)}</span>
+                  ) : (
+                    <button type="button" className={clsx(styles.on, note.target.type === 'step' && styles.onStep)} onClick={show}>
                       {noteWhere(board, note.target)}
                     </button>
-                  )
-                : listed &&
-                  status !== 'needs-relinking' && (
-                    <>
-                      {note.target.type === 'board' ? (
-                        <span>{targetName(board, note.target)}</span>
-                      ) : (
-                        <button type="button" className={styles.on} onClick={show}>
-                          {targetName(board, note.target)}
-                        </button>
-                      )}
-                      <span aria-hidden="true">·</span>
-                    </>
                   )}
+                  {note.target.type !== 'step' && <span aria-hidden="true">·</span>}
+                </>
+              )}
               {note.kind === 'question' && (
                 <>
                   <span>Question</span>
@@ -656,7 +649,8 @@ export function NotesSection({ target }: { target: Target }) {
       name={name}
       defaultOpen={target.type !== 'board' || overview}
       closedSays={<NewInNotes notes={mine} />}
-      title={target.type === 'step' ? `Notes on step ${target.step + 1}` : 'Notes'}
+      // The bar of the walkthrough says which step. Its number here would run into the count.
+      title={target.type === 'step' ? 'Notes on this step' : 'Notes'}
       count={mine.length + answered.length}
     >
       <ul className={styles.list}>
