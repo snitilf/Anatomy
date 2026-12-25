@@ -71,7 +71,6 @@ function composerTarget(board: Board | undefined, layer: Layer | undefined, s: S
  */
 function useStepOfField(shown: boolean): StepTarget | undefined {
   const store = useAppStoreApi()
-  const ui = useUiApi()
   const { board, layer } = useAppStore(useShallow((s) => ({ board: s.board, layer: s.layer })))
   const { drafts } = useDrafts()
   const onMap = useUi((u) => u.view === 'map')
@@ -85,8 +84,8 @@ function useStepOfField(shown: boolean): StepTarget | undefined {
   useEffect(() => {
     const { previousBoard } = store.getState()
     if (!lost || !previousBoard) return
-    toast(`${stepPlace(previousBoard, lost)} was removed. Your words are in Notes.`, { action: { label: 'Open notes', onClick: () => ui.setTab('notes') } })
-  }, [lost, store, ui])
+    toast(`${stepPlace(previousBoard, lost)} was removed. Your words are in Notes.`)
+  }, [lost, store])
   return playing ?? now
 }
 
