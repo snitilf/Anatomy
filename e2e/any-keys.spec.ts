@@ -98,7 +98,7 @@ for (const [name, begin] of BOARDS)
             // Neither a toast nor a tooltip is a step.
             now.layers.split(' | ').every((layer) => /^(-|toast|tooltip .*)$/.test(layer)) &&
             now.tool !== 'pen' &&
-            now.tool !== 'circle' &&
+            now.tool !== 'arrow' &&
             now.tool !== 'hand' &&
             now.walk === '-' &&
             now.held === '-' &&

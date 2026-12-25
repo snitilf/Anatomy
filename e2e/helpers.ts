@@ -481,6 +481,21 @@ export const cards = (page: Page) =>
     }),
   )
 
+/** Draws a circle in a box with the pen, which makes it clean, and takes Select again. */
+export async function drawCircle(page: Page, from: { x: number; y: number }, to: { x: number; y: number }) {
+  const [rx, ry] = [(to.x - from.x) / 2, (to.y - from.y) / 2]
+  const at = (i: number) => [from.x + rx - Math.cos((i / 36) * Math.PI * 2) * rx, from.y + ry - Math.sin((i / 36) * Math.PI * 2) * ry] as const
+  const before = await page.locator('[data-mark]').count()
+  await page.keyboard.press('p')
+  await page.mouse.move(...at(0))
+  await page.mouse.down()
+  for (let i = 1; i <= 36; i++) await page.mouse.move(...at(i))
+  await page.mouse.up()
+  await expect(page.locator('[data-mark]')).toHaveCount(before + 1)
+  await expect(page.locator('[data-mark]').last()).toHaveAccessibleName('Circle')
+  await page.keyboard.press('v')
+}
+
 export async function dragLine(page: Page, from: { x: number; y: number }, to: { x: number; y: number }, steps = 12) {
   await page.mouse.move(from.x, from.y)
   await page.mouse.down()

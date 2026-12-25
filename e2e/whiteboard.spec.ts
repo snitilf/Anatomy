@@ -2,7 +2,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
 import type { Page } from '@playwright/test'
-import { cards, cardTransform, dragLine, openStandInFolder, settleMap, swipe, viewport, walkStart } from './helpers.ts'
+import { cards, cardTransform, dragLine, drawCircle, openStandInFolder, settleMap, swipe, viewport, walkStart } from './helpers.ts'
 
 // The key src/workspace/testFolder.ts reads: a stand-in repository folder kept in localStorage.
 const KEY = 'anatomy:test-folder'
@@ -61,22 +61,25 @@ test('the whiteboard: draw, circle, undo, and everything comes back after a relo
   await page.keyboard.press('ControlOrMeta+z')
   await expect(page.locator('[data-mark]')).toHaveCount(1)
 
-  // A circle around two cards. The tool goes back to Select after one use.
-  await toolbar.getByRole('button', { name: 'Circle' }).click()
+  // A circle around two cards.
   const shown = (await cards(page)).filter((x) => x.x > map.x && x.x + x.width < map.x + map.width - 20)
   const [a, b] = shown
   if (!a || !b) throw new Error('the board needs two cards in view')
   const left = Math.min(a.x, b.x) - 16
   const top = Math.min(a.y, b.y) - 16
-  await dragLine(page, { x: left, y: top }, { x: Math.max(a.x + a.width, b.x + b.width) + 16, y: Math.max(a.y + a.height, b.y + b.height) + 16 })
+  await drawCircle(page, { x: left, y: top }, { x: Math.max(a.x + a.width, b.x + b.width) + 16, y: Math.max(a.y + a.height, b.y + b.height) + 16 })
   await expect(page.locator('[data-mark]')).toHaveCount(2)
   await expect(toolbar.getByRole('button', { name: 'Select' })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('complementary').getByText('Around')).toBeVisible()
 
+  // The pen made it clean as a step of its own, so two undos take it away.
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(page.locator('[data-mark]').last()).toHaveAccessibleName('Drawing')
   await page.keyboard.press('ControlOrMeta+z')
   await expect(page.locator('[data-mark]')).toHaveCount(1)
   await page.keyboard.press('ControlOrMeta+Shift+z')
-  await expect(page.locator('[data-mark]')).toHaveCount(2)
+  await page.keyboard.press('ControlOrMeta+Shift+z')
+  await expect(page.locator('[data-mark]').last()).toHaveAccessibleName('Circle')
 
   // Everything is saved to the folder and comes back after a reload.
   await expect
@@ -96,8 +99,7 @@ test('the whiteboard: draw, circle, undo, and everything comes back after a relo
 test('a mark is selected, moved, and deleted, and undo brings it back', async ({ page }) => {
   await openStandInFolder(page, 'e2e/fixtures/url-shortener.board.json')
   const map = await boxOf(page, '.react-flow')
-  await page.keyboard.press('o')
-  await dragLine(page, { x: map.x + 60, y: map.y + map.height - 200 }, { x: map.x + 220, y: map.y + map.height - 100 })
+  await drawCircle(page, { x: map.x + 60, y: map.y + map.height - 200 }, { x: map.x + 220, y: map.y + map.height - 100 })
   const mark = page.locator('[data-mark]')
   await expect(mark).toHaveAttribute('data-selected', 'true')
   const before = await mark.boundingBox()
@@ -116,8 +118,7 @@ test('C puts the cursor in the Note field of a mark, also while the pen is in ha
   await openStandInFolder(page, 'e2e/fixtures/url-shortener.board.json')
   const map = await boxOf(page, '.react-flow')
   const note = page.getByRole('complementary').getByRole('textbox', { name: 'Note', exact: true })
-  await page.keyboard.press('o')
-  await dragLine(page, { x: map.x + 60, y: map.y + map.height - 200 }, { x: map.x + 220, y: map.y + map.height - 100 })
+  await drawCircle(page, { x: map.x + 60, y: map.y + map.height - 200 }, { x: map.x + 220, y: map.y + map.height - 100 })
   await expect(page.locator('[data-mark]')).toHaveAttribute('data-selected', 'true')
   await expect(note).not.toBeFocused()
   await page.keyboard.press('c')
@@ -150,8 +151,7 @@ for (const size of [
     await openStandInFolder(page, 'e2e/fixtures/url-shortener.board.json')
     const map = await boxOf(page, '.react-flow')
     const note = page.getByRole('complementary').getByRole('textbox', { name: 'Note', exact: true })
-    await page.keyboard.press('o')
-    await dragLine(page, { x: map.x + 60, y: map.y + map.height - 200 }, { x: map.x + 220, y: map.y + map.height - 100 })
+    await drawCircle(page, { x: map.x + 60, y: map.y + map.height - 200 }, { x: map.x + 220, y: map.y + map.height - 100 })
     await expect(page.locator('[data-mark]')).toHaveAttribute('data-selected', 'true')
     // Wide: shut it. Mid: the drawer stays shut for a mark just drawn.
     if (size.width > 1100) await page.keyboard.press(']')
@@ -218,8 +218,7 @@ test('with the Hand, or Space held, a click shows what it hits in the sidebar an
   }
 
   const map = await boxOf(page, '.react-flow')
-  await page.keyboard.press('o')
-  await dragLine(page, { x: map.x + 60, y: map.y + map.height - 200 }, { x: map.x + 220, y: map.y + map.height - 100 })
+  await drawCircle(page, { x: map.x + 60, y: map.y + map.height - 200 }, { x: map.x + 220, y: map.y + map.height - 100 })
   await title('Circle')
   await page.keyboard.press('Escape')
   // Zoomed in a little, so the map has room to move under a drag.
@@ -362,8 +361,7 @@ test('Save keeps the note of a circle and closes its view, and so does Command o
   const save = sidebar.getByRole('button', { name: 'Save' })
   const board = await title.textContent()
 
-  await page.keyboard.press('o')
-  await dragLine(page, { x: map.x + 60, y: map.y + map.height - 200 }, { x: map.x + 220, y: map.y + map.height - 100 })
+  await drawCircle(page, { x: map.x + 60, y: map.y + map.height - 200 }, { x: map.x + 220, y: map.y + map.height - 100 })
   // A circle with no words can be saved too, which closes it.
   await expect(title).toHaveText('Circle')
   await save.click()

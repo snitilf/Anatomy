@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import type { Locator, Page } from '@playwright/test'
 import { box } from './geometry.ts'
-import { drawerRested, open, settleMap } from './helpers.ts'
+import { drawCircle, drawerRested, open, settleMap } from './helpers.ts'
 import { bareSpot, middle } from './interaction.ts'
 import { expect, test } from './test.ts'
 
@@ -70,12 +70,7 @@ test('Back returns to the page a link left, as it was, with the words that were 
 /** Draws a circle around a card and shows its page. */
 async function circle(page: Page, id: string) {
   const box = (await card(page, id).boundingBox())!
-  await page.keyboard.press('o')
-  await page.mouse.move(box.x - 12, box.y - 12)
-  await page.mouse.down()
-  await page.mouse.move(box.x + box.width + 12, box.y + box.height + 12, { steps: 6 })
-  await page.mouse.up()
-  await page.keyboard.press('v')
+  await drawCircle(page, { x: box.x - 12, y: box.y - 12 }, { x: box.x + box.width + 12, y: box.y + box.height + 12 })
   await expect(title(page)).toHaveText('Circle')
 }
 
@@ -241,14 +236,9 @@ for (const [way, end] of [
 test('a page whose drawing was deleted is passed over', async ({ page }) => {
   await open(page, BOARD)
   await pick(page, 'web-form')
-  await page.keyboard.press('o')
   const at = await bareSpot(page)
-  await page.mouse.move(at.x, at.y)
-  await page.mouse.down()
-  await page.mouse.move(at.x + 60, at.y + 40, { steps: 4 })
-  await page.mouse.up()
-  await page.keyboard.press('v')
-  await page.mouse.click(at.x, at.y + 20)
+  await drawCircle(page, at, { x: at.x + 90, y: at.y + 60 })
+  await page.mouse.click(at.x, at.y + 30)
   await expect(title(page)).toHaveText('Circle')
   await side(page).getByRole('button', { name: 'Delete' }).click()
   await expect(title(page)).not.toHaveText('Circle')

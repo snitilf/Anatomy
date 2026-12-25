@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 import { expect, type Locator, type Page } from '@playwright/test'
-import { drawerRested, open, sendButton, settleMap, showNotes } from './helpers.ts'
+import { drawCircle, drawerRested, open, sendButton, settleMap, showNotes } from './helpers.ts'
 import { everyState, seedFolder } from './states.ts'
 
 /** Everything a key or a click can change, read from the page and never from the app's own state. */
@@ -211,12 +211,10 @@ const editNote = async (page: Page) => {
   await page.getByTestId('inspector').getByRole('button', { name: /^Edit/ }).first().click()
   await expect(page.locator('textarea[name="note-edit"]')).toBeFocused()
 }
-const drawCircle = async (page: Page) => {
+const drawOne = async (page: Page) => {
   const { work } = await look(page)
-  await page.keyboard.press('o')
   const at = await bareSpot(page)
-  await grab(page, at, 70, 50)
-  await page.mouse.up()
+  await drawCircle(page, at, { x: at.x + 84, y: at.y + 50 })
   await expect.poll(async () => (await look(page)).work, 'the drawing is kept').not.toBe(work)
 }
 const SIXTY = 'e2e/fixtures/sixty-parts.board.json'
@@ -333,7 +331,7 @@ export const STATES: readonly State[] = [
   {
     name: 'mark, just drawn',
     does: { Escape: ['selected: -'], Beside: ['selected: -'], Enter: [], Space: ['selected: -'], ArrowRight: [], Tab: ['focus: on map web-form'] },
-    enter: drawCircle,
+    enter: drawOne,
   },
   {
     name: 'mark, by keyboard',
@@ -346,7 +344,7 @@ export const STATES: readonly State[] = [
       Tab: ['layers: tooltip SelectV; focus: button Select'],
     },
     enter: async (page) => {
-      await drawCircle(page)
+      await drawOne(page)
       await page.keyboard.press('Escape')
       await page.locator('[data-mark]').first().focus()
       await page.keyboard.press('Enter')
@@ -661,7 +659,7 @@ export const STATES: readonly State[] = [
     inHand: '[data-mark]',
     does: { Escape: ['selected: -; focus: the map'] },
     enter: async (page) => {
-      await drawCircle(page)
+      await drawOne(page)
       const at = await page.evaluate(() => {
         const box = document.querySelector('[data-mark]')!.getBoundingClientRect()
         for (let i = 0; i < 40; i++) {
@@ -729,11 +727,11 @@ export const STATES: readonly State[] = [
     },
   },
   {
-    name: 'a circle under way',
+    name: 'an arrow under way',
     inHand: '.react-flow__viewport svg[aria-hidden="true"] > path[d]',
     does: { Escape: ['tool: select; focus: the map'] },
     enter: async (page) => {
-      await page.keyboard.press('o')
+      await page.keyboard.press('a')
       await grab(page, await bareSpot(page))
     },
   },

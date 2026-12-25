@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { expect, test } from './test.ts'
-import { cards, dragLine, notesButton, sendButton, settleMap, showNotes, standInFileText, writeStandInFile, standInFolder } from './helpers.ts'
+import { cards, drawCircle, notesButton, sendButton, settleMap, showNotes, standInFileText, writeStandInFile, standInFolder } from './helpers.ts'
 import type { Page } from '@playwright/test'
 
 // The key src/workspace/testFolder.ts reads: a stand-in repository folder kept in localStorage.
@@ -71,8 +71,7 @@ test('send to the agent, get answers in the next revision, dismiss, restore, and
   )
   const [a, b] = shown
   if (!a || !b) throw new Error('the board needs two cards in view')
-  await page.getByRole('toolbar', { name: 'Whiteboard tools' }).getByRole('button', { name: 'Circle' }).click()
-  await dragLine(
+  await drawCircle(
     page,
     { x: Math.min(a.x, b.x) - 16, y: Math.min(a.y, b.y) - 16 },
     { x: Math.max(a.x + a.width, b.x + b.width) + 16, y: Math.max(a.y + a.height, b.y + b.height) + 16 },

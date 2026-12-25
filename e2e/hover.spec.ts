@@ -140,7 +140,7 @@ test('the pointer lights a row the same in every menu, and the keys light one ro
 
 test('Delete keeps its color under the pointer', async ({ page }) => {
   await open(page, SHORTENER)
-  await page.keyboard.press('o')
+  await page.keyboard.press('a')
   const at = await bareSpot(page)
   await page.mouse.move(at.x, at.y)
   await page.mouse.down()

@@ -66,7 +66,7 @@ const SHORTCUTS = [
   'v',
   'h',
   'p',
-  'o',
+  'a',
   'Alt+ArrowRight',
   'Enter',
   'Space',
@@ -111,7 +111,7 @@ const SURFACES: readonly { name: string; open: (page: Page) => Promise<unknown>;
   {
     name: 'drawing',
     open: async (page) => {
-      await page.keyboard.press('o')
+      await page.keyboard.press('a')
       const at = await bareSpot(page)
       await page.mouse.move(at.x, at.y)
       await page.mouse.down()
@@ -119,7 +119,7 @@ const SURFACES: readonly { name: string; open: (page: Page) => Promise<unknown>;
       await page.mouse.up()
       await expect(page.locator('[data-mark]')).toHaveCount(1)
       await page.keyboard.press('v')
-      await page.mouse.click(at.x, at.y + 25)
+      await page.mouse.click(at.x + 35, at.y + 25)
     },
   },
   {

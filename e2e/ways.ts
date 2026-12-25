@@ -362,12 +362,13 @@ export const WAYS: readonly Way[] = [
     leaves: 'beside',
     closed: walking,
     go: onMap(async (page) => {
-      await key(page, 'o')
+      await key(page, 'a')
       const box = (await page.locator('.react-flow').boundingBox())!
       await page.mouse.move(box.x + 30, box.y + 90)
       await page.mouse.down()
       await page.mouse.move(box.x + 70, box.y + 130, { steps: 3 })
       await page.mouse.up()
+      await key(page, 'v')
       await rest(page)
     }),
   },
