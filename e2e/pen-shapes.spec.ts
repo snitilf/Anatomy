@@ -31,7 +31,10 @@ function thirty(): DrawnLine[] {
   ]
 }
 
-for (const part of [0, 1, 2])
+/** Five lines in each test, so a slow machine has time for every one. */
+const PARTS = 6
+
+for (const part of Array.from({ length: PARTS }, (_, i) => i))
   test(`the pen makes a clear shape clean, and the first undo gives the drawn line back, part ${part + 1}`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await openStandInFolder(page, 'e2e/fixtures/one-part.board.json')
@@ -40,7 +43,7 @@ for (const part of [0, 1, 2])
     const wrong: string[] = []
     const lines = thirty()
     expect(lines).toHaveLength(30)
-    for (const line of lines.filter((_, i) => i % 3 === part)) {
+    for (const line of lines.filter((_, i) => i % PARTS === part)) {
       const all = line.strokes.flat()
       const middle = (k: 'x' | 'y') => (Math.min(...all.map((p) => p[k])) + Math.max(...all.map((p) => p[k]))) / 2
       // Left of the card, on the empty map.
