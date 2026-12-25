@@ -31,8 +31,8 @@ function thirty(): DrawnLine[] {
   ]
 }
 
-/** Five lines in each test, so a slow machine has time for every one. */
-const PARTS = 6
+/** Three lines in each test, so a slow machine has time for every one. */
+const PARTS = 10
 
 for (const part of Array.from({ length: PARTS }, (_, i) => i))
   test(`the pen makes a clear shape clean, and the first undo gives the drawn line back, part ${part + 1}`, async ({ page }) => {
