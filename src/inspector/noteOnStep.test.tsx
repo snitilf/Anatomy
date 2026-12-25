@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { useEffect } from 'react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { AppStoreContext, createAppStore } from '../app/store'
@@ -104,6 +104,19 @@ describe('the note field, once a walkthrough ends or is put aside', () => {
     act(() => field().focus())
     act(() => go(p))
     expect(lands(p)).toEqual({ says: about, saved: about })
+  })
+})
+
+describe('a note on the step that plays', () => {
+  it('stands under a title with no number beside its count, and says its place only in the list of all notes', async () => {
+    const p = playing()
+    lands(p, 'a first note')
+    const group = screen.getByRole('region', { name: 'Notes on this step' })
+    expect(within(group).getByRole('button', { name: 'Notes on this step 1' })).toBeInTheDocument()
+    expect(within(group).getByText('a first note')).toBeVisible()
+    expect(group).not.toHaveTextContent(first.title)
+    act(() => p.ui.setTab('notes'))
+    expect(await screen.findByRole('button', { name: new RegExp(`^on ${first.title}, step 1`) })).toBeVisible()
   })
 })
 
