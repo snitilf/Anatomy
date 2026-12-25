@@ -19,7 +19,7 @@ import { LAYER_LIMITS, type UserItem, type Note, type NoteStatus, type Response,
 import { pendingAnswers, plural } from '../layer/round'
 import { noteStatus, wasSent } from '../layer/status'
 import { isDraft, isNewDraft, useDrafts, useEditing, useFieldDraft } from '../app/drafts'
-import { noteWhere, sameTarget, targetName } from '../notes/targets'
+import { noteWhere, sameTarget, stepPlace, targetName } from '../notes/targets'
 import { deletedMessage } from '../notes/deletedName'
 import { deletedToast } from '../notes/undoToast'
 import { selectionOfTarget } from '../notes/review'
@@ -465,7 +465,7 @@ const KINDS: readonly SegmentedOption<Note['kind']>[] = [
  * it grows, with the kind and the Add button under it. C focuses it from anywhere. Cmd or Ctrl with Enter adds. Words not
  * added are a draft of their target, so they are here when the user comes back to it.
  */
-export function Composer({ target, onFocusChange }: { target: Target; onFocusChange?: (focused: boolean) => void }) {
+export function Composer({ target }: { target: Target }) {
   const dispatch = useAppDispatch()
   const store = useAppStoreApi()
   const ui = useUiApi()
@@ -503,12 +503,6 @@ export function Composer({ target, onFocusChange }: { target: Target; onFocusCha
     focusedAsked.current = asked
     field.current?.focus()
   }, [asked])
-  // A field that goes from the page is not written in any more, and no blur says so.
-  const leave = useRef(onFocusChange)
-  useEffect(() => {
-    leave.current = onFocusChange
-  })
-  useEffect(() => () => leave.current?.(false), [])
   const empty = text.trim().length === 0
   const active = focused || !empty
   const on = target.type === 'step' ? ` on step ${target.step + 1}` : ''
@@ -544,16 +538,13 @@ export function Composer({ target, onFocusChange }: { target: Target; onFocusCha
         onSubmit={(event) => {
           event.preventDefault()
         }}
-        onFocus={() => {
-          setFocused(true)
-          onFocusChange?.(true)
-        }}
+        onFocus={() => setFocused(true)}
         onBlur={(event) => {
-          if (form.current?.contains(event.relatedTarget)) return
-          setFocused(false)
-          onFocusChange?.(false)
+          if (!form.current?.contains(event.relatedTarget)) setFocused(false)
         }}
       >
+        {/* The words took the place of the line in the field that says it, and the walkthrough may be over by now. */}
+        {board && target.type === 'step' && !empty && <p className={styles.composerOn}>{`On ${stepPlace(board, target)}`}</p>}
         <div className={styles.composeBox}>
           <textarea
             ref={field}
