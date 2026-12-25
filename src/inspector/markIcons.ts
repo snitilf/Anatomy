@@ -1,4 +1,4 @@
-import { ArrowUpRight, Chat, Circle, PencilSimple } from '../icons/icons'
+import { ArrowUpRight, Circle, PencilSimple } from '../icons/icons'
 import type { IconComponent } from '../icons/Icon'
 import type { Mark } from '../layer/model'
 
@@ -8,6 +8,3 @@ export const MARK_ICONS: Record<Mark['kind'], IconComponent> = {
   ellipse: Circle,
   arrow: ArrowUpRight,
 }
-
-/** A note on a part or a line. */
-export const NOTE_ICON: IconComponent = Chat

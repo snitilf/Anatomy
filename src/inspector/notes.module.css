@@ -136,6 +136,41 @@
   vertical-align: -2px;
 }
 
+/* Words that are not finished: a press anywhere on the message leads to their field. */
+.draft {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+button.draft {
+  cursor: pointer;
+}
+
+button.draft::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.draftPlace {
+  color: var(--fg);
+}
+
+.draft:focus-visible {
+  outline: none;
+  border-radius: 2px;
+  box-shadow: var(--ring);
+}
+
+.draft:active:is(:hover, :where([data-input='key']) :focus-visible) .draftPlace {
+  color: var(--fg-2);
+}
+
 /* On a touch screen the name answers in a full hit area. The words above it lead to the same place. */
 @media (pointer: coarse) {
   .on {
@@ -437,7 +472,8 @@
     opacity: 1;
   }
 
-  .on:hover {
+  .on:hover,
+  .draft:hover .draftPlace {
     color: var(--fg);
     text-decoration: underline;
     text-underline-offset: 3px;

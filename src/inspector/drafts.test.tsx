@@ -167,7 +167,7 @@ describe('a new note that is not added', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Question' }))
     fireEvent.click(screen.getByRole('button', { name: /^Notes/, pressed: false }))
     const item = within(await screen.findByRole('region', { name: 'Not finished' })).getByRole('listitem')
-    expect(item).toHaveTextContent(/^You, question: half a thought\s*The whole board · Question\s*Delete$/)
+    expect(item).toHaveTextContent(/^You, question: half a thought\s*The whole board\s*·\s*Question\s*Delete$/)
     expect(item.querySelector('[data-from="you"]')).toHaveTextContent('You')
     expect(item).toHaveAttribute('data-yours')
   })
