@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 import { expect, type Locator, type Page } from '@playwright/test'
-import { drawerRested, open, settleMap, showNotes } from './helpers.ts'
+import { drawerRested, open, sendButton, settleMap, showNotes } from './helpers.ts'
 import { everyState, seedFolder } from './states.ts'
 
 /** Everything a key or a click can change, read from the page and never from the app's own state. */
@@ -421,7 +421,7 @@ export const STATES: readonly State[] = [
   },
   {
     name: 'command menu',
-    does: { Escape: ['layers: -; focus: the map'], Enter: ['panel: Notes; focus: button Send 4 to agent'], ArrowRight: [], Tab: [] },
+    does: { Escape: ['layers: -; focus: the map'], Enter: ['layers: -; panel: Notes; focus: button Send 3 to agent'], ArrowRight: [], Tab: [] },
     enter: (page) => menu(page),
   },
   {
@@ -483,27 +483,27 @@ export const STATES: readonly State[] = [
   {
     name: 'send, over a selected part',
     does: {
-      Escape: ['layers: -; focus: on map web-form', 'selected: -; focus: the map'],
-      Beside: ['selected: -; layers: -; focus: the map'],
+      Escape: ['selected: -; focus: the panel heading', 'panel: details; focus: button Notes 6 (3 new answers, 3 not sent)'],
+      Beside: ['selected: -; focus: the map'],
       Enter: ['focus: status Prompt copied. Paste it to your agent.Se'],
       Space: ['focus: status Prompt copied. Paste it to your agent.Se'],
       ArrowRight: [],
-      Tab: ['layers: tooltip Hide sidebar]; focus: button Hide sidebar'],
+      // No Tab: Send is the last control of the page, so the focus goes on to the browser.
     },
     enter: async (page) => {
       await pickCard(page)
       await page.keyboard.press(`${mod}+Enter`)
-      await expect(page.locator('[role="dialog"]')).toBeVisible()
+      await expect(sendButton(page)).toBeFocused()
     },
   },
   {
     name: 'send, over a selected connection',
-    does: { Escape: ['layers: -; focus: on map r-form-to-create', 'selected: -; focus: the map'] },
+    does: { Escape: ['selected: -; focus: the panel heading', 'panel: details; focus: button Notes 6 (3 new answers, 3 not sent)'] },
     enter: async (page) => {
       await page.locator('.react-flow__edge').first().focus()
       await page.keyboard.press('Enter')
       await page.keyboard.press(`${mod}+Enter`)
-      await expect(page.locator('[role="dialog"]')).toBeVisible()
+      await expect(sendButton(page)).toBeFocused()
     },
   },
   {
@@ -800,7 +800,7 @@ export const STATES: readonly State[] = [
     glides: true,
     does: {
       Escape: ['layers: -; focus: button Next', 'walk: -; focus: the map'],
-      Enter: ['panel: Notes; focus: button Send 4 to agent'],
+      Enter: ['layers: -; panel: Notes; focus: button Send 3 to agent'],
       ArrowRight: [],
       Tab: [],
     },
@@ -817,7 +817,7 @@ export const STATES: readonly State[] = [
       Enter: ['panel: details'],
       Space: ['panel: details'],
       ArrowRight: [],
-      Tab: [`layers: tooltip ${cap.mod}↵; focus: button Notes 6 (3 new answers, 3 not sent)`],
+      Tab: ['layers: tooltip Hide sidebar]; focus: button Hide sidebar'],
     },
     enter: showNotes,
   },
@@ -845,7 +845,7 @@ export const STATES: readonly State[] = [
       Enter: ['panel: details'],
       Space: ['panel: details'],
       ArrowRight: [],
-      Tab: [`layers: tooltip ${cap.mod}↵; focus: button Notes 6 (3 new answers, 3 not sent)`],
+      Tab: ['layers: tooltip Hide sidebar]; focus: button Hide sidebar'],
     },
     enter: async (page) => {
       await pickCard(page)

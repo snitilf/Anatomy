@@ -279,7 +279,7 @@ test.describe('with a fine pointer', () => {
     const main = sendButton(page)
     expect((await main.boundingBox())!.height).toBe(32)
     // The foot has the controls of Send. The names in the list above it are words of a line, so they have the height of the line.
-    const foot = panel.locator('[class*="foot"]', { has: main })
+    const foot = panel.locator('[class*="foot"]', { has: page.getByRole('button', { name: /^Send \d+ to agent$/ }) })
     await expect(foot.getByRole('button')).toHaveCount(2)
     await expectSizes(foot)
     // Nothing is left to send after the press, and the result reads as a result.
@@ -287,7 +287,7 @@ test.describe('with a fine pointer', () => {
     const said = panel.getByRole('status')
     await expect(said).toContainText(/Sent \d+ items?/)
     await viewArrived(page)
-    await expectSizes(panel.locator('[class*="foot"]', { has: said }))
+    await expectSizes(panel.locator('[class*="foot"]', { has: page.getByRole('status') }))
   })
 
   test('the notes with nothing in them', async ({ page }) => {

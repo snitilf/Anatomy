@@ -91,6 +91,9 @@ test('from the board to a sent note with the keyboard alone', async ({ page }) =
   await expect(sendButton(page)).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page.getByText('Sent 5 items')).toBeVisible()
+  // Escape lets go of the part, and the next one closes the notes.
   await page.keyboard.press('Escape')
-  await expect.poll(async () => (await look(page)).focus).toBe('textarea Add a note')
+  await expect.poll(async () => (await look(page)).focus).toBe('the panel heading')
+  await page.keyboard.press('Escape')
+  await expect.poll(async () => (await look(page)).focus).toBe('button Notes 3 (3 new answers)')
 })

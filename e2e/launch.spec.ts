@@ -213,6 +213,10 @@ test('a folder that the folder picker worked in keeps every note, the words of a
   await launch(page, path)
   await shows(page, 'URL shortener: create and open a short link')
   const panel = page.getByRole('complementary')
+  await page
+    .getByRole('banner')
+    .getByRole('button', { name: /^Notes/ })
+    .click()
   for (const { text } of [...old.notes, ...old.marks]) await expect(panel.getByText(text).first()).toBeVisible()
   expect(Object.keys(old.positions)).not.toHaveLength(0)
   for (const [id, { x, y }] of Object.entries(old.positions)) {

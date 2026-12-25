@@ -489,11 +489,7 @@ export const WAYS: readonly Way[] = [
     leaves: 'step',
     go: onMap(async (page, s) => {
       await notes(page)
-      await click(
-        page,
-        `${side} li:has-text("Way: a note on a step, not sent") button`,
-        new RegExp(`^on ${s.walks[0]!.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}, step`),
-      )
+      await click(page, `${side} section[aria-label="Not sent"] li button`, new RegExp(`^on ${s.walks[0]!.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}, step`))
     }),
   },
   {
