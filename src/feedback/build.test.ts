@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import type { Board } from '../board/schema'
 import { placeCards } from '../layout/cards'
 import { addMark, addNote, archiveItems, deleteNote, editNote, recordSent } from '../layer/edits'
+import { arrowAt, boxesOf } from '../layer/arrow'
 import { emptyLayer, type Layer, type Mark } from '../layer/model'
+import { settleArrows } from '../layer/places'
 import { allBoards, refundBoard } from '../test/testBoards'
 import { provideConnectionLines, readLayer } from '../layer/upgrade'
 import { pointAlong, type Point, type Rect } from '../layout/geometry'
@@ -142,6 +144,62 @@ describe('buildFeedback', () => {
     expect(build(board, noted).feedback.items).toEqual([
       { id: 'mark-empty1', type: 'shape', shape: 'ellipse', note: 'A queue goes here', encloses: [], touches: [] },
     ])
+  })
+
+  describe('an arrow', () => {
+    const board = refundBoard()
+    const boxes = boxesOf(board, rects(board))
+    const middle = (r: Rect) => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 })
+    const [a, b] = [board.components[0]!, board.components[1]!]
+    const group = board.groups[0]!
+    const ref = (c: typeof a) => ({ type: 'component', id: c.id, label: c.label })
+    const nowhere = { x: -9000, y: -9000 }
+    const between = (from: Point, to: Point, note?: string): Mark => ({
+      id: 'mark-arrow1',
+      createdAt: iso,
+      kind: 'arrow',
+      ...arrowAt(from, to, boxes, 12),
+      ...(note ? { note } : {}),
+    })
+    const of = (mark: Mark, on = board) => build(on, { ...emptyLayer(board.id), marks: [mark] })
+    const [atA, atB] = [middle(boxes.component[a.id]!), middle(boxes.component[b.id]!)]
+
+    it('with both ends on parts is sent with no words', () => {
+      const draft = of(between(atA, atB))
+      expect(draft.skipped).toEqual([])
+      expect(draft.feedback.items).toEqual([{ id: 'mark-arrow1', type: 'arrow', from: ref(a), to: ref(b) }])
+    })
+
+    it('says its note, a group, and an end that is on nothing by its absence', () => {
+      const box = boxes.group[group.id]!
+      expect(of(between(nowhere, { x: box.x + 2, y: box.y + 2 }, 'A cache goes here')).feedback.items).toEqual([
+        { id: 'mark-arrow1', type: 'arrow', note: 'A cache goes here', to: { type: 'group', id: group.id, label: group.label } },
+      ])
+    })
+
+    it('with no words and an end that is missing waits, and says which', () => {
+      const reason = (from: Point, to: Point) => of(between(from, to)).skipped[0]?.reason
+      expect(reason(atA, nowhere)).toBe('no-end')
+      expect(reason(nowhere, atA)).toBe('no-start')
+      expect(reason(nowhere, { x: -8000, y: -9000 })).toBe('no-ends')
+      expect(reason(atA, { x: atA.x + 40, y: atA.y })).toBe('one-part')
+    })
+
+    it('to a part that left the board says that it is missing', () => {
+      const without = { ...board, components: board.components.filter((c) => c.id !== b.id), relationships: [], scenarios: [] }
+      expect(of(between(atA, atB), without).skipped).toEqual([{ id: 'mark-arrow1', reason: 'end-gone' }])
+      expect(of(between(atA, atB, 'Join these'), without).feedback.items).toEqual([
+        { id: 'mark-arrow1', type: 'arrow', note: 'Join these', from: ref(a), to: { type: 'missing', id: b.id } },
+      ])
+    })
+
+    it('is not new again after a part under it moved', () => {
+      const layer = { ...emptyLayer(board.id), marks: [between(atA, atB)] }
+      const sent = { ...layer, sent: build(board, layer).sent }
+      const moved = settleArrows({ ...sent, positions: { [b.id]: { x: 4000, y: 4000 } } }, board)
+      expect(moved.marks).not.toEqual(layer.marks)
+      expect(build(board, moved).fresh).toEqual([])
+    })
   })
 
   it('previews the same draft as a build with the stand-in id and time', () => {

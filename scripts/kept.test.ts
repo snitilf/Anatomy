@@ -118,6 +118,11 @@ describe('a full folder lets the oldest copy go only when newer copies of its bo
     ],
     ['the place of a card', layer({ positions: { payout: { x: 10, y: 20 } } }), layer({ positions: { payout: { x: 30, y: 20 } } })],
     ['the size of a card', layer({ sizes: { payout: { width: 300, height: 200 } } }), layer({ sizes: { payout: { width: 300, height: 120 } } })],
+    [
+      'what an arrow sticks to',
+      layer({ arrows: { 'mark-1': { to: { type: 'component', id: 'payout' } } } }),
+      layer({ arrows: { 'mark-1': { to: { type: 'component', id: 'refund' } } } }),
+    ],
     ['a kept answer', layer({ kept: ['note-1'] }), layer({ kept: ['note-2'] })],
     ['the reviewed state', layer({ reviewed: { revision: 3 } }), layer({ reviewed: { revision: 2 } })],
     ['a reviewed state that newer copies lack', layer({ reviewed: { revision: 3 } }), layer()],
@@ -163,7 +168,7 @@ describe('a full folder lets the oldest copy go only when newer copies of its bo
   it('reads every field of a layer that Anatomy writes', () => {
     // Version 2 also held links, proposals and moved ends.
     expect(new Set(LAYER_KEYS)).toEqual(new Set([...Object.keys(layerSchema.shape), 'links', 'proposals', 'reconnects']))
-    const full = layer({ links: [], proposals: [], reconnects: [], placed: {}, sent: { at: 'a' }, reviewed: { revision: 1 }, laidOut: 'one' })
+    const full = layer({ links: [], proposals: [], reconnects: [], placed: {}, arrows: {}, sent: { at: 'a' }, reviewed: { revision: 1 }, laidOut: 'one' })
     expect(Object.keys(JSON.parse(full) as object).toSorted()).toEqual([...LAYER_KEYS].toSorted())
     expect(workIn(full)).toBeDefined()
     expect(goes(full, full)).toBe(true)
