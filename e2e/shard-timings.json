@@ -48,6 +48,7 @@
  "e2e/lit-labels.spec.ts": 14,
  "e2e/map-hover.spec.ts": 4.2,
  "e2e/map-keys.spec.ts": 3.93,
+ "e2e/map-limits.spec.ts": 8.4,
  "e2e/map-moves.spec.ts": 7.55,
  "e2e/map-quick-wins.spec.ts": 4.81,
  "e2e/map.spec.ts": 4.95,
