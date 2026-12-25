@@ -178,6 +178,14 @@ export function WorkspaceProvider({
   const [origin, setOrigin] = useState<BoardOrigin | undefined>()
 
   const storeRef = useRef<BoardStore | undefined>(undefined)
+  /** Ends when it is known whether this browser has a store, and `storeRef` holds it when it has. */
+  const [storage] = useState(() => {
+    let settle = () => {}
+    const settled = new Promise<void>((resolve) => {
+      settle = resolve
+    })
+    return { settled, settle }
+  })
   const persistedRef = useRef<Persisted | undefined>(undefined)
   /** The layer most recently handed to the save queue, until that is written. */
   const scheduledRef = useRef<Persisted | undefined>(undefined)
@@ -921,6 +929,7 @@ export function WorkspaceProvider({
         // A folder still opens, so a launch ticket and the folder of the tab still count.
         setUnavailable(asStorageError(error))
         setPhase('unavailable')
+        storage.settle()
       }
       if (!live) {
         store?.close()
@@ -929,6 +938,7 @@ export function WorkspaceProvider({
       if (store) {
         storeRef.current = store
         setPhase('ready')
+        storage.settle()
         // A folder opened while storage was starting could not be remembered yet.
         const early = sinkRef.current
         if (early.kind === 'folder') {
@@ -965,7 +975,7 @@ export function WorkspaceProvider({
       live = false
       shutdown()
     }
-  }, [access, alsoNotice, openFolderNow, openStored, refreshRecent, refreshList, shutdown])
+  }, [access, alsoNotice, openFolderNow, openStored, refreshRecent, refreshList, shutdown, storage])
 
   // Save after every change to the board or the layer.
   useEffect(() => {
@@ -1148,15 +1158,16 @@ export function WorkspaceProvider({
   const openText = useCallback(
     (fileName: string, text: string) => {
       const code = loadedBoardCode()
-      if (code) {
+      if (code && phase !== 'starting') {
         openChecked(code, fileName, text)
         return
       }
-      // The code of a board is not here yet, so the click asks to keep the board now, and the last click wins while it loads.
-      askToKeep()
+      // The code of a board or the store is not here yet, so the click asks to keep the board now, and the last click wins while
+      // they load. A board that opened before the store would come without the notes that are kept there, and save over them.
+      if (!code || code.parseBoard(text).ok) askToKeep()
       const claimed = ++generation.current
-      loadBoardCode().then(
-        (loaded) => {
+      Promise.all([loadBoardCode(), storage.settled]).then(
+        ([loaded]) => {
           if (claimed === generation.current) openChecked(loaded, fileName, text)
         },
         () => {
@@ -1164,7 +1175,7 @@ export function WorkspaceProvider({
         },
       )
     },
-    [askToKeep, notice, openChecked],
+    [askToKeep, notice, openChecked, phase, storage],
   )
 
   const openSaved = useCallback((id: string) => void openStored(id), [openStored])

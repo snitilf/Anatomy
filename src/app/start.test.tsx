@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import refundRaw from '../../e2e/fixtures/refund-approval.board.json?raw'
 import shopRaw from '../../e2e/fixtures/url-shortener.board.json?raw'
 import type { Board } from '../board/schema'
+import { addNote } from '../layer/edits'
+import { emptyLayer } from '../layer/model'
 import { folderAccess, takeTicket } from '../workspace/access'
 import type { BridgeAccess } from '../workspace/bridge'
 import type * as db from '../workspace/db'
@@ -60,7 +62,7 @@ function holdLastOpened() {
   })
   return { go, asked }
 }
-const hold = vi.hoisted(() => ({ current: undefined as ((store: BoardStore) => BoardStore) | undefined }))
+const hold = vi.hoisted(() => ({ current: undefined as ((store: BoardStore) => BoardStore | Promise<BoardStore>) | undefined }))
 vi.mock('../workspace/db', async (load) => {
   const real = await load<typeof db>()
   return {
@@ -178,6 +180,55 @@ describe('the board the page opens at start', () => {
     expect(screen.queryByRole('listitem')).toBeNull()
     act(() => api.current!.openSaved('lost'))
     expect(await screen.findByRole('listitem')).toHaveTextContent('Could not read "lost"')
+  })
+})
+
+describe('a board that the user opens before the storage of this browser is open', () => {
+  /** Starts a page and opens the board while its storage still opens. */
+  async function openEarly() {
+    const { promise, give } = held<void>()
+    hold.current = async (store) => {
+      await promise
+      return store
+    }
+    start()
+    act(() => api.current!.openText('refund.json', refundRaw))
+    await settle()
+    return give
+  }
+  const kept = () => withStore((store) => store.loadBoard(refund.id))
+
+  it('opens with the notes that are kept here, and they stay', async () => {
+    const layer = addNote(emptyLayer(refund.id), refund, { kind: 'note', text: 'my note', target: { type: 'board' } }, new Date(), 'note-aaaaaa')
+    await withStore(async (store) => {
+      await store.saveBoard(refund)
+      await store.saveLayer(layer)
+    })
+    const give = await openEarly()
+    give()
+    await shows(refund.title)
+    expect(screen.getByTestId('notes')).toHaveTextContent('my note')
+    await waitFor(() => expect(api.current!.save.kind).toBe('saved'))
+    expect((await kept())?.layer).toMatchObject({ notes: [{ text: 'my note' }] })
+  })
+
+  it('waits for it, so it is on the home page when the user leaves it at once', async () => {
+    const give = await openEarly()
+    expect(screen.getByRole('heading')).toHaveTextContent('No board')
+    give()
+    await shows(refund.title)
+    act(() => api.current!.leave(() => send.current!({ type: 'closed' })))
+    await shows('No board')
+    await waitFor(() => expect(api.current!.saved.map((board) => board.id)).toEqual([refund.id]))
+  })
+
+  it('opens when this browser does not allow storage', async () => {
+    vi.spyOn(globalThis.indexedDB, 'open').mockImplementation(() => {
+      throw new DOMException('no', 'SecurityError')
+    })
+    start()
+    act(() => api.current!.openText('refund.json', refundRaw))
+    await shows(refund.title)
   })
 })
 
