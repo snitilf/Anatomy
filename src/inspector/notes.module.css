@@ -9,6 +9,7 @@
 /* A thread: the word "You" or "Agent" at the left, in one column, so the words of every message start on one edge.
    The lists reach 8px past the content edge, and each message steps back in by the same 8px. */
 .item,
+.withdrawn,
 .feedItem,
 .answer {
   --who: 48px;
@@ -111,7 +112,7 @@
 
 /* What was deleted has no words left, so it is one line, on the edge of the words. */
 .withdrawn {
-  padding: var(--space-1) var(--space-2) var(--space-1) calc(var(--space-2) + 48px + var(--space-3));
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--text-edge);
   color: var(--fg-3);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
@@ -138,7 +139,7 @@
     content: '';
     position: absolute;
     inset-block: calc((var(--leading-sm) - var(--hit)) / 2);
-    inset-inline: min(0px, calc((100% - var(--hit)) / 2));
+    inset-inline: min(0px, calc((100% - var(--hit)) / 2 - 1px));
   }
 }
 

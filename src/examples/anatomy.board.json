@@ -171,7 +171,7 @@
     {
       "id": "send-to-agent",
       "label": "Send to agent",
-      "summary": "Writes your new and changed items to the feedback file, and copies a short prompt for your agent.",
+      "summary": "Shows what will go, writes your new and changed items to the feedback file, and copies a short prompt for your agent.",
       "explanation": "It stands under your notes: click **Notes**, or press **Cmd+Enter** or **Ctrl+Enter**. Items with no answer yet go again with the next send, so a second send never drops them. Until the agent writes back, they are listed under **Waiting for agent**. If you opened an example or a board from Recent, Anatomy downloads `feedback.json` instead of writing it into a folder.",
       "group": "marking",
       "inputs": [
@@ -629,7 +629,7 @@
       "to": "update-review",
       "kind": "triggers",
       "label": "new revision",
-      "explanation": "When a new revision passes the check, the review starts. It compares the new board with the one you had.",
+      "explanation": "When a new revision passes the check, the Review starts. It compares the new board with the one you had.",
       "source": {
         "kind": "agent-explanation"
       }
@@ -825,7 +825,7 @@
           ]
         },
         {
-          "caption": "Folder access notices the new file, and the validator checks it. A passing board starts the review.",
+          "caption": "Folder access notices the new file, and the validator checks it. A passing board starts the Review.",
           "highlight": [
             "board-to-workspace",
             "workspace",

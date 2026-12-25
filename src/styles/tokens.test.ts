@@ -537,13 +537,13 @@ describe('contrast matrix', () => {
 })
 
 describe('grounds, wells, fields, and tracks', () => {
-  it('paints a prompt well that reads as a well on the dialog or popover around it', () => {
+  it('paints a prompt well that reads as a well on the dialog or the panel around it', () => {
     const wells = [
       paintedWith('src/app/HowToDialog.module.css', '.prompt {', 'background'),
-      paintedWith('src/app/SendMenu.module.css', '.promptBox {', 'background'),
+      paintedWith('src/app/SendFoot.module.css', '.prompt {', 'background'),
     ]
     // The ground is a step below the dialog, and a hairline closes it, so the well never rests on the step alone.
-    const edges = [paintedWith('src/app/HowToDialog.module.css', '.prompt {', 'border'), paintedWith('src/app/SendMenu.module.css', '.promptBox {', 'border')]
+    const edges = [paintedWith('src/app/HowToDialog.module.css', '.prompt {', 'border'), paintedWith('src/app/SendFoot.module.css', '.prompt {', 'border')]
     const failures: string[] = []
     const raised = parseColor(token('--raised'))
     for (const well of wells) {
@@ -1108,10 +1108,7 @@ describe('the type and the shapes', () => {
     const radius = (path: string, selector: string) => paintedWith(path, selector, 'border-radius')
     expect(radius('src/canvas/CardNode.module.css', '.card {')).toBe('--radius-md')
     expect(radius('src/canvas/GroupNode.module.css', '.area {')).toBe('--radius-lg')
-    for (const path of ['Modal', 'HowToDialog', 'ShortcutsDialog', 'SendMenu']) {
-      const selector = path === 'SendMenu' ? '.panel {' : '.dialog {'
-      expect(radius(`src/app/${path}.module.css`, selector), path).toBe('--radius-lg')
-    }
+    for (const path of ['Modal', 'HowToDialog', 'ShortcutsDialog']) expect(radius(`src/app/${path}.module.css`, '.dialog {'), path).toBe('--radius-lg')
     expect(radius('src/commands/CommandMenu.module.css', '.root {')).toBe('--radius-lg')
     expect(radius('src/app/menu.module.css', '.popup {')).toBe('--radius-md')
     expect(radius('src/app/buttons.module.css', '.button {')).toBe('--radius-sm')
@@ -1153,10 +1150,10 @@ describe('the type and the shapes', () => {
   // A size or a leading with a number of its own, as `path: value`. Each one is named, and the list can only shrink.
   const OWN_LEADING = [
     'src/app/HowToDialog.module.css: 18px',
-    'src/app/SendMenu.module.css: 16px',
     'src/canvas/CardNode.module.css: calc(17px * var(--title-scale, 1))',
     'src/canvas/CardNode.module.css: calc(17px * var(--title-scale, 1))',
     'src/canvas/RelationshipEdge.module.css: calc(16px * var(--label-scale, 1))',
+    'src/inspector/NotesButton.module.css: 16px',
   ]
 
   it('sets every font size from a type token, and a leading of its own only where it is named', () => {
