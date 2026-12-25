@@ -63,6 +63,7 @@ import {
   mayReachFar,
   easeOutCubic,
   frameViewport,
+  holdingParts,
   MAX_ZOOM,
   type Frame,
   moveCamera,
@@ -78,19 +79,7 @@ import {
 } from './camera'
 import { CameraContext, CameraSlotContext, GLIDE_MS, prefersStillness, type Camera as CameraApi } from './cameraContext'
 import { DIRECTIONS } from './focusOrder'
-import {
-  Camera,
-  DetailMode,
-  DragLimits,
-  KeepInLimits,
-  KeepSelectionInView,
-  LabelMode,
-  LabelScale,
-  MiddleDrag,
-  StepFocus,
-  WheelZoom,
-  StepOffScreen,
-} from './CameraControls'
+import { Camera, DetailMode, KeepInLimits, KeepSelectionInView, LabelMode, LabelScale, MapDrag, StepFocus, WheelZoom, StepOffScreen } from './CameraControls'
 import { FAR_ENTER, FAR_EXIT, hiddenDetailText, labelStep, type DetailLevel } from './far'
 import { focusByHand, mapItself, selectQuietly } from '../app/drawerFocus'
 import { somethingInHand, takeInHand } from '../app/inHand'
@@ -629,6 +618,7 @@ export function Canvas() {
     () => (board && solved ? contentBounds([...Object.values(solved), ...ghostRects], Object.values(groupAreas(board, solved)), marks) : undefined),
     [board, solved, ghostRects, marks],
   )
+  const holding = useMemo(() => (board && solved ? holdingParts(board, solved, ghostRects, marks) : []), [board, solved, ghostRects, marks])
   // The opening view frames the parts. A mark drawn far from them does not pull it off the board.
   const basePartsBounds = useMemo(
     () => (board && solved ? contentBounds([...Object.values(solved), ...ghostRects], Object.values(groupAreas(board, solved))) : undefined),
@@ -1638,8 +1628,7 @@ export function Canvas() {
             <Camera playing={step && playingNow} room={mapSize} step={step} dragging={held !== undefined} rectOf={rectOf} />
             <StepOffScreen parts={stepRects} room={mapSize} />
             <KeepInLimits limits={limits} opening={stillOpening} />
-            <DragLimits board={limits.board} />
-            <MiddleDrag />
+            <MapDrag parts={holding} />
             <LabelMode crowded={crowded} onChange={setQuiet} />
             <DetailMode onChange={setDetail} />
             {far && (
@@ -1669,7 +1658,7 @@ export function Canvas() {
             <SpaceHand />
             <ZoomBar />
             <HiddenDetail detail={detail} quiet={quiet} heldBack={heldBackLabels} noRoomAt={noRoomAt} />
-            <WheelZoom />
+            <WheelZoom parts={holding} />
             <LabelScale detail={detail} />
             {geometryNow && rectsNow && <LitPlacer store={litStore} edges={graph.edges} geometry={geometryNow} rects={rectsNow} far={far} />}
             <MapHint mapWidth={mapSize.width} onChange={measureMap} />

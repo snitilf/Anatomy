@@ -118,8 +118,7 @@ export function viewRange(board: Rect, zoom: number, map: MapArea): ViewRange {
 
 /**
  * Keeps a viewport inside the limits: the zoom between the minimum and the maximum, and the view inside `viewRange` at that
- * zoom. React Flow holds the user's own drag in the same range (`DragLimits`), but not `setViewport`, so every move the app
- * makes goes through here.
+ * zoom. Every move the app makes goes through here. The user's own drag keeps a part of the board in sight as well (`dragLimits`).
  */
 export function clampViewport(viewport: Viewport, limits: Pick<Limits, 'minZoom' | 'maxZoom' | 'board'>, map: MapArea): Viewport {
   const zoom = Math.min(limits.maxZoom, Math.max(limits.minZoom, viewport.zoom))

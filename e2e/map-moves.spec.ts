@@ -97,6 +97,24 @@ const view = (page: Page): Promise<View> =>
     }
   })
 
+/** How much further the map could move on an axis until no card or group shows enough any more, in screen pixels. */
+const spareOf = (page: Page, axis: 'x' | 'y', bars: number) =>
+  page.evaluate(
+    ([axis, bars, keep]) => {
+      const map = document.querySelector('.react-flow')!.getBoundingClientRect()
+      return Math.max(
+        ...[...document.querySelectorAll('.react-flow__node')].map((el) => {
+          const r = el.getBoundingClientRect()
+          const across = Math.min(r.right, map.right) - Math.max(r.left, map.left) - Math.min(keep, r.width)
+          const down = Math.min(r.bottom - map.top, bars) - Math.max(r.top - map.top, 0) - Math.min(keep, r.height)
+          // A part that is out of sight on the other axis does not hold the map.
+          return (axis === 'x' ? down : across) < -1.5 ? -Infinity : axis === 'x' ? across : down
+        }),
+      )
+    },
+    [axis, bars, KEEP] as const,
+  )
+
 const mapBox = async (page: Page) => (await page.locator('.react-flow').boundingBox())!
 const isMac = (page: Page) => page.evaluate(() => /Mac/i.test(navigator.platform))
 
@@ -295,11 +313,13 @@ for (const board of BOARDS) {
             if (Math.abs(moved.x - was.x) + Math.abs(moved.y - was.y) < 0.5) break
           }
           const { content: c, width } = await view(page)
-          const shows = dx !== 0 ? Math.min(c.right, width) - Math.max(c.left, 0) : Math.min(c.bottom, bars) - Math.max(c.top, 0)
-          const least = Math.min(KEEP, dx !== 0 ? c.right - c.left : c.bottom - c.top)
+          const axis = dx !== 0 ? 'x' : 'y'
+          const shows = axis === 'x' ? Math.min(c.right, width) - Math.max(c.left, 0) : Math.min(c.bottom, bars) - Math.max(c.top, 0)
+          const least = Math.min(KEEP, axis === 'x' ? c.right - c.left : c.bottom - c.top)
           expect(shows, `${name}: what still shows`).toBeGreaterThanOrEqual(least - 1.5)
           // Past the bars, the room of a toast is kept free too.
-          expect(shows, `${name}: no more is held back`).toBeLessThanOrEqual(least + 1.5 + (name === 'down' ? TOAST_ROOM + 8 : 0))
+          const spare = name === 'down' ? TOAST_ROOM + 8 : 0
+          expect(await spareOf(page, axis, bars), `${name}: no more is held back`).toBeLessThanOrEqual(1.5 + spare)
         }
       })
   })

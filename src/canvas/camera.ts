@@ -1,5 +1,7 @@
 import type { CoordinateExtent, ReactFlowInstance, Viewport } from '@xyflow/react'
-import { union, type Rect } from '../layout/geometry'
+import type { Board } from '../board/schema'
+import { groupAreas } from '../layout/cards'
+import { union, type Point, type Rect } from '../layout/geometry'
 import { EASE_OUT } from '../app/curves'
 import type { Mark } from '../layer/model'
 import { markBounds } from '../whiteboard/geometry'
@@ -13,6 +15,7 @@ import {
   FIT_MAX_ZOOM,
   LEAST_ROOM,
   uncoveredArea,
+  viewRange,
   type Frame,
   type Limits,
   type MapArea,
@@ -31,6 +34,16 @@ export const ZOOM_STEPS = [0.1, 0.15, 0.25, 0.33, 0.5, 0.67, 0.8, 1, 1.25, 1.5, 
 /** Everything on the map, as one box: cards, group areas, and drawings. */
 export function contentBounds(cards: readonly Rect[], groups: readonly Rect[] = [], marks: readonly Mark[] = []): Rect | undefined {
   return union([...cards, ...groups, ...marks.map(markBounds)])
+}
+
+/**
+ * What can hold the map as it is dragged (`dragLimits`): groups, cards with no group, the ghosts of removed parts, and drawings.
+ * A card in a group does not count for itself: whole, it can be a strip of a few pixels at the edge of the map.
+ */
+export function holdingParts(board: Board, cards: Readonly<Record<string, Rect>>, ghosts: readonly Rect[] = [], marks: readonly Mark[] = []): Rect[] {
+  const groups = groupAreas(board, cards)
+  const alone = board.components.flatMap(({ id, group }) => (cards[id] && !(group && groups[group]) ? [cards[id]] : []))
+  return [...Object.values(groups), ...alone, ...ghosts, ...marks.map(markBounds)]
 }
 
 /** The smallest zoom of a walkthrough step: cards still show their names there, whatever view the map was in before. */
@@ -161,12 +174,116 @@ export function zoomLimits(bounds: Rect | undefined, map: MapArea, below = FAR_E
   return { minZoom: Math.max(0.02, Math.min(fitZoom, 1)), maxZoom: MAX_ZOOM, fitZoom, bounds: box, board: board ?? box }
 }
 
-/** The pan extent that holds React Flow's own drag in a range, in board units at this zoom, which is how React Flow takes it. */
-export function dragExtent({ x, y }: ViewRange, zoom: number, map: Size): CoordinateExtent {
+type Span = ViewRange['x']
+
+/** The least that a view can be away from the way between two ranges, by its sides and its ends. It is quick, and most ways are too far. */
+function awayFrom(a: ViewRange, b: ViewRange, at: Point): number {
+  const ends = Math.max(Math.min(a.x[0], b.x[0]) - at.x, at.x - Math.max(a.x[1], b.x[1]), Math.min(a.y[0], b.y[0]) - at.y, at.y - Math.max(a.y[1], b.y[1]))
+  // Twice the middles and twice the reach to the sides, so nothing has to be halved.
+  const [mx, my] = [a.x[0] + a.x[1], a.y[0] + a.y[1]]
+  const [dx, dy] = [b.x[0] + b.x[1] - mx, b.y[0] + b.y[1] - my]
+  const wide = Math.max(a.x[1] - a.x[0], b.x[1] - b.x[0])
+  const tall = Math.max(a.y[1] - a.y[0], b.y[1] - b.y[0])
+  const aside = Math.abs(dx * (2 * at.y - my) - dy * (2 * at.x - mx)) - Math.abs(dy) * wide - Math.abs(dx) * tall
+  return Math.max(ends, aside / (2 * Math.hypot(dx, dy)))
+}
+
+/**
+ * The pairs of parts that are further apart than the uncovered area, which only a map that is zoomed in has. A part whose
+ * middle view is one of an earlier part goes along with that one: the way between two middles is then still a straight one,
+ * and a map full of drawings has few pairs.
+ */
+function waysOf(ranges: readonly ViewRange[]): [ViewRange, ViewRange][] {
+  const ends: ViewRange[] = []
+  const ways: [ViewRange, ViewRange][] = []
+  for (const a of ranges) {
+    const [x, y] = [(a.x[0] + a.x[1]) / 2, (a.y[0] + a.y[1]) / 2]
+    if (ends.some((b) => x >= b.x[0] && x <= b.x[1] && y >= b.y[0] && y <= b.y[1])) continue
+    for (const b of ends) if (a.x[0] > b.x[1] || b.x[0] > a.x[1] || a.y[0] > b.y[1] || b.y[0] > a.y[1]) ways.push([a, b])
+    ends.push(a)
+  }
+  return ways
+}
+
+/** Steps of the search along a way, enough for a thousandth of a pixel. A view that near to a way is on it. */
+const WAY_STEPS = 45
+const ON_WAY = 1e-3
+
+/**
+ * How far a drag moves the map at a zoom: any way, as long as `KEEP_IN_VIEW` of the board (`viewRange`), and of one of the parts on
+ * it (`holdingParts`), stays in the uncovered area. The corner of the box of a board can be empty, so the box alone is not enough.
+ *
+ * Zoomed in, two parts can be further apart than the uncovered area. The straight way from the one to the other counts too, so
+ * the map does not stick on it, though nothing shows in the middle of it.
+ *
+ * It gives the view in these limits that is nearest to the one asked for.
+ */
+export function dragLimits(parts: readonly Rect[], zoom: number, map: MapArea): (at: Point) => Point {
+  const all = union(parts)
+  if (!all) return (at) => at
+  const board = viewRange(all, zoom, map)
+  const both = (a: Span, b: Span): Span => [Math.max(a[0], b[0]), Math.min(a[1], b[1])]
+  const ranges = parts.map((part) => {
+    const { x, y } = viewRange(part, zoom, { ...map, playing: false })
+    return { x: both(x, board.x), y: both(y, board.y) }
+  })
+  // Worked out when a view is outside of every range, which is rare.
+  let ways: [ViewRange, ViewRange][] | undefined
+  const nearest = (at: Point, x: Span, y: Span) => {
+    const to = { x: Math.min(x[1], Math.max(x[0], at.x)), y: Math.min(y[1], Math.max(y[0], at.y)) }
+    return { ...to, away: Math.hypot(to.x - at.x, to.y - at.y) }
+  }
+  const between = (a: Span, b: Span, share: number): Span => [a[0] + (b[0] - a[0]) * share, a[1] + (b[1] - a[1]) * share]
+  return (at) => {
+    let best = { x: at.x, y: at.y, away: Infinity }
+    for (const range of ranges) {
+      const to = nearest(at, range.x, range.y)
+      if (to.away < best.away) best = to
+    }
+    if (best.away === 0) return at
+    for (const [a, b] of (ways ??= waysOf(ranges))) {
+      if (awayFrom(a, b, at) >= best.away) continue
+      const on = (share: number) => {
+        const to = nearest(at, between(a.x, b.x, share), between(a.y, b.y, share))
+        if (to.away < best.away) best = to
+        return to.away
+      }
+      // The distance to a place on the way falls and then rises, so its least is found by thirds.
+      let [from, to] = [0, 1]
+      for (let k = 0; k < WAY_STEPS && best.away > ON_WAY; k++) {
+        const third = (to - from) / 3
+        if (on(from + third) <= on(to - third)) to -= third
+        else from += third
+      }
+      if (best.away <= ON_WAY) return at
+    }
+    return { x: best.x, y: best.y }
+  }
+}
+
+/** The pan extent that holds React Flow's own drag at one view, in board units, which is how React Flow takes it. */
+export function dragExtent({ x, y, zoom }: Viewport, map: Size): CoordinateExtent {
   return [
-    [-x[1] / zoom, -y[1] / zoom],
-    [(map.width - x[0]) / zoom, (map.height - y[0]) / zoom],
+    [-x / zoom, -y / zoom],
+    [(map.width - x) / zoom, (map.height - y) / zoom],
   ]
+}
+
+/**
+ * Where a drag takes a view, one movement of the pointer further. `wanted` is the view with the pressed point under the pointer,
+ * `travel` is how far the pointer went, and `limit` is `dragLimits` at this zoom. Past a limit the map waits for the pointer. When
+ * another part comes near and the limit gives way, the map does not jump to the pointer: it catches up at twice its speed. A
+ * view that is outside already, such as after a drop at the edge, is not pulled in. It only goes no further.
+ */
+export function dragStep(now: Viewport, wanted: Point, travel: number, limit: (at: Point) => Point): Viewport {
+  const step = (from: number, to: number) => from + Math.min(travel * 2, Math.max(-travel * 2, to - from))
+  const to = { x: step(now.x, wanted.x), y: step(now.y, wanted.y) }
+  const held = limit(to)
+  const out = Math.hypot(held.x - to.x, held.y - to.y)
+  if (out === 0) return { ...to, zoom: now.zoom }
+  const was = limit(now)
+  const back = Math.max(0, 1 - Math.hypot(was.x - now.x, was.y - now.y) / out)
+  return { x: to.x + (held.x - to.x) * back, y: to.y + (held.y - to.y) * back, zoom: now.zoom }
 }
 
 /**

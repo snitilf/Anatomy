@@ -8,7 +8,10 @@ import {
   contentBounds,
   coveredBottom,
   dragExtent,
+  dragLimits,
+  dragStep,
   fitBounds,
+  holdingParts,
   freeBottom,
   freeWidth,
   LEGIBLE_ZOOM,
@@ -27,9 +30,13 @@ import {
   zoomLimits,
 } from './camera'
 import { FAR_ENTER, FAR_EXIT } from './far'
-import { boardFitZoom, clampViewport, frameViewport, KEEP_IN_VIEW, uncoveredArea, viewRange } from './framing'
-import type { CoordinateExtent, Viewport } from '@xyflow/react'
-import type { Rect } from '../layout/geometry'
+import { boardFitZoom, clampViewport, frameViewport, KEEP_IN_VIEW, uncoveredArea, type MapArea } from './framing'
+import type { Viewport } from '@xyflow/react'
+import sixtyText from '../../e2e/fixtures/sixty-parts.board.json?raw'
+import type { Board } from '../board/schema'
+import { placeCards } from '../layout/cards'
+import { union, type Rect } from '../layout/geometry'
+import { allBoards, refundBoard } from '../test/testBoards'
 
 const map = { width: 1000, height: 700 }
 const board = { x: 0, y: 0, width: 2000, height: 1000 }
@@ -175,22 +182,124 @@ describe('how far the map moves', () => {
     expect(boxInView(view, calm, part)).toBe(true)
   })
 
-  it("gives React Flow's own drag the same range", () => {
-    // How d3 holds a view in an extent.
-    const held = (v: Viewport, [[x0, y0], [x1, y1]]: CoordinateExtent) => ({
-      x: Math.min(-x0 * v.zoom, Math.max(map.width - x1 * v.zoom, v.x)),
-      y: Math.min(-y0 * v.zoom, Math.max(map.height - y1 * v.zoom, v.y)),
-      zoom: v.zoom,
-    })
-    const limits = zoomLimits(board, map)
-    for (const zoom of [limits.minZoom, 1, 2])
-      for (const x of [...FAR_AWAY, 30]) {
-        const view = { x, y: x, zoom }
-        const at = held(view, dragExtent(viewRange(board, zoom, map), zoom, map))
-        const want = clampViewport(view, limits, map)
-        expect(at.x).toBeCloseTo(want.x, 6)
-        expect(at.y).toBeCloseTo(want.y, 6)
+  it("gives React Flow's own drag one view to take", () => {
+    const view = { x: -130, y: 45, zoom: 0.8 }
+    const [[left, top], [right, bottom]] = dragExtent(view, map)
+    expect([-left * view.zoom, -top * view.zoom]).toEqual([view.x, view.y])
+    expect([map.width - right * view.zoom, map.height - bottom * view.zoom].map(Math.round)).toEqual([view.x, view.y])
+  })
+})
+
+describe('a part in sight at every limit', () => {
+  /** How much of the part that shows most is in the free area, against the least that has to show. */
+  const shows = (view: Viewport, parts: readonly Rect[], area: MapArea) => {
+    const free = uncoveredArea(area)
+    const axis = (from: number, size: number, start: number, room: number) =>
+      (Math.min(start + room, from + size) - Math.max(start, from)) / Math.min(KEEP_IN_VIEW, size, room)
+    return Math.max(
+      ...parts.map((r) =>
+        Math.min(
+          axis(r.x * view.zoom + view.x, r.width * view.zoom, free.x, free.width),
+          axis(r.y * view.zoom + view.y, r.height * view.zoom, free.y, free.height),
+        ),
+      ),
+    )
+  }
+  const WAYS = [-1, 0, 1].flatMap((dx) => [-1, 0, 1].map((dy) => [dx, dy] as const)).filter(([dx, dy]) => dx !== 0 || dy !== 0)
+  /** Drags a view in steps of 10 px, and gives every view on the way. */
+  const drag = (from: Viewport, to: { x: number; y: number }, limit: ReturnType<typeof dragLimits>) => {
+    const steps = Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 10)
+    const views = [from]
+    for (let i = 1; i <= steps; i++)
+      views.push(dragStep(views.at(-1)!, { x: from.x + ((to.x - from.x) * i) / steps, y: from.y + ((to.y - from.y) * i) / steps }, 10, limit))
+    return views
+  }
+
+  describe.each([...allBoards(), JSON.parse(sixtyText) as Board].map((b) => [b.title, b] as const))('%s', (_, one) => {
+    const cards = placeCards(one, { positions: {}, sizes: {} })
+    const parts = holdingParts(one, cards)
+
+    it.each([1211, 1440, 1920])('holds one to every side and corner of a fitted map, %i wide', (width) => {
+      const area = { width: width - 440, height: 750, top: 0, bottom: 104 }
+      const limits = zoomLimits(union(parts), area)
+      const fit = frameViewport(limits, area)
+      const limit = dragLimits(parts, fit.zoom, area)
+      for (const [dx, dy] of WAYS) {
+        const end = drag(fit, { x: fit.x + dx * 3000, y: fit.y + dy * 3000 }, limit).at(-1)!
+        expect(shows(end, parts, area), `dragged ${dx},${dy}`).toBeGreaterThan(0.999)
       }
+    })
+
+    it('goes from any part to any other in one drag, zoomed all the way in, and is never faster than twice the pointer', () => {
+      const area = { width: 800, height: 700, top: 0, bottom: 104 }
+      const limit = dragLimits(parts, MAX_ZOOM, area)
+      const on = (r: Rect) => ({ x: 400 - (r.x + r.width / 2) * MAX_ZOOM, y: 298 - (r.y + r.height / 2) * MAX_ZOOM, zoom: MAX_ZOOM })
+      const some = Object.values(cards).filter((_, i, all) => i % Math.ceil(all.length / 5) === 0)
+      let most = 0
+      for (const a of some)
+        for (const b of some) {
+          const views = drag(on(a), on(b), limit)
+          for (const [i, v] of views.entries()) if (i > 0) most = Math.max(most, Math.hypot(v.x - views[i - 1]!.x, v.y - views[i - 1]!.y))
+          const end = views.at(-1)!
+          expect(Math.hypot(end.x - on(b).x, end.y - on(b).y)).toBeLessThan(1)
+        }
+      expect(most).toBeLessThanOrEqual(20 * Math.SQRT2 + 0.01)
+    })
+  })
+
+  it('is held by a group and not by a card in it', () => {
+    const one = refundBoard()
+    const cards = placeCards(one, { positions: {}, sizes: {} })
+    const parts = holdingParts(one, cards)
+    const grouped = one.components.filter((c) => c.group)
+    expect(grouped.length).toBeGreaterThan(0)
+    for (const { id } of grouped) expect(parts).not.toContain(cards[id])
+    for (const { id } of one.components.filter((c) => !c.group)) expect(parts).toContain(cards[id])
+    expect(parts).toHaveLength(new Set(grouped.map((c) => c.group)).size + one.components.length - grouped.length)
+  })
+
+  it('does not stop in an empty corner of the board', () => {
+    // Two cards on a diagonal: the other two corners of their box are empty.
+    const parts = [
+      { x: 0, y: 0, width: 200, height: 100 },
+      { x: 700, y: 400, width: 200, height: 100 },
+    ]
+    const limit = dragLimits(parts, 1, map)
+    for (const x of [-9000, 9000]) for (const y of [-9000, 9000]) expect(shows({ ...limit({ x, y }), zoom: 1 }, parts, map)).toBeCloseTo(1, 6)
+  })
+
+  it('goes over a gap that is wider than the map', () => {
+    const parts = [
+      { x: 0, y: 0, width: 200, height: 100 },
+      { x: 3000, y: 2500, width: 200, height: 100 },
+    ]
+    const limit = dragLimits(parts, 1, map)
+    const [from, to] = parts.map((r) => ({ x: 400 - r.x, y: 280 - r.y, zoom: 1 })) as [Viewport, Viewport]
+    const end = drag(from, to, limit).at(-1)!
+    expect(end.x).toBeCloseTo(to.x, 3)
+    expect(end.y).toBeCloseTo(to.y, 3)
+  })
+})
+
+describe('one step of a drag', () => {
+  const limit = (at: { x: number; y: number }) => ({ x: Math.min(100, at.x), y: at.y })
+  const at = (x: number, y: number) => ({ x, y, zoom: 1 })
+
+  it('keeps the point under the pointer inside the limits, and waits for the pointer past them', () => {
+    expect(dragStep(at(50, 0), at(60, 5), 12, limit)).toEqual(at(60, 5))
+    expect(dragStep(at(100, 0), at(400, 5), 12, limit)).toEqual(at(100, 5))
+    // Back from far outside: the pointer is not at the pressed point yet.
+    expect(dragStep(at(100, 0), at(300, 0), 100, limit)).toEqual(at(100, 0))
+  })
+
+  it('catches up with a pointer that is ahead at twice its speed, and never jumps to it', () => {
+    expect(dragStep(at(0, 0), at(0, 300), 10, limit)).toEqual(at(0, 20))
+  })
+
+  it('leaves a view that is outside where it is, and takes it no further', () => {
+    expect(dragStep(at(150, 0), at(150, 8), 8, limit)).toEqual(at(150, 8))
+    expect(dragStep(at(150, 0), at(158, 0), 8, limit)).toEqual(at(150, 0))
+    expect(dragStep(at(150, 0), at(142, 0), 8, limit)).toEqual(at(142, 0))
   })
 })
 

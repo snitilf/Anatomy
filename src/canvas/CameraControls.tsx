@@ -1,4 +1,4 @@
-import { useOnViewportChange, useOptionsStore, useReactFlow, useReactFlowStoreApi, useViewportStore, type Viewport } from '@xyflow/react'
+import { useOnViewportChange, useOptionsStore, useReactFlow, useReactFlowStoreApi, useViewportStore, type CoordinateExtent, type Viewport } from '@xyflow/react'
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { isThing, type Selection } from '../app/state'
@@ -11,6 +11,8 @@ import {
   aroundFrame,
   comingSidebar,
   dragExtent,
+  dragLimits,
+  dragStep,
   easeOut,
   freeWidth,
   noticeRoom,
@@ -31,9 +33,14 @@ import { EASE_OUT } from '../app/curves'
 import { LitContext } from './litLabels'
 import { choosePlace, coverOf, PLACES, underStep, type Cover, type Place } from './walkPlace'
 import { blockRect } from './bundleFrame'
-import { uncoveredArea, viewRange, type Limits, type MapArea, type ViewRange } from './framing'
+import { uncoveredArea, type Limits, type MapArea } from './framing'
 import { detailFor, FAR_ENTER, labelScale, labelStep, nextDetail, type DetailLevel } from './far'
 
+/** No limit for React Flow's own gesture. */
+const ANYWHERE: CoordinateExtent = [
+  [-Infinity, -Infinity],
+  [Infinity, Infinity],
+]
 /** How long the camera glides to a walkthrough step. */
 const STEP_MS = 300
 /** How long past its duration a step's glide may run before the map says it settled anyway: a backstop only. */
@@ -591,74 +598,82 @@ export function KeepInLimits({ limits, opening }: { limits: Limits; opening: () 
   return null
 }
 
-/**
- * Holds React Flow's own drag of the map, and a pinch with two fingers, in the range that every other move keeps to
- * (`viewRange`). The range is that of the zoom, so a press and a change of the zoom under it each set it again.
- */
-export function DragLimits({ board }: { board: Rect }) {
-  const camera = useCamera()
-  const { optionsStore, viewportStore } = useReactFlowStoreApi()
-  const map = useOptionsStore((s) => s.domNode)
-  useEffect(() => {
-    if (!map) return
-    let area: MapArea | undefined
-    const hold = (range: (view: Viewport, room: MapArea) => ViewRange) => {
-      if (!area) return
-      const [x, y, zoom] = viewportStore.getState().transform
-      const view = { x, y, zoom }
-      optionsStore.getState().setTranslateExtent(dragExtent(range(view, area), zoom, area))
-    }
-    const inRange = (view: Viewport, room: MapArea) => viewRange(board, view.zoom, room)
-    const press = () => {
-      area = camera.size()
-      // A view that is outside already, such as after a drop at the edge, is not pulled in as the drag starts. It only goes no further.
-      hold((view, room) => {
-        const { x, y } = inRange(view, room)
-        return { x: [Math.min(x[0], view.x), Math.max(x[1], view.x)], y: [Math.min(y[0], view.y), Math.max(y[1], view.y)] }
-      })
-    }
-    map.addEventListener('pointerdown', press, true)
-    const stop = viewportStore.subscribe((state, prev) => {
-      if (state.transform[2] !== prev.transform[2]) hold(inRange)
-    })
-    return () => {
-      map.removeEventListener('pointerdown', press, true)
-      stop()
-    }
-  }, [map, board, camera, optionsStore, viewportStore])
-  return null
+/** What a press on the map holds: the point of the map under the pointer, and where the pointer was last. */
+interface Grip {
+  pointer: number
+  middle: boolean
+  point: { x: number; y: number }
+  at: { x: number; y: number }
+  area: MapArea
 }
 
 /**
- * The middle button drags the map from anywhere, under every tool. React Flow's own drag would leave out the words of a line,
- * the drawings, and the whole map under a drawing tool. The point of the map that was pressed stays under the pointer.
+ * A drag of the map, that keeps a part of the board in sight (`dragLimits`). The point that was pressed stays under the
+ * pointer, until a limit holds the map back. The main button is React Flow's own drag: it takes a view from this through its
+ * extent. The middle button drags from anywhere, under every tool, where React Flow's drag would leave out the words of a line,
+ * the drawings, and the whole map under a drawing tool. Two fingers move and zoom freely, and the map comes back into the limits when they let go.
  */
-export function MiddleDrag() {
+export function MapDrag({ parts }: { parts: readonly Rect[] }) {
   const flow = useReactFlow()
   const camera = useCamera()
+  const { optionsStore } = useReactFlowStoreApi()
   const map = useOptionsStore((s) => s.domNode)
+  const latest = useRef(parts)
+  useLayoutEffect(() => {
+    latest.current = parts
+  })
   useEffect(() => {
     if (!map) return
-    let grabbed: { pointer: number; x: number; y: number } | undefined
+    let grip: Grip | undefined
+    // The limits, and what they were worked out for: a wheel can zoom during a drag.
+    let limits: { zoom: number; parts: readonly Rect[]; area: MapArea; limit: ReturnType<typeof dragLimits> } | undefined
+    let pinched = false
+    const fingers = new Set<number>()
+    const hold = (extent: CoordinateExtent) => optionsStore.getState().panZoom?.setTranslateExtent(extent)
     const press = (event: PointerEvent) => {
-      // Only the middle button: with a card in hand it does nothing.
-      if (event.buttons !== 4 || event.pointerType !== 'mouse') return
+      if (event.pointerType === 'touch') fingers.add(event.pointerId)
+      if (fingers.size > 1) {
+        grip = undefined
+        pinched = true
+        return hold(ANYWHERE)
+      }
+      const middle = event.buttons === 4 && event.pointerType === 'mouse'
+      if (event.buttons !== 1 && !middle) return
       const view = flow.getViewport()
-      // A glide in flight stops where it is.
-      if (camera.heading()) camera.move(view)
-      grabbed = { pointer: event.pointerId, x: (event.clientX - view.x) / view.zoom, y: (event.clientY - view.y) / view.zoom }
-      map.setAttribute('data-dragged', '')
+      // A glide in flight stops where it is. React Flow stops it for its own drag.
+      if (middle && camera.heading()) camera.move(view)
+      const at = { x: event.clientX, y: event.clientY }
+      grip = { pointer: event.pointerId, middle, point: { x: (at.x - view.x) / view.zoom, y: (at.y - view.y) / view.zoom }, at, area: camera.size() }
+      if (middle) map.setAttribute('data-dragged', '')
     }
     const move = (event: PointerEvent) => {
-      if (!grabbed || event.pointerId !== grabbed.pointer) return
-      const { zoom } = flow.getViewport()
-      camera.move({ x: event.clientX - grabbed.x * zoom, y: event.clientY - grabbed.y * zoom, zoom })
+      if (!grip || event.pointerId !== grip.pointer) return
+      const view = flow.getViewport()
+      const { point, at, area, middle } = grip
+      if (!limits || limits.zoom !== view.zoom || limits.parts !== latest.current || limits.area !== area)
+        limits = { zoom: view.zoom, parts: latest.current, area, limit: dragLimits(latest.current, view.zoom, area) }
+      const wanted = { x: event.clientX - point.x * view.zoom, y: event.clientY - point.y * view.zoom }
+      const next = dragStep(view, wanted, Math.hypot(event.clientX - at.x, event.clientY - at.y), limits.limit)
+      grip.at = { x: event.clientX, y: event.clientY }
+      if (middle) camera.move(next)
+      else hold(dragExtent(next, area))
     }
     const drop = () => {
-      grabbed = undefined
+      grip = undefined
       map.removeAttribute('data-dragged')
     }
-    const up = (event: PointerEvent) => event.button === 1 && drop()
+    const up = (event: PointerEvent) => {
+      fingers.delete(event.pointerId)
+      if (event.pointerId === grip?.pointer) drop()
+      if (!pinched || fingers.size > 0) return
+      pinched = false
+      const back = camera.inside(flow.getViewport())
+      if (back) camera.pull(back, prefersStillness() ? 0 : GLIDE_MS)
+    }
+    const leave = () => {
+      fingers.clear()
+      drop()
+    }
     // The press is taken here, so React Flow does not drag as well and Windows does not start to scroll by itself.
     const take = (event: MouseEvent) => {
       if (event.button !== 1) return
@@ -669,18 +684,18 @@ export function MiddleDrag() {
     map.addEventListener('mousedown', take, true)
     window.addEventListener('pointermove', move, true)
     window.addEventListener('pointerup', up, true)
-    window.addEventListener('pointercancel', drop, true)
-    window.addEventListener('blur', drop)
+    window.addEventListener('pointercancel', up, true)
+    window.addEventListener('blur', leave)
     return () => {
-      drop()
+      leave()
       map.removeEventListener('pointerdown', press, true)
       map.removeEventListener('mousedown', take, true)
       window.removeEventListener('pointermove', move, true)
       window.removeEventListener('pointerup', up, true)
-      window.removeEventListener('pointercancel', drop, true)
-      window.removeEventListener('blur', drop)
+      window.removeEventListener('pointercancel', up, true)
+      window.removeEventListener('blur', leave)
     }
-  }, [map, flow, camera])
+  }, [map, flow, camera, optionsStore])
   return null
 }
 
@@ -767,10 +782,14 @@ interface WheelGlide {
  * a mouse glide on one curve that keeps its speed from notch to notch, so a fast roll is one movement. All the way out the whole
  * board is framed, and the last step goes there in one straight glide. At both ends of the zoom the map rests.
  */
-export function WheelZoom() {
+export function WheelZoom({ parts }: { parts: readonly Rect[] }) {
   const flow = useReactFlow()
   const camera = useCamera()
   const map = useOptionsStore((s) => s.domNode)
+  const latest = useRef(parts)
+  useLayoutEffect(() => {
+    latest.current = parts
+  })
   useEffect(() => {
     if (!map) return
     const mac = /Mac/i.test(navigator.platform)
@@ -817,7 +836,10 @@ export function WheelZoom() {
       const { pixels, notch } = wheelSideways(event)
       if (pixels === 0) return
       const view = flow.getViewport()
-      const show = (x: number) => camera.move({ ...flow.getViewport(), x })
+      const show = (x: number) => {
+        const now = flow.getViewport()
+        return camera.move(dragStep(now, { x, y: now.y }, Infinity, dragLimits(latest.current, now.zoom, camera.size())))
+      }
       const to = goal('sideways', view.x, -pixels)
       if (notch && !prefersStillness()) return start({ axis: 'sideways', value: view.x, speed: 0, to, near: 0.5, show })
       stop()
