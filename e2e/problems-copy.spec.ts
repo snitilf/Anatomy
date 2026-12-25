@@ -164,3 +164,41 @@ for (const size of [
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
   })
 }
+
+test('the notice stands in the page of the project, under what is wrong and above the rest, and the title stays where it is', async ({ page }) => {
+  const many = await readFile('e2e/fixtures/many-errors.board.json', 'utf8')
+  const long = await brokenBoard()
+  long['a-key-that-the-format-does-not-know-'.repeat(12)] = 1
+  const main = page.getByRole('main')
+  const heading = main.getByRole('heading', { level: 1, name: 'The board of shop cannot be read.' })
+  const panel = page.getByRole('alert')
+  const examples = main.getByRole('region', { name: 'Examples' })
+  await openAsFolder(page, long)
+  for (const [name, text] of Object.entries({ long: JSON.stringify(long), many, one: '[]' })) {
+    const count = { long: '4 problems', many: '90 problems', one: '1 problem' }[name]!
+    // The file is written again under the open page, which shows what is wrong with it now.
+    const before = await heading.boundingBox()
+    if (name !== 'long') await writeStandInFile(page, 'board.json', text)
+    await expect(panel.getByText(count, { exact: true })).toBeVisible()
+    if (name !== 'long') expect((await heading.boundingBox())!.y, `${name}: the title stays`).toBe(before!.y)
+    for (const [width, height] of [
+      [1440, 900],
+      [1211, 800],
+      [900, 800],
+      [720, 450],
+    ] as const) {
+      await page.setViewportSize({ width, height })
+      const [t, p, e] = [(await heading.boundingBox())!, (await panel.boundingBox())!, (await examples.boundingBox())!]
+      const where = `${name} at ${width}`
+      expect(t.y, `${where}: the title is in view`).toBeGreaterThanOrEqual(0)
+      expect(p.y, `${where}: the notice is under the title`).toBeGreaterThanOrEqual(t.y + t.height)
+      expect(e.y, `${where}: the examples are under the notice`).toBeGreaterThanOrEqual(p.y + p.height)
+      expect(p.x, `${where}: the notice starts where the title does`).toBeCloseTo(t.x, 0)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
+    }
+    await page.setViewportSize({ width: 1211, height: 800 })
+  }
+  await writeStandInFile(page, 'board.json', await readFile('e2e/fixtures/url-shortener.board.json', 'utf8'))
+  await expect(page.locator('.react-flow__node-card').first()).toBeAttached()
+  await expect(panel).toHaveCount(0)
+})

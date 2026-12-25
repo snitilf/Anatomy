@@ -98,6 +98,8 @@ const after = async (page: Page) => {
 
 test('Escape on an Overview page that has a Back goes where that Back goes, and without one it stays', async ({ page }) => {
   const left = await throughLink(page)
+  await pageBack(page).hover()
+  await expect(page.getByRole('tooltip')).toContainText('Esc')
   await pageBack(page).click()
   const byBack = await after(page)
   expect(byBack.scroll).toBe(left)

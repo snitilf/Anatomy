@@ -10,6 +10,7 @@ import { copyFile, FILES, versionOfText, type FileName, type Folder, type Safety
 import { createMemoryFolder, memoryFolderAccess, type MemoryFile } from '../test/memoryFolder'
 import { agentFiles, agentReadme, README_MARK } from './agentReadme'
 import { FIRST_BOARD_PROMPT } from './agentPrompts'
+import { problemsForAgent } from './problemsText'
 import { openBoardText } from '../test/openText'
 import { boardMenu } from '../test/boardMenu'
 import { press } from '../test/press'
@@ -24,6 +25,7 @@ import {
   gated,
   installDialogStubs,
   layerOf,
+  onPage,
   opened,
   panel,
   refund,
@@ -399,6 +401,76 @@ describe('folder mode', () => {
 
 /** The watched line, read as one line of text however its spans split it. */
 const watchedLine = (text: string) => (_: string, el: Element | null) => el?.hasAttribute('data-watching') === true && el.textContent === text
+
+describe('a board file with problems', () => {
+  const next = (change: (board: { revision: number; goal?: string; title?: string }) => void) => {
+    const board = JSON.parse(refundRaw) as { revision: number; goal?: string; title?: string }
+    change(board)
+    return JSON.stringify(board)
+  }
+  const looked = () => act(() => vi.advanceTimersByTimeAsync(4100))
+
+  it('says on the page what is wrong with the first board, and with each file after it, until one opens', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const folder = repo({})
+    app(memoryFolderAccess(folder))
+    await screen.findByRole('heading', { name: 'shop has no board yet.' })
+    await folder.write(
+      FILES.board,
+      next((b) => {
+        delete b.goal
+        delete b.title
+      }),
+    )
+    await looked()
+    const heading = await screen.findByRole('heading', { name: 'The board of shop cannot be read.' })
+    const said = screen.getByRole('alert')
+    expect(said).toHaveTextContent('2 problems')
+    // What is wrong, then the problems, then the rest, in the page itself.
+    const examples = screen.getByRole('region', { name: 'Examples' })
+    expect(heading.compareDocumentPosition(said) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(said.compareDocumentPosition(examples) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(document.querySelector('[data-notices]')).not.toContainElement(said)
+
+    await folder.write(
+      FILES.board,
+      next((b) => delete b.goal),
+    )
+    await looked()
+    expect(screen.getByRole('alert')).toHaveTextContent('1 problem')
+    await folder.write(FILES.board, refundRaw)
+    await looked()
+    expect(await opened()).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('offers every problem of a file that breaks while its board is open, and leaves that board and its notes alone', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const folder = repo()
+    app(memoryFolderAccess(folder))
+    await opened()
+    await addNote('Still mine')
+    await waitFor(() => expect(layerOf(folder)?.notes).toHaveLength(1), { timeout: 10_000 })
+    const layer = folder.files.get(FILES.layer)!.text
+    const text = next((b) => {
+      b.revision = 2
+      delete b.goal
+      delete b.title
+    })
+    await folder.write(FILES.board, text)
+    await looked()
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+    fireEvent.click(within(screen.getByRole('status', { name: 'Board file problem' })).getByRole('button', { name: 'Copy for your agent' }))
+    const parsed = parseBoard(text)
+    if (parsed.ok) throw new Error('the board is broken')
+    expect(parsed.errors).toHaveLength(2)
+    expect(writeText).toHaveBeenCalledWith(problemsForAgent({ fileName: 'shop/.anatomy/board.json', errors: parsed.errors, folder: 'shop' }))
+    expect(await opened()).toBeInTheDocument()
+    expect(onPage('Still mine')).toBeInTheDocument()
+    expect(folder.files.get(FILES.layer)!.text).toBe(layer)
+  })
+})
 
 describe('the watched file', () => {
   it('says which file it watches while the folder has no board, and names only the folder by the title once the board opens', async () => {

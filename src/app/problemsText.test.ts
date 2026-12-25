@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BoardProblem } from '../board/validate'
-import { problemsForAgent } from './problemsText'
+import { problemsForAgent, sameRevisionForAgent } from './problemsText'
 
 const problems: BoardProblem[] = [
   { path: 'goal', code: 'missing', message: 'Invalid input: expected string, received undefined', hint: 'The field is missing.' },
@@ -107,5 +107,17 @@ describe('problemsForAgent', () => {
     })
     expect(text.split('\n')[0]).toBe('Anatomy did not open board.json. It has 41 problems. Here are the first 2:')
     expect(text).toContain('39 more problems are not shown.')
+  })
+})
+
+describe('sameRevisionForAgent', () => {
+  it('names the watched folder, the revision, and the command that raises it', () => {
+    expect(sameRevisionForAgent({ fileName: 'shop/.anatomy/board.json', folder: 'shop', revision: 4 })).toBe(
+      [
+        'Anatomy did not open .anatomy/board.json in the watched folder "shop". It changed, but its revision is still 4, and that revision is open.',
+        '',
+        'Raise its revision with `node .anatomy/anatomy.mjs fmt --bump`. Anatomy opens the board again by itself.',
+      ].join('\n'),
+    )
   })
 })

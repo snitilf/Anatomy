@@ -49,6 +49,15 @@ describe('the board error notice', () => {
   })
 })
 
+describe('Dismiss with no board open', () => {
+  it('puts the focus on the title of the page, not on nothing', () => {
+    render(<h1 id="home-title" tabIndex={-1} />)
+    const panel = shown([problem(0)])
+    fireEvent.click(within(panel).getByRole('button', { name: 'Dismiss' }))
+    expect(document.activeElement?.id).toBe('home-title')
+  })
+})
+
 describe('a notice with an action', () => {
   function withAction() {
     const api = createAppStore()
