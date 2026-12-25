@@ -136,7 +136,7 @@ test('a prompt that the browser could not copy is shown, so it can be copied by 
 
 test('the search finds the page by its name and by both old ones', async ({ page }) => {
   await openEvery(page)
-  for (const words of ['Notes', 'notes', 'send to agent']) {
+  for (const words of ['notes', 'review', 'send to agent']) {
     await page.keyboard.press('ControlOrMeta+k')
     const menu = page.getByRole('dialog', { name: 'Command menu' })
     await menu.getByRole('combobox').fill(words)

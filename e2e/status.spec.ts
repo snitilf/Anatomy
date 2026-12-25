@@ -95,5 +95,8 @@ test('a drawing with no words says what to do, and the notes, Send and Overview 
   await expect(unsent.filter({ hasText: 'A sketch of a cache' })).toHaveCount(1)
   await expect(sendButton(page)).toHaveText('Send 3 to agent')
   await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
-  await expect(overview()).toContainText('3 notes of yours not sent')
+  // The number leads to the notes it counts.
+  await overview().getByRole('button', { name: '3 notes of yours not sent' }).click()
+  await expect(unsent).toHaveCount(3)
+  await expect(sendButton(page)).toHaveText('Send 3 to agent')
 })

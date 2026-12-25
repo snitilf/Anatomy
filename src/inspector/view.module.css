@@ -171,6 +171,7 @@
 
 /* The heading is a disclosure: no fill, the ink color under the pointer. */
 .groupToggle {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--space-1);
@@ -187,6 +188,14 @@
   text-align: left;
   cursor: pointer;
   transition: color var(--dur-quick) var(--ease-out);
+}
+
+/* The hit area grows to --hit, as it does for a button. */
+.groupToggle::after {
+  content: '';
+  position: absolute;
+  inset-block: min(0px, calc((var(--control-sm) - var(--hit)) / 2));
+  inset-inline: 0;
 }
 
 @media (hover: hover) and (pointer: fine) {

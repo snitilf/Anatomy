@@ -137,6 +137,27 @@ describe('an answer that was dismissed', () => {
   })
 })
 
+describe('a note that was sent and then deleted', () => {
+  it('is said under Not sent, because the next send takes it back', () => {
+    const store = createAppStore()
+    const board = refundBoard()
+    store.dispatch({ type: 'boardOpened', board, warnings: [], now })
+    store.dispatch({ type: 'noteAdded', kind: 'note', text: 'One', target: { type: 'board' }, id: 'note-aaaaaa', now })
+    store.dispatch({ type: 'feedbackSent', sent: buildFeedback(board, store.store.getState().layer!, { id: 'feedback-aaaaaa', now }).sent })
+    store.dispatch({ type: 'noteDeleted', id: 'note-aaaaaa' })
+    render(
+      <AppStoreContext.Provider value={store}>
+        <Shellless>
+          <PanelContext.Provider value={panel}>
+            <NotesPage />
+          </PanelContext.Provider>
+        </Shellless>
+      </AppStoreContext.Provider>,
+    )
+    expect(section('Not sent')).toHaveTextContent('1 deleted since the last send.')
+  })
+})
+
 describe('what the agent changed', () => {
   it('leads to a line that has other ends now, and says both routes', () => {
     const board = refundBoard()

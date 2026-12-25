@@ -128,6 +128,20 @@
   transition: color var(--dur-quick) var(--ease-out);
 }
 
+/* On a touch screen the name answers in a full hit area. The words above it lead to the same place. */
+@media (pointer: coarse) {
+  .on {
+    position: relative;
+  }
+
+  .on::after {
+    content: '';
+    position: absolute;
+    inset-block: calc((var(--leading-sm) - var(--hit)) / 2);
+    inset-inline: min(0px, calc((100% - var(--hit)) / 2));
+  }
+}
+
 /* A step's name is long, so the date and the state go under it. */
 .onStep {
   flex-basis: 100%;

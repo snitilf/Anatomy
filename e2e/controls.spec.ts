@@ -9,7 +9,7 @@ import { everyState, seedFolder } from './states.ts'
  * The control foundation: one button system with four variants and three sizes, one segmented control, and the
  * shared rules for press, focus, and a coarse pointer. Geometry is read from the page as drawn, by role and text, never by class.
  *
- * The scenes below hold only the surfaces that the control system covers: the start screen, the Send popover, the Open menu, the walkthrough
+ * The scenes below hold only the surfaces that the control system covers: the start screen, Send in the notes, the Open menu, the walkthrough
  * bar, and the note field's switch.
  */
 
@@ -278,12 +278,16 @@ test.describe('with a fine pointer', () => {
     const panel = panelOf(page)
     const main = sendButton(page)
     expect((await main.boundingBox())!.height).toBe(32)
-    await expectSizes(panel)
+    // The foot has the controls of Send. The names in the list above it are words of a line, so they have the height of the line.
+    const foot = panel.locator('[class*="foot"]', { has: main })
+    await expect(foot.getByRole('button')).toHaveCount(2)
+    await expectSizes(foot)
     // Nothing is left to send after the press, and the result reads as a result.
     await main.click()
-    await expect(panel.getByRole('status')).toContainText(/Sent \d+ items?/)
+    const said = panel.getByRole('status')
+    await expect(said).toContainText(/Sent \d+ items?/)
     await viewArrived(page)
-    await expectSizes(panel)
+    await expectSizes(panel.locator('[class*="foot"]', { has: said }))
   })
 
   test('the notes with nothing in them', async ({ page }) => {

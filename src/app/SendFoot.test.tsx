@@ -119,6 +119,25 @@ describe('opened again with no answer yet', () => {
   })
 })
 
+describe('with every item answered', () => {
+  it('says there is nothing new and when the last send was, and copies the prompt once more', async () => {
+    const { dispatch, store } = open(true)
+    await press('Send 1 to agent')
+    const board = refundBoard()
+    board.revision += 1
+    board.responses = {
+      respondsTo: store.getState().layer!.sent!.feedbackId,
+      items: [{ feedbackId: 'note-aaaaaa', status: 'answered', text: 'Because.', changed: [] }],
+    }
+    act(() => dispatch({ type: 'boardOpened', board, warnings: [], previous: refundBoard(), now }))
+    expect(screen.getByRole('status')).toHaveTextContent(/^Nothing new to send\.Last sent .+\.$/)
+    expect(screen.queryByRole('button', { name: 'Send again' })).toBeNull()
+    vi.mocked(copyText).mockClear()
+    await press('Copy prompt')
+    expect(vi.mocked(copyText)).toHaveBeenCalledWith(expect.stringContaining('.anatomy/feedback.json'))
+  })
+})
+
 it('is not there before there is something to send', () => {
   const { container } = open(true, false)
   expect(container).toBeEmptyDOMElement()
