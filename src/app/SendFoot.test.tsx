@@ -7,7 +7,9 @@ import { AppStoreContext, createAppStore } from './store'
 import { useWorkspace, WorkspaceContext } from './workspaceContext'
 import { refundBoard } from '../test/testBoards'
 import { Shellless } from '../test/Shellless'
+import { NotesPage } from '../inspector/NotesPage'
 import { PanelContext } from '../inspector/panelContext'
+import { draftScope, writeDraft } from '../workspace/drafts'
 import { SendFoot } from './SendFoot'
 
 vi.mock('./clipboard', () => ({ copyText: vi.fn(() => Promise.resolve(true)) }))
@@ -26,12 +28,13 @@ function InFolder({ children }: { children: ReactNode }) {
 }
 
 /** The foot of the notes of a board with one question, which is not sent. */
-function open(folder: boolean, asked = true) {
+function open(folder: boolean, asked = true, page = false) {
   const store = createAppStore()
   store.dispatch({ type: 'boardOpened', board: refundBoard(), warnings: [], now })
   if (asked) store.dispatch({ type: 'noteAdded', kind: 'question', text: 'Why?', target: { type: 'board' }, id: 'note-aaaaaa', now })
   const foot = (
     <PanelContext.Provider value={{ choose: () => {}, headingRef: { current: null } }}>
+      {page && <NotesPage />}
       <SendFoot />
     </PanelContext.Provider>
   )
@@ -141,4 +144,53 @@ describe('with every item answered', () => {
 it('is not there before there is something to send', () => {
   const { container } = open(true, false)
   expect(container).toBeEmptyDOMElement()
+})
+
+describe('a saved note whose field is open with words that are not saved', () => {
+  const field = () => screen.getByRole('textbox', { name: 'Edit question' })
+  const change = (text: string) => {
+    fireEvent.click(screen.getByRole('button', { name: 'Edit question' }))
+    fireEvent.change(field(), { target: { value: text } })
+  }
+
+  it('is left out, the foot says so, and a press on it leads to the field', async () => {
+    const { store } = open(true, true, true)
+    expect(screen.queryByRole('button', { name: /^Leaves out/ })).toBeNull()
+    change('Why so late?')
+    act(() => field().blur())
+    await press('Leaves out 1 not finished')
+    await waitFor(() => expect(field()).toHaveFocus())
+    // The send is not held back, and hands over what is saved. The words stay in their field.
+    await press('Send 1 to agent')
+    expect(written()[0]!.items.map((i) => i.text)).toEqual(['Why?'])
+    expect(field()).toHaveValue('Why so late?')
+    expect(store.getState().layer!.notes.map((n) => n.text)).toEqual(['Why?'])
+  })
+
+  it('is said beside Send again too, in a section that was closed', async () => {
+    const first = open(true, true, true)
+    await press('Send 1 to agent')
+    const { layer } = first.store.getState()
+    first.unmount()
+    const again = open(true, false, true)
+    act(() => again.dispatch({ type: 'boardOpened', board: refundBoard(), layer: layer!, warnings: [], now }))
+    change('Why so late?')
+    fireEvent.click(screen.getByRole('button', { name: /^Waiting for agent/ }))
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Edit question' })).toBeNull())
+    await press('Leaves out 1 not finished')
+    await waitFor(() => expect(field()).toHaveFocus())
+    expect(field()).toHaveValue('Why so late?')
+  })
+
+  it('is counted with the words that are on the page as not finished, and is gone from the count once it is saved', () => {
+    const { store } = open(true, true, true)
+    act(() => {
+      writeDraft(draftScope(undefined, store.getState().board!.id), { key: 'note-draft01', at: 1, kind: 'note', target: { type: 'board' }, text: 'Half' })
+    })
+    change('Why so late?')
+    expect(screen.getByRole('button', { name: /^Not finished/ })).toHaveTextContent('1')
+    expect(screen.getByRole('button', { name: 'Leaves out 2 not finished' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(screen.getByRole('button', { name: 'Leaves out 1 not finished' })).toBeInTheDocument()
+  })
 })
