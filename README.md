@@ -69,7 +69,7 @@ You need Node.js 24 or later, which includes npm.
    The button also writes the files for your agent into `.anatomy/`: the rules in `README.md` and `guide/`, `board.schema.json`, and the `anatomy.mjs` tool.
    The map appears as soon as the agent writes the board.
 4. Mark up the map with notes and questions.
-   Click **Send to agent**, and give your agent the prompt that it shows:
+   Click **Notes**, then **Send** at the foot, and paste the prompt that it copies into your agent:
 
    ```text
    Answer every open item in .anatomy/feedback.json. List them with `node .anatomy/anatomy.mjs feedback`, change the board with `node .anatomy/anatomy.mjs apply`, and check it with `node .anatomy/anatomy.mjs validate`. The rules are in .anatomy/README.md.

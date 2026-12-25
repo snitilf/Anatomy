@@ -57,11 +57,11 @@ cp e2e/fixtures/refund-approval.board.json /tmp/refund-board.json
   The folder opens again, with no click.
 - [ ] 5. Select a part, type a note under **Add a note**, click **Add**, and wait a second.
   `.anatomy/layer.json` holds the note.
-- [ ] 6. Click **Send to agent**, then **Send**.
+- [ ] 6. Click **Notes**, then **Send 1 to agent**.
   `feedback.json` appears, and the prompt is on the clipboard.
 - [ ] 7. `node .anatomy/anatomy.mjs validate .anatomy/board.json` reports a valid board.
 - [ ] 8. Run `anatomy --no-open`, open the address in Safari or Firefox, and do steps 4 to 6 again.
-- [ ] 9. In Brave, which has no CI runner, check that a note is saved, that a new revision of the board opens, and that Send to agent writes `feedback.json`.
+- [ ] 9. In Brave, which has no CI runner, check that a note is saved, that a new revision of the board opens, and that Send writes `feedback.json`.
 - [ ] 10. Run `anatomy stop`, add a note, and run `anatomy` again.
   The open page says that Anatomy stopped, and within a few seconds that it is back.
   The note is in `layer.json`, with no reload.

@@ -17,7 +17,7 @@ A part that a revision changed wore a tab with a word across its top edge, which
 - The group hues are violet, teal, pink and lime.
   Blue is only the user, and amber is only "look here": something waits, or it changed.
 - What a revision did is one bead with a glyph: a plus for new, a dot for changed, a minus for removed.
-  It is the same on a card, beside a line, in the far view and in Review.
+  It is the same on a card, beside a line, in the far view and in the notes.
   The word opens on hover, focus and selection, and a screen reader always hears it.
 
 ## Alternatives
