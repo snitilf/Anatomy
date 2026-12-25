@@ -174,7 +174,7 @@ test('the first view says what waits and lists the walkthroughs, with no outline
   // The notes of the user have one list, on their own page.
   await expect(side.getByText('Note that has not been sent')).toHaveCount(0)
   const answers = side.getByRole('region', { name: 'Waiting for you' }).getByRole('button', { name: /answer/ })
-  await expect(answers).toContainText('Agent')
+  await expect(answers).toHaveText('3 new answers')
   // It leads to the notes, which list them.
   await answers.click()
   await expect(side.getByRole('heading', { level: 2, name: 'Notes', exact: true })).toBeVisible()

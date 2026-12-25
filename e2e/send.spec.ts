@@ -216,7 +216,7 @@ test('send to the agent, get answers in the next revision, dismiss, restore, and
   // Delete removes it for good, and the toast's Undo brings it back.
   await archived.getByRole('button', { name: 'Delete' }).click()
   await expect(archived).toHaveCount(0)
-  await page.locator('[data-sonner-toast]').getByRole('button', { name: 'Undo', exact: true }).click()
+  await page.locator('[data-sonner-toast]').filter({ hasText: 'Circle deleted' }).getByRole('button', { name: 'Undo', exact: true }).click()
   // The group stays open: the panel remembers it.
   await expect(archived).toHaveCount(1)
   await archived.getByRole('button', { name: 'Restore circle' }).click()

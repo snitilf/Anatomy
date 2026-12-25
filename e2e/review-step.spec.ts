@@ -86,7 +86,7 @@ async function reviewWithAnswers(page: Page, file: string, pending: Pending[]) {
     }),
   }
   await writeStandInFile(page, 'board.json', JSON.stringify(next, null, 2))
-  await expect(banner(page)).toHaveText(new RegExp(`^${pending.length} answer${pending.length === 1 ? '' : 's'}`), {
+  await expect(banner(page)).toHaveText(new RegExp(`^${pending.length} new answer${pending.length === 1 ? '' : 's'}`), {
     timeout: 15_000,
   })
 
