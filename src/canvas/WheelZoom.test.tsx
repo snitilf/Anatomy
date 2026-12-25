@@ -84,7 +84,7 @@ describe('the wheel on the map', () => {
     expect(second.viewport().zoom).toBeCloseTo(straight.zoom, 6)
   })
 
-  it('eases a mouse notch over 120 ms, and further notches add to where it is going', () => {
+  it('eases a mouse notch, and further notches add to where it is going', () => {
     const { wheel, viewport, later } = setup()
     const before = viewport().zoom
     wheel(notch(-1))
@@ -94,8 +94,74 @@ describe('the wheel on the map', () => {
     expect(onTheWay).toBeGreaterThan(before)
     expect(onTheWay).toBeLessThan(before * 2 ** 0.2)
     wheel(notch(-1))
-    later(200)
+    later(300)
     expect(viewport().zoom).toBeCloseTo(before * 2 ** 0.4, 4)
+  })
+
+  it('makes one movement of a fast roll, which never slows down between two notches, around a point that stays still', () => {
+    const { wheel, viewport, later } = setup()
+    const start = viewport()
+    const speeds: number[] = []
+    let last = start.zoom
+    for (let frame = 0; frame < 24; frame++) {
+      if (frame % 3 === 0 && frame < 12) wheel(notch(-1))
+      later(16)
+      const now = viewport()
+      speeds.push(Math.log2(now.zoom / last))
+      last = now.zoom
+      for (const [at, was, pointer] of [
+        [now.x, start.x, 400],
+        [now.y, start.y, 300],
+      ] as const)
+        expect(at + ((pointer - was) / start.zoom) * now.zoom).toBeCloseTo(pointer, 0)
+    }
+    const rolling = speeds.slice(3, 12)
+    expect(Math.min(...rolling) / Math.max(...rolling)).toBeGreaterThan(0.6)
+    // Once the wheel rests, the movement only dies away, down to steps too small to see.
+    const after = speeds.slice(12).filter((speed) => speed > 1e-3)
+    expect(after).toEqual(after.toSorted((a, b) => b - a))
+  })
+
+  it.each([
+    ['the notches of a mouse', notch(1)],
+    ['a swipe', { deltaY: 40 }],
+  ])('ends on the whole board without a jump when %s zooms out away from where it zoomed in', (_, out) => {
+    const { wheel, viewport, later } = setup()
+    const fit = viewport()
+    for (let i = 0; i < 6; i++) wheel(notch(-1))
+    later(400)
+    let last = viewport()
+    const steps: number[] = []
+    for (let frame = 0; frame < 60; frame++) {
+      if (frame < 24) wheel({ ...out, clientX: 60, clientY: 60 })
+      later(16)
+      const now = viewport()
+      steps.push(Math.hypot(now.x - last.x, now.y - last.y))
+      last = now
+    }
+    expect(last.x).toBeCloseTo(fit.x, 3)
+    expect(last.y).toBeCloseTo(fit.y, 3)
+    expect(last.zoom).toBeCloseTo(fit.zoom, 6)
+    const moving = steps.filter((s) => s > 0)
+    // At a swipe's own pace: one of its steps moves the board as far.
+    expect(moving.at(-1)).toBeLessThanOrEqual(8)
+  })
+
+  it('moves the map sideways with Shift, for a wheel that sends it down and for a Mac that sends it across', () => {
+    const { wheel, viewport, later } = setup()
+    const start = viewport()
+    wheel({ ...notch(1), shiftKey: true })
+    later(300)
+    const first = viewport()
+    expect(first).toEqual({ ...start, x: start.x - 100 })
+    // A swipe is taken at once, as far as the fingers go.
+    wheel({ deltaX: 20, deltaY: 0, shiftKey: true })
+    expect(viewport().x).toBeCloseTo(first.x - 20, 3)
+    wheel({ deltaX: -20, deltaY: 0, shiftKey: true })
+    expect(viewport()).toEqual(first)
+    // With Ctrl or Cmd it still zooms.
+    wheel({ deltaY: -6.5, metaKey: true, shiftKey: true })
+    expect(viewport().zoom).toBeGreaterThan(first.zoom)
   })
 
   it.each([
@@ -106,7 +172,7 @@ describe('the wheel on the map', () => {
     const { wheel, viewport, later } = setup()
     const before = viewport().zoom
     wheel(event)
-    later(200)
+    later(300)
     expect(viewport().zoom / before).toBeCloseTo(2 ** 0.2, 2)
   })
 

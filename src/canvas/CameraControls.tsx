@@ -1,4 +1,4 @@
-import { useOnViewportChange, useOptionsStore, useReactFlow, useReactFlowStoreApi, useViewportStore, type Viewport } from '@xyflow/react'
+import { useOnViewportChange, useOptionsStore, useReactFlow, useReactFlowStoreApi, useViewportStore, type CoordinateExtent, type Viewport } from '@xyflow/react'
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { isThing, type Selection } from '../app/state'
@@ -10,8 +10,10 @@ import type { Rect } from '../layout/geometry'
 import {
   aroundFrame,
   comingSidebar,
+  dragExtent,
+  dragLimits,
+  dragStep,
   easeOut,
-  easeOutCubic,
   freeWidth,
   noticeRoom,
   overlays,
@@ -20,6 +22,7 @@ import {
   shiftBesideDrawer,
   stepFrame,
   viewportFor,
+  zoomAround,
   type Edges,
 } from './camera'
 import { GLIDE_MS, prefersStillness, SIDEBAR_MOVES, useCamera, type SidebarMove } from './cameraContext'
@@ -33,6 +36,11 @@ import { blockRect } from './bundleFrame'
 import { uncoveredArea, type Limits, type MapArea } from './framing'
 import { detailFor, FAR_ENTER, labelScale, labelStep, nextDetail, type DetailLevel } from './far'
 
+/** No limit for React Flow's own gesture. */
+const ANYWHERE: CoordinateExtent = [
+  [-Infinity, -Infinity],
+  [Infinity, Infinity],
+]
 /** How long the camera glides to a walkthrough step. */
 const STEP_MS = 300
 /** How long past its duration a step's glide may run before the map says it settled anyway: a backstop only. */
@@ -590,6 +598,107 @@ export function KeepInLimits({ limits, opening }: { limits: Limits; opening: () 
   return null
 }
 
+/** What a press on the map holds: the point of the map under the pointer, and where the pointer was last. */
+interface Grip {
+  pointer: number
+  middle: boolean
+  point: { x: number; y: number }
+  at: { x: number; y: number }
+  area: MapArea
+}
+
+/**
+ * A drag of the map, that keeps a part of the board in sight (`dragLimits`). The point that was pressed stays under the
+ * pointer, until a limit holds the map back. The main button is React Flow's own drag: it takes a view from this through its
+ * extent. The middle button drags from anywhere, under every tool, where React Flow's drag would leave out the words of a line,
+ * the drawings, and the whole map under a drawing tool. Two fingers move and zoom freely, and the map comes back into the limits when they let go.
+ */
+export function MapDrag({ parts }: { parts: readonly Rect[] }) {
+  const flow = useReactFlow()
+  const camera = useCamera()
+  const { optionsStore } = useReactFlowStoreApi()
+  const map = useOptionsStore((s) => s.domNode)
+  const latest = useRef(parts)
+  useLayoutEffect(() => {
+    latest.current = parts
+  })
+  useEffect(() => {
+    if (!map) return
+    let grip: Grip | undefined
+    // The limits, and what they were worked out for: a wheel can zoom during a drag.
+    let limits: { zoom: number; parts: readonly Rect[]; area: MapArea; limit: ReturnType<typeof dragLimits> } | undefined
+    let pinched = false
+    const fingers = new Set<number>()
+    const hold = (extent: CoordinateExtent) => optionsStore.getState().panZoom?.setTranslateExtent(extent)
+    const press = (event: PointerEvent) => {
+      if (event.pointerType === 'touch') fingers.add(event.pointerId)
+      if (fingers.size > 1) {
+        grip = undefined
+        pinched = true
+        return hold(ANYWHERE)
+      }
+      const middle = event.buttons === 4 && event.pointerType === 'mouse'
+      if (event.buttons !== 1 && !middle) return
+      const view = flow.getViewport()
+      // A glide in flight stops where it is. React Flow stops it for its own drag.
+      if (middle && camera.heading()) camera.move(view)
+      const at = { x: event.clientX, y: event.clientY }
+      grip = { pointer: event.pointerId, middle, point: { x: (at.x - view.x) / view.zoom, y: (at.y - view.y) / view.zoom }, at, area: camera.size() }
+      if (middle) map.setAttribute('data-dragged', '')
+    }
+    const move = (event: PointerEvent) => {
+      if (!grip || event.pointerId !== grip.pointer) return
+      const view = flow.getViewport()
+      const { point, at, area, middle } = grip
+      if (!limits || limits.zoom !== view.zoom || limits.parts !== latest.current || limits.area !== area)
+        limits = { zoom: view.zoom, parts: latest.current, area, limit: dragLimits(latest.current, view.zoom, area) }
+      const wanted = { x: event.clientX - point.x * view.zoom, y: event.clientY - point.y * view.zoom }
+      const next = dragStep(view, wanted, Math.hypot(event.clientX - at.x, event.clientY - at.y), limits.limit)
+      grip.at = { x: event.clientX, y: event.clientY }
+      if (middle) camera.move(next)
+      else hold(dragExtent(next, area))
+    }
+    const drop = () => {
+      grip = undefined
+      map.removeAttribute('data-dragged')
+    }
+    const up = (event: PointerEvent) => {
+      fingers.delete(event.pointerId)
+      if (event.pointerId === grip?.pointer) drop()
+      if (!pinched || fingers.size > 0) return
+      pinched = false
+      const back = camera.inside(flow.getViewport())
+      if (back) camera.pull(back, prefersStillness() ? 0 : GLIDE_MS)
+    }
+    const leave = () => {
+      fingers.clear()
+      drop()
+    }
+    // The press is taken here, so React Flow does not drag as well and Windows does not start to scroll by itself.
+    const take = (event: MouseEvent) => {
+      if (event.button !== 1) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+    }
+    map.addEventListener('pointerdown', press, true)
+    map.addEventListener('mousedown', take, true)
+    window.addEventListener('pointermove', move, true)
+    window.addEventListener('pointerup', up, true)
+    window.addEventListener('pointercancel', up, true)
+    window.addEventListener('blur', leave)
+    return () => {
+      leave()
+      map.removeEventListener('pointerdown', press, true)
+      map.removeEventListener('mousedown', take, true)
+      window.removeEventListener('pointermove', move, true)
+      window.removeEventListener('pointerup', up, true)
+      window.removeEventListener('pointercancel', up, true)
+      window.removeEventListener('blur', leave)
+    }
+  }, [map, flow, camera, optionsStore])
+  return null
+}
+
 /** A notch of a mouse wheel zooms by this many octaves, about 15 per cent: four or five notches take a fitted board to 100 per cent. */
 const NOTCH_OCTAVES = 0.2
 /** A pixel of a two-finger swipe zooms as a hundredth of a notch does, so a comfortable swipe goes as far as five notches. */
@@ -598,64 +707,177 @@ const PIXEL_OCTAVES = NOTCH_OCTAVES / 100
 const SWIPE_MOST = 40
 /** The most one notch, pinch, or Cmd event may zoom: about 20 per cent either way. */
 const STEP_MOST = Math.log2(1.2)
-/** How long a notch takes to arrive. */
-const NOTCH_MS = 120
+/** The least a notch with Shift moves the map sideways, in screen pixels: as far as a page scrolls for one. */
+const NOTCH_PIXELS = 100
+/** The furthest a swipe may move the board at once as it reaches the lowest zoom, in screen pixels. */
+const JUMP_MOST = 8
+/** How fast a notch arrives, per millisecond: nine tenths of the way in 100 ms. */
+const NOTCH_PACE = 1 / 25
+/** A notch from rest has a frame behind it already, so the next one shows it move. */
+const FRAME_MS = 16
 
 /**
- * How far a wheel event asks to zoom, in octaves, in or out, and whether it is a strong step, which is eased so the map does
- * not jump. A trackpad sends small steps, which are taken at once. A mouse wheel notch is strong, however small its delta:
- * the event says so, either by a delta counted in lines or pages, or by a `wheelDeltaY` that is a multiple of 120 and not
- * three times the delta, as a trackpad's is. Only the vertical part counts.
+ * One axis of a wheel event in pixels, and whether it is a mouse notch, which is eased so the map does not jump. A trackpad
+ * sends small steps, which are taken at once. A notch is strong however small its delta: the event says so, either by a delta
+ * counted in lines or pages, or by a `wheelDelta` that is a multiple of 120 and not three times the delta, as a trackpad's is.
  */
-function wheelZoom(event: WheelEvent, mac: boolean): { octaves: number; strong: boolean } {
-  const { wheelDeltaY = 0 } = event as WheelEvent & { wheelDeltaY?: number }
-  const pixels = event.deltaY * (event.deltaMode === 1 ? 100 / 3 : event.deltaMode === 2 ? 800 : 1)
-  const notch = event.deltaMode !== 0 || (wheelDeltaY !== 0 && wheelDeltaY % 120 === 0 && Math.abs(wheelDeltaY) !== Math.abs(3 * event.deltaY))
+function wheelAxis(delta: number, wheelDelta: number | undefined, mode: number): { pixels: number; notch: boolean } {
+  const legacy = Math.abs(wheelDelta ?? 0)
+  return {
+    pixels: delta * (mode === 1 ? 100 / 3 : mode === 2 ? 800 : 1),
+    notch: mode !== 0 || (legacy !== 0 && legacy % 120 === 0 && legacy !== Math.abs(3 * delta)),
+  }
+}
+
+type AnyWheel = WheelEvent & { wheelDeltaX?: number; wheelDeltaY?: number }
+
+/** How far a wheel event asks to zoom, in octaves, in or out, and whether that is eased. Only the vertical part counts. */
+function wheelZoom(event: AnyWheel, mac: boolean): { octaves: number; notch: boolean } {
+  const { pixels, notch } = wheelAxis(event.deltaY, event.wheelDeltaY, event.deltaMode)
   const within = (value: number, most: number) => Math.max(-most, Math.min(most, value))
   // A pinch on a trackpad arrives as Ctrl and wheel. On a Mac its deltas are small, as those of Cmd and a swipe are, so both count ten times.
   if (event.ctrlKey || event.metaKey) {
     const amplified = (mac && event.ctrlKey) || event.metaKey
-    return { octaves: within(-pixels * 0.002 * (amplified ? 10 : 1), STEP_MOST), strong: notch && !(mac && event.ctrlKey) }
+    return { octaves: within(-pixels * 0.002 * (amplified ? 10 : 1), STEP_MOST), notch: notch && !(mac && event.ctrlKey) }
   }
-  if (!notch) return { octaves: -within(pixels, SWIPE_MOST) * PIXEL_OCTAVES, strong: false }
+  if (!notch) return { octaves: -within(pixels, SWIPE_MOST) * PIXEL_OCTAVES, notch }
   // A Mac notch is a few pixels and a fast spin of the wheel many: each is at least one notch and at most one step.
-  return { octaves: -Math.sign(pixels) * Math.min(STEP_MOST, Math.max(NOTCH_OCTAVES, Math.abs(pixels) * PIXEL_OCTAVES)), strong: true }
+  return { octaves: -Math.sign(pixels) * Math.min(STEP_MOST, Math.max(NOTCH_OCTAVES, Math.abs(pixels) * PIXEL_OCTAVES)), notch }
+}
+
+/** How far a wheel event with Shift asks to move the view sideways, in screen pixels, and whether that is eased. A Mac already sends it as sideways. */
+function wheelSideways(event: AnyWheel): { pixels: number; notch: boolean } {
+  const across = Math.abs(event.deltaX) > Math.abs(event.deltaY)
+  const { pixels, notch } = across ? wheelAxis(event.deltaX, event.wheelDeltaX, event.deltaMode) : wheelAxis(event.deltaY, event.wheelDeltaY, event.deltaMode)
+  return { pixels: notch ? Math.sign(pixels) * Math.max(NOTCH_PIXELS, Math.abs(pixels)) : pixels, notch }
+}
+
+/** The point of the screen that stays still between two views of different zooms: a zoom around it leads from the one to the other. */
+const stillPoint = (from: Viewport, to: Viewport) => ({
+  x: (from.x * to.zoom - to.x * from.zoom) / (to.zoom - from.zoom),
+  y: (from.y * to.zoom - to.y * from.zoom) / (to.zoom - from.zoom),
+})
+
+/** What the notches of the wheel are moving, from where the view is towards where they lead so far. */
+interface WheelGlide {
+  axis: 'zoom' | 'sideways'
+  /** Octaves of the zoom, or the x of the view: where it is, how fast it goes per millisecond, and where it leads. */
+  value: number
+  speed: number
+  to: number
+  /** How near to `to` counts as there: too little to see. */
+  near: number
+  /** Puts the view at a value. The last time it is asked for `to` itself. */
+  show: (value: number) => Viewport
+  /** The frame that `value` was worked out for. */
+  time: number
+  put: Viewport
+  frame: number
 }
 
 /**
- * Every wheel and swipe over the map zooms at the pointer: up is in, down is out. The map moves by a drag, on the empty map,
- * with Space held, or with the Hand, never by the wheel. A sideways swipe does nothing, and it is taken, so the browser does
- * not turn the page back. A pinch and a swipe are taken at once. A strong step such as a mouse notch is eased towards where
- * the notches so far lead. At both limits the map rests.
+ * Every wheel and swipe over the map zooms at the pointer: up is in, down is out. With Shift it moves the map sideways, for a
+ * mouse that has one wheel. The map moves up and down by a drag, never by the wheel. A sideways swipe without Shift does
+ * nothing, and it is taken, so the browser does not turn the page back. A pinch and a swipe are taken at once. The notches of
+ * a mouse glide on one curve that keeps its speed from notch to notch, so a fast roll is one movement. All the way out the whole
+ * board is framed, and the last step goes there in one straight glide. At both ends of the zoom the map rests.
  */
-export function WheelZoom() {
+export function WheelZoom({ parts }: { parts: readonly Rect[] }) {
   const flow = useReactFlow()
   const camera = useCamera()
   const map = useOptionsStore((s) => s.domNode)
+  const latest = useRef(parts)
+  useLayoutEffect(() => {
+    latest.current = parts
+  })
   useEffect(() => {
     if (!map) return
     const mac = /Mac/i.test(navigator.platform)
-    /** The notches on their way: the zoom in octaves they started from and lead to, and where the view was last put. */
-    let glide: { from: number; to: number; start: number; point: { x: number; y: number }; put: Viewport; frame: number } | undefined
+    let glide: WheelGlide | undefined
     const stop = () => {
       if (glide) window.cancelAnimationFrame(glide.frame)
       glide = undefined
     }
-    /** Zooms to a level around a point of the map. All the way out, the whole board is framed. */
-    const zoomTo = (zoom: number, point: { x: number; y: number }): Viewport => {
-      if (zoom <= camera.limits().minZoom + 1e-6) return camera.frame()
-      return camera.zoomAt(zoom, point)
-    }
-    const step = () => {
+    const step = (time: number) => {
       const now = glide
       if (!now) return
       const at = flow.getViewport()
       // Anything else that moves the camera, such as a drag or the glide to a walkthrough step, takes it over.
       if (camera.heading() || Math.abs(at.x - now.put.x) + Math.abs(at.y - now.put.y) > 1 || Math.abs(at.zoom - now.put.zoom) > 1e-4) return stop()
-      const t = Math.min(1, Math.max(0, (performance.now() - now.start) / NOTCH_MS))
-      now.put = zoomTo(2 ** (now.from + (now.to - now.from) * easeOutCubic(t)), now.point)
-      if (t < 1) now.frame = window.requestAnimationFrame(step)
-      else glide = undefined
+      const ms = Math.max(0, time - now.time)
+      now.time = Math.max(now.time, time)
+      // A spring with no bounce, worked out for the time that passed, so a slow frame lands where the fast ones would.
+      const away = now.value - now.to
+      const push = now.speed + NOTCH_PACE * away
+      const left = Math.exp(-NOTCH_PACE * ms)
+      now.value = now.to + (away + push * ms) * left
+      now.speed = (now.speed - NOTCH_PACE * push * ms) * left
+      const there = Math.abs(now.value - now.to) <= now.near
+      now.put = now.show(there ? now.to : now.value)
+      if (there) glide = undefined
+      else now.frame = window.requestAnimationFrame(step)
+    }
+    /** Glides from where the view is, at this speed. A glide the same way goes on at the speed it has. */
+    const start = (next: Omit<WheelGlide, 'time' | 'put' | 'frame'>) => {
+      const was = glide
+      stop()
+      const on = was?.axis === next.axis && was.speed * (next.to - next.value) > 0 ? was : undefined
+      // Counted from the last frame, not from the event, so a notch between two frames takes nothing off the movement of either.
+      const time = on?.time ?? performance.now() - FRAME_MS
+      // The camera is taken where it is first, so a glide in flight stops at once and does not move it under the notch.
+      glide = { ...next, speed: on?.speed ?? next.speed, time, put: camera.move(flow.getViewport()), frame: window.requestAnimationFrame(step) }
+    }
+    /** Where the notches lead with this one: on from where they led so far, or from the view when this one turns back. */
+    const goal = (axis: WheelGlide['axis'], from: number, by: number) => {
+      const so = glide?.axis === axis ? glide.to : from
+      return (by < 0 ? Math.min(from, so) : Math.max(from, so)) + by
+    }
+    const sideways = (event: WheelEvent) => {
+      const { pixels, notch } = wheelSideways(event)
+      if (pixels === 0) return
+      const view = flow.getViewport()
+      const show = (x: number) => {
+        const now = flow.getViewport()
+        return camera.move(dragStep(now, { x, y: now.y }, Infinity, dragLimits(latest.current, now.zoom, camera.size())))
+      }
+      const to = goal('sideways', view.x, -pixels)
+      if (notch && !prefersStillness()) return start({ axis: 'sideways', value: view.x, speed: 0, to, near: 0.5, show })
+      stop()
+      show(to)
+    }
+    const zoom = (event: WheelEvent) => {
+      const { octaves, notch } = wheelZoom(event, mac)
+      if (octaves === 0) return
+      const view = flow.getViewport()
+      const { minZoom, maxZoom } = camera.limits()
+      // At or under the lowest zoom, as when the hint has gone from under a fitted view, there is nothing further out.
+      if (octaves < 0 ? view.zoom <= minZoom + 1e-6 : view.zoom >= maxZoom - 1e-6) return stop()
+      const value = Math.log2(view.zoom)
+      const to = Math.min(Math.log2(maxZoom), goal('zoom', value, octaves))
+      const near = 5e-4
+      const rect = map.getBoundingClientRect()
+      const point = { x: event.clientX - rect.left, y: event.clientY - rect.top }
+      if (to <= Math.log2(minZoom)) {
+        // The whole board, wherever the view was.
+        const whole = camera.preview()
+        const here = zoomAround(view, whole.zoom, point)
+        // A swipe is taken at once too, but where that would throw the board across the map it glides there.
+        const far = notch || Math.hypot(whole.x - here.x, whole.y - here.y) > JUMP_MOST
+        if (!far || prefersStillness() || Math.abs(whole.zoom - view.zoom) < 1e-6) {
+          stop()
+          camera.frame()
+          return
+        }
+        const still = stillPoint(view, whole)
+        const end = Math.log2(whole.zoom)
+        // A swipe was moving the map already, so it goes on as fast as it can and still come to rest at the end.
+        const speed = notch ? 0 : NOTCH_PACE * (end - value)
+        return start({ axis: 'zoom', value, speed, to: end, near, show: (at) => (at === end ? camera.frame() : camera.zoomAt(2 ** at, still)) })
+      }
+      const show = (at: number) => camera.zoomAt(2 ** at, point)
+      if (notch && !prefersStillness()) return start({ axis: 'zoom', value, speed: 0, to, near, show })
+      stop()
+      show(to)
     }
     const onWheel = (event: WheelEvent) => {
       if ((event.target as Element | null)?.closest('.nowheel')) return
@@ -663,21 +885,8 @@ export function WheelZoom() {
       event.stopImmediatePropagation()
       // The view does not move under a group in hand.
       if (map.closest('[data-carrying]')) return
-      const { octaves, strong } = wheelZoom(event, mac)
-      if (octaves === 0) return
-      const view = flow.getViewport()
-      const { minZoom, maxZoom } = camera.limits()
-      // At or under the lowest zoom, as when the hint has gone from under a fitted view, there is nothing further out.
-      const from = Math.log2(view.zoom)
-      const goal = (octaves < 0 ? Math.min : Math.max)(from, glide?.to ?? from) + octaves
-      const to = Math.min(Math.log2(maxZoom), Math.max(Math.log2(minZoom), goal))
-      if (octaves < 0 ? view.zoom <= minZoom + 1e-6 : view.zoom >= maxZoom - 1e-6) return stop()
-      const rect = map.getBoundingClientRect()
-      const point = { x: event.clientX - rect.left, y: event.clientY - rect.top }
-      stop()
-      if (!strong || prefersStillness()) zoomTo(2 ** to, point)
-      // The camera is taken where it is first, so a glide in flight stops at once and does not move it under the notch.
-      else glide = { from, to, start: performance.now(), point, put: camera.move(view), frame: window.requestAnimationFrame(step) }
+      if (event.shiftKey && !event.ctrlKey && !event.metaKey) sideways(event)
+      else zoom(event)
     }
     map.addEventListener('wheel', onWheel, { capture: true, passive: false })
     return () => {

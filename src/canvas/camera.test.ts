@@ -7,7 +7,11 @@ import {
   boxInView,
   contentBounds,
   coveredBottom,
+  dragExtent,
+  dragLimits,
+  dragStep,
   fitBounds,
+  holdingParts,
   freeBottom,
   freeWidth,
   LEGIBLE_ZOOM,
@@ -26,7 +30,13 @@ import {
   zoomLimits,
 } from './camera'
 import { FAR_ENTER, FAR_EXIT } from './far'
-import { boardFitZoom, clampViewport, FIT_ROOM, frameViewport, uncoveredArea } from './framing'
+import { boardFitZoom, clampViewport, frameViewport, KEEP_IN_VIEW, uncoveredArea, type MapArea } from './framing'
+import type { Viewport } from '@xyflow/react'
+import sixtyText from '../../e2e/fixtures/sixty-parts.board.json?raw'
+import type { Board } from '../board/schema'
+import { placeCards } from '../layout/cards'
+import { union, type Rect } from '../layout/geometry'
+import { allBoards, refundBoard } from '../test/testBoards'
 
 const map = { width: 1000, height: 700 }
 const board = { x: 0, y: 0, width: 2000, height: 1000 }
@@ -39,38 +49,6 @@ describe('zoom limits', () => {
     expect(limits.maxZoom).toBe(MAX_ZOOM)
     // A small board fits at more than 100%, so its minimum is 100%.
     expect(zoomLimits({ x: 0, y: 0, width: 300, height: 200 }, map).minZoom).toBe(1)
-  })
-
-  it('pans no further than FIT_ROOM screen pixels past the content, which is FIT_ROOM over the zoom in board units', () => {
-    for (const zoom of [1, 2, 0.8]) {
-      const { extent } = zoomLimits(board, { ...map, zoom })
-      expect(extent[0][0]).toBeCloseTo(-FIT_ROOM / zoom, 6)
-      expect(extent[0][1]).toBeCloseTo(-FIT_ROOM / zoom, 6)
-      expect(extent[1][0]).toBeCloseTo(2000 + FIT_ROOM / zoom, 6)
-      expect(extent[1][1]).toBeCloseTo(1000 + FIT_ROOM / zoom, 6)
-    }
-    // With no zoom given, the lowest zoom, the fit, counts.
-    const fit = zoomLimits(board, map)
-    expect(fit.extent[0][0]).toBeCloseTo(-FIT_ROOM / fit.minZoom, 6)
-  })
-
-  it('leaves a fitted view nothing to pan: the extent is no larger than the map on the long axis of the fit', () => {
-    const fit = zoomLimits(board, map)
-    const [[x0, y0], [x1, y1]] = fit.extent
-    const free = uncoveredArea(map)
-    expect((x1 - x0) * fit.minZoom).toBeLessThanOrEqual(map.width + 1e-6)
-    expect((y1 - y0) * fit.minZoom).toBeLessThanOrEqual(free.height + 1e-6)
-    const view = clampViewport({ x: 300, y: -200, zoom: fit.minZoom }, fit, { ...map, bottom: 48 })
-    const other = clampViewport({ x: 0, y: 0, zoom: fit.minZoom }, fit, { ...map, bottom: 48 })
-    expect(other.x).toBeCloseTo(view.x, 6)
-    expect(other.y).toBeCloseTo(view.y, 6)
-  })
-
-  it('keeps a walkthrough its wider reach', () => {
-    const calm = zoomLimits(board, { ...map, zoom: 1 })
-    const walking = zoomLimits(board, { ...map, zoom: 1, playing: true })
-    expect(walking.extent[0][0]).toBeLessThan(calm.extent[0][0])
-    expect(walking.extent[1][0]).toBeGreaterThan(calm.extent[1][0])
   })
 
   it('counts cards, group areas, and marks in the content', () => {
@@ -131,38 +109,197 @@ describe('far-view routes in the fit', () => {
   })
 })
 
-describe('clampViewport', () => {
-  const limits = zoomLimits(board, map)
+describe('how far the map moves', () => {
+  const free = uncoveredArea(map)
+  /** How much of the board shows in the free part of the map, across and down, in screen pixels. */
+  const shows = (v: Viewport, box: Rect, area = free) => ({
+    x: Math.min(area.x + area.width, (box.x + box.width) * v.zoom + v.x) - Math.max(area.x, box.x * v.zoom + v.x),
+    y: Math.min(area.y + area.height, (box.y + box.height) * v.zoom + v.y) - Math.max(area.y, box.y * v.zoom + v.y),
+  })
+  const FAR_AWAY = [-9000, 9000]
 
   it('keeps the zoom between the limits', () => {
+    const limits = zoomLimits(board, map)
     expect(clampViewport({ x: 0, y: 0, zoom: 0.01 }, limits, map).zoom).toBeCloseTo(limits.minZoom, 6)
     expect(clampViewport({ x: 0, y: 0, zoom: 9 }, limits, map).zoom).toBe(MAX_ZOOM)
   })
 
-  it('pulls a view that left the content back to the edge of the margin', () => {
-    // At 100% the view is 1000 wide. Panned far to the right of the content, it stops with the content FIT_ROOM inside the edge of the map.
-    const at1 = zoomLimits(board, { ...map, zoom: 1 })
-    const v = clampViewport({ x: -5000, y: 0, zoom: 1 }, at1, map)
-    expect(-v.x + map.width).toBeCloseTo(2000 + FIT_ROOM, 6)
-    const w = clampViewport({ x: 5000, y: 0, zoom: 1 }, at1, map)
-    expect(-w.x).toBeCloseTo(-FIT_ROOM, 6)
-    // Zoomed in to 200%, the same room on screen is half as many board units.
-    const at2 = zoomLimits(board, { ...map, zoom: 2 })
-    expect(clampViewport({ x: 5000, y: 0, zoom: 2 }, at2, map).x).toBeCloseTo(FIT_ROOM, 6)
-    expect(clampViewport({ x: -9000, y: 0, zoom: 2 }, at2, map).x).toBeCloseTo(map.width - (2000 * 2 + FIT_ROOM), 6)
+  it('leaves KEEP_IN_VIEW of the board in the free part of the map on every side, at every zoom', () => {
+    const limits = zoomLimits(board, map)
+    for (const zoom of [limits.minZoom, 0.8, 1, 2])
+      for (const x of FAR_AWAY)
+        for (const y of FAR_AWAY) {
+          const left = shows(clampViewport({ x, y, zoom }, limits, map), board)
+          expect(left.x).toBeCloseTo(KEEP_IN_VIEW, 6)
+          expect(left.y).toBeCloseTo(KEEP_IN_VIEW, 6)
+        }
   })
 
-  it('centers content on an axis where it and its margin are smaller than the map', () => {
-    // 200 wide plus the margins is narrower than the map, so it is centered across. Down, the margins reach past it.
+  it('leaves all of a board that is smaller than that', () => {
+    const small = { x: 300, y: 200, width: 120, height: 40 }
+    for (const x of FAR_AWAY) {
+      const left = shows(clampViewport({ x, y: x, zoom: 1 }, zoomLimits(small, map), map), small)
+      expect(left.x).toBeCloseTo(120, 6)
+      expect(left.y).toBeCloseTo(40, 6)
+    }
+  })
+
+  it('leaves a view alone while enough of the board shows, also when the whole board would fit', () => {
     const small = zoomLimits({ x: 0, y: 0, width: 200, height: 100 }, map)
-    const v = clampViewport({ x: 900, y: -400, zoom: 1 }, small, map)
-    expect(v.x).toBeCloseTo((map.width - 200) / 2, 6)
-    expect(v.y).toBeGreaterThan(0)
-    expect(v.y + 100).toBeLessThan(map.height)
+    for (const view of [
+      { x: 40, y: 10, zoom: 1 },
+      { x: 790, y: 540, zoom: 1 },
+    ])
+      expect(clampViewport(view, small, map)).toEqual(view)
+    expect(clampViewport({ x: -100, y: -50, zoom: 1 }, zoomLimits(board, map), map)).toEqual({ x: -100, y: -50, zoom: 1 })
   })
 
-  it('leaves a view inside the limits alone', () => {
-    expect(clampViewport({ x: -100, y: -50, zoom: 1 }, limits, map)).toEqual({ x: -100, y: -50, zoom: 1 })
+  it('counts what notices, the bars and the drawer cover as gone', () => {
+    const covered = { ...map, top: 60, bottom: 110, right: 360 }
+    for (const x of FAR_AWAY) {
+      const left = shows(clampViewport({ x, y: x, zoom: 1 }, zoomLimits(board, covered), covered), board, uncoveredArea(covered))
+      expect(left.x).toBeCloseTo(KEEP_IN_VIEW, 6)
+      expect(left.y).toBeCloseTo(KEEP_IN_VIEW, 6)
+    }
+  })
+
+  it('does not count the lines of the far view, which do not show up close', () => {
+    const lines = { x: -300, y: -300, width: 2600, height: 1600 }
+    const view = clampViewport({ x: 9000, y: 9000, zoom: 1 }, zoomLimits(lines, map, undefined, board), map)
+    expect(shows(view, board).x).toBeCloseTo(KEEP_IN_VIEW, 6)
+  })
+
+  it('lets a walkthrough bring a part at the edge of the board to the middle of a small free area', () => {
+    // 200 px of height are free. The part is at the top of the board, so half of them are above it.
+    const low = { width: 600, height: 300, top: 40, bottom: 60, playing: true }
+    const part = { x: 0, y: 0, width: 100, height: 40 }
+    const framed = frameViewport(zoomLimits(board, low), low, { box: part, maxZoom: 1 })
+    expect(framed.y + 20).toBeCloseTo(140, 6)
+    // Without the walkthrough more of the board is kept, and the part is still whole in the free area.
+    const calm = { ...low, playing: false }
+    const view = frameViewport(zoomLimits(board, calm), calm, { box: part, maxZoom: 1 })
+    expect(view.y).toBeLessThan(framed.y)
+    expect(boxInView(view, calm, part)).toBe(true)
+  })
+
+  it("gives React Flow's own drag one view to take", () => {
+    const view = { x: -130, y: 45, zoom: 0.8 }
+    const [[left, top], [right, bottom]] = dragExtent(view, map)
+    expect([-left * view.zoom, -top * view.zoom]).toEqual([view.x, view.y])
+    expect([map.width - right * view.zoom, map.height - bottom * view.zoom].map(Math.round)).toEqual([view.x, view.y])
+  })
+})
+
+describe('a part in sight at every limit', () => {
+  /** How much of the part that shows most is in the free area, against the least that has to show. */
+  const shows = (view: Viewport, parts: readonly Rect[], area: MapArea) => {
+    const free = uncoveredArea(area)
+    const axis = (from: number, size: number, start: number, room: number) =>
+      (Math.min(start + room, from + size) - Math.max(start, from)) / Math.min(KEEP_IN_VIEW, size, room)
+    return Math.max(
+      ...parts.map((r) =>
+        Math.min(
+          axis(r.x * view.zoom + view.x, r.width * view.zoom, free.x, free.width),
+          axis(r.y * view.zoom + view.y, r.height * view.zoom, free.y, free.height),
+        ),
+      ),
+    )
+  }
+  const WAYS = [-1, 0, 1].flatMap((dx) => [-1, 0, 1].map((dy) => [dx, dy] as const)).filter(([dx, dy]) => dx !== 0 || dy !== 0)
+  /** Drags a view in steps of 10 px, and gives every view on the way. */
+  const drag = (from: Viewport, to: { x: number; y: number }, limit: ReturnType<typeof dragLimits>) => {
+    const steps = Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 10)
+    const views = [from]
+    for (let i = 1; i <= steps; i++)
+      views.push(dragStep(views.at(-1)!, { x: from.x + ((to.x - from.x) * i) / steps, y: from.y + ((to.y - from.y) * i) / steps }, 10, limit))
+    return views
+  }
+
+  describe.each([...allBoards(), JSON.parse(sixtyText) as Board].map((b) => [b.title, b] as const))('%s', (_, one) => {
+    const cards = placeCards(one, { positions: {}, sizes: {} })
+    const parts = holdingParts(one, cards)
+
+    it.each([1211, 1440, 1920])('holds one to every side and corner of a fitted map, %i wide', (width) => {
+      const area = { width: width - 440, height: 750, top: 0, bottom: 104 }
+      const limits = zoomLimits(union(parts), area)
+      const fit = frameViewport(limits, area)
+      const limit = dragLimits(parts, fit.zoom, area)
+      for (const [dx, dy] of WAYS) {
+        const end = drag(fit, { x: fit.x + dx * 3000, y: fit.y + dy * 3000 }, limit).at(-1)!
+        expect(shows(end, parts, area), `dragged ${dx},${dy}`).toBeGreaterThan(0.999)
+      }
+    })
+
+    it('goes from any part to any other in one drag, zoomed all the way in, and is never faster than twice the pointer', () => {
+      const area = { width: 800, height: 700, top: 0, bottom: 104 }
+      const limit = dragLimits(parts, MAX_ZOOM, area)
+      const on = (r: Rect) => ({ x: 400 - (r.x + r.width / 2) * MAX_ZOOM, y: 298 - (r.y + r.height / 2) * MAX_ZOOM, zoom: MAX_ZOOM })
+      const some = Object.values(cards).filter((_, i, all) => i % Math.ceil(all.length / 5) === 0)
+      let most = 0
+      for (const a of some)
+        for (const b of some) {
+          const views = drag(on(a), on(b), limit)
+          for (const [i, v] of views.entries()) if (i > 0) most = Math.max(most, Math.hypot(v.x - views[i - 1]!.x, v.y - views[i - 1]!.y))
+          const end = views.at(-1)!
+          expect(Math.hypot(end.x - on(b).x, end.y - on(b).y)).toBeLessThan(1)
+        }
+      expect(most).toBeLessThanOrEqual(20 * Math.SQRT2 + 0.01)
+    })
+  })
+
+  it('is held by a group and not by a card in it', () => {
+    const one = refundBoard()
+    const cards = placeCards(one, { positions: {}, sizes: {} })
+    const parts = holdingParts(one, cards)
+    const grouped = one.components.filter((c) => c.group)
+    expect(grouped.length).toBeGreaterThan(0)
+    for (const { id } of grouped) expect(parts).not.toContain(cards[id])
+    for (const { id } of one.components.filter((c) => !c.group)) expect(parts).toContain(cards[id])
+    expect(parts).toHaveLength(new Set(grouped.map((c) => c.group)).size + one.components.length - grouped.length)
+  })
+
+  it('does not stop in an empty corner of the board', () => {
+    // Two cards on a diagonal: the other two corners of their box are empty.
+    const parts = [
+      { x: 0, y: 0, width: 200, height: 100 },
+      { x: 700, y: 400, width: 200, height: 100 },
+    ]
+    const limit = dragLimits(parts, 1, map)
+    for (const x of [-9000, 9000]) for (const y of [-9000, 9000]) expect(shows({ ...limit({ x, y }), zoom: 1 }, parts, map)).toBeCloseTo(1, 6)
+  })
+
+  it('goes over a gap that is wider than the map', () => {
+    const parts = [
+      { x: 0, y: 0, width: 200, height: 100 },
+      { x: 3000, y: 2500, width: 200, height: 100 },
+    ]
+    const limit = dragLimits(parts, 1, map)
+    const [from, to] = parts.map((r) => ({ x: 400 - r.x, y: 280 - r.y, zoom: 1 })) as [Viewport, Viewport]
+    const end = drag(from, to, limit).at(-1)!
+    expect(end.x).toBeCloseTo(to.x, 3)
+    expect(end.y).toBeCloseTo(to.y, 3)
+  })
+})
+
+describe('one step of a drag', () => {
+  const limit = (at: { x: number; y: number }) => ({ x: Math.min(100, at.x), y: at.y })
+  const at = (x: number, y: number) => ({ x, y, zoom: 1 })
+
+  it('keeps the point under the pointer inside the limits, and waits for the pointer past them', () => {
+    expect(dragStep(at(50, 0), at(60, 5), 12, limit)).toEqual(at(60, 5))
+    expect(dragStep(at(100, 0), at(400, 5), 12, limit)).toEqual(at(100, 5))
+    // Back from far outside: the pointer is not at the pressed point yet.
+    expect(dragStep(at(100, 0), at(300, 0), 100, limit)).toEqual(at(100, 0))
+  })
+
+  it('catches up with a pointer that is ahead at twice its speed, and never jumps to it', () => {
+    expect(dragStep(at(0, 0), at(0, 300), 10, limit)).toEqual(at(0, 20))
+  })
+
+  it('leaves a view that is outside where it is, and takes it no further', () => {
+    expect(dragStep(at(150, 0), at(150, 8), 8, limit)).toEqual(at(150, 8))
+    expect(dragStep(at(150, 0), at(158, 0), 8, limit)).toEqual(at(150, 0))
+    expect(dragStep(at(150, 0), at(142, 0), 8, limit)).toEqual(at(142, 0))
   })
 })
 
@@ -172,18 +309,21 @@ describe('backInLimits', () => {
     expect(backInLimits({ x: 100, y: 50, zoom: 1 }, limits, map)).toBeUndefined()
   })
 
+  it('leaves a small card where it was dropped, also under the bars at the bottom', () => {
+    const limits = zoomLimits({ x: 0, y: 0, width: 200, height: 60 }, map)
+    const now = { x: 100, y: 630, zoom: 1 }
+    expect(clampViewport(now, limits, map).y).toBeLessThan(now.y)
+    expect(backInLimits(now, limits, map)).toBeUndefined()
+  })
+
   it('pulls a view that left the content back inside the limits', () => {
     const limits = zoomLimits(board, map)
     expect(backInLimits({ x: 5000, y: 0, zoom: 1 }, limits, map)).toEqual(clampViewport({ x: 5000, y: 0, zoom: 1 }, limits, map))
   })
 
   it('does not slide the map sideways when a drop pushes the content past the top', () => {
-    // Narrow content, centered across by the limits, with a group pushed up past the top of the map. Across, the view
-    // still shows all of it, and down the view is inside the limits, so nothing moves.
     const limits = zoomLimits({ x: 0, y: -400, width: 600, height: 2000 }, map)
-    const now = { x: 100, y: 32, zoom: 0.5 }
-    expect(clampViewport(now, limits, map).x).not.toBeCloseTo(now.x, 0)
-    expect(backInLimits(now, limits, map)).toBeUndefined()
+    expect(backInLimits({ x: 100, y: 32, zoom: 0.5 }, limits, map)).toBeUndefined()
   })
 })
 
@@ -501,40 +641,17 @@ describe('a drawer over the right of the map', () => {
     expect(viewportFor(view, covered, { x: 100, y: 300, width: 160, height: 80 })).toBeUndefined()
   })
 
-  it('widens the pan extent at the right by the covered width, and lets the zoom go as low as a fit left of the drawer', () => {
+  it('lets the zoom go as low as a fit left of the drawer', () => {
     const content = { x: 0, y: 0, width: 1500, height: 600 }
-    const open = zoomLimits(content, covered)
-    const shut = zoomLimits(content, { ...covered, right: 0 })
     // The board fits by its width, so the lowest zoom is the one that fits it into the free width.
-    expect(shut.minZoom).toBeCloseTo((1006 - 64) / 1500, 6)
-    expect(open.minZoom).toBeCloseTo((646 - 64) / 1500, 6)
-    // The room on screen is FIT_ROOM on every side, and the drawer's width comes on at the right.
-    expect(open.extent[0][0]).toBeCloseTo(-FIT_ROOM / open.minZoom, 6)
-    expect(shut.extent[0][0]).toBeCloseTo(-FIT_ROOM / shut.minZoom, 6)
-    expect(open.extent[1][0]).toBeCloseTo(1500 + (FIT_ROOM + 360) / open.minZoom, 6)
-    expect(shut.extent[1][0]).toBeCloseTo(1500 + FIT_ROOM / shut.minZoom, 6)
-    expect(open.extent[1][1]).toBeCloseTo(600 + FIT_ROOM / open.minZoom, 6)
+    expect(zoomLimits(content, { ...covered, right: 0 }).minZoom).toBeCloseTo((1006 - 64) / 1500, 6)
+    expect(zoomLimits(content, covered).minZoom).toBeCloseTo((646 - 64) / 1500, 6)
   })
 
-  it('reaches as far into the drawer as it is wide at the zoom of the view, so a zoomed in board cannot leave the map', () => {
-    const content = { x: 0, y: 0, width: 1500, height: 600 }
-    const low = zoomLimits(content, covered)
-    const zoomed = zoomLimits(content, { ...covered, zoom: low.minZoom * 3 })
-    expect(zoomed.extent[1][0]).toBeCloseTo(1500 + (FIT_ROOM + 360) / (low.minZoom * 3), 6)
-    // Below the lowest zoom, the lowest zoom counts.
-    expect(zoomLimits(content, { ...covered, zoom: low.minZoom / 2 }).extent).toEqual(low.extent)
-  })
-
-  it('keeps a view whose right edge of the content stands clear of the drawer, with the same extent React Flow gets', () => {
+  it('keeps a view whose right edge of the content stands clear of the drawer', () => {
     const limits = zoomLimits({ x: 0, y: 0, width: 1500, height: 600 }, covered)
-    // Zoomed in far enough that the content is wider than the free width, and shorter than the map, so it is centered down and only the right edge is in question.
-    const zoom = 0.94
-    expect(zoom).toBeGreaterThan(limits.minZoom)
-    const clear = { x: 646 - 1500 * zoom, y: (covered.height - 600 * zoom) / 2, zoom }
+    const clear = { x: 646 - 1500, y: 60, zoom: 1 }
     expect(clampViewport(clear, limits, covered)).toEqual(clear)
-    // The extent alone says how far the view may go: past it, the view is pulled back to it.
-    const past = { ...clear, x: clear.x - 3000 * zoom }
-    expect(clampViewport(past, limits, covered).x).toBeGreaterThan(past.x)
   })
 
   it('does not count a box under the drawer as in view', () => {

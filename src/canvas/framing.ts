@@ -1,4 +1,4 @@
-import type { CoordinateExtent, Viewport } from '@xyflow/react'
+import type { Viewport } from '@xyflow/react'
 import type { Rect } from '../layout/geometry'
 import { FAR_ENTER } from './far'
 
@@ -29,27 +29,24 @@ export interface MapArea extends Size {
   /** The part of `top` that the walkthrough bar covers along the top. It is no notice, so it never gives way. */
   overlayTop?: number
   bottom?: number
-  /** The room at the bottom that is covered now, which `bottom` may exceed by the floor that the limits keep. */
-  covered?: number
   /** The room at the right that the sidebar drawer covers while it is open. */
   right?: number
-  /** A walkthrough plays on the map, so any part of the board may be brought to the middle of the free area. */
+  /** A walkthrough plays on the map, so any part of the board may be brought to the middle of the free area, however small that is. */
   playing?: boolean
   /** The room at the bottom with the drawer closed, while the open drawer takes more: it lifts the tool bar above the zoom bar. */
   bottomOpen?: number | undefined
-  /** The zoom the view is at, which sets how many board units the room around the content and the room of the drawer are. The lowest zoom when it is left out. */
-  zoom?: number | undefined
 }
 
-/** How far the map can zoom and pan, worked out from what is on it and the size of the map. */
+/** How far the map can zoom, and what is on it, which sets how far it can move (`viewRange`). */
 export interface Limits {
   minZoom: number
   maxZoom: number
   /** The zoom that shows all the content. */
   fitZoom: number
-  extent: CoordinateExtent
   /** Everything on the map: cards, group areas, marks, proposed parts, and, when the fit lands in the far view, the lines of the far view. */
   bounds: Rect
+  /** The same without the lines of the far view. This is what a move of the map keeps in sight, because those lines do not show up close. */
+  board: Rect
 }
 
 /** The least height the camera frames in, however much of the map the notices and the bottom controls cover. */
@@ -96,24 +93,37 @@ export function boardFitZoom(bounds: Rect, map: MapArea, below = FAR_ENTER): num
   return open >= FAR_ENTER && fitZoomFor(bounds, area, { x: FIT_ROOM_LEAST, y: 0 }) >= FAR_ENTER ? FAR_ENTER : roomy
 }
 
+/** The least of the board that stays in the free part of the map, across and down, in screen pixels. All of it when it is smaller. */
+export const KEEP_IN_VIEW = 160
+
+/** The least and the most that the x and the y of a view may be. */
+export interface ViewRange {
+  x: [number, number]
+  y: [number, number]
+}
+
 /**
- * Keeps a viewport inside the limits: the zoom between the minimum and the maximum, and the view inside the pan extent.
- * When the extent is smaller than the map on an axis, the content is centered on that axis. React Flow applies the
- * same rule to the user's own panning, but not to `setViewport`, so every move the app makes goes through here.
+ * How far the map can move at a zoom: any way, as long as `KEEP_IN_VIEW` of the board stays in the uncovered area, clear of
+ * the notices, the bars and the drawer. It is the same whether the board fits the map or not, so a drag always moves the map.
  */
-export function clampViewport(viewport: Viewport, limits: Pick<Limits, 'minZoom' | 'maxZoom' | 'extent'>, map: MapArea): Viewport {
-  const zoom = Math.min(limits.maxZoom, Math.max(limits.minZoom, viewport.zoom))
-  const [[x0, y0], [x1, y1]] = limits.extent
-  const axis = (offset: number, low: number, high: number, start: number, end: number) => {
-    // How far the two edges of the free area reach past the two ends of the extent, in board units.
-    const before = (start - offset) / zoom - low
-    const after = (end - offset) / zoom - high
-    const shift = after > before ? (before + after) / 2 : Math.min(0, before) || Math.max(0, after)
-    return offset + shift * zoom
+export function viewRange(board: Rect, zoom: number, map: MapArea): ViewRange {
+  const area = uncoveredArea(map)
+  const axis = (start: number, room: number, low: number, length: number): [number, number] => {
+    // A part at the edge of the board has nothing beyond it, so in the middle of the area only half of that shows board.
+    const keep = Math.min(KEEP_IN_VIEW, length * zoom, map.playing ? room / 2 : room)
+    return [start + keep - (low + length) * zoom, start + room - keep - low * zoom]
   }
-  const top = map.top ?? 0
-  const bottom = map.bottom ?? 0
-  return { x: axis(viewport.x, x0, x1, 0, map.width), y: axis(viewport.y, y0, y1, top, Math.max(top + 1, map.height - bottom)), zoom }
+  return { x: axis(area.x, area.width, board.x, board.width), y: axis(area.y, area.height, board.y, board.height) }
+}
+
+/**
+ * Keeps a viewport inside the limits: the zoom between the minimum and the maximum, and the view inside `viewRange` at that
+ * zoom. Every move the app makes goes through here. The user's own drag keeps a part of the board in sight as well (`dragLimits`).
+ */
+export function clampViewport(viewport: Viewport, limits: Pick<Limits, 'minZoom' | 'maxZoom' | 'board'>, map: MapArea): Viewport {
+  const zoom = Math.min(limits.maxZoom, Math.max(limits.minZoom, viewport.zoom))
+  const { x, y } = viewRange(limits.board, zoom, map)
+  return { x: Math.min(x[1], Math.max(x[0], viewport.x)), y: Math.min(y[1], Math.max(y[0], viewport.y)), zoom }
 }
 
 export interface Frame {

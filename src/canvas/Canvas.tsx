@@ -49,7 +49,6 @@ import {
   boxInView,
   clampViewport,
   contentBounds,
-  dragExtent,
   comingSidebar,
   controlsBottom,
   coveredBottom,
@@ -64,6 +63,7 @@ import {
   mayReachFar,
   easeOutCubic,
   frameViewport,
+  holdingParts,
   MAX_ZOOM,
   type Frame,
   moveCamera,
@@ -79,7 +79,7 @@ import {
 } from './camera'
 import { CameraContext, CameraSlotContext, GLIDE_MS, prefersStillness, type Camera as CameraApi } from './cameraContext'
 import { DIRECTIONS } from './focusOrder'
-import { Camera, DetailMode, KeepInLimits, KeepSelectionInView, LabelMode, LabelScale, StepFocus, WheelZoom, StepOffScreen } from './CameraControls'
+import { Camera, DetailMode, KeepInLimits, KeepSelectionInView, LabelMode, LabelScale, MapDrag, StepFocus, WheelZoom, StepOffScreen } from './CameraControls'
 import { FAR_ENTER, FAR_EXIT, hiddenDetailText, labelStep, type DetailLevel } from './far'
 import { focusByHand, mapItself, selectQuietly } from '../app/drawerFocus'
 import { somethingInHand, takeInHand } from '../app/inHand'
@@ -523,22 +523,18 @@ export function Canvas() {
     bottomFloor.current = floor
     const overlay = overlayBottom(el)
     const bottom = Math.max(floor, overlay)
-    const covered = coveredBottom(el)
     const barTop = overlayTop(el)
     const playing = overlay > 0 || barTop > 0
     // A notice covers the top of the map. A frame keeps clear of it, but a notice moves the view only to uncover a card, a
     // group name or a line label of the map (`refit`).
     const top = coveredTop(el)
     // The open drawer covers the right edge. It feeds the same room, so the view is framed again beside it.
-    // The pan extent follows the zoom the view settled at, because the room around the content is a number of screen pixels
-    // (and the drawer's is too). It is rounded to a hundredth of an octave, so that a glide does not rebuild it at every frame.
     const drawn = coveredRight()
     if (drawn > 0) rightFloor.current = 0
     // A drawer that stops covering the map because the window grew wide enough for the sidebar to sit beside it leaves no floor.
     else if (drawerRoom.current > 0 && !resized) rightFloor.current = drawerRoom.current
     drawerRoom.current = drawn
     const right = Math.max(drawn, rightFloor.current)
-    const zoom = 2 ** (Math.round(Math.log2(flowRef.current?.getViewport().zoom ?? 1) * 100) / 100)
     const bottomOpen = bottomOpenNow(el, bottom)
     const same = (s: MapArea) =>
       s.width === r.width &&
@@ -546,13 +542,10 @@ export function Canvas() {
       s.top === top &&
       s.overlayTop === barTop &&
       s.bottom === bottom &&
-      s.covered === covered &&
       (s.right ?? 0) === right &&
       s.playing === playing
     setMapSize((s) =>
-      same(s) && s.bottomOpen === bottomOpen && s.zoom === zoom
-        ? s
-        : { width: r.width, height: r.height, top, overlayTop: barTop, bottom, covered, right, bottomOpen, zoom, playing },
+      same(s) && s.bottomOpen === bottomOpen ? s : { width: r.width, height: r.height, top, overlayTop: barTop, bottom, right, bottomOpen, playing },
     )
   }, [publishToast, bottomOpenNow])
   useLayoutEffect(() => {
@@ -625,6 +618,7 @@ export function Canvas() {
     () => (board && solved ? contentBounds([...Object.values(solved), ...ghostRects], Object.values(groupAreas(board, solved)), marks) : undefined),
     [board, solved, ghostRects, marks],
   )
+  const holding = useMemo(() => (board && solved ? holdingParts(board, solved, ghostRects, marks) : []), [board, solved, ghostRects, marks])
   // The opening view frames the parts. A mark drawn far from them does not pull it off the board.
   const basePartsBounds = useMemo(
     () => (board && solved ? contentBounds([...Object.values(solved), ...ghostRects], Object.values(groupAreas(board, solved))) : undefined),
@@ -641,8 +635,7 @@ export function Canvas() {
   const below = far ? FAR_EXIT : FAR_ENTER
   const { box: routes, resolveNow } = useRouteBox(routesBox, far, mayReachFar(baseBounds, mapSize, below), board)
   const bounds = useMemo(() => fitBounds(baseBounds, () => routes, mapSize, below), [baseBounds, routes, mapSize, below])
-  const limits = useMemo(() => zoomLimits(bounds, mapSize, below), [bounds, mapSize, below])
-  const panExtent = useMemo(() => dragExtent(limits, mapSize), [limits, mapSize])
+  const limits = useMemo(() => zoomLimits(bounds, mapSize, below, baseBounds), [bounds, mapSize, below, baseBounds])
   const boundsRef = useRef(bounds)
   const baseBoundsRef = useRef(baseBounds)
   const basePartsBoundsRef = useRef(basePartsBounds)
@@ -662,16 +655,11 @@ export function Canvas() {
     if (event) heading.current = undefined
   }, [])
   // A glide that lands is over: the camera is where it was going.
-  const onMoveEnd = useCallback(
-    (_event: MouseEvent | TouchEvent | null, at: Viewport) => {
-      // The pan extent follows the zoom the view settled at.
-      measureMap()
-      const going = heading.current
-      if (going && Math.abs(at.x - going.viewport.x) <= 1 && Math.abs(at.y - going.viewport.y) <= 1 && Math.abs(at.zoom - going.viewport.zoom) <= 1e-3)
-        heading.current = undefined
-    },
-    [measureMap],
-  )
+  const onMoveEnd = useCallback((_event: MouseEvent | TouchEvent | null, at: Viewport) => {
+    const going = heading.current
+    if (going && Math.abs(at.x - going.viewport.x) <= 1 && Math.abs(at.y - going.viewport.y) <= 1 && Math.abs(at.zoom - going.viewport.zoom) <= 1e-3)
+      heading.current = undefined
+  }, [])
   const camera = useMemo<CameraApi>(() => {
     const size = () => {
       const el = mapBox.current
@@ -693,21 +681,20 @@ export function Canvas() {
     }
     // The room the zoom limits are worked out in: the map, with the most room the bottom controls have taken, and the room
     // of a drawer that closed while its floor holds.
-    const limitRoom = (zoom?: number) => {
+    const limitRoom = () => {
       const room = size()
       return {
         ...room,
         bottom: Math.max(room.bottom ?? 0, bottomFloor.current),
         right: Math.max(room.right ?? 0, rightFloor.current),
-        zoom: zoom ?? flowRef.current?.getViewport().zoom,
       }
     }
     const belowNow = () => (farRef.current && framedBoard.current === viewRef.current?.board.id ? FAR_EXIT : FAR_ENTER)
-    const current = (zoom?: number): Limits => zoomLimits(boundsRef.current, limitRoom(zoom), belowNow())
+    const current = (): Limits => zoomLimits(boundsRef.current, limitRoom(), belowNow(), baseBoundsRef.current)
     // The limits with the far-view lines solved now, if the last layout's are still waiting for the browser to be idle.
     // Fit, zooming out, and the wheel ask for these. A card dropped off screen does not, so a drop never solves lines.
-    const fresh = (zoom?: number): Limits =>
-      zoomLimits(fitBounds(baseBoundsRef.current, resolveNowRef.current, limitRoom(zoom), belowNow()), limitRoom(zoom), belowNow())
+    const fresh = (): Limits =>
+      zoomLimits(fitBounds(baseBoundsRef.current, resolveNowRef.current, limitRoom(), belowNow()), limitRoom(), belowNow(), baseBoundsRef.current)
     // Fit's lowest zoom now, without the room the hint or a closed drawer took.
     const liveFit = () => zoomLimits(fitBounds(baseBoundsRef.current, resolveNowRef.current, size(), belowNow()), size(), belowNow()).minZoom
     /** Drops the room of the hint and of a closed drawer from the zoom limits, so they agree with Fit again. */
@@ -754,12 +741,13 @@ export function Canvas() {
     const moveIn = (viewport: Viewport, duration: number, within?: Rect, limits?: Limits) => {
       last.fitted = undefined
       if ((bottomFloor.current > 0 || rightFloor.current > 0) && viewport.zoom >= liveFit() - 1e-6) release()
-      return place(viewport, duration, within ? zoomLimits(union(boundsRef.current ? [boundsRef.current, within] : [within]), limitRoom(), belowNow()) : limits)
+      const now = limits ?? current()
+      return place(viewport, duration, within ? { ...now, board: union([now.board, within]) ?? within } : now)
     }
     const move: CameraApi['move'] = (viewport, duration = 0, within) => moveIn(viewport, duration, within)
     const zoomAt: CameraApi['zoomAt'] = (zoom, point) => {
       const view = flowRef.current?.getViewport() ?? { x: 0, y: 0, zoom: 1 }
-      return moveIn(zoomAround(view, zoom, point), 0, undefined, zoom < view.zoom ? fresh(zoom) : current(zoom))
+      return moveIn(zoomAround(view, zoom, point), 0, undefined, zoom < view.zoom ? fresh() : current())
     }
     const glide: CameraApi['glide'] = (duration, ease, run) => {
       // A map that has its new size already gives up the room that its old size kept.
@@ -784,16 +772,13 @@ export function Canvas() {
       const room = size()
       const free = { ...room, bottom: room.bottom ?? 0 }
       const bounds = options.box && !options.readable ? boundsRef.current : fitBounds(baseBoundsRef.current, resolveNowRef.current, free, below)
+      const limits = zoomLimits(bounds, free, below, baseBoundsRef.current)
       // A frame of the whole board keeps the near view while the board still fits it. A frame of a part keeps its full room.
       let framed: Frame = options.box && !options.readable ? options : { ...options, holdNear: below === FAR_ENTER }
       if (options.readable) {
         const box = fitBounds(basePartsBoundsRef.current, resolveNowRef.current, room, below)
         framed = { ...framed, ...(box ? { box } : {}) }
       }
-      // The pan limits are those of the zoom the frame lands on. With those of the lowest zoom, which reach further, a part at the
-      // edge of the board would land outside of them and be pulled back in after it.
-      const { zoom } = frameViewport(zoomLimits(bounds, free, below), room, framed)
-      const limits = zoomLimits(bounds, { ...free, zoom }, below)
       return { limits, room, viewport: frameViewport(limits, room, framed) }
     }
     const frame: CameraApi['frame'] = (options = {}, duration = 0) => {
@@ -815,10 +800,7 @@ export function Canvas() {
       if (boxInView(flow.getViewport(), area, box)) return false
       release()
       last.fitted = undefined
-      heading.current = undefined
-      // Set directly: placing it would center a board that fits the map on the whole map, under the drawer.
-      // oxlint-disable-next-line no-restricted-properties -- show() frames a box beside the drawer without the limits, see above
-      void flow.setViewport(frameViewport(current(), area, { box, padding, maxZoom }), { duration: 0 })
+      place(frameViewport(current(), area, { box, padding, maxZoom }))
       return true
     }
     const refit: CameraApi['refit'] = (opening = false) => {
@@ -866,16 +848,14 @@ export function Canvas() {
       // Zoomed all the way out, the whole board is in view, wherever the view was before.
       if (command === 'fit' || (command === 'out' && step <= limits.minZoom + 1e-6)) frame({}, duration)
       else {
-        // The pan limits are those of the zoom the step lands on, so they hold the view back only where the new zoom needs it.
-        const target = command === 'reset' ? 1 : step
-        moveIn(zoomAround(now(), target, middle), duration, undefined, command === 'out' ? fresh(target) : current(target))
+        moveIn(zoomAround(now(), command === 'reset' ? 1 : step, middle), duration, undefined, limits)
       }
     }
     const rectOf = (id: string) => viewRef.current?.rects[id]
     return {
       limits: fresh,
       size,
-      inside: (viewport) => backInLimits(viewport, current(viewport.zoom), size()),
+      inside: (viewport) => backInLimits(viewport, current(), size()),
       move,
       zoomAt,
       glide,
@@ -1339,8 +1319,8 @@ export function Canvas() {
     const rect = drop ? shown?.rects[drop.id] : undefined
     const flow = flowRef.current
     if (!drop || !rect || !flow || rect.x !== drop.at.x || rect.y !== drop.at.y) return
-    const [[left, top], [right, bottom]] = limits.extent
-    if (rect.x < left || rect.y < top || rect.x + rect.width > right || rect.y + rect.height > bottom) return
+    const all = limits.bounds
+    if (rect.x < all.x || rect.y < all.y || rect.x + rect.width > all.x + all.width || rect.y + rect.height > all.y + all.height) return
     dropShown.current = undefined
     const next = viewportShowing(camera.heading() ?? flow.getViewport(), camera.size(), rect)
     if (next) camera.move(next, prefersStillness() ? 0 : DROP_PAN_MS, rect)
@@ -1622,7 +1602,6 @@ export function Canvas() {
             elementsSelectable={props.elementsSelectable}
             minZoom={limits.minZoom}
             maxZoom={MAX_ZOOM}
-            translateExtent={panExtent}
             nodesConnectable={false}
             edgesFocusable={props.edgesFocusable && !far}
             nodesFocusable={props.nodesFocusable && !far}
@@ -1649,6 +1628,7 @@ export function Canvas() {
             <Camera playing={step && playingNow} room={mapSize} step={step} dragging={held !== undefined} rectOf={rectOf} />
             <StepOffScreen parts={stepRects} room={mapSize} />
             <KeepInLimits limits={limits} opening={stillOpening} />
+            <MapDrag parts={holding} />
             <LabelMode crowded={crowded} onChange={setQuiet} />
             <DetailMode onChange={setDetail} />
             {far && (
@@ -1678,7 +1658,7 @@ export function Canvas() {
             <SpaceHand />
             <ZoomBar />
             <HiddenDetail detail={detail} quiet={quiet} heldBack={heldBackLabels} noRoomAt={noRoomAt} />
-            <WheelZoom />
+            <WheelZoom parts={holding} />
             <LabelScale detail={detail} />
             {geometryNow && rectsNow && <LitPlacer store={litStore} edges={graph.edges} geometry={geometryNow} rects={rectsNow} far={far} />}
             <MapHint mapWidth={mapSize.width} onChange={measureMap} />

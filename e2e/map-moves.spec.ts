@@ -2,11 +2,17 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
 import type { Page, TestInfo } from '@playwright/test'
-import { nextFrame, open, settleMap } from './helpers.ts'
+import { dragMap, nextFrame, open, settleMap } from './helpers.ts'
 
 /** The room kept around the content, in screen pixels (`FIT_ROOM`). */
 const ROOM = 32
 const MAX_ZOOM = 2
+/** The least of the board that a drag leaves in view, in screen pixels (`KEEP_IN_VIEW`). */
+const KEEP = 160
+/** The room at the bottom that the bars and a toast take, and a margin. */
+const BARS = 120
+/** The room a toast takes above the bottom controls (`TOAST_ROOM`). */
+const TOAST_ROOM = 46
 /** The zoom bar keeps the bottom row of cards clear: the room at the bottom grows by this much. */
 const BOTTOM_EXTRA = 48 + 8
 
@@ -38,8 +44,6 @@ const BOARDS = [
     name: '1 part',
     file: (info: TestInfo) => partsBoard(info, 1),
     loose: false,
-    // It is centered on both axes, so the pointer cannot hold a point of it.
-    pointer: false,
   },
   {
     name: '6 parts',
@@ -93,6 +97,24 @@ const view = (page: Page): Promise<View> =>
     }
   })
 
+/** How much further the map could move on an axis until no card or group shows enough any more, in screen pixels. */
+const spareOf = (page: Page, axis: 'x' | 'y', bars: number) =>
+  page.evaluate(
+    ([axis, bars, keep]) => {
+      const map = document.querySelector('.react-flow')!.getBoundingClientRect()
+      return Math.max(
+        ...[...document.querySelectorAll('.react-flow__node')].map((el) => {
+          const r = el.getBoundingClientRect()
+          const across = Math.min(r.right, map.right) - Math.max(r.left, map.left) - Math.min(keep, r.width)
+          const down = Math.min(r.bottom - map.top, bars) - Math.max(r.top - map.top, 0) - Math.min(keep, r.height)
+          // A part that is out of sight on the other axis does not hold the map.
+          return (axis === 'x' ? down : across) < -1.5 ? -Infinity : axis === 'x' ? across : down
+        }),
+      )
+    },
+    [axis, bars, KEEP] as const,
+  )
+
 const mapBox = async (page: Page) => (await page.locator('.react-flow').boundingBox())!
 const isMac = (page: Page) => page.evaluate(() => /Mac/i.test(navigator.platform))
 
@@ -142,11 +164,13 @@ const PLACES = [
 ] as const
 
 /**
- * Whether an axis of the view stands inside the content on both sides, so no limit holds the view on it. On an axis the limits
- * hold, a view is pulled back to them and the pointer is no longer the center of the zoom, by design.
+ * Whether more of the board shows on an axis of the view than a move must leave there, so no limit holds the view on it. Where a
+ * zoom would leave less, the limit wins and the pointer is no longer its center, by design.
  */
-const free = (v: View, axis: 'x' | 'y') =>
-  axis === 'x' ? v.content.left < -2 && v.content.right > v.width + 2 : v.content.top < -2 && v.content.bottom > v.height + 2
+const free = (v: View, axis: 'x' | 'y') => {
+  const [low, high, size] = axis === 'x' ? [v.content.left, v.content.right, v.width] : [v.content.top, v.content.bottom, v.height - BARS]
+  return Math.min(high, size) - Math.max(low, 0) > KEEP + 2
+}
 
 for (const board of BOARDS) {
   test.describe(board.name, () => {
@@ -154,7 +178,7 @@ for (const board of BOARDS) {
 
     // One test for each place of the pointer, so a slow machine has no one test that walks every place within its time.
     for (const kind of ['notch', 'pinch', 'cmd'] as const) {
-      for (const [fx, fy] of board.pointer === false ? [] : PLACES) {
+      for (const [fx, fy] of PLACES) {
         test(`${kind} zoom keeps the point under the pointer within 1 px, until a limit, at ${fx},${fy}`, async ({ page }, testInfo) => {
           await open(page, await board.file(testInfo))
           const mac = await isMac(page)
@@ -238,82 +262,66 @@ for (const board of BOARDS) {
       expect(tightX || tightY, `fits with the margin on an axis: ${JSON.stringify(c)}`).toBe(true)
     })
 
-    test('a fitted view cannot be panned by dragging the empty map', async ({ page }, testInfo) => {
+    test('a drag moves the whole board in view, as far as the pointer goes, both ways', async ({ page }, testInfo) => {
       await open(page, await board.file(testInfo))
-      const before = await view(page)
-      const pane = await emptyMap(page)
-      await dragFrom(page, pane, -300, -200)
-      const after = await view(page)
-      expect(after.zoom).toBeCloseTo(before.zoom, 6)
-      // Free on neither axis it fits; on the axis it does not fit, it moves by no more than the margin.
-      expect(Math.abs(after.x - before.x)).toBeLessThanOrEqual(ROOM + 1)
-      expect(Math.abs(after.y - before.y)).toBeLessThanOrEqual(ROOM + BOTTOM_EXTRA + 1)
+      const start = await view(page)
+      const from = await emptyMap(page)
+      for (const [dx, dy] of [
+        [90, 0],
+        [0, 60],
+        [-150, -110],
+      ] as const) {
+        const before = await view(page)
+        await dragFrom(page, from, dx, dy)
+        const after = await view(page)
+        expect(after.zoom).toBeCloseTo(start.zoom, 6)
+        expect(Math.abs(after.x - before.x - dx), `across by ${dx}`).toBeLessThanOrEqual(1)
+        expect(Math.abs(after.y - before.y - dy), `down by ${dy}`).toBeLessThanOrEqual(1)
+      }
     })
 
-    test('panning by dragging the empty map stops at the edge of the board plus the margin, on every side', async ({ page }, testInfo) => {
-      test.setTimeout(150_000)
-      await open(page, await board.file(testInfo))
-      const box = await mapBox(page)
-      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
-      for (let i = 0; i < 40; i++) {
-        await page.mouse.wheel(0, -120)
-        await nextFrame(page)
-      }
-      await settleMap(page, 250, 3000)
-      const v = await view(page)
-      expect(v.zoom).toBeCloseTo(MAX_ZOOM, 3)
-      const sides = [
-        {
-          name: 'left',
-          dx: 4000,
-          dy: 0,
-          edge: (c: View['content']) => c.left,
-          want: ROOM,
-        },
-        {
-          name: 'top',
-          dx: 0,
-          dy: 4000,
-          edge: (c: View['content']) => c.top,
-          want: ROOM,
-        },
-        {
-          name: 'right',
-          dx: -4000,
-          dy: 0,
-          edge: (c: View['content']) => v.width - c.right,
-          want: ROOM,
-        },
-        {
-          name: 'bottom',
-          dx: 0,
-          dy: -4000,
-          edge: (c: View['content']) => v.height - c.bottom,
-          want: ROOM + BOTTOM_EXTRA,
-        },
-      ]
-      for (const side of sides) {
-        // Drag in strokes the size of the window until the view stops.
-        for (let i = 0; i < 60; i++) {
-          const was = await view(page)
-          await dragFrom(page, await emptyMap(page, side.dx < 0, side.dy < 0), Math.sign(side.dx) * 900, Math.sign(side.dy) * 600)
-          const moved = await view(page)
-          if (Math.abs(moved.x - was.x) + Math.abs(moved.y - was.y) < 0.5) break
+    for (const zoomed of [false, true])
+      test(`a drag never takes the last ${KEEP} px of the board off the free part of the map, ${zoomed ? 'zoomed in' : 'fitted'}`, async ({
+        page,
+      }, testInfo) => {
+        test.setTimeout(150_000)
+        await open(page, await board.file(testInfo))
+        const box = await mapBox(page)
+        if (zoomed) {
+          await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+          for (let i = 0; i < 40; i++) {
+            await page.mouse.wheel(0, -120)
+            await nextFrame(page)
+          }
+          await settleMap(page, 250, 3000)
+          expect((await view(page)).zoom).toBeCloseTo(MAX_ZOOM, 3)
         }
-        const now = await view(page)
-        const axisFits =
-          side.dx !== 0 ? now.content.right - now.content.left < now.width - 2 * ROOM : now.content.bottom - now.content.top < now.height - 2 * ROOM
-        const gap = side.edge(now.content)
-        if (axisFits) {
-          // The board is smaller than the map on this axis at this zoom: it stays centered, with at least the margin on both sides.
-          expect(gap, `${side.name}: room on a board that fits`).toBeGreaterThanOrEqual(ROOM - 1)
-          continue
+        const bars = await page
+          .locator('.react-flow [role="toolbar"]')
+          .evaluateAll((all) => Math.min(...all.map((el) => el.getBoundingClientRect().top - el.closest('.react-flow')!.getBoundingClientRect().top)))
+        for (const [name, dx, dy] of [
+          ['left', -1, 0],
+          ['right', 1, 0],
+          ['up', 0, -1],
+          ['down', 0, 1],
+        ] as const) {
+          // Strokes the size of the window, until the view stops.
+          for (let i = 0; i < 60; i++) {
+            const was = await view(page)
+            await dragMap(page, dx * 900, dy * 600)
+            const moved = await view(page)
+            if (Math.abs(moved.x - was.x) + Math.abs(moved.y - was.y) < 0.5) break
+          }
+          const { content: c, width } = await view(page)
+          const axis = dx !== 0 ? 'x' : 'y'
+          const shows = axis === 'x' ? Math.min(c.right, width) - Math.max(c.left, 0) : Math.min(c.bottom, bars) - Math.max(c.top, 0)
+          const least = Math.min(KEEP, axis === 'x' ? c.right - c.left : c.bottom - c.top)
+          expect(shows, `${name}: what still shows`).toBeGreaterThanOrEqual(least - 1.5)
+          // Past the bars, the room of a toast is kept free too.
+          const spare = name === 'down' ? TOAST_ROOM + 8 : 0
+          expect(await spareOf(page, axis, bars), `${name}: no more is held back`).toBeLessThanOrEqual(1.5 + spare)
         }
-        // The edge of the board is the margin inside the edge of the map, never further. A board with the routes of the far view in its box may stand nearer.
-        expect(gap, `${side.name}: never further than the margin`).toBeLessThanOrEqual(side.want + 1.5 + (board.loose ? 400 : 0))
-        expect(gap, `${side.name}: not past the edge of the map`).toBeGreaterThanOrEqual(ROOM - 1.5)
-      }
-    })
+      })
   })
 }
 
@@ -392,4 +400,54 @@ test.describe('at 200 percent browser zoom', () => {
 test.describe('in a small window', () => {
   test.use({ viewport: SMALL })
   for (const [fx, fy] of PLACES) test(`notch zoom keeps the point under the pointer at ${fx},${fy}`, ({ page }) => holdsPointer(page, 'notch', [fx, fy]))
+})
+
+test.describe('with a mouse that has one wheel', () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+
+  for (const direction of [1, -1])
+    test(`Shift and the wheel move the map ${direction > 0 ? 'right' : 'left'}, and only sideways`, async ({ page }) => {
+      await open(page, 'e2e/fixtures/sixteen-parts.board.json')
+      const box = await mapBox(page)
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+      const before = await view(page)
+      await page.keyboard.down('Shift')
+      for (let i = 0; i < 3; i++) await page.mouse.wheel(0, 120 * direction)
+      await settleMap(page, 250, 3000)
+      // A Mac turns the wheel sideways itself while Shift is held.
+      const first = await view(page)
+      await page.mouse.wheel(120 * direction, 0)
+      await page.keyboard.up('Shift')
+      await settleMap(page, 250, 3000)
+      const after = await view(page)
+      expect((before.x - first.x) * direction).toBeGreaterThan(100)
+      expect((first.x - after.x) * direction).toBeGreaterThan(30)
+      expect(after.y).toBeCloseTo(before.y, 1)
+      expect(after.zoom).toBeCloseTo(before.zoom, 6)
+    })
+
+  for (const tool of ['select', 'pen'] as const)
+    test(`the middle button drags the map from anywhere, with the ${tool} tool`, async ({ page }) => {
+      await open(page, 'e2e/fixtures/refund-approval.board.json')
+      if (tool === 'pen') await page.keyboard.press('p')
+      for (const on of ['.react-flow__node-card', '[data-group-name]', '[data-label]', '.react-flow__pane']) {
+        const spot = await page.evaluate((selector) => {
+          for (const el of document.querySelectorAll(selector)) {
+            const r = el.getBoundingClientRect()
+            if (r.width > 0 && getComputedStyle(el).visibility !== 'hidden')
+              return { x: r.x + Math.min(r.width / 2, 200), y: r.y + Math.min(r.height / 2, 200) }
+          }
+        }, on)
+        expect(spot, on).toBeDefined()
+        const before = await view(page)
+        await page.mouse.move(spot!.x, spot!.y)
+        await page.mouse.down({ button: 'middle' })
+        await page.mouse.move(spot!.x + 70, spot!.y + 50, { steps: 4 })
+        await page.mouse.up({ button: 'middle' })
+        const after = await view(page)
+        expect(Math.abs(after.x - before.x - 70), `${on} across`).toBeLessThanOrEqual(1)
+        expect(Math.abs(after.y - before.y - 50), `${on} down`).toBeLessThanOrEqual(1)
+      }
+      await expect(page.locator('[data-mark]')).toHaveCount(0)
+    })
 })

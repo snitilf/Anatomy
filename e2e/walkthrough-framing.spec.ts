@@ -246,17 +246,17 @@ test.describe('parts of a step that are off the screen', () => {
     await drawerRested(page)
     await settled(page)
 
-    // Drag the map until the first part is under the drawer, well clear of the bar.
+    // Drag the map until the last part is under the drawer, well clear of the bar. The board goes on to the left of it, so the map can go there.
     const map = (await page.locator('.react-flow').boundingBox())!
     const drawer = (await page.locator('aside[data-drawer]').boundingBox())!
-    const card = (await page.locator('.react-flow__node-card[data-id="c-1"]').boundingBox())!
+    const card = (await page.locator('.react-flow__node-card[data-id="c-60"]').boundingBox())!
     await dragMap(page, drawer.x + 20 - card.x, map.y + map.height / 3 - card.y)
     const hint = bar.getByRole('button', { name: /more parts?$/ })
     await expect(hint).toHaveText('2 more parts')
 
     await page.getByRole('button', { name: 'Hide sidebar' }).click()
     await drawerRested(page)
-    expect(await shows(page)).toEqual([true, false])
+    expect(await shows(page)).toEqual([false, true])
     await expect(hint).toHaveText('1 more part')
   })
 })
