@@ -55,6 +55,7 @@
  "e2e/marks.spec.ts": 2.1,
  "e2e/menus-copy.spec.ts": 3.82,
  "e2e/mid-width.spec.ts": 3.9,
+ "e2e/notes-page.spec.ts": 3.1,
  "e2e/notice-still.spec.ts": 4.5,
  "e2e/one-focus.spec.ts": 39.51,
  "e2e/one-movement.spec.ts": 23.8,
