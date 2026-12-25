@@ -372,40 +372,42 @@ export function NoteBlock({ note, board, listed = false }: { note: Note; board: 
           ) : (
             <NoteText text={note.text} />
           )}
-          <div className={styles.meta}>
-            {/* A note on a step says where it is everywhere, on a line of its own, and leads back to it. One whose step is gone says so below. */}
-            {note.target.type === 'step'
-              ? status !== 'needs-relinking' && (
-                  <button type="button" className={clsx(styles.on, styles.onStep)} onClick={show}>
-                    {noteWhere(board, note.target)}
-                  </button>
-                )
-              : listed &&
-                status !== 'needs-relinking' && (
-                  <>
-                    {note.target.type === 'board' ? (
-                      <span>{targetName(board, note.target)}</span>
-                    ) : (
-                      <button type="button" className={styles.on} onClick={show}>
-                        {targetName(board, note.target)}
-                      </button>
-                    )}
-                    <span aria-hidden="true">·</span>
-                  </>
-                )}
-            {note.kind === 'question' && (
-              <>
-                <span>Question</span>
-                <span aria-hidden="true">·</span>
-              </>
-            )}
-            <span>{shortDate(note.updatedAt)}</span>
-            {!listed && (state === 'unsent' || state === 'sent') && (
-              <>
-                <span aria-hidden="true">·</span>
-                <StatusWord state={state} />
-              </>
-            )}
+          <div className={styles.foot}>
+            <div className={styles.meta}>
+              {/* A note on a step says where it is everywhere, on a line of its own, and leads back to it. One whose step is gone says so below. */}
+              {note.target.type === 'step'
+                ? status !== 'needs-relinking' && (
+                    <button type="button" className={clsx(styles.on, styles.onStep)} onClick={show}>
+                      {noteWhere(board, note.target)}
+                    </button>
+                  )
+                : listed &&
+                  status !== 'needs-relinking' && (
+                    <>
+                      {note.target.type === 'board' ? (
+                        <span>{targetName(board, note.target)}</span>
+                      ) : (
+                        <button type="button" className={styles.on} onClick={show}>
+                          {targetName(board, note.target)}
+                        </button>
+                      )}
+                      <span aria-hidden="true">·</span>
+                    </>
+                  )}
+              {note.kind === 'question' && (
+                <>
+                  <span>Question</span>
+                  <span aria-hidden="true">·</span>
+                </>
+              )}
+              <span>{shortDate(note.updatedAt)}</span>
+              {!listed && (state === 'unsent' || state === 'sent') && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <StatusWord state={state} />
+                </>
+              )}
+            </div>
             {!editing && (
               <div className={styles.tools}>
                 <Tip label="Edit">

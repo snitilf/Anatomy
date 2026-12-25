@@ -97,6 +97,13 @@
   line-height: var(--leading-sm);
 }
 
+/* What a note is about and its tools, which keep their place at the right when a long name takes two lines. */
+.foot {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
 /* The names go on after the word "Changed", and wrap as text does. */
 .changed {
   display: block;

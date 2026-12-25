@@ -4,7 +4,8 @@
 }
 
 .notes[aria-pressed='true'] {
-  --held-fill: var(--accent-tint);
+  --held-fill: color-mix(in srgb, var(--raised), var(--fg) 12%);
+  background: var(--held-fill);
 }
 
 /* The count: a small chip, a step off the raised fill toward ink, so it shows on the fill and the digit keeps its contrast. */

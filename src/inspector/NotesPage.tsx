@@ -231,9 +231,11 @@ function PendingItem({ board, layer, entry, fresh }: { board: Board; layer: Laye
         />
       )}
       {fresh && (
-        <p className={notes.stateLine}>
-          <StatusWord state="unsent" />
-        </p>
+        <div className={notes.state}>
+          <p className={notes.stateLine}>
+            <StatusWord state="unsent" />
+          </p>
+        </div>
       )}
       <AgentAnswer board={board} answer={answer} />
       <TargetState board={board} entry={entry} onEdit={() => setEditing(true)} editing={editingNote} onSettled={stay} onRemove={handOff} />
@@ -276,7 +278,7 @@ function KeptItem({ board, layer, entry }: { board: Board; layer: Layer; entry: 
   )
 }
 
-/** A drawing in a list: its words if it has some, and its kind, which leads to it. One that a send leaves out says what it needs. */
+/** A drawing in a list: its words if it has some, and its kind, which leads to it. One that a send leaves out has the way to finish it. */
 function MarkBlock({ mark, wordless = false }: { mark: Mark; wordless?: boolean }) {
   const ui = useUiApi()
   const { choose } = usePanel()
@@ -300,14 +302,14 @@ function MarkBlock({ mark, wordless = false }: { mark: Mark; wordless?: boolean 
               {MARK_WORDS[mark.kind]}
             </button>
             <span aria-hidden="true">·</span>
-            {wordless ? <StatusWord state="skipped" /> : <span>{shortDate(mark.createdAt)}</span>}
+            <span>{shortDate(mark.createdAt)}</span>
           </div>
         </div>
       </div>
       {wordless && (
         <div className={notes.feedActions}>
           <button type="button" className={textAction} onClick={addNote}>
-            Add a note
+            Add a note to send
           </button>
         </div>
       )}
