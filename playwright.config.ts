@@ -8,12 +8,14 @@ export default defineConfig({
   testDir: 'e2e',
   fullyParallel: true,
   retries: 0,
-  // Four workers on the hosted runner, which has four cores; every core locally.
-  ...(process.env.CI ? { workers: 4 } : {}),
+  // Four workers on the hosted runner, which has four cores. One locally, so a run opens one browser and leaves memory for the rest of the
+  // machine; `--workers=N` runs more.
+  workers: process.env.CI ? 4 : 1,
   reporter: 'list',
   projects: [{ name: 'chrome', use: { channel: 'chrome' } }],
   webServer: {
-    command: `npx vite build --mode e2e && npx vite preview --port ${PORT} --strictPort`,
+    // The preload ends the server when the run is gone. Playwright stops it itself only when the run ends or gets Ctrl+C.
+    command: `npx vite build --mode e2e && node --import ./scripts/test/exitWithParent.ts node_modules/vite/bin/vite.js preview --port ${PORT} --strictPort`,
     url: `http://127.0.0.1:${PORT}`,
     reuseExistingServer: false,
     timeout: 120_000,
