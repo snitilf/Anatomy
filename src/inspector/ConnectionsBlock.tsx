@@ -23,7 +23,7 @@ function Row({ row, names }: { row: ConnectionRow; names: (id: string) => string
   const select = row.select
   return (
     <li
-      className={clsx(rowsCss.row, styles.row, name === undefined && styles.gone)}
+      className={clsx(rowsCss.row, name === undefined && styles.gone)}
       data-side={row.side}
       {...spotProps({ parts: [row.part], ...(row.edge ? { edges: [row.edge] } : {}) })}
     >
