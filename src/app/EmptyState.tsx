@@ -6,6 +6,7 @@ import { ExampleCards } from './ExampleCards'
 import { isExampleBoard } from './examples'
 import { wayFromLocalhost } from './localhost'
 import { MapWall } from './MapWall'
+import { OpenProblems } from './Notices'
 import { useLead } from './useLead'
 import { Welcome } from './Welcome'
 import { useWorkspace } from './workspaceContext'
@@ -33,7 +34,7 @@ export function EmptyState() {
   if (maps) wall = count === 1 ? 'one' : Math.max(folders.length, boards.length) > 3 ? 'many' : 'few'
 
   return (
-    <div className={styles.page} data-wall={wall}>
+    <div className={styles.page} data-wall={wall} data-problem={(folder?.state === 'open' && folder.badBoard) || undefined}>
       <div className={styles.column}>
         {/* One title for both pages, so it keeps the focus when the last card goes. */}
         <header className={styles.head}>
@@ -52,6 +53,7 @@ export function EmptyState() {
           ) : (
             <p className={styles.hint}>Your agent draws it. You explore it, question it, and mark it up.</p>
           )}
+          <OpenProblems className={styles.notice} />
         </header>
         {maps ? (
           <>

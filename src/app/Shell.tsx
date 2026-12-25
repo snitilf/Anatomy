@@ -336,7 +336,7 @@ function ShellBody() {
         >
           <div className={styles.panel}>
             <div className={styles.notices} data-notices="">
-              <Notices />
+              <Notices problems={hasBoard} />
               {code && <code.RevisionBanner />}
             </div>
             {hasBoard ? (

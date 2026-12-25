@@ -3,7 +3,7 @@ import { loadBoardCode } from './boardCode'
 import type { Board } from '../board/schema'
 import { clone, refundBoard } from '../test/testBoards'
 import { roundCounts, roundLine } from '../layer/round'
-import { initialState, reducer, type Action, type AppState } from './state'
+import { initialState, reducer, type Action, type AppState, type BoardProblemNotice } from './state'
 import { tabTitle } from './tabTitle'
 
 const now = new Date('2026-11-28T10:00:00.000Z')
@@ -72,7 +72,11 @@ describe('the notice for a new revision', () => {
 })
 
 describe('the problem with the latest file', () => {
-  const problem = { kind: 'invalid', count: 2, first: 'components.0.label: is required' } as const
+  const problem: BoardProblemNotice = {
+    kind: 'invalid',
+    fileName: 'shop/.anatomy/board.json',
+    errors: [{ path: 'components.0.label', message: 'is required' }],
+  }
 
   it('is kept next to the board that stays open, and goes when the user dismisses it or a revision opens', () => {
     const board = refundBoard()

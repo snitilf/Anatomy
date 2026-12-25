@@ -774,6 +774,7 @@ export function WorkspaceProvider({
           onForeign: () => notInFile(sink),
         })
 
+      const fileName = `${plain(target.name)}/.anatomy/${FILES.board}`
       const watch = (seen: FileStamp | undefined) => {
         const stopBoard = watchBoard(target, {
           seen,
@@ -791,19 +792,17 @@ export function WorkspaceProvider({
           },
           onProblem: (problem) => {
             const open = appStore.getState().board
-            if (!open) return
             if (problem.kind === 'invalid') {
-              const first = problem.errors[0]
-              dispatch({
-                type: 'boardProblem',
-                problem: {
-                  kind: 'invalid',
-                  count: problem.errors.length,
-                  first: first ? (first.path ? `${first.path}: ${first.message}` : first.message) : '',
-                },
-              })
+              const { kind, ...found } = problem
+              if (open) dispatch({ type: 'boardProblem', problem: { kind, fileName, ...found } })
+              else {
+                // The first board of an agent, or one more try: the page says what is wrong with the file as it is now.
+                setFolder({ folder: target, state: 'open', badBoard: true })
+                dispatch({ type: 'openFailed', fileName, ...found })
+              }
               return
             }
+            if (!open) return
             if (problem.board.id === open.id) pendingOpen.current = undefined
             // A file that is the board that is open, written again, is no problem. One with other words and the same number is.
             const differs =
@@ -812,7 +811,7 @@ export function WorkspaceProvider({
                 const d = diffBoards(open, problem.board)
                 return d.boardChanged || [d.added, d.removed, d.changed].some((c) => c.components.length + c.relationships.length > 0)
               })()
-            dispatch({ type: 'boardProblem', problem: differs ? { kind: 'not-rising', found: problem.board.revision } : undefined })
+            dispatch({ type: 'boardProblem', problem: differs ? { kind: 'not-rising', fileName, found: problem.board.revision } : undefined })
           },
         })
         const stopNotes = watchNotes(sinkRef.current)
@@ -829,7 +828,7 @@ export function WorkspaceProvider({
         settle()
         setFolder({ folder: target, state: 'open', badBoard: true })
         dispatch({ type: 'closed' })
-        dispatch({ type: 'openFailed', fileName: `${plain(target.name)}/.anatomy/${FILES.board}`, errors: [{ path: '', message: tooLarge.message }] })
+        dispatch({ type: 'openFailed', fileName, errors: [{ path: '', message: tooLarge.message }] })
         watch(undefined)
         refreshAgentFiles(target, code)
         return
@@ -847,7 +846,7 @@ export function WorkspaceProvider({
         dispatch({ type: 'closed' })
         dispatch({
           type: 'openFailed',
-          fileName: `${plain(target.name)}/.anatomy/${FILES.board}`,
+          fileName,
           errors: parsed?.errors ?? [],
           ...(parsed?.omitted === undefined ? {} : { omitted: parsed.omitted }),
         })

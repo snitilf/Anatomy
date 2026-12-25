@@ -13,12 +13,19 @@ import { emptyHistory, type History } from './history'
  */
 export type Selection = { type: 'board' } | { type: 'component' | 'relationship' | 'mark'; id: string } | { type: 'bundle'; id: string; a: string; b: string }
 
+/** The problems of a file that is not a valid board. `omitted` is how many the list leaves out, when the check knows. */
+interface OpenErrors {
+  fileName: string
+  errors: BoardProblem[]
+  omitted?: number
+}
+
 /** Why the latest `board.json` was not opened. The board that is open stays as it was. */
 export type BoardProblemNotice =
-  /** The file is not a valid board. `first` is its first problem. */
-  | { kind: 'invalid'; count: number; first: string }
+  /** The file is not a valid board. */
+  | ({ kind: 'invalid' } & OpenErrors)
   /** The file is valid, but its revision (`found`) is not higher than the one open. */
-  | { kind: 'not-rising'; found: number }
+  | { kind: 'not-rising'; fileName: string; found: number }
 
 /** What a notice offers besides Dismiss. `dismissed` runs when the user dismisses the notice instead. */
 export interface NoticeAction {
@@ -44,7 +51,7 @@ export interface AppState {
   /** What the latest re-import added, removed, and changed. */
   changes?: ReturnType<typeof diffBoards>
   warnings: Notice[]
-  openErrors?: { fileName: string; errors: BoardProblem[]; omitted?: number }
+  openErrors?: OpenErrors
   selection?: Selection
   /** The revision had no room for a new part in its group, so the layout was tidied. One undo puts the still layout back. */
   roomMade?: true
@@ -121,7 +128,7 @@ export type Action =
   | { type: 'redo' }
   /** A project folder opened, or, with no place, the browser is where the board is kept again. */
   | { type: 'placeChanged'; place: string | undefined }
-  | { type: 'openFailed'; fileName: string; errors: BoardProblem[]; /** How many problems the list leaves out, when the check knows. */ omitted?: number }
+  | ({ type: 'openFailed' } & OpenErrors)
   | { type: 'dismissErrors' }
   /** Takes every notice away, or the one that says this. */
   | { type: 'dismissWarnings'; message?: string }

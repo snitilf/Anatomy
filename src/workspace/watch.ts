@@ -46,7 +46,7 @@ interface Timing {
 /** Why a file the agent wrote was not opened. */
 export type WatchProblem =
   /** It is not a valid board, or it is too large to read. */
-  | { kind: 'invalid'; errors: BoardProblem[] }
+  | { kind: 'invalid'; errors: BoardProblem[]; /** How many problems the list leaves out, when the check knows. */ omitted?: number }
   /** It is a valid board, but its revision is not higher than the one open. */
   | { kind: 'not-rising'; board: Board }
 
@@ -130,7 +130,7 @@ export function watchBoard(folder: Folder, options: WatchOptions): () => void {
     if (!file || stopped()) return
     state = { seen: file.stamp }
     const parsed = parseBoard(file.text)
-    if (!parsed.ok) options.onProblem?.({ kind: 'invalid', errors: parsed.errors })
+    if (!parsed.ok) options.onProblem?.({ kind: 'invalid', errors: parsed.errors, ...(parsed.omitted === undefined ? {} : { omitted: parsed.omitted }) })
     else if (parsed.board.revision > options.revision()) options.onBoard(parsed.board, parsed.warnings)
     else options.onProblem?.({ kind: 'not-rising', board: parsed.board })
   }

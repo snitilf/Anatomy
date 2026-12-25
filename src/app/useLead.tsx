@@ -5,6 +5,7 @@ import { GONE_HINT, lostMessage, UNREADABLE_HINT } from '../workspace/recent'
 import buttons from './buttons.module.css'
 import styles from './EmptyState.module.css'
 import { wayFromLocalhost } from './localhost'
+import { useAppStore } from './store'
 import { WatchBadge } from './WatchBadge'
 import { useWorkspace } from './workspaceContext'
 
@@ -23,6 +24,7 @@ export function useLead(): Lead | undefined {
   const onward = wayFromLocalhost()
   const copyPrompt = useCommand('copy.prompt')
   const howTo = useCommand('howto')
+  const problems = useAppStore((s) => s.openErrors !== undefined)
   const primary = clsx(buttons.button, buttons.primary, buttons.large)
   const secondary = clsx(buttons.button, buttons.large)
 
@@ -66,10 +68,18 @@ export function useLead(): Lead | undefined {
       ),
     }
   }
-  // The notices above say why the board cannot be read. The folder is still watched, so a fixed board opens on its own.
+  // The notice under this says why the board cannot be read. The folder is still watched, so a fixed board opens on its own.
   // A folder that is open can also have no map on the page because the user went to the start screen: that needs no words.
   if (folder?.state === 'open' && folder.badBoard) {
-    return { title: `The board of ${folder.name} cannot be read.`, body: <WatchBadge className={styles.watching} /> }
+    return {
+      title: `The board of ${folder.name} cannot be read.`,
+      body: (
+        <>
+          <p className={styles.hint}>{problems && 'Copy the problems for your agent. '}The map opens here when the file is fixed.</p>
+          <WatchBadge className={styles.watching} />
+        </>
+      ),
+    }
   }
   return undefined
 }
