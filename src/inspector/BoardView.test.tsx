@@ -158,34 +158,60 @@ describe('the board view beside the Overview', () => {
 describe('a walkthrough that plays', () => {
   beforeEach(() => window.localStorage.clear())
 
-  it('says its step on its row, opens it, and hides Start until it closes', () => {
+  const row = (title: string) => within(section('Walkthroughs')!).getByRole('button', { name: new RegExp(`^${title}`) })
+  const start = (title: string) => within(section('Walkthroughs')!).queryByRole('button', { name: `Start ${title}` })
+
+  it('opens its row, which says the step in the place of Start, and stays open when it ends', () => {
     const board = refundBoard()
     const [first, second] = board.scenarios
     const store = mount(board)
-    const row = (title: string) => within(section('Walkthroughs')!).getByRole('button', { name: new RegExp(`^${title}`) })
-    const start = (title: string) => within(section('Walkthroughs')!).queryByRole('button', { name: `Start ${title}` })
+    const steps = `${second!.steps.length} steps`
     act(() => store.dispatch({ type: 'walkthroughStarted', id: second!.id }))
     act(() => store.dispatch({ type: 'walkthroughMoved', index: 1 }))
-    expect(row(second!.title)).toHaveTextContent(`Step 2 of ${second!.steps.length}`)
     expect(row(second!.title)).toHaveAttribute('aria-expanded', 'true')
     expect(start(second!.title)).toBeNull()
-    expect(row(first!.title)).toHaveTextContent(`${first!.steps.length} steps`)
-    // Another row still opens while it plays.
+    expect(screen.getByText(`Step 2 of ${second!.steps.length}`)).toBeVisible()
+    // The words of the row stay as they are, so a long title never breaks in another place.
+    expect(row(second!.title)).toHaveTextContent(steps)
+    act(() => store.dispatch({ type: 'walkthroughStopped' }))
+    expect(row(second!.title)).toHaveAttribute('aria-expanded', 'true')
+    expect(row(first!.title)).toHaveAttribute('aria-expanded', 'false')
+    expect(start(second!.title)).not.toBeNull()
+    expect(screen.queryByText(/^Step \d/)).toBeNull()
+  })
+
+  it('leaves another row that is picked meanwhile open, and then says its step on its own row', () => {
+    const board = refundBoard()
+    const [first, second] = board.scenarios
+    const store = mount(board)
+    act(() => store.dispatch({ type: 'walkthroughStarted', id: second!.id }))
     fireEvent.click(row(first!.title))
     expect(row(first!.title)).toHaveAttribute('aria-expanded', 'true')
     expect(start(first!.title)).not.toBeNull()
+    expect(row(second!.title)).toHaveTextContent(`Step 1 of ${second!.steps.length}`)
     act(() => store.dispatch({ type: 'walkthroughStopped' }))
+    expect(row(first!.title)).toHaveAttribute('aria-expanded', 'true')
     expect(row(second!.title)).toHaveTextContent(`${second!.steps.length} steps`)
+  })
+
+  it('keeps the open row when a revision comes, and opens the first when its walkthrough is gone', () => {
+    const board = refundBoard()
+    const [first, second] = board.scenarios
+    const store = mount(board)
+    fireEvent.click(row(second!.title))
+    act(() => store.dispatch({ type: 'boardOpened', board: { ...board, revision: board.revision + 1 }, warnings: [], previous: board, now }))
+    expect(row(second!.title)).toHaveAttribute('aria-expanded', 'true')
+    act(() => store.dispatch({ type: 'walkthroughPicked', id: 'walk-that-is-gone' }))
+    expect(row(first!.title)).toHaveAttribute('aria-expanded', 'true')
   })
 
   it('keeps the very Start button that was pressed, so closing can give the focus back to it', () => {
     const board = refundBoard()
-    const [first, second] = board.scenarios
+    const [first] = board.scenarios
     const store = mount(board)
     const button = screen.getByRole('button', { name: `Start ${first!.title}` })
     act(() => store.dispatch({ type: 'walkthroughStarted', id: first!.id }))
     expect(button).not.toBeVisible()
-    act(() => store.dispatch({ type: 'walkthroughStarted', id: second!.id }))
     act(() => store.dispatch({ type: 'walkthroughStopped' }))
     expect(screen.getByRole('button', { name: `Start ${first!.title}` })).toBe(button)
   })

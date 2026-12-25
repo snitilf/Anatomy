@@ -5,7 +5,6 @@ import { GroupDot } from '../app/GroupDot'
 import { ASSUMPTION_MEANING, ITEM_LABEL } from '../app/labels'
 import { useAppStore } from '../app/store'
 import { Term } from '../app/Term'
-import { useUiApi } from '../app/ui'
 import { useWatched } from '../app/watched'
 import { WatchedPath } from '../app/WatchBadge'
 import type { Board, BoardItem } from '../board/schema'
@@ -169,7 +168,6 @@ export function ScopeView({ board }: { board: Board }) {
 
 /** Every walkthrough with what it is about and its own Start. The one that was started is open in the panel afterwards. */
 export function WalksView({ board }: { board: Board }) {
-  const ui = useUiApi()
   const actions = useOverviewActions()
   return (
     <>
@@ -192,13 +190,7 @@ export function WalksView({ board }: { board: Board }) {
                 <p className={styles.note} dir="auto">
                   {w.says}
                 </p>
-                <StartButton
-                  title={w.title}
-                  onClick={() => {
-                    ui.setWalkOpen(w.id)
-                    actions.play(w.id)
-                  }}
-                />
+                <StartButton title={w.title} onClick={() => actions.play(w.id)} />
               </div>
             </li>
           ))}

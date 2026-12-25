@@ -1,18 +1,17 @@
 import { clsx } from 'clsx'
-import { useState } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { CappedList, Fold } from '../app/Fold'
 import rowStyles from '../app/rows.module.css'
-import { useAppStore } from '../app/store'
-import { useUi, useUiApi } from '../app/ui'
+import { useAppDispatch, useAppStore } from '../app/store'
 import type { Board } from '../board/schema'
 import { plural } from '../layer/round'
 import styles from './WalkList.module.css'
 import { StartButton } from './StartButton'
-import { startEntries, type StartEntry } from './startEntries'
+import { startEntries } from './startEntries'
 
 export interface WalkListProps {
   board: Board
-  onPlay: (scenarioId: string, rowKey: string) => void
+  onPlay: (scenarioId: string) => void
   /** Cap on the rows shown (5 in the panel), with a "Show all N" for the rest. */
   limit?: number | undefined
 }
@@ -20,48 +19,39 @@ export interface WalkListProps {
 /**
  * The walkthroughs of the board, as the panel lists them. A walkthrough is a row with its title and its number of steps.
  * Picking it opens it in place, around its sentence and a Start button, and Start plays it. One is open at a time, the first
- * from the start, and which one is kept in the ui store, so it stays while the panel shows something else. The one that plays
- * opens, says which step it is on, and has no Start.
+ * from the start, and it stays open as the walkthrough starts and ends, so no row moves under the pointer. While it plays, the
+ * place of Start says which step it is on, and a closed row says it beside its title.
  */
 export function WalkList({ board, onPlay, limit }: WalkListProps) {
-  const ui = useUiApi()
-  const stored = useUi((u) => u.walkOpen)
-  const walkthrough = useAppStore((s) => s.walkthrough)
-  // The Overview has no walkthrough on it.
-  const overview = useUi((u) => u.view === 'overview')
-  const playing = overview ? undefined : walkthrough
-  // A row picked while a walkthrough plays is open only as long as that one plays: the pick kept in the store is where
-  // Start was pressed, which is open again when the walkthrough closes.
-  const [peek, setPeek] = useState<{ during: string; id: string | null }>()
+  const dispatch = useAppDispatch()
+  const { walkOpen, playing } = useAppStore(useShallow((s) => ({ walkOpen: s.walkOpen, playing: s.walkthrough })))
   const entries = startEntries(board)
   if (entries.length === 0) return null
-  // A walkthrough that this board does not have was picked on another board: start with the first again.
-  const kept = stored === null || entries.some((e) => e.id === stored) ? stored : entries[0]?.id
-  const openId = !playing ? kept : peek?.during === playing.id ? peek.id : playing.id
-  const pick = (entry: StartEntry) => {
-    const next = openId === entry.id ? null : entry.id
-    if (playing) setPeek({ during: playing.id, id: next })
-    else ui.setWalkOpen(next)
-  }
-  const start = (entry: StartEntry) => {
-    ui.setWalkOpen(entry.id)
-    onPlay(entry.id, entry.key)
-  }
+  // A walkthrough that a revision took away was open: start with the first again.
+  const openId = walkOpen === null || entries.some((e) => e.id === walkOpen) ? walkOpen : entries[0]?.id
   const rows = entries.map((entry) => {
     const open = openId === entry.id
+    const at = playing?.id === entry.id ? `Step ${playing.step + 1} of ${entry.steps}` : undefined
     return (
       <li key={entry.id} className={clsx(styles.walk, open && rowStyles.open, open && styles.on)}>
-        <button type="button" className={clsx(rowStyles.row, styles.name)} data-row={entry.key} aria-expanded={open} onClick={() => pick(entry)}>
+        <button
+          type="button"
+          className={clsx(rowStyles.row, styles.name)}
+          data-row={entry.key}
+          aria-expanded={open}
+          onClick={() => dispatch({ type: 'walkthroughPicked', id: open ? null : entry.id })}
+        >
           <span className={styles.title}>{entry.title}</span>
-          <span className={rowStyles.meta}>
-            {playing?.id === entry.id ? `Step ${playing.step + 1} of ${entry.steps}` : plural(entry.steps, 'step', 'steps')}
-          </span>
+          <span className={rowStyles.meta}>{(!open && at) || plural(entry.steps, 'step', 'steps')}</span>
         </button>
-        <Fold open={open} keep={playing !== undefined}>
+        <Fold open={open}>
           <div className={styles.body}>
             {entry.says && <p className={styles.says}>{entry.says}</p>}
-            {/* Hidden and not removed while it plays: closing the walkthrough gives the focus back to this very button. */}
-            <StartButton large hidden={playing?.id === entry.id} title={entry.title} onClick={() => start(entry)} />
+            <div className={styles.play} data-play="">
+              {/* Hidden and not removed while it plays: its place stays, and closing the walkthrough gives the focus back to it. */}
+              <StartButton large hidden={at !== undefined} title={entry.title} onClick={() => onPlay(entry.id)} />
+              {at && <p className={styles.at}>{at}</p>}
+            </div>
           </div>
         </Fold>
       </li>

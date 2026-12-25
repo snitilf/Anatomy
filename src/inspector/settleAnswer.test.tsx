@@ -53,6 +53,8 @@ const waiting = () => within(document.querySelector<HTMLElement>('section[aria-l
 /** What a mouse does: a press counts up while the pointer stands still, whatever is under it by then. */
 const press = (name: string, count = 1) => {
   const button = front(name)
+  // The browser says what the pointer is on, also when the page changed and the pointer did not.
+  fireEvent.pointerOver(button, { clientX: 8, clientY: 8 })
   fireEvent.mouseDown(button, { detail: count })
   fireEvent.click(button, { detail: count })
 }

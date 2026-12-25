@@ -66,10 +66,11 @@ export function BoardView({ board }: { board: Board }) {
           {board.goal}
         </p>
       </Excerpt>
-      {step && <NotesSection target={step} />}
       <RevisionChange target={{ type: 'board' }} />
       {layer && <Waiting board={board} layer={layer} />}
       <Walkthroughs board={board} />
+      {/* Under the list, so a step with notes moves no row of it. */}
+      {step && <NotesSection target={step} />}
       <NotesSection target={{ type: 'board' }} />
     </div>
   )

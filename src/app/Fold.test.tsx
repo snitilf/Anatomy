@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { CappedList, Fold } from './Fold'
 
 /** An animation that finishes when `end` is called, as a transition does. */
@@ -26,20 +26,6 @@ describe('Fold', () => {
     rerender(<Fold open={false}>words</Fold>)
     expect(screen.queryByText('words')).toBeNull()
     expect(fold().dataset['state']).toBe('closed')
-  })
-
-  it('keeps what is closed in the page for find in page, and opens when it is found', () => {
-    const onFound = vi.fn()
-    render(
-      <Fold open={false} keep onFound={onFound}>
-        words
-      </Fold>,
-    )
-    const inner = screen.getByText('words')
-    expect(inner.getAttribute('hidden')).toBe('until-found')
-    expect(inner.hasAttribute('inert')).toBe(false)
-    fireEvent(inner, new Event('beforematch'))
-    expect(onFound).toHaveBeenCalledTimes(1)
   })
 
   it('keeps its children while it closes, and when it is turned round on the way', async () => {

@@ -1,3 +1,5 @@
+import { listenForOnePress } from './onePress'
+
 /**
  * Whether the last input was a key or a pointer. Motion that a pointer starts may play; motion that a key starts
  * does not, because keys repeat and an animation would lag behind them. It marks the root (`data-input="key"`), where
@@ -6,9 +8,9 @@
  * It also decides whether the focus ring shows (`data-rings` on the root): after Tab, or an arrow key, Home or End that
  * moved the focus, until the next press of the pointer.
  *
- * It also marks the page while something scrolls under a pointer that has not moved, and at a touch (`data-still` on the
- * root), so no hover jumps from row to row and none stays after a tap (scripts/lib/hoverGate.ts). A real movement of a mouse
- * or a pen takes the mark off.
+ * It also marks the page while something scrolls under a pointer that has not moved, when another control comes up under one,
+ * and at a touch (`data-still` on the root), so no hover jumps from row to row and none stays after a tap
+ * (scripts/lib/hoverGate.ts). A real movement of a mouse or a pen takes the mark off.
  *
  * Enter acts as it goes down, and the browser shows no press for it, so the control that has the focus is marked for a moment.
  */
@@ -16,10 +18,13 @@ let lastInput: 'keyboard' | 'pointer' = 'pointer'
 let listening = false
 /** The last key, or nothing after a press of the pointer. */
 let lastKey = ''
+/** Where the pointer last was, and the control it was on. */
+let pointer: { x: number; y: number; on: Element | null } | undefined
 
 export function lastInputWasKeyboard(): boolean {
   if (!listening && typeof window !== 'undefined') {
     listening = true
+    listenForOnePress()
     const root = document.documentElement
     const still = () => root.setAttribute('data-still', '')
     const rings = (show: boolean) => root.toggleAttribute('data-rings', show)
@@ -53,7 +58,14 @@ export function lastInputWasKeyboard(): boolean {
     on('scroll', ({ target }) => {
       if (!(target instanceof Element) || target.matches(':hover')) still()
     })
+    // The browser says what is under the pointer also when the page changed and the pointer did not.
+    on('pointerover', ({ clientX: x, clientY: y, target }) => {
+      const control = target instanceof Element ? target.closest('button, a, [role="option"], [role^="menuitem"]') : null
+      if (pointer?.x === x && pointer.y === y && pointer.on !== control) still()
+      pointer = { x, y, on: control }
+    })
     on('pointermove', (event) => {
+      if (pointer) pointer = { ...pointer, x: event.clientX, y: event.clientY }
       if (event.pointerType !== 'touch' && (event.movementX || event.movementY)) root.removeAttribute('data-still')
     })
   }

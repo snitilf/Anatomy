@@ -7,10 +7,6 @@ type State = 'open' | 'opening' | 'closing' | 'closed'
 
 export interface FoldProps {
   open: boolean
-  /** Closed, the children stay in the page with `hidden="until-found"`, so find in page reaches them. */
-  keep?: boolean | undefined
-  /** Find in page reached what is kept: open the fold. */
-  onFound?: (() => void) | undefined
   /** The height in px that stays in view when closed. The words do not fade then, only the height moves. */
   rest?: number | undefined
   children?: ReactNode
@@ -19,9 +15,9 @@ export interface FoldProps {
 /**
  * Opens and closes a block in place. The outer grid moves its row from `rest` (0 closed) to the height of the child, so a
  * second click turns it round from where it is. Closed is out of reach at once (`inert`), and once it has settled the
- * children are not in the page, or with `keep` they wait behind `hidden="until-found"`.
+ * children are not in the page.
  */
-export function Fold({ open, keep, onFound, rest, children }: FoldProps) {
+export function Fold({ open, rest, children }: FoldProps) {
   const outer = useRef<HTMLDivElement>(null)
   const inner = useRef<HTMLDivElement>(null)
   const [last, setLast] = useState<ReactNode>(children)
@@ -61,22 +57,7 @@ export function Fold({ open, keep, onFound, rest, children }: FoldProps) {
     }
   }, [state])
 
-  // React cannot write `until-found`, so the attribute is set here, before the first paint. Find in page only looks behind it.
-  const hidden = keep === true && state === 'closed'
-  useLayoutEffect(() => {
-    const el = inner.current
-    if (!el || !hidden) return
-    const found = () => onFound?.()
-    el.setAttribute('hidden', 'until-found')
-    el.addEventListener('beforematch', found)
-    return () => {
-      el.removeAttribute('hidden')
-      el.removeEventListener('beforematch', found)
-    }
-  }, [hidden, onFound])
-
-  const held = keep === true || cut
-  const drawn = held || state !== 'closed'
+  const drawn = cut || state !== 'closed'
   return (
     <div
       ref={outer}
@@ -87,7 +68,7 @@ export function Fold({ open, keep, onFound, rest, children }: FoldProps) {
       style={rest === undefined ? undefined : ({ '--rest': `${rest}px` } as CSSProperties)}
     >
       <div ref={inner} className={styles.inner} inert={rest === undefined && state === 'closing' ? true : undefined}>
-        {drawn ? (open || held ? children : last) : null}
+        {drawn ? (open || cut ? children : last) : null}
       </div>
     </div>
   )
