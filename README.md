@@ -144,7 +144,7 @@ In this repository, run it from the source with `npm run anatomy -- <command>`.
 | `npm run check` | Runs type-check, format check, lint, the unused code check, and unit tests. |
 | `npm run unused` | Lists files, exports, and dependencies that nothing uses, and exports of the product that only tests use (knip, set up in `knip.json` and `knip.production.json`). |
 | `npm run format` | Formats the code with oxfmt. |
-| `npm run test:e2e` | Builds the app in the `e2e` mode and runs the browser tests with Google Chrome. |
+| `npm run test:e2e` | Builds the app in the `e2e` mode and runs the browser tests with Google Chrome, one browser at a time; `-- --workers=N` runs more. |
 | `npm run test:browsers` | Runs the journey and the folder bridge tests in WebKit and Firefox. Run `npx playwright install webkit firefox` once first. |
 | `npm run schema` | Writes `schema/board.v1.schema.json` and `schema/board.v1.fields.txt` from the Zod schema. Run it after a schema change. |
 | `npm run outlines` | Writes the start screen previews, `src/app/exampleOutlines.generated.ts`, from `src/examples/*.board.json`. |
