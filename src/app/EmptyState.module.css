@@ -21,8 +21,8 @@
   margin-block: auto;
 }
 
-/* A wall of maps starts at the top. With up to three maps it keeps the width of the welcome, so a card never grows huge. */
-.page[data-wall] > .column {
+/* A wall of maps starts at the top, and so does a page about a broken board, so its title stays while the problems change. With up to three maps it keeps the width of the welcome, so a card never grows huge. */
+.page:is([data-wall], [data-problem]) > .column {
   margin-block: 0;
 }
 
@@ -75,6 +75,13 @@
   flex-basis: 100%;
   gap: var(--space-3);
   min-width: 0;
+}
+
+/* The file that did not open, as wide as the page and flat on it. */
+.head > .notice {
+  flex-basis: 100%;
+  width: 100%;
+  box-shadow: none;
 }
 
 /* The live line under the hint: which file the app watches. */

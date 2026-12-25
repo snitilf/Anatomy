@@ -82,8 +82,10 @@ test.describe('Dismiss on a notice', () => {
     await breakFile(page, board)
     await dismiss(revisionBanner(page)).click()
     await expect(revisionBanner(page)).toHaveCount(0)
-    await expect(dismiss(problemBanner(page))).toBeFocused()
-    expect(await dismiss(problemBanner(page)).evaluate((el, ring) => el.matches(ring), RING_SHOWN)).toBe(false)
+    const first = problemBanner(page).getByRole('button').first()
+    await expect(first).toHaveText('Copy for your agent')
+    await expect(first).toBeFocused()
+    expect(await first.evaluate((el, ring) => el.matches(ring), RING_SHOWN)).toBe(false)
     // The last notice goes, and the selected card has the focus. Its ring is drawn only for the keyboard.
     await dismiss(problemBanner(page)).click()
     await expect(problemBanner(page)).toHaveCount(0)

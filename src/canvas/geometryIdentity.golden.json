@@ -11,19 +11,19 @@
         "validator-to-canvas": "9ccc8e0e21bb",
         "validator-to-overview": "b1d29a58d7b2",
         "canvas-to-inspector": "24a33ddb3564",
-        "canvas-marks-layer": "4dbb9a609879",
-        "inspector-writes-notes": "e68603ef82f0",
-        "send-reads-layer": "e22179752c27",
+        "canvas-marks-layer": "a7126767b4db",
+        "inspector-writes-notes": "d39683d5fdaa",
+        "send-reads-layer": "3debf9145167",
         "send-writes-feedback": "93892f9b7314",
         "agent-reads-feedback": "9e8911632eb2",
         "validator-to-review": "7a915b90f4d4",
-        "review-answers": "b3687690a959",
+        "review-answers": "e070b59ed803",
         "overview-opens-canvas": "6d4909257233"
       },
-      "groups": "cd6c7aebe375",
-      "ends": "2096c88eebd0",
-      "solved": "3e5880fd6701",
-      "noRoom": "52c5b031ccda"
+      "groups": "9bc8b9f6690c",
+      "ends": "782b6535760e",
+      "solved": "38e3b84e5cd4",
+      "noRoom": "7ab06a20855e"
     },
     "movedOnce": {
       "edges": {
@@ -35,22 +35,22 @@
         "validator-to-canvas": "9ccc8e0e21bb",
         "validator-to-overview": "b1d29a58d7b2",
         "canvas-to-inspector": "24a33ddb3564",
-        "canvas-marks-layer": "4dbb9a609879",
-        "inspector-writes-notes": "e68603ef82f0",
-        "send-reads-layer": "e22179752c27",
+        "canvas-marks-layer": "a7126767b4db",
+        "inspector-writes-notes": "d39683d5fdaa",
+        "send-reads-layer": "3debf9145167",
         "validator-to-review": "7a915b90f4d4",
-        "review-answers": "b3687690a959",
+        "review-answers": "e070b59ed803",
         "overview-opens-canvas": "6d4909257233",
         "agent-writes-file": "6a25b90694c2",
         "send-writes-feedback": "f9269ce7aa63",
         "agent-reads-feedback": "a895d76d71f2"
       },
-      "groups": "208113662173",
-      "ends": "2096c88eebd0",
-      "solved": "6d9497d3e940",
-      "noRoom": "32eeb337ecea"
+      "groups": "2f07564b9eee",
+      "ends": "782b6535760e",
+      "solved": "f000dd0344b0",
+      "noRoom": "a9b870b54942"
     },
-    "checked": "c383e3c37452"
+    "checked": "266b056ce243"
   },
   "src/examples/claude-code-harness.board.json": {
     "solved": {

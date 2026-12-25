@@ -1,12 +1,15 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useEffect } from 'react'
 import type { Board } from '../board/schema'
 import { clone, refundBoard } from '../test/testBoards'
 import { Shellless } from '../test/Shellless'
+import type { BoardProblem } from '../board/validate'
+import { problemsForAgent } from './problemsText'
 import { RevisionBanner } from './RevisionBanner'
 import { AppStoreContext, createAppStore, type AppStoreApi } from './store'
 import { useTabTitle } from './tabTitle'
+import { toast } from './toast'
 import { useUiApi, type UiApi } from './ui'
 
 const now = new Date('2026-11-28T10:00:00.000Z')
@@ -18,6 +21,11 @@ function revised(board: Board): Board {
   next.components.push({ ...clone(next.components[1]!), id: 'brand-new', label: 'Brand new' })
   return next
 }
+
+const FILE = 'shop/.anatomy/board.json'
+const required = (path: string): BoardProblem => ({ path, code: 'missing', message: 'is required' })
+/** A board file that is no board, with a problem at each of these places. */
+const broken = (...paths: string[]) => ({ type: 'boardProblem', problem: { kind: 'invalid', fileName: FILE, errors: paths.map(required) } }) as const
 
 let ui: UiApi
 function Spy() {
@@ -151,11 +159,11 @@ describe('the revision banner', () => {
     store.dispatch({ type: 'boardOpened', board: refundBoard(), warnings: [], now })
     mount(store)
     expect(screen.queryByRole('status', { name: 'Board file problem' })).not.toBeInTheDocument()
-    act(() => store.dispatch({ type: 'boardProblem', problem: { kind: 'invalid', count: 3, first: 'components.0.label: is required' } }))
+    act(() => store.dispatch(broken('components.0.label', 'goal', 'title')))
     const note = screen.getByRole('status', { name: 'Board file problem' })
     expect(note).toHaveTextContent('Not opened: board.json has 3 problems.')
     expect(note).toHaveTextContent('components.0.label: is required')
-    act(() => store.dispatch({ type: 'boardProblem', problem: { kind: 'invalid', count: 1, first: 'goal: is required' } }))
+    act(() => store.dispatch(broken('goal')))
     expect(screen.getByRole('status', { name: 'Board file problem' })).toHaveTextContent('Not opened: board.json has 1 problem.')
     fireEvent.click(within(screen.getByRole('status', { name: 'Board file problem' })).getByRole('button', { name: 'Dismiss' }))
     expect(screen.queryByRole('status', { name: 'Board file problem' })).not.toBeInTheDocument()
@@ -165,7 +173,7 @@ describe('the revision banner', () => {
     const store = createAppStore()
     store.dispatch({ type: 'boardOpened', board: refundBoard(), warnings: [], now })
     mount(store)
-    act(() => store.dispatch({ type: 'boardProblem', problem: { kind: 'invalid', count: 1, first: 'goal: is required' } }))
+    act(() => store.dispatch(broken('goal')))
     expect(screen.getByRole('status', { name: 'Board file problem' })).toBeInTheDocument()
     act(() => ui.setViewState('overview'))
     expect(screen.queryByRole('status', { name: 'Board file problem' })).not.toBeInTheDocument()
@@ -177,9 +185,49 @@ describe('the revision banner', () => {
     const store = createAppStore()
     store.dispatch({ type: 'boardOpened', board: { ...refundBoard(), revision: 4 }, warnings: [], now })
     mount(store)
-    act(() => store.dispatch({ type: 'boardProblem', problem: { kind: 'not-rising', found: 4 } }))
+    act(() => store.dispatch({ type: 'boardProblem', problem: { kind: 'not-rising', fileName: FILE, found: 4 } }))
     expect(screen.getByRole('status', { name: 'Board file problem' })).toHaveTextContent('Not opened: board.json changed, but is still revision 4.')
-    act(() => store.dispatch({ type: 'boardProblem', problem: { kind: 'not-rising', found: 2 } }))
+    act(() => store.dispatch({ type: 'boardProblem', problem: { kind: 'not-rising', fileName: FILE, found: 2 } }))
     expect(screen.getByRole('status', { name: 'Board file problem' })).toHaveTextContent('Not opened: board.json is revision 2, and revision 4 is open.')
+  })
+
+  function openBoard(revision = 1) {
+    const store = createAppStore()
+    store.dispatch({ type: 'boardOpened', board: { ...refundBoard(), revision }, warnings: [], now })
+    mount(store)
+    const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+    const said = vi.spyOn(toast, 'error').mockImplementation(() => 'id')
+    return { store, writeText, said, copy: () => screen.queryByRole('button', { name: 'Copy for your agent' }) }
+  }
+
+  it('copies every problem for the agent, in the words of the notice of a board that never opened', async () => {
+    const { store, writeText, said, copy } = openBoard()
+    const many = [...Array.from({ length: 25 }, (_, i) => required(`components.${i}.label`)), { path: '', code: 'more-problems', message: '16 more.' } as const]
+    act(() => store.dispatch({ type: 'boardProblem', problem: { kind: 'invalid', fileName: FILE, errors: many, omitted: 16 } }))
+    expect(screen.getByRole('status', { name: 'Board file problem' })).toHaveTextContent('Not opened: board.json has 41 problems.')
+    await act(async () => fireEvent.click(copy()!))
+    expect(writeText).toHaveBeenCalledExactlyOnceWith(problemsForAgent({ fileName: FILE, errors: many, omitted: 16 }))
+    expect(said).not.toHaveBeenCalled()
+    // It stays, so the user can paste, and read it again.
+    expect(copy()).toBeInTheDocument()
+    writeText.mockRejectedValue(new Error('refused'))
+    await act(async () => fireEvent.click(copy()!))
+    expect(said).toHaveBeenCalledWith('Could not copy')
+  })
+
+  it('tells the agent how to raise a revision that stayed the same, and offers nothing for an older file', async () => {
+    const { store, writeText, copy } = openBoard(4)
+    act(() => store.dispatch({ type: 'boardProblem', problem: { kind: 'not-rising', fileName: FILE, found: 4 } }))
+    await act(async () => fireEvent.click(copy()!))
+    expect(writeText.mock.calls[0]![0]).toBe(
+      [
+        `Anatomy did not open ${FILE}. It changed, but its revision is still 4, and that revision is open.`,
+        '',
+        'Raise its revision with `node .anatomy/anatomy.mjs fmt --bump`, then open it again.',
+      ].join('\n'),
+    )
+    act(() => store.dispatch({ type: 'boardProblem', problem: { kind: 'not-rising', fileName: FILE, found: 2 } }))
+    expect(copy()).toBeNull()
   })
 })

@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useStore } from 'zustand'
 import { useShallow } from 'zustand/react/shallow'
 import buttons from '../app/buttons.module.css'
@@ -26,7 +26,8 @@ function usePage(): Page {
 
 /**
  * Back to the page before this one, as an arrow and that page's name. A page of the panel that a link left for the Overview
- * is behind the Overview, so there the button stands on the page (`onPage`) and not in the panel, and Escape does the same.
+ * is behind the Overview, so there the button stands on the page (`onPage`) and not in the panel. Escape does the same there, and
+ * the tooltip says so, with the name when it is cut.
  */
 export function Back({ onPage = false, className }: { onPage?: boolean; className?: string | undefined }) {
   const ui = useUiApi()
@@ -36,21 +37,34 @@ export function Back({ onPage = false, className }: { onPage?: boolean; classNam
   const { board, layer } = useAppStore(useShallow((s) => ({ board: s.board, layer: s.layer })))
   const before = pageBefore(places, here, board, layer)
   const name = board && before ? placeName(before.place, board, layer, here.view) : ''
-  const ref = useCutTitle<HTMLButtonElement>(`Back to ${name}`)
+  const says = `Back to ${name}`
+  const ref = useCutTitle<HTMLButtonElement>(says)
+  const text = useRef<HTMLSpanElement>(null)
+  const [cut, setCut] = useState(false)
   if (before?.onPage !== onPage) return null
-  return (
+  const measure = () => setCut(!!text.current && text.current.scrollWidth > text.current.clientWidth)
+  const button = (
     <button
-      ref={ref}
+      ref={onPage ? undefined : ref}
+      onPointerEnter={measure}
+      onFocus={measure}
       type="button"
       className={clsx(buttons.button, buttons.quiet, buttons.small, styles.back, className)}
-      aria-label={`Back to ${name}`}
+      aria-label={says}
+      aria-keyshortcuts={onPage ? 'Escape' : undefined}
       onClick={() => goBack(context(), before.place)}
     >
       <ArrowLeft size={14} />
-      <span className={styles.clip} data-cut="">
+      <span ref={text} className={styles.clip} data-cut="">
         {name}
       </span>
     </button>
+  )
+  if (!onPage) return button
+  return (
+    <Tip label={cut ? says : name} keys="Esc">
+      {button}
+    </Tip>
   )
 }
 
