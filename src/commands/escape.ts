@@ -2,7 +2,7 @@
  * Who gets Escape. A gesture in hand is put back first (`putBackInHand`), and then the first command here that is on takes
  * one step, so the order of this list is the rule. No other command may have the key.
  */
-import { Chats, Cursor, SidebarSimple, X } from '../icons/icons'
+import { ArrowLeft, Chats, Cursor, SidebarSimple, X } from '../icons/icons'
 import { boardCode } from '../app/boardCode'
 import { isThing, playingOf } from '../app/state'
 import { sidebarShown } from '../app/ui'
@@ -14,6 +14,21 @@ const playing = (c: CommandContext) => playingOf(c.state) !== undefined
 const shown = (c: CommandContext) => sidebarShown(c.ui, onMid())
 
 export const ESCAPE: readonly Command[] = [
+  {
+    // What is on the map waits out of sight, so the way back that the page shows goes first.
+    id: 'overview.back',
+    group: 'View',
+    label: 'Back to the page before',
+    icon: ArrowLeft,
+    keys: ['Escape'],
+    sheet: false,
+    unlisted: true,
+    enabled: (c) => c.ui.view === 'overview' && hasBoard(c) && boardCode().overviewBack(c) !== undefined,
+    run: (c) => {
+      const place = boardCode().overviewBack(c)
+      if (place) boardCode().goBack(c, place)
+    },
+  },
   {
     id: 'tool.cancel',
     group: 'Tools',

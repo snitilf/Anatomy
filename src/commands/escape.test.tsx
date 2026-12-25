@@ -30,8 +30,8 @@ afterEach(() => {
 })
 
 describe('the order in which Escape is taken', () => {
-  it('is the tool, the walkthrough, the selection, Notes, then the drawer', () => {
-    expect(ESCAPE.map((c) => c.id)).toEqual(['tool.cancel', 'walkthrough.close', 'goto.board', 'notes.close', 'sidebar.close'])
+  it('is the Back of the Overview, the tool, the walkthrough, the selection, Notes, then the drawer', () => {
+    expect(ESCAPE.map((c) => c.id)).toEqual(['overview.back', 'tool.cancel', 'walkthrough.close', 'goto.board', 'notes.close', 'sidebar.close'])
     expect(COMMANDS.filter((c) => ESCAPE.includes(c))).toEqual(ESCAPE)
   })
 

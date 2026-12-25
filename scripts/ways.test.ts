@@ -43,11 +43,6 @@ const PLACES: Record<string, readonly (readonly [code: string, ...ways: string[]
     ['showOnMap(', 'a part in the search'],
     ['showOnMap(', 'a line in the search'],
   ],
-  'inspector/BackRow.tsx': [
-    ['playWalkthrough(', 'Back in the panel'],
-    ["type: 'select'", 'Back in the panel'],
-    ["type: 'select'", 'Back in the panel'],
-  ],
   'inspector/BoardView.tsx': [
     ["setTab('notes')", 'the button of the notes'],
     ['playWalkthrough(', 'Start in the panel'],
@@ -66,6 +61,11 @@ const PLACES: Record<string, readonly (readonly [code: string, ...ways: string[]
   ],
   'inspector/Sidebar.tsx': [
     ["type: 'select'", 'a part in the connections of a part', 'a part in the panel beside the Overview', 'an answer in the notes', 'a note in the notes'],
+  ],
+  'inspector/goBack.ts': [
+    ['playWalkthrough(', 'Back in the panel'],
+    ["type: 'select'", 'Back in the panel'],
+    ["type: 'select'", 'Back in the panel'],
   ],
   'inspector/notes.tsx': [
     ['goToStep(', 'a note on a step in the notes'],

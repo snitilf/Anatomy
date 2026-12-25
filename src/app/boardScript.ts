@@ -5,6 +5,7 @@ import { currentTrail, noteSelection, rememberStep, walkStep } from '../commands
 import { connectionLines } from '../feedback/build'
 import { Sidebar } from '../inspector/Sidebar'
 import { NotesButton } from '../inspector/NotesButton'
+import { goBack, overviewBack } from '../inspector/goBack'
 import { endTrail } from '../inspector/trail'
 import { laidOutApart, tidyLayout } from '../layer/places'
 import { hasChanges, pendingAnswers, roundCounts } from '../layer/round'
@@ -42,11 +43,13 @@ export {
   dropDrafts,
   endTrail,
   frameBundle,
+  goBack,
   hasChanges,
   laidOutApart,
   leaveNotes,
   makeExport,
   noteSelection,
+  overviewBack,
   parseBoard,
   pendingAnswers,
   putAllAway,
