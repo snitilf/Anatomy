@@ -252,6 +252,7 @@ export function NoteEditor({ note, onClose, focus }: { note: Note; onClose: () =
       <textarea
         className={styles.textarea}
         name="note-edit"
+        data-note-edit={note.id}
         aria-label={`Edit ${kind}`}
         value={draft}
         maxLength={LAYER_LIMITS.noteText}

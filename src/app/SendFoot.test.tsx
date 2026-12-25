@@ -9,7 +9,7 @@ import { refundBoard } from '../test/testBoards'
 import { Shellless } from '../test/Shellless'
 import { NotesPage } from '../inspector/NotesPage'
 import { PanelContext } from '../inspector/panelContext'
-import { draftScope, writeDraft } from '../workspace/drafts'
+import { draftScope, dropDrafts, writeDraft } from '../workspace/drafts'
 import { SendFoot } from './SendFoot'
 
 vi.mock('./clipboard', () => ({ copyText: vi.fn(() => Promise.resolve(true)) }))
@@ -50,6 +50,7 @@ const press = (name: string) => act(async () => void fireEvent.click(screen.getB
 const written = () => write.mock.calls.filter(([name]) => name === 'feedback.json').map(([, text]) => JSON.parse(text) as { items: { text: string }[] })
 
 beforeEach(() => {
+  dropDrafts(draftScope(undefined, refundBoard().id))
   window.localStorage.clear()
   vi.clearAllMocks()
   write.mockImplementation(() => Promise.resolve(true))
