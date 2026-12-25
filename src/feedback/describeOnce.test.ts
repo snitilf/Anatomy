@@ -32,7 +32,7 @@ const stroke = (n: number): Mark => ({
 const drawings = (board: Board, count: number): Layer => Array.from({ length: count }, (_, n) => stroke(n)).reduce(addMark, emptyLayer(board.id))
 
 describe('a drawing is described once for a map', () => {
-  it.fails('describes the new drawing alone, however many there are', () => {
+  it('describes the new drawing alone, however many there are', () => {
     for (const board of allBoards()) {
       for (const count of [1, 10, 30]) {
         const layer = drawings(board, count)
@@ -43,7 +43,7 @@ describe('a drawing is described once for a map', () => {
     }
   })
 
-  it.fails('describes none for a new note, for a second reader, or for the panel of a drawing', () => {
+  it('describes none for a new note, for a second reader, or for the panel of a drawing', () => {
     for (const board of allBoards()) {
       const layer = drawings(board, 10)
       const { scene } = solveMap(board, layer)
