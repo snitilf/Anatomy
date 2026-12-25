@@ -16,7 +16,7 @@ import { prefersStillness } from '../canvas/cameraContext'
 import { changedFields } from '../layer/diff'
 import { newId } from '../layer/edits'
 import { LAYER_LIMITS, type UserItem, type Note, type NoteStatus, type Response, type Target } from '../layer/model'
-import { pendingAnswers, plural } from '../layer/round'
+import { pendingAnswers, WAITS } from '../layer/round'
 import { noteStatus, wasSent } from '../layer/status'
 import { isDraft, isNewDraft, useDrafts, useEditing, useFieldDraft } from '../app/drafts'
 import { noteWhere, sameTarget, stepPlace, targetName } from '../notes/targets'
@@ -616,17 +616,16 @@ function NewInNotes({ notes }: { notes: readonly Note[] }) {
     useShallow(({ layer }) => {
       if (!layer) return { answers: 0, unsent: 0 }
       const pending = new Set(pendingAnswers(layer).map((e) => e.item.id))
-      const answered = new Set(layer.answers.map((a) => a.id))
       return {
         answers: notes.filter((n) => pending.has(n.id)).length,
-        unsent: notes.filter((n) => !answered.has(n.id) && !wasSent(layer, n)).length,
+        unsent: notes.filter((n) => !pending.has(n.id) && !wasSent(layer, n)).length,
       }
     }),
   )
   return (
     <>
-      {answers > 0 && <span style={stateTextColor('answered')}>{` · ${plural(answers, 'answer', 'answers')}`}</span>}
-      {unsent > 0 && <span style={stateTextColor('unsent')}>{` · ${unsent} not sent`}</span>}
+      {answers > 0 && <span style={stateTextColor('answered')}>{` · ${WAITS.answers(answers)}`}</span>}
+      {unsent > 0 && <span style={stateTextColor('unsent')}>{` · ${WAITS.unsent(unsent)}`}</span>}
     </>
   )
 }

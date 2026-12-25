@@ -83,7 +83,7 @@ test('a drawing with no words says what to do, and the notes, Send and Overview 
   await expect(sidebar.locator('dl > div', { has: page.getByText('Status', { exact: true }) })).toContainText('Add a note to send')
 
   await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
-  await expect(overview()).toContainText('2 notes of yours not sent')
+  await expect(overview()).toContainText('2 not sent')
   await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' }).click()
 
   // A note on the stroke gives it a meaning, so it is sent: all three numbers read 3.
@@ -96,7 +96,7 @@ test('a drawing with no words says what to do, and the notes, Send and Overview 
   await expect(sendButton(page)).toHaveText('Send 3 to agent')
   await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
   // The number leads to the notes it counts.
-  await overview().getByRole('button', { name: '3 notes of yours not sent' }).click()
+  await overview().getByRole('button', { name: '3 not sent' }).click()
   await expect(unsent).toHaveCount(3)
   await expect(sendButton(page)).toHaveText('Send 3 to agent')
 })

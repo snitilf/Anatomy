@@ -36,7 +36,8 @@ export function everything(before: Board): { board: Board; layer: Layer } {
   const board: Board = {
     ...before,
     revision: before.revision + 1,
-    components: before.components.map((c) => (c.id === part ? { ...c, summary: `${c.summary} Changed.` } : c)),
+    // No longer than it was, so a summary at its limit stays one that reads.
+    components: before.components.map((c) => (c.id === part ? { ...c, summary: `${c.summary.slice(0, -9)} Changed.` } : c)),
     responses: { respondsTo: 'feedback-aaaaaa', items: [{ feedbackId: 'note-adopted', status: 'adopted', text: 'Because.', changed: [] }] },
   }
   return { board, layer }

@@ -396,7 +396,7 @@ test('the notes on the board are closed at first and say what is new, and what t
   await expect(row).toHaveAttribute('aria-expanded', 'false')
   await expect(row).toContainText('2')
   await expect(row).toContainText('1 not sent')
-  await expect(row).toContainText('1 answer')
+  await expect(row).toContainText('1 new answer')
   await expect(notes.getByText('Not sent yet')).toHaveCount(0)
   await expect(
     panel(page)

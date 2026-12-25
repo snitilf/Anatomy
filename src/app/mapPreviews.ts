@@ -72,7 +72,7 @@ export async function previewOf(boardText: string, layerValue: unknown, options:
 // ---- The cache. One value in the browser database, which holds the pictures of the recent folders and when each was made. ----
 
 /** The version of the picture and of its stamp. A new one drops every cached picture. */
-const FORMAT = 2
+const FORMAT = 3
 
 /** The stamp of a folder: the format, then `lastModified` and `size` of board.json, and the same of layer.json. A file that is missing is -1 and -1. */
 const stampOf = (board: FileStamp | undefined, layer: FileStamp | undefined): number[] => [

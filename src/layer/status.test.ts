@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { addNote, confirmNote, relinkNote } from './edits'
 import { emptyLayer } from './model'
-import { noteStatus, summarizeLayer } from './status'
+import { noteStatus } from './status'
 import { anatomyBoard, clone } from '../test/testBoards'
 
 const now = new Date('2026-01-01T00:00:00.000Z')
@@ -17,7 +17,6 @@ describe('note status', () => {
     const next = clone(board)
     next.components[0]!.summary = 'A new summary.'
     expect(noteStatus(next, note())).toBe('possibly-outdated')
-    expect(summarizeLayer(next, layer).outdated).toHaveLength(1)
 
     layer = confirmNote(layer, next, 'note-aaaaaa', now)
     expect(noteStatus(next, note())).toBe('current')
@@ -30,7 +29,6 @@ describe('note status', () => {
     const next = clone(board)
     next.components = next.components.filter((c) => c.id !== removed)
     expect(noteStatus(next, layer.notes[0]!)).toBe('needs-relinking')
-    expect(summarizeLayer(next, layer).needsRelinking).toHaveLength(1)
 
     layer = relinkNote(layer, next, 'note-bbbbbb', { type: 'component', id: next.components[0]!.id }, now)
     expect(noteStatus(next, layer.notes[0]!)).toBe('current')

@@ -86,7 +86,7 @@ describe('one round, one count', () => {
     // The bar counts what is to decide. A change is not a note, so it is on the page and not in the number.
     expect(screen.getByRole('button', { name: /^Notes \d/ })).toHaveAccessibleName('Notes 2 (2 new answers)')
     const waiting = within(section('Waiting for you')!)
-    expect(waiting.getByRole('button', { name: /^2 answers, 3 changes/ })).toBeInTheDocument()
+    expect(waiting.getByRole('button', { name: /^2 new answers, 3 changes/ })).toBeInTheDocument()
     expect(within(section('New answers')!).getByRole('button', { name: /^New answers/ })).toHaveTextContent('2')
     expect(within(section('Changes')!).getByRole('button', { name: /^Changes/ })).toHaveTextContent('3')
     expect(screen.getByRole('button', { name: 'Approve 3 changes' })).toBeInTheDocument()

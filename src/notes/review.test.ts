@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Board } from '../board/schema'
 import { addNote } from '../layer/edits'
 import { emptyLayer, type Layer, type Response } from '../layer/model'
+import { fingerprintItem } from '../layer/fingerprint'
 import { layerSchema } from '../layer/schema'
 import { anatomyBoard } from '../test/testBoards'
 import { diffBoards } from '../layer/diff'
@@ -21,6 +22,17 @@ function answered(board: Board, count: number, kept: readonly string[] = []): La
   if (!layerSchema.safeParse(layer).success) throw new Error('the test layer is not valid')
   return layer
 }
+
+/** The same layer, sent with its notes as they are now. */
+const sent = (layer: Layer): Layer => ({
+  ...layer,
+  sent: {
+    feedbackId: 'feedback-aaaaaa',
+    baseRevision: 1,
+    at: t0.toISOString(),
+    items: layer.notes.map((n) => ({ id: n.id, fingerprint: fingerprintItem(n) })),
+  },
+})
 
 describe('pendingAnswers', () => {
   it('holds the answered items that still wait for a decision, in the order of the layer', () => {
@@ -128,7 +140,7 @@ describe('one item, one place', () => {
 
   it('counts an outdated note as one to check once its answer is kept', () => {
     const { board, layer } = outdatedAnswer(anatomyBoard())
-    const kept = { ...layer, kept: ['note-quest0'] }
+    const kept = sent({ ...layer, kept: ['note-quest0'] })
     const counts = roundCounts(board, kept, undefined)
     expect(counts.answers).toBe(0)
     expect(counts.notes).toBe(1)
@@ -138,7 +150,7 @@ describe('one item, one place', () => {
     const board = anatomyBoard()
     const part = board.components[0]!
     let layer = addNote(emptyLayer(board.id), board, { kind: 'note', text: 'Keep this part.', target: { type: 'component', id: part.id } }, t0, 'note-gone00')
-    layer = { ...layer, answers: [{ id: 'note-gone00', response: response() }], kept: ['note-gone00'] }
+    layer = sent({ ...layer, answers: [{ id: 'note-gone00', response: response() }], kept: ['note-gone00'] })
     const next = {
       ...board,
       components: board.components.filter((c) => c.id !== part.id),
@@ -147,6 +159,14 @@ describe('one item, one place', () => {
     const counts = roundCounts(next, layer, undefined)
     expect(counts.answers).toBe(0)
     expect(counts.notes).toBe(1)
+  })
+
+  it('leaves a note whose part changed where it waits: for a send, or for the agent', () => {
+    const { board, layer } = outdatedAnswer(anatomyBoard())
+    const kept = { ...layer, kept: ['note-quest0'] }
+    // Its words changed since the send, so it goes again and is counted there.
+    expect(roundCounts(board, kept, undefined).notes).toBe(0)
+    expect(roundCounts(board, sent({ ...layer, answers: [] }), undefined).notes).toBe(0)
   })
 })
 
@@ -190,7 +210,7 @@ describe('the count of one round', () => {
     const board = anatomyBoard()
     const counts = roundCounts(board, answered(board, n), undefined)
     expect(counts.total).toBe(n)
-    expect(roundLine(counts)).toBe(n === 1 ? '1 answer' : `${n} answers`)
+    expect(roundLine(counts)).toBe(n === 1 ? '1 new answer' : `${n} new answers`)
   })
 
   it('sums answers, changes and notes to check, and the line says each with one word', () => {
@@ -199,10 +219,11 @@ describe('the count of one round', () => {
     const part = board.components[5]!
     let layer = answered(board, 2)
     layer = addNote(layer, board, { kind: 'note', text: 'Lost.', target: { type: 'component', id: part.id } }, t0, 'note-lost00')
+    layer = sent({ ...layer, answers: [...layer.answers, { id: 'note-lost00', response: response() }], kept: ['note-lost00'] })
     const gone = { ...board, components: board.components.filter((c) => c.id !== part.id), relationships: [] }
     const counts = roundCounts(gone, layer, diff)
     expect(counts).toMatchObject({ answers: 2, changes: 3, notes: 1, total: 6 })
-    expect(roundLine(counts)).toBe('2 answers, 3 changes, 1 note to check')
+    expect(roundLine(counts)).toBe('2 new answers, 3 changes, 1 note to check')
   })
 
   it('counts an adopted answer before the round is approved and not after, and still keeps it in the archive count apart', () => {
@@ -219,6 +240,6 @@ describe('the count of one round', () => {
     const { board, diff } = changed(first.board, 2)
     const counts = roundCounts(board, first.layer, diff)
     expect(counts).toMatchObject({ answers: 1, changes: 2, total: 3 })
-    expect(roundLine(counts)).toBe('1 answer, 2 changes')
+    expect(roundLine(counts)).toBe('1 new answer, 2 changes')
   })
 })

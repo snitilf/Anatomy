@@ -36,7 +36,7 @@ describe('the notice for a new revision', () => {
     })
     state = run(state, { type: 'boardOpened', board: revised, warnings: [], previous: board, now })
     expect(state.revisionNotice).toBe(true)
-    expect(roundLine(roundCounts(state.board, state.layer, state.changes))).toBe('1 answer, 1 change')
+    expect(roundLine(roundCounts(state.board, state.layer, state.changes))).toBe('1 new answer, 1 change')
   })
 
   it('stays until the user acts: Dismiss, Approve changes, or the next board', () => {

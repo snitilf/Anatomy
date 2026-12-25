@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { Fragment, useContext, useMemo, type ReactNode } from 'react'
+import { Fragment, useMemo, type ReactNode } from 'react'
 import buttons from '../app/buttons.module.css'
 import { GroupDot } from '../app/GroupDot'
 import { ASSUMPTION_MEANING, ITEM_LABEL } from '../app/labels'
@@ -9,10 +9,10 @@ import { useUiApi } from '../app/ui'
 import { useWatched } from '../app/watched'
 import { WatchedPath } from '../app/WatchBadge'
 import type { Board, BoardItem } from '../board/schema'
-import { CameraSlotContext } from '../canvas/cameraContext'
-import { previewFeedback, unsentCount } from '../feedback/build'
+import { toActOn } from '../feedback/sections'
 import { shortDate } from '../inspector/names'
-import { plural, roundCounts } from '../layer/round'
+import { useNoteSections } from '../inspector/useNoteSections'
+import { plural, roundCounts, waitsIn } from '../layer/round'
 import { plainText } from '../text/markdown'
 import { StartButton } from '../scenarios/StartButton'
 import { startEntries } from '../scenarios/startEntries'
@@ -45,17 +45,8 @@ export function GoalView({ board }: { board: Board }) {
   const actions = useOverviewActions()
   const layer = useAppStore((s) => s.layer)
   const changes = useAppStore((s) => s.changes)
-  const camera = useContext(CameraSlotContext)
-  const waiting = useMemo(() => {
-    if (!layer) return { answers: 0, changes: 0, notes: 0, unsent: 0 }
-    const round = roundCounts(board, layer, changes)
-    return { answers: round.answers, changes: round.changes, notes: round.notes, unsent: unsentCount(previewFeedback(board, layer, camera.get()?.scene())) }
-  }, [board, layer, changes, camera])
-  const links: { key: string; text: string; run: () => void }[] = []
-  if (waiting.answers > 0) links.push({ key: 'answers', text: `${plural(waiting.answers, 'answer', 'answers')} from Agent`, run: actions.openNotes })
-  if (waiting.changes > 0) links.push({ key: 'changes', text: `${plural(waiting.changes, 'change', 'changes')} to approve`, run: actions.openNotes })
-  if (waiting.notes > 0) links.push({ key: 'notes', text: `${plural(waiting.notes, 'note', 'notes')} to check`, run: actions.openNotes })
-  if (waiting.unsent > 0) links.push({ key: 'unsent', text: `${plural(waiting.unsent, 'note', 'notes')} of yours not sent`, run: actions.openNotes })
+  const found = useNoteSections()
+  const waiting = waitsIn({ ...roundCounts(board, layer, changes), unsent: found ? toActOn(found.sections).unsent : 0 })
   const first = board.scenarios[0]
   return (
     <>
@@ -65,12 +56,12 @@ export function GoalView({ board }: { board: Board }) {
       <p className={styles.goal} dir="auto">
         {board.goal}
       </p>
-      {links.length > 0 && (
+      {waiting.length > 0 && (
         <p className={styles.waiting} data-waiting="">
           <span className={styles.name}>Waiting for you</span>
-          {links.map((l) => (
-            <button key={l.key} type="button" className={styles.link} data-waiting-for={l.key} onClick={l.run}>
-              {l.text}
+          {waiting.map((w) => (
+            <button key={w.key} type="button" className={styles.link} data-waiting-for={w.key} onClick={actions.openNotes}>
+              {w.words}
             </button>
           ))}
         </p>

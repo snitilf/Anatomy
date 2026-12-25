@@ -73,7 +73,7 @@ async function places(before: Board, board: Board, layer: Layer) {
     goal: said([...document.querySelectorAll('main [data-waiting-for]')].map((e) => e.textContent).join(', ')),
     board: said(text('[data-place="board"] section[aria-label="Waiting for you"]')),
     boardNotes: said(text('[data-place="board"] section[aria-label="Notes"]')),
-    notice: said(text('[data-notice="revision"]')),
+    notice: said(text('[data-notice="revision"] p')),
     home: said(preview.kind === 'map' ? (preview.waiting ?? '') : 'broken'),
     title: Number(/^\((\d+)\)/.exec(document.title)?.[1] ?? 0),
   }

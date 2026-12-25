@@ -58,11 +58,11 @@ describe('the sections of the notes', () => {
 describe('the number in the bar', () => {
   it('is the new answers and what is not sent, in words too', () => {
     const { board, layer } = everything(allBoards()[0]!)
-    expect(toActOn(sectionsOf(board, layer))).toEqual({ count: 6, words: '3 new answers, 3 not sent' })
+    expect(toActOn(sectionsOf(board, layer))).toEqual({ count: 6, words: '3 new answers, 3 not sent', unsent: 3 })
   })
 
   it('is nothing with no notes', () => {
     const board = allBoards()[0]!
-    expect(toActOn(sectionsOf(board, emptyLayer(board.id)))).toEqual({ count: 0, words: '' })
+    expect(toActOn(sectionsOf(board, emptyLayer(board.id)))).toEqual({ count: 0, words: '', unsent: 0 })
   })
 })

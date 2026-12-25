@@ -1,7 +1,7 @@
 import type { Board } from '../board/schema'
 import type { BoardDiff } from './diff'
 import { userItemsOf, type ArchiveEntry, type Layer, type Note, type UserItem } from './model'
-import { summarizeLayer } from './status'
+import { noteStatus, wasSent } from './status'
 
 /** Items this revision adopted and the app archived. They show with the answers until the next revision. */
 export function adoptedNow(board: Board, layer: Layer): ArchiveEntry[] {
@@ -17,13 +17,14 @@ export function pendingAnswers(layer: Layer): UserItem[] {
   return userItemsOf(layer).filter((e) => layer.answers.some((a) => a.id === e.item.id) && !kept.has(e.item.id))
 }
 
-/** The answers to decide, and the notes to check. An item whose answer waits is only among the answers, so it is counted and decided once. */
-function roundGroups(board: Board, layer: Layer): { pending: UserItem[]; outdated: Note[]; needsRelinking: Note[] } {
-  const pending = pendingAnswers(layer)
-  const waiting = new Set(pending.map((e) => e.item.id))
-  const { outdated, needsRelinking } = summarizeLayer(board, layer)
-  const own = <T extends { id: string }>(list: T[]) => list.filter((x) => !waiting.has(x.id))
-  return { pending, outdated: own(outdated), needsRelinking: own(needsRelinking) }
+/**
+ * The notes to check: settled before, and about something that changed or left since. A note that waits for a decision, for a
+ * send or for the agent says so where it is listed, so it is counted once.
+ */
+export function notesToCheck(board: Board, layer: Layer): Note[] {
+  const kept = new Set(layer.kept)
+  const answered = new Set(layer.answers.map((a) => a.id))
+  return layer.notes.filter((n) => answered.has(n.id) && kept.has(n.id) && wasSent(layer, n) && noteStatus(board, n) !== 'current')
 }
 
 const changeCount = (d: BoardDiff): number =>
@@ -46,11 +47,10 @@ export function roundApproved(board: Board | undefined, layer: Layer | undefined
 
 export function roundCounts(board: Board | undefined, layer: Layer | undefined, changes: BoardDiff | undefined): RoundCounts {
   if (!board || !layer) return { answers: 0, changes: 0, notes: 0, archive: 0, total: 0 }
-  const groups = roundGroups(board, layer)
   const adopted = adoptedNow(board, layer).length
-  const answers = groups.pending.length + (roundApproved(board, layer) ? 0 : adopted)
+  const answers = pendingAnswers(layer).length + (roundApproved(board, layer) ? 0 : adopted)
   const changed = changes ? changeCount(changes) : 0
-  const notes = groups.needsRelinking.length + groups.outdated.length
+  const notes = notesToCheck(board, layer).length
   return { answers, changes: changed, notes, archive: layer.archive.length - adopted, total: answers + changed + notes }
 }
 
@@ -60,12 +60,25 @@ export function approvedMessage(changes: BoardDiff | undefined): string {
   return hasChanges(changes) ? `${plural(changeCount(changes), 'change', 'changes')} approved` : 'Approved'
 }
 
-/** "2 answers, 3 changes, 1 note to check". Undefined when total is 0. One word for one thing, everywhere. */
-export function roundLine(c: RoundCounts): string | undefined {
-  const parts = [
-    c.answers > 0 && plural(c.answers, 'answer', 'answers'),
-    c.changes > 0 && plural(c.changes, 'change', 'changes'),
-    c.notes > 0 && `${plural(c.notes, 'note', 'notes')} to check`,
-  ].filter((x): x is string => x !== false)
-  return parts.length === 0 ? undefined : parts.join(', ')
+/** What can wait for the user, and the one set of words for it, which every place that counts says. */
+export const WAITS = {
+  answers: (n: number) => plural(n, 'new answer', 'new answers'),
+  changes: (n: number) => plural(n, 'change', 'changes'),
+  notes: (n: number) => `${plural(n, 'note', 'notes')} to check`,
+  unsent: (n: number) => `${n} not sent`,
+}
+export type Waits = keyof typeof WAITS
+
+/** Each thing that waits, in words, in the order of the page of the notes. What does not wait is left out. */
+export function waitsIn(counts: Partial<Record<Waits, number>>): { key: Waits; words: string }[] {
+  return (Object.keys(WAITS) as Waits[]).flatMap((key) => {
+    const n = counts[key] ?? 0
+    return n > 0 ? [{ key, words: WAITS[key](n) }] : []
+  })
+}
+
+/** "2 new answers, 3 changes, 1 note to check". Undefined when total is 0. */
+export function roundLine({ answers, changes, notes }: RoundCounts): string | undefined {
+  const line = waitsIn({ answers, changes, notes }).map((w) => w.words)
+  return line.length === 0 ? undefined : line.join(', ')
 }
