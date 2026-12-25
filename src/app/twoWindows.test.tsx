@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { serializeLayer, type Layer, type Mark } from '../layer/model'
+import { type Layer, type Mark } from '../layer/model'
+import { serializeLayer } from '../layer/stored'
 import {
   card,
   card2,

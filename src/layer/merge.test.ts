@@ -484,7 +484,9 @@ describe('every field of the layer', () => {
   }
 
   it('has a case here', () => {
-    expect(Object.keys(change).sort()).toEqual(Object.keys(layerSchema.shape).sort())
+    // The page holds `arrows` as a part of each mark, so it is merged with the marks (`stored.ts`).
+    const { arrows: _inMarks, ...fields } = layerSchema.shape
+    expect(Object.keys(change).sort()).toEqual(Object.keys(fields).sort())
   })
 
   it.each(Object.entries(change))('%s is merged', (_field, part) => {

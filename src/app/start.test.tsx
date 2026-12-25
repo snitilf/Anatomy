@@ -8,6 +8,7 @@ import shopRaw from '../../e2e/fixtures/url-shortener.board.json?raw'
 import type { Board } from '../board/schema'
 import { addNote } from '../layer/edits'
 import { emptyLayer } from '../layer/model'
+import { storedLayer } from '../layer/stored'
 import { folderAccess, takeTicket } from '../workspace/access'
 import type { BridgeAccess } from '../workspace/bridge'
 import type * as db from '../workspace/db'
@@ -202,7 +203,7 @@ describe('a board that the user opens before the storage of this browser is open
     const layer = addNote(emptyLayer(refund.id), refund, { kind: 'note', text: 'my note', target: { type: 'board' } }, new Date(), 'note-aaaaaa')
     await withStore(async (store) => {
       await store.saveBoard(refund)
-      await store.saveLayer(layer)
+      await store.saveLayer(storedLayer(layer))
     })
     const give = await openEarly()
     give()

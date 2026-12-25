@@ -123,6 +123,8 @@ function details(item: Rec, type: string): (string | undefined)[] {
         list(item.encloses, 'encloses'),
         list(item.touches, 'touches'),
       ]
+    case 'arrow':
+      return [`from ${item.from === undefined ? 'an empty place' : where(item.from)}`, `to ${item.to === undefined ? 'an empty place' : where(item.to)}`, note]
     case 'drawing':
       return [note, list(item.encloses, 'encloses'), list(item.touches, 'touches')]
     // An item from a feedback file that an earlier version of Anatomy wrote. Its words are still shown.

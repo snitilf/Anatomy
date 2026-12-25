@@ -20,12 +20,13 @@ import {
   relinkNote,
   resizeCard,
   restoreArchived,
+  tidyMarks,
   updateMark,
 } from '../layer/edits'
 import { hasChanges, roundApproved, roundCounts } from '../layer/round'
 import { layoutStamp } from '../layer/fingerprint'
 import { KEPT_DIR } from '../workspace/folder'
-import { dropRemovedPlaces, holdPlaces, placeRevision, tidyLayout, type PlacedRevision } from '../layer/places'
+import { dropRemovedPlaces, holdPlaces, placeRevision, settleArrows, tidyLayout, type PlacedRevision } from '../layer/places'
 import { share } from '../layer/share'
 import { emptyLayer, type Layer } from '../layer/model'
 import { carryOver, emptyHistory, remember, stepBack, stepForward } from './history'
@@ -50,20 +51,21 @@ const EDITS: { [T in LayerAction['type']]: Edit<T> } = {
   noteDeleted: (l, _b, a) => deleteNote(l, a.id),
   noteConfirmed: (l, b, a) => confirmNote(l, b, a.id, a.now),
   noteRelinked: (l, b, a) => relinkNote(l, b, a.id, a.target, a.now),
-  cardsMoved: (l, b, a) => moveCards(l, onBoard(b, a.positions)),
+  cardsMoved: (l, b, a) => settleArrows(moveCards(l, onBoard(b, a.positions)), b),
   cardResized: (l, b, a) => {
     if (!b.components.some((c) => c.id === a.id)) return l
-    return moveCards(resizeCard(l, a.id, a.size), onBoard(b, a.positions ?? {}))
+    return settleArrows(moveCards(resizeCard(l, a.id, a.size), onBoard(b, a.positions ?? {})), b)
   },
   // A mark is stored in board coordinates, so the first one holds the cards where they are drawn.
   markAdded: (l, b, a) => addMark(holdPlaces(l, b), a.mark),
   markChanged: (l, _b, a) => updateMark(l, a.id, () => a.mark),
+  markTidied: (l, _b, a) => tidyMarks(l, a.lines, a.mark),
   markDeleted: (l, _b, a) => deleteMark(l, a.id),
   itemsArchived: (l, _b, a) => archiveItems(l, a.answers, a.now),
   answerKept: (l, _b, a) => keepAnswer(l, a.id),
-  archiveRestored: (l, _b, a) => restoreArchived(l, a.id),
+  archiveRestored: (l, b, a) => settleArrows(restoreArchived(l, a.id), b),
   archiveDropped: (l, _b, a) => dropArchived(l, a.id),
-  layoutTidied: (l, b) => tidyLayout(l, b),
+  layoutTidied: (l, b) => settleArrows(tidyLayout(l, b), b),
 }
 
 const isLayerAction = (action: Action): action is LayerAction => Object.hasOwn(EDITS, action.type)
@@ -199,18 +201,19 @@ export function reduceBoard(state: AppState, action: BoardAction): AppState {
       const from = sameBoard ? old : reviewed
       const placed =
         moves && received.laidOut !== stamp && from
-          ? withGhosts(placeRevision(received, from, board), received, changes.removed.components)
+          ? // Settled on the board before it first, so an arrow to a part that goes away stays where the part had it.
+            withGhosts(placeRevision(settleArrows(received, from), from, board), received, changes.removed.components)
           : moves
             ? { layer: received }
             : // Otherwise no ghost is drawn, so the places of removed parts go.
               { layer: dropRemovedPlaces(received, board) }
       // Until the reader approves the round, the layer keeps the board they are measured from.
       const baseline = moves || changes?.boardChanged ? was : board
-      const layer =
-        placed.layer.reviewed === baseline && placed.layer.laidOut === stamp ? placed.layer : { ...placed.layer, reviewed: baseline, laidOut: stamp }
+      const still = settleArrows(placed.layer, board)
+      const layer = still.reviewed === baseline && still.laidOut === stamp ? still : { ...still, reviewed: baseline, laidOut: stamp }
       // A new revision is a barrier: undo never reaches back into the version before it. When the layout was tidied to make
       // room for a new part, one undo goes back to the still layout, with that part where it found a place.
-      const history = placed.untidied ? remember(emptyHistory, placed.untidied) : emptyHistory
+      const history = placed.untidied ? remember(emptyHistory, settleArrows(placed.untidied, board)) : emptyHistory
       // A copy that a notice names stays in the folder, and so does what is in it.
       const copies = sameBoard ? state.warnings.filter((w) => w.path === '' && w.message.includes(`${KEPT_DIR}/copy.`)) : []
       // A retired field, or an answer that names an unknown part, is for the board tool to say: the reader can do nothing about it.

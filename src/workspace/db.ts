@@ -1,5 +1,5 @@
 import type { Board } from '../board/schema'
-import type { Layer } from '../layer/model'
+import type { StoredLayer } from '../layer/model'
 import { normalPath } from './normalPath'
 
 /** The one browser database. Databases of earlier versions ("anatomy-home", "anatomy-work") are left as they are. */
@@ -62,7 +62,7 @@ export interface BoardStore {
    */
   loadBoard(id: string): Promise<{ board: unknown; layer: unknown } | undefined>
   saveBoard(board: Board): Promise<void>
-  saveLayer(layer: Layer): Promise<void>
+  saveLayer(layer: StoredLayer): Promise<void>
   /** Removes the board and its layer in one transaction. */
   deleteBoard(id: string): Promise<void>
   getLastOpened(): Promise<LastOpened | undefined>

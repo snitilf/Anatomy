@@ -4,6 +4,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { otherBoard } from '../test/otherBoard'
 import type { makeExport } from '../layer/files'
 import { emptyLayer, type Layer } from '../layer/model'
+import { storedLayer } from '../layer/stored'
 import { FILES } from '../workspace/folder'
 import {
   addNote,
@@ -65,7 +66,7 @@ describe('a layer file that somebody else writes', () => {
       const { openStore } = await import('../workspace/db')
       const store = await openStore()
       await store.saveBoard(board)
-      await store.saveLayer({ ...emptyLayer(board.id), notes: [noteOf('In this browser', 'note-bbbbbb')] })
+      await store.saveLayer(storedLayer({ ...emptyLayer(board.id), notes: [noteOf('In this browser', 'note-bbbbbb')] }))
       store.close()
       const { folder, dispatch } = await page()
       const gate = gated()

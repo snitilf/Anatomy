@@ -24,6 +24,16 @@ export interface MissingRef {
 
 export type Ref = PartRef | ConnectionRef
 
+/** One of the board's groups. */
+export interface GroupRef {
+  type: 'group'
+  id: string
+  label: string
+}
+
+/** What one end of an arrow is on. */
+export type EndRef = Ref | GroupRef | MissingRef
+
 /** One step of a walkthrough, with the parts it lights. */
 export interface StepRef {
   type: 'step'
@@ -56,6 +66,8 @@ export type FeedbackItem =
       status?: 'possibly-outdated' | 'needs-relinking'
     }
   | { id: string; type: 'drawing'; note?: string; encloses: Ref[]; touches: Ref[] }
+  /** From the tail to the head. An end that is on nothing is left out. */
+  | { id: string; type: 'arrow'; note?: string; from?: EndRef; to?: EndRef }
   | { id: string; type: 'shape'; shape: 'ellipse'; note?: string; encloses: Ref[]; touches: Ref[] }
 
 export interface Feedback {
@@ -72,5 +84,8 @@ export interface Feedback {
   withdrawn: string[]
 }
 
-/** Why an item stayed out of the feedback. `touches-nothing` is a drawing or a circle with no note that goes around and touches nothing. */
-export type SkipReason = 'touches-nothing'
+/**
+ * Why an item with no note stayed out of the feedback. `touches-nothing` is a drawing or a circle that goes around and touches
+ * nothing. The others are arrows: an end is on no part, an end is on a part that is gone, or both ends are on the same one.
+ */
+export type SkipReason = 'touches-nothing' | 'no-start' | 'no-end' | 'no-ends' | 'end-gone' | 'one-part'

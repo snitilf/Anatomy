@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import refundRaw from '../../e2e/fixtures/refund-approval.board.json?raw'
 import { parseBoard } from '../board/validate'
-import { emptyLayer, serializeLayer, type Layer } from '../layer/model'
+import { emptyLayer, type Layer } from '../layer/model'
+import { serializeLayer } from '../layer/stored'
 import type { SafetyCopies, SafetyCopy } from '../workspace/folder'
 import { findOffer, offerNotice, offerOrder, wasDismissed, rememberDismissed } from './safetyCopies'
 

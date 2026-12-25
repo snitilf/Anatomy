@@ -20,7 +20,8 @@
 .shape {
   fill: none;
   stroke: var(--yours-ink);
-  stroke-width: 2;
+  /* The width of the pen (PEN_SIZE), so a drawn shape that turns clean keeps its weight. */
+  stroke-width: 3;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -81,11 +82,41 @@
   pointer-events: none;
 }
 
+/* What an end of an arrow sticks to when it is let go. It is there at once, so the user sees it before the release. */
+.target {
+  display: none;
+  fill: var(--yours-tint);
+  stroke: var(--yours-ink);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+.target[data-on] {
+  display: inline;
+}
+
+/* The two ends of the chosen arrow, which can be dragged to another part. */
+.end {
+  fill: var(--bg);
+  stroke: var(--accent);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+
+.endHit {
+  fill: transparent;
+}
+
+.ink[data-movable] .endHit {
+  pointer-events: all;
+  cursor: default;
+}
+
 /* What is drawn while the pointer is down, before it is saved. */
 .preview {
   fill: none;
   stroke: var(--yours-ink);
-  stroke-width: 2;
+  stroke-width: 3;
   stroke-linecap: round;
   stroke-linejoin: round;
   pointer-events: none;

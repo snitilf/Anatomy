@@ -72,7 +72,7 @@ The index at the end says when to read each one.
 | File | Written by | What it holds |
 | --- | --- | --- |
 | \`board.json\` | You | The board. |
-| \`layer.json\` | Anatomy | The layer of the user: positions, notes, drawings, and proposed changes. |
+| \`layer.json\` | Anatomy | The layer of the user: positions, notes, drawings, and arrows. |
 | \`feedback.json\` | Anatomy, when the user sends | What the user wants you to answer. |
 | \`README.md\`, \`guide/\` | Anatomy | This file and the topics. |
 | \`board.schema.json\` | Anatomy | The JSON Schema of a board, for tools. |

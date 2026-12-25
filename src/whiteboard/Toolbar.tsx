@@ -9,7 +9,7 @@ import styles from './Toolbar.module.css'
 /** The tools in groups, split by a thin divider: moving around, and drawing. */
 const GROUPS: readonly (readonly Tool[])[] = [
   ['select', 'hand'],
-  ['pen', 'circle'],
+  ['pen', 'arrow'],
 ]
 
 function ToolButton({ tool, active }: { tool: Tool; active: boolean }) {

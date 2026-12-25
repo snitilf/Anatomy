@@ -45,7 +45,7 @@ describe('the command menu', () => {
     const menu = await openMenu()
     expect(menu.getByText('Tools')).toBeInTheDocument()
     expect(menu.getByRole('option', { name: /^Pen/ })).toBeInTheDocument()
-    expect(menu.getByRole('option', { name: /^Circle/ })).toBeInTheDocument()
+    expect(menu.getByRole('option', { name: /^Arrow/ })).toBeInTheDocument()
     expect(document.querySelectorAll('[cmdk-item] kbd').length).toBeGreaterThan(0)
   })
 
@@ -55,7 +55,7 @@ describe('the command menu', () => {
     const menu = await openMenu()
     expect(menu.getByText('Tools')).toBeInTheDocument()
     expect(menu.getByRole('option', { name: /^Pen/ })).toBeInTheDocument()
-    expect(menu.getByRole('option', { name: /^Circle/ })).toBeInTheDocument()
+    expect(menu.getByRole('option', { name: /^Arrow/ })).toBeInTheDocument()
     expect(document.querySelectorAll('[cmdk-item] kbd').length).toBeGreaterThan(0)
   })
 

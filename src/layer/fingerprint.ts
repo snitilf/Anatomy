@@ -1,5 +1,5 @@
 import type { Board, BoardPart, BoardConnection } from '../board/schema'
-import type { Target } from './model'
+import type { ArrowEnd, Target, UserItem } from './model'
 import { currentTargetOf } from './steps'
 
 /** JSON with sorted keys and no undefined values, so equal data gives equal text. */
@@ -89,6 +89,16 @@ export function fingerprintTarget(board: Board, target: Target): string | undefi
 /** The fingerprint of any JSON value, such as one of the user's items. */
 export function fingerprintValue(value: unknown): string {
   return cyrb53(canonical(value))
+}
+
+/**
+ * The fingerprint of one of the user's items, which says whether it changed since it was sent. An arrow that sticks to a part says
+ * the same wherever the part goes.
+ */
+export function fingerprintItem(item: UserItem['item']): string {
+  if (!('kind' in item) || item.kind !== 'arrow') return fingerprintValue(item)
+  const said = ({ x, y, on }: ArrowEnd) => (on ? { type: on.type, id: on.id } : { x, y })
+  return fingerprintValue({ ...item, from: said(item.from), to: said(item.to) })
 }
 
 /** Names the board that a layer's places were made for: the revision, and a hash of the parts with their groups and the connections' ends. */

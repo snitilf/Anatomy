@@ -17,7 +17,7 @@ import type { Board } from '../board/schema'
 import { bundleWords } from '../canvas/bundleWords'
 import { bundleGroups } from '../canvas/bundles'
 import { findItem } from '../layer/edits'
-import { markTitle } from '../layer/markWords'
+import { markName } from '../layer/markWords'
 import type { Layer } from '../layer/model'
 import { OVERVIEW_VIEWS } from '../overview/lists'
 
@@ -125,7 +125,7 @@ export function placeName(place: Page, board: Board, layer: Layer | undefined, f
   if (s.type === 'relationship') return board.relationships.find((r) => r.id === s.id)?.label ?? 'Connection'
   if (s.type === 'mark') {
     const found = layer && findItem(layer, s.id)
-    return found?.type === 'mark' ? markTitle(found.item) : 'Drawing'
+    return found?.type === 'mark' ? (found.item.note ?? markName(found.item, board)) : 'Drawing'
   }
   if (s.type === 'bundle') {
     const pair = bundleGroups(board).find((p) => p.a === s.a && p.b === s.b)

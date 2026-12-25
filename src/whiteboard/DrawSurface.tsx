@@ -1,29 +1,26 @@
 import { useReactFlow, ViewportPortal } from '@xyflow/react'
-import { useEffect, useRef, type PointerEvent } from 'react'
+import { useEffect, useRef, type PointerEvent, type RefObject } from 'react'
 import { takeInHand } from '../app/inHand'
 import type { Point } from '../layout/geometry'
+import { arrowAt, pick, REACH, ringOf, type Boxes, type Ends } from '../layer/arrow'
 import { simplifyStroke } from '../layer/edits'
-import type { Mark } from '../layer/model'
-import { dragBox } from './geometry'
-import { strokePath } from './stroke'
+import type { Hold, Mark } from '../layer/model'
+import { arrowPath, strokePath } from './stroke'
 import type { Tool } from './tools'
 import styles from './whiteboard.module.css'
 
 /** A press that moves less than this, in screen pixels, is a click. */
 const CLICK_PX = 4
-/** The size of a circle made by a click with no drag: wide enough to go round a few words. */
-const CLICK_CIRCLE = { width: 160, height: 96 } as const
 
 /** A mark as drawn, before it has an ID and a date. */
 export type Drawn = { [K in Mark['kind']]: Omit<Extract<Mark, { kind: K }>, 'id' | 'createdAt'> }[Mark['kind']]
 
 interface Gesture {
   pointer: number
-  start: Point
   startScreen: Point
-  last: Point
-  shift: boolean
   points: Point[]
+  /** The arrow as it would be let go now. Its ends stick with `now` in the next frame, so they do not jump about. */
+  arrow?: Ends
   frame: number
   /** Escape dropped it. The pointer may still be down, and its moves and its release then do nothing. */
   dropped?: boolean
@@ -31,15 +28,18 @@ interface Gesture {
 }
 
 /**
- * Takes the pointer while a drawing tool is in use. The line or circle in progress is kept in a ref and drawn once per
+ * Takes the pointer while a drawing tool is in use. The line or arrow in progress is kept in a ref and drawn once per
  * frame by setting attributes, never through React state. Letting go hands the result to `onDrawn` once.
+ * The arrow lights what it would stick to, before the press and until the release, and is drawn as it will be saved.
  * The wheel and a pinch zoom, as on the map itself. The wheel never reaches the surface: the map takes it first.
  */
-export function DrawSurface({ tool, onDrawn }: { tool: Tool; onDrawn: (drawn: Drawn) => void }) {
+export function DrawSurface({ tool, boxes, onDrawn }: { tool: Tool; boxes: Boxes; onDrawn: (drawn: Drawn) => void }) {
   const flow = useReactFlow()
   const gesture = useRef<Gesture | undefined>(undefined)
   const pen = useRef<SVGPathElement>(null)
-  const circle = useRef<SVGPathElement>(null)
+  const arrow = useRef<SVGPathElement>(null)
+  const tail = useRef<SVGRectElement>(null)
+  const head = useRef<SVGRectElement>(null)
 
   useEffect(
     () => () => {
@@ -51,20 +51,24 @@ export function DrawSurface({ tool, onDrawn }: { tool: Tool; onDrawn: (drawn: Dr
   )
 
   const toBoard = (e: { clientX: number; clientY: number }) => flow.screenToFlowPosition({ x: e.clientX, y: e.clientY })
+  const reach = () => REACH / flow.getViewport().zoom
+
+  const light = (ring: RefObject<SVGRectElement | null>, on: Hold | undefined) => {
+    const at = ringOf(boxes, on)
+    ring.current?.toggleAttribute('data-on', at !== undefined)
+    for (const [name, value] of Object.entries(at ?? {})) ring.current?.setAttribute(name, String(value))
+  }
 
   const draw = () => {
     const g = gesture.current
     if (!g) return
     g.frame = 0
-    if (tool === 'pen') {
-      pen.current?.setAttribute('d', strokePath(g.points, false))
-      return
+    if (tool === 'pen') pen.current?.setAttribute('d', strokePath(g.points, false))
+    else if (g.arrow) {
+      arrow.current?.setAttribute('d', arrowPath(g.arrow.from, g.arrow.to))
+      light(tail, g.arrow.from.on)
+      light(head, g.arrow.to.on)
     }
-    const b = dragBox(g.start, g.last, g.shift)
-    circle.current?.setAttribute(
-      'd',
-      `M${b.x},${b.y + b.height / 2}a${b.width / 2},${b.height / 2} 0 1,0 ${b.width},0a${b.width / 2},${b.height / 2} 0 1,0 ${-b.width},0Z`,
-    )
   }
   const schedule = () => {
     const g = gesture.current
@@ -72,43 +76,47 @@ export function DrawSurface({ tool, onDrawn }: { tool: Tool; onDrawn: (drawn: Dr
   }
   const clear = () => {
     pen.current?.setAttribute('d', '')
-    circle.current?.setAttribute('d', '')
+    arrow.current?.setAttribute('d', '')
+    light(tail, undefined)
+    light(head, undefined)
   }
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0 || gesture.current) return
     event.preventDefault()
     event.currentTarget.setPointerCapture(event.pointerId)
-    const start = toBoard(event)
-    const g: Gesture = {
-      pointer: event.pointerId,
-      start,
-      startScreen: { x: event.clientX, y: event.clientY },
-      last: start,
-      shift: event.shiftKey,
-      points: [start],
-      frame: 0,
-    }
+    const g: Gesture = { pointer: event.pointerId, startScreen: { x: event.clientX, y: event.clientY }, points: [toBoard(event)], frame: 0 }
     gesture.current = g
     g.release = takeInHand(() => {
       g.dropped = true
       cancelAnimationFrame(g.frame)
       clear()
     })
+    if (tool === 'arrow') light(tail, pick(boxes, g.points[0] as Point, reach()))
     schedule()
+  }
+
+  /** Whether the pointer has left the place of the press, so an arrow has a direction. */
+  const travelled = (g: Gesture, e: { clientX: number; clientY: number }) => Math.hypot(e.clientX - g.startScreen.x, e.clientY - g.startScreen.y) >= CLICK_PX
+
+  const aim = (g: Gesture, e: { clientX: number; clientY: number }) => {
+    if (!g.arrow && !travelled(g, e)) return
+    g.arrow = arrowAt(g.points[0] as Point, toBoard(e), boxes, reach(), { from: g.arrow?.from.on, to: g.arrow?.to.on })
   }
 
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     const g = gesture.current
-    if (!g || g.dropped || event.pointerId !== g.pointer) return
-    // A pen or a fast mouse sends several points per frame. All of them make the line.
-    const events = tool === 'pen' && typeof event.nativeEvent.getCoalescedEvents === 'function' ? event.nativeEvent.getCoalescedEvents() : [event.nativeEvent]
-    for (const e of events.length > 0 ? events : [event.nativeEvent]) {
-      const p = toBoard(e)
-      if (tool === 'pen') g.points.push(p)
-      g.last = p
+    if (!g) {
+      // Before the press: what the tail would stick to. A finger has no such moment.
+      if (tool === 'arrow' && event.pointerType !== 'touch') light(tail, pick(boxes, toBoard(event), reach()))
+      return
     }
-    g.shift = event.shiftKey
+    if (g.dropped || event.pointerId !== g.pointer) return
+    if (tool === 'pen') {
+      // A pen or a fast mouse sends several points per frame. All of them make the line.
+      const events = typeof event.nativeEvent.getCoalescedEvents === 'function' ? event.nativeEvent.getCoalescedEvents() : []
+      for (const e of events.length > 0 ? events : [event.nativeEvent]) g.points.push(toBoard(e))
+    } else aim(g, event)
     schedule()
   }
 
@@ -120,17 +128,13 @@ export function DrawSurface({ tool, onDrawn }: { tool: Tool; onDrawn: (drawn: Dr
     if (g.frame) cancelAnimationFrame(g.frame)
     clear()
     if (!commit || g.dropped) return
-    const end = toBoard(event)
-    const zoom = flow.getViewport().zoom
-    const click = Math.hypot(event.clientX - g.startScreen.x, event.clientY - g.startScreen.y) < CLICK_PX
     if (tool === 'pen') {
-      onDrawn({ kind: 'stroke', points: simplifyStroke([...g.points, end], 0.75 / zoom) })
-    } else {
-      const box = click
-        ? { x: Math.round(end.x - CLICK_CIRCLE.width / 2), y: Math.round(end.y - CLICK_CIRCLE.height / 2), ...CLICK_CIRCLE }
-        : dragBox(g.start, end, event.shiftKey)
-      onDrawn({ kind: 'ellipse', ...box })
+      onDrawn({ kind: 'stroke', points: simplifyStroke([...g.points, toBoard(event)], 0.75 / flow.getViewport().zoom) })
+      return
     }
+    aim(g, event)
+    // A click points at nothing, and an arrow that came back to where it began does not either.
+    if (g.arrow && travelled(g, event)) onDrawn({ kind: 'arrow', ...g.arrow })
   }
 
   return (
@@ -143,12 +147,15 @@ export function DrawSurface({ tool, onDrawn }: { tool: Tool; onDrawn: (drawn: Dr
         onPointerMove={onPointerMove}
         onPointerUp={(e) => finish(e, true)}
         onPointerCancel={(e) => finish(e, false)}
+        onPointerLeave={() => !gesture.current && light(tail, undefined)}
         onContextMenu={(e) => e.preventDefault()}
       />
       <ViewportPortal>
         <svg className={styles.ink} aria-hidden="true">
+          <rect ref={tail} className={styles.target} data-target="tail" />
+          <rect ref={head} className={styles.target} data-target="head" />
           <path ref={pen} className={styles.previewPen} />
-          <path ref={circle} className={styles.preview} />
+          <path ref={arrow} className={styles.preview} />
         </svg>
       </ViewportPortal>
     </>

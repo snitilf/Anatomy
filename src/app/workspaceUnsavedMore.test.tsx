@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import refundRaw from '../../e2e/fixtures/refund-approval.board.json?raw'
 import { emptyLayer, type Layer } from '../layer/model'
+import { storedLayer } from '../layer/stored'
 import { refundBoard } from '../test/testBoards'
 import { folderKey } from '../workspace/saveLog'
 import { draftScope, readDrafts } from '../workspace/drafts'
@@ -426,7 +427,7 @@ describe('a layer file that somebody else writes', () => {
       const store = await openStore()
       const board = JSON.parse(refundRaw) as Parameters<typeof store.saveBoard>[0]
       await store.saveBoard(board)
-      await store.saveLayer({ ...NOTHING, notes: [noteOf('In this browser', 'note-bbbbbb')] })
+      await store.saveLayer(storedLayer({ ...NOTHING, notes: [noteOf('In this browser', 'note-bbbbbb')] }))
       store.close()
       const { folder } = await page()
       await addNote('In the folder')
@@ -446,7 +447,7 @@ describe('a layer file that somebody else writes', () => {
       const { openStore } = await import('../workspace/db')
       const store = await openStore()
       await store.saveBoard(JSON.parse(refundRaw) as Parameters<typeof store.saveBoard>[0])
-      await store.saveLayer({ ...NOTHING, notes: [noteOf('In this browser', 'note-bbbbbb')] })
+      await store.saveLayer(storedLayer({ ...NOTHING, notes: [noteOf('In this browser', 'note-bbbbbb')] }))
       store.close()
       const there = await failing()
       act(() => openBoardText(refundRaw, 'again.board.json'))
@@ -461,7 +462,7 @@ describe('a layer file that somebody else writes', () => {
       const { openStore } = await import('../workspace/db')
       const store = await openStore()
       await store.saveBoard(JSON.parse(refundRaw) as Parameters<typeof store.saveBoard>[0])
-      await store.saveLayer(NOTHING)
+      await store.saveLayer(storedLayer(NOTHING))
       store.close()
       await unsaved()
       act(() => openBoardText(refundRaw, 'again.board.json'))
@@ -475,7 +476,7 @@ describe('a layer file that somebody else writes', () => {
       const { openStore } = await import('../workspace/db')
       const store = await openStore()
       await store.saveBoard(JSON.parse(refundRaw) as Parameters<typeof store.saveBoard>[0])
-      await store.saveLayer(layer as Layer)
+      await store.saveLayer(storedLayer(layer as Layer))
       store.close()
     }
     const keptHere = async () => {
@@ -504,7 +505,7 @@ describe('a layer file that somebody else writes', () => {
       const store = await openStore()
       const board = JSON.parse(otherBoard) as Parameters<typeof store.saveBoard>[0]
       await store.saveBoard(board)
-      await store.saveLayer({ ...emptyLayer(board.id), notes: [noteOf('In this browser', 'note-bbbbbb')] })
+      await store.saveLayer(storedLayer({ ...emptyLayer(board.id), notes: [noteOf('In this browser', 'note-bbbbbb')] }))
       store.close()
       act(() => openBoardText(otherBoard, 'other.board.json'))
       await other()

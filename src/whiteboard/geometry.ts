@@ -1,4 +1,5 @@
 import type { Point, Rect } from '../layout/geometry'
+import { headOf } from '../layer/arrow'
 import type { Mark } from '../layer/model'
 
 /**
@@ -18,6 +19,7 @@ const round = (n: number, places: number) => Math.round(n * 10 ** places) / 10 *
 export function translateMark(mark: Mark, dx: number, dy: number): Mark {
   if (dx === 0 && dy === 0) return mark
   const shift = (p: Point) => ({ x: round(p.x + dx, 1), y: round(p.y + dy, 1) })
+  if (mark.kind === 'arrow') return { ...mark, from: { ...mark.from, ...shift(mark.from) }, to: { ...mark.to, ...shift(mark.to) } }
   return mark.kind === 'stroke' ? { ...mark, points: mark.points.map(shift) } : { ...mark, ...shift(mark) }
 }
 
@@ -28,31 +30,11 @@ export function markBounds(mark: Mark): Rect {
   let minY = Infinity
   let maxX = -Infinity
   let maxY = -Infinity
-  for (const p of mark.points) {
+  for (const p of mark.kind === 'arrow' ? [mark.from, mark.to, ...headOf(mark.from, mark.to)] : mark.points) {
     minX = Math.min(minX, p.x)
     minY = Math.min(minY, p.y)
     maxX = Math.max(maxX, p.x)
     maxY = Math.max(maxY, p.y)
   }
   return { x: minX, y: minY, width: maxX - minX, height: maxY - minY }
-}
-
-/**
- * The box the circle tool draws from `start` to `end`. With `square`, the shorter side grows to match the longer, toward
- * the pointer.
- */
-export function dragBox(start: Point, end: Point, square: boolean): Rect {
-  let dx = end.x - start.x
-  let dy = end.y - start.y
-  if (square) {
-    const side = Math.max(Math.abs(dx), Math.abs(dy))
-    dx = Math.sign(dx || 1) * side
-    dy = Math.sign(dy || 1) * side
-  }
-  return {
-    x: round(Math.min(start.x, start.x + dx), 1),
-    y: round(Math.min(start.y, start.y + dy), 1),
-    width: round(Math.abs(dx), 1),
-    height: round(Math.abs(dy), 1),
-  }
 }

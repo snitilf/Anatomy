@@ -2,6 +2,7 @@ import type { Board } from '../board/schema'
 import { groupAreas, laidRects, placeCards, placeKept } from '../layout/cards'
 import { overlaps, type Point, type Rect } from '../layout/geometry'
 import { pushApart } from '../layout/push'
+import { boxesOf, settled } from './arrow'
 import type { Layer, Mark } from './model'
 
 /**
@@ -66,9 +67,10 @@ export function dropRemovedPlaces(layer: Layer, board: Board): Layer {
 
 /** The box a mark covers. */
 function boxOf(mark: Mark): Rect {
-  if (mark.kind !== 'stroke') return { x: mark.x, y: mark.y, width: mark.width, height: mark.height }
-  const xs = mark.points.map((p) => p.x)
-  const ys = mark.points.map((p) => p.y)
+  if (mark.kind === 'ellipse') return { x: mark.x, y: mark.y, width: mark.width, height: mark.height }
+  const points = mark.kind === 'arrow' ? [mark.from, mark.to] : mark.points
+  const xs = points.map((p) => p.x)
+  const ys = points.map((p) => p.y)
   const x = Math.min(...xs)
   const y = Math.min(...ys)
   return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y }
@@ -95,12 +97,22 @@ function shiftUnder(box: Rect, before: Readonly<Record<string, Rect>>, after: Re
   return { x: b.x - a.x, y: b.y - a.y }
 }
 
-/** A mark over a card goes with that card. A mark that covers no card stays where it is. */
+/** Every arrow that sticks to something, with its ends where the cards of the layer put them. The layer itself when none moved. */
+export function settleArrows(layer: Layer, board: Board): Layer {
+  if (!layer.marks.some((m) => m.kind === 'arrow' && (m.from.on ?? m.to.on))) return layer
+  const boxes = boxesOf(board, placeCards(board, layer))
+  const marks = layer.marks.map((m) => (m.kind === 'arrow' ? settled(m, boxes) : m))
+  return marks.every((m, i) => m === layer.marks[i]) ? layer : { ...layer, marks }
+}
+
+/** A mark over a card goes with that card. A mark that covers no card stays where it is, and an arrow that sticks to something is settled after it. */
 function follow(mark: Mark, before: Readonly<Record<string, Rect>>, after: Readonly<Record<string, Rect>>): Mark {
+  if (mark.kind === 'arrow' && (mark.from.on ?? mark.to.on)) return mark
   const shift = shiftUnder(boxOf(mark), before, after)
   if (!shift || (shift.x === 0 && shift.y === 0)) return mark
   if (mark.kind === 'stroke') return { ...mark, points: mark.points.map((p) => ({ x: p.x + shift.x, y: p.y + shift.y })) }
-  return { ...mark, x: mark.x + shift.x, y: mark.y + shift.y }
+  const moved = <T extends Point>(p: T): T => ({ ...p, x: p.x + shift.x, y: p.y + shift.y })
+  return mark.kind === 'arrow' ? { ...mark, from: moved(mark.from), to: moved(mark.to) } : moved(mark)
 }
 
 /**

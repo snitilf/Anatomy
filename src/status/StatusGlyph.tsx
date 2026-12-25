@@ -96,12 +96,12 @@ export function StatusGlyph({ state, size = 14, withWord = false }: { state: Ite
   )
 }
 
-/** The glyph and its word, the glyph first. */
-export function StatusWord({ state, size = 14 }: { state: ItemState; size?: number }) {
+/** The glyph and its word, the glyph first. `word` says more than the word of the state, such as what an arrow still needs. */
+export function StatusWord({ state, size = 14, word = STATE_WORD[state] }: { state: ItemState; size?: number; word?: string }) {
   return (
     <span className={styles.word} style={stateTextColor(state)}>
       <StatusGlyph state={state} size={size} withWord />
-      {STATE_WORD[state]}
+      {word}
     </span>
   )
 }

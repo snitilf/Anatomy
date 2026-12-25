@@ -1,6 +1,7 @@
 import type { Board } from '../board/schema'
 import { mergeLayers } from '../layer/merge'
-import { emptyLayer, serializeLayer, userItemsOf, type Layer } from '../layer/model'
+import { emptyLayer, userItemsOf, type Layer } from '../layer/model'
+import { serializeLayer } from '../layer/stored'
 import { readLayer, upgradeNotice, type Upgrade } from '../layer/upgrade'
 import { StorageError } from './db'
 import {

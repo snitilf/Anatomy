@@ -447,6 +447,11 @@
   text-decoration: line-through;
 }
 
+/* An end of an arrow that is on nothing. */
+.nowhere {
+  color: var(--fg-3);
+}
+
 /* Names that a mark touches, in a value column: running text on 20px lines, links in regular weight. */
 .factValue {
   display: grid;

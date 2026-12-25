@@ -1,4 +1,5 @@
 import type { Board } from '../board/schema'
+import type { SkipReason } from '../feedback/types'
 import type { UserItem, Layer, Note } from '../layer/model'
 import { noteStatus, wasSent } from '../layer/status'
 import { must } from '../util/must.ts'
@@ -21,6 +22,16 @@ export const STATE_WORD: Record<ItemState, string> = {
   declined: 'Declined',
   outdated: 'Maybe outdated',
   relinking: 'Detached',
+}
+
+/** What a mark that a send leaves out still needs. */
+export const SKIP_WORDS: Record<SkipReason, string> = {
+  'touches-nothing': STATE_WORD.skipped,
+  'no-start': 'Start it on a part',
+  'no-end': 'Point it at a part',
+  'no-ends': 'Put both ends on parts',
+  'one-part': 'Point it at another part',
+  'end-gone': 'Its part is gone',
 }
 
 export { STATE_TONE }

@@ -4,7 +4,8 @@ import type { Board } from '../board/schema'
 import { parseBoard } from '../board/validate'
 import { groupAreas, placeCards } from '../layout/cards'
 import { overlaps, type Rect } from '../layout/geometry'
-import { serializeLayer, type Mark } from '../layer/model'
+import { type Mark } from '../layer/model'
+import { serializeLayer } from '../layer/stored'
 import { readLayer } from '../layer/upgrade'
 import { clone } from '../test/testBoards'
 import { boardSources, fileName, generatedBoard, GENERATED_BOARDS } from '../test/boards'
@@ -192,7 +193,7 @@ const away: Mark = { id: 'mark-faraway01', kind: 'ellipse', createdAt: AT, x: -9
 
 /** Where a mark sits against a card: the offset of its first point or its corner from the card's corner. */
 function offset(mark: Mark, card: Rect) {
-  const at = mark.kind === 'stroke' ? mark.points[0]! : { x: mark.x, y: mark.y }
+  const at = mark.kind === 'stroke' ? mark.points[0]! : mark.kind === 'arrow' ? mark.from : { x: mark.x, y: mark.y }
   return { x: at.x - card.x, y: at.y - card.y }
 }
 

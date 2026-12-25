@@ -4,6 +4,7 @@ import refundText from '../../e2e/fixtures/refund-approval.board.json?raw'
 import { parseBoard } from '../board/validate'
 import type { Board } from '../board/schema'
 import { emptyLayer, type Layer } from '../layer/model'
+import { storedLayer } from '../layer/stored'
 import { DB_NAME, MAX_RECENT_FOLDERS, openStore, StorageError, type BoardStore } from './db'
 
 function exampleBoard(): Board {
@@ -33,7 +34,7 @@ describe('board store', () => {
     const store = await open(new IDBFactory())
     const board = exampleBoard()
     await store.saveBoard(board)
-    await store.saveLayer(layerFor(board.id))
+    await store.saveLayer(storedLayer(layerFor(board.id)))
     const loaded = await store.loadBoard(board.id)
     expect(loaded?.board).toEqual(board)
     expect(loaded?.layer).toEqual(layerFor(board.id))
@@ -57,9 +58,9 @@ describe('board store', () => {
         }
       })
     await store.saveBoard(board)
-    await store.saveLayer(old)
-    await store.saveLayer(layerFor(board.id))
-    await store.saveLayer({ ...layerFor(board.id), positions: {} })
+    await store.saveLayer(storedLayer(old))
+    await store.saveLayer(storedLayer(layerFor(board.id)))
+    await store.saveLayer(storedLayer({ ...layerFor(board.id), positions: {} }))
     expect(await aside()).toEqual(old)
     await store.deleteBoard(board.id)
     expect(await aside()).toBeUndefined()
@@ -93,7 +94,7 @@ describe('board store', () => {
     const store = await open(new IDBFactory())
     const board = exampleBoard()
     await store.saveBoard(board)
-    await store.saveLayer(layerFor(board.id))
+    await store.saveLayer(storedLayer(layerFor(board.id)))
     await store.deleteBoard(board.id)
     expect(await store.loadBoard(board.id)).toBeUndefined()
     expect(await store.listBoards()).toEqual([])

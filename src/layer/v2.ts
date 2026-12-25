@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { LIMITS as BOARD_LIMITS } from '../board/limits'
 import { LAYER_LIMITS } from './model'
-import { answer, boardId, layerSchema, mark, note, response } from './schema'
+import { answer, boardId, fileMark, layerSchema, note, response } from './schema'
 
 /**
  * The user layer, version 2, which also held rectangles, arrows, texts, sticky notes, links the user drew, parts the user
@@ -33,7 +33,7 @@ const markEnd = z.discriminatedUnion('type', [
 const markBase = { id: id('mark'), createdAt: isoDate, note: text(LAYER_LIMITS.noteText).optional() }
 
 const oldMark = z.discriminatedUnion('kind', [
-  ...mark.options,
+  ...fileMark.options,
   z.strictObject({ ...markBase, kind: z.literal('rect'), ...box }),
   z.strictObject({ ...markBase, kind: z.literal('arrow'), from: markEnd, to: markEnd }),
   z.strictObject({ ...markBase, kind: z.literal('text'), ...box, text: text(2000) }),

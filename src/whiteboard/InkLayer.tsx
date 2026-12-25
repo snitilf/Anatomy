@@ -1,11 +1,13 @@
-import { useReactFlow, ViewportPortal } from '@xyflow/react'
+import { useReactFlow, useViewportStore, ViewportPortal } from '@xyflow/react'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { takeInHand } from '../app/inHand'
 import { inflate, type Point } from '../layout/geometry'
-import { MARK_WORDS } from '../layer/markWords'
-import type { Mark } from '../layer/model'
+import type { Board } from '../board/schema'
+import { aimOf, arrowAt, REACH, reaimed, ringOf, settled, type Boxes, type Ends } from '../layer/arrow'
+import { markName } from '../layer/markWords'
+import type { Arrow, Mark } from '../layer/model'
 import { markBounds, translateMark } from './geometry'
-import { cachedStrokePath, centerLine } from './stroke'
+import { arrowPath, cachedStrokePath, centerLine } from './stroke'
 import styles from './whiteboard.module.css'
 
 /** How far the pointer must travel before a press on a mark becomes a move. */
@@ -15,6 +17,10 @@ interface Moving {
   id: string
   dx: number
   dy: number
+  /** Where the ends of an arrow would stick if it were let go now. */
+  ends?: Ends
+  /** The ends that the pointer moves. */
+  held?: readonly (keyof Ends)[]
 }
 
 interface Handlers {
@@ -30,12 +36,28 @@ function shapeOf(mark: Mark): { ink: ReactNode; hit: ReactNode } {
   if (mark.kind === 'stroke') {
     return { ink: <path className={styles.pen} d={cachedStrokePath(mark)} />, hit: <path className={styles.hit} d={centerLine(mark.points)} /> }
   }
+  if (mark.kind === 'arrow') {
+    const d = arrowPath(mark.from, mark.to)
+    return { ink: <path className={styles.shape} d={d} />, hit: <path className={styles.hit} d={d} /> }
+  }
   const { x, y, width, height } = mark
   const e = { cx: x + width / 2, cy: y + height / 2, rx: width / 2, ry: height / 2 }
   return { ink: <ellipse className={styles.shape} {...e} />, hit: <ellipse className={styles.hit} {...e} /> }
 }
 
-const InkMark = memo(function InkMark({ mark, selected, offset, handlers }: { mark: Mark; selected: boolean; offset: Point | undefined; handlers: Handlers }) {
+const InkMark = memo(function InkMark({
+  mark,
+  name,
+  selected,
+  offset,
+  handlers,
+}: {
+  mark: Mark
+  name: string
+  selected: boolean
+  offset: Point | undefined
+  handlers: Handlers
+}) {
   const { ink, hit } = shapeOf(mark)
   return (
     <g
@@ -45,7 +67,7 @@ const InkMark = memo(function InkMark({ mark, selected, offset, handlers }: { ma
       transform={offset ? `translate(${offset.x} ${offset.y})` : undefined}
       tabIndex={handlers.movable ? 0 : -1}
       role="button"
-      aria-label={MARK_WORDS[mark.kind]}
+      aria-label={name}
       aria-pressed={selected}
       onPointerDown={(e) => handlers.onPress(e, mark)}
       // A mark that cannot move takes its click here: its press is left to the map, which pans on a drag.
@@ -58,13 +80,18 @@ const InkMark = memo(function InkMark({ mark, selected, offset, handlers }: { ma
   )
 })
 
+/** What a screen reader calls a mark on the map. `X to Y` alone could be a connection of the agent. */
+const spoken = (mark: Mark, board: Board) => (mark.kind === 'arrow' && mark.from.on && mark.to.on ? `Arrow, ${markName(mark, board)}` : markName(mark, board))
+
 /** The saved drawings. They change only when the marks do, so a card drag never draws them again. */
 const Drawings = memo(function Shapes({
+  board,
   marks,
   selected,
   moving,
   handlers,
 }: {
+  board: Board
   marks: readonly Mark[]
   selected: string | undefined
   moving: Moving | undefined
@@ -76,8 +103,9 @@ const Drawings = memo(function Shapes({
         <InkMark
           key={m.id}
           mark={m}
+          name={spoken(m, board)}
           selected={m.id === selected}
-          offset={moving?.id === m.id ? { x: moving.dx, y: moving.dy } : undefined}
+          offset={moving?.id === m.id && !moving.ends ? { x: moving.dx, y: moving.dy } : undefined}
           handlers={handlers}
         />
       ))}
@@ -85,8 +113,25 @@ const Drawings = memo(function Shapes({
   )
 })
 
+/** Radius of the dot at an end of the chosen arrow, and of the place around it that takes the pointer, in screen pixels. */
+const END = { dot: 5, hit: 12 } as const
+
+/** The two ends of the chosen arrow, the same size at every zoom. */
+function EndHandles({ arrow, onPress }: { arrow: Arrow; onPress(event: PointerEvent<SVGGElement>, arrow: Arrow, end: keyof Ends): void }) {
+  const zoom = useViewportStore((s) => s.transform[2])
+  return (['from', 'to'] as const).map((end) => (
+    <g key={end} className="nopan nodrag" data-end={end} onPointerDown={(e) => onPress(e, arrow, end)}>
+      <circle className={styles.end} cx={arrow[end].x} cy={arrow[end].y} r={END.dot / zoom} />
+      <circle className={styles.endHit} cx={arrow[end].x} cy={arrow[end].y} r={END.hit / zoom} />
+    </g>
+  ))
+}
+
 export interface InkLayerProps {
+  board: Board
   marks: readonly Mark[]
+  /** Where the parts and the groups are now, also while one is dragged: an arrow follows them. */
+  boxes: Boxes
   selected: string | undefined
   /** The marks take the pointer: under Select, and under Hand. */
   interactive: boolean
@@ -94,46 +139,41 @@ export interface InkLayerProps {
   movable: boolean
   onSelect(id: string): void
   onMoved(id: string, mark: Mark): void
-  /** Drawn on top of the marks, in board coordinates: the end handles of the selection. */
-  children?: ReactNode
 }
 
 /**
- * The pen lines and circles, in one SVG in board coordinates above the cards.
+ * The pen lines, circles and arrows, in one SVG in board coordinates above the cards.
  * Only the lines take the pointer, through a wide invisible copy of each, so the cards under a circle stay reachable.
  */
-export function InkLayer({ marks, selected, interactive, movable, onSelect, onMoved, children }: InkLayerProps) {
+export function InkLayer({ board, marks, boxes, selected, interactive, movable, onSelect, onMoved }: InkLayerProps) {
   const flow = useReactFlow()
   const [moving, setMoving] = useState<Moving | undefined>(undefined)
-  const latest = useRef({ onSelect, onMoved, movable, marks })
+  const latest = useRef({ onSelect, onMoved, movable, marks, boxes })
   useLayoutEffect(() => {
-    latest.current = { onSelect, onMoved, movable, marks }
+    latest.current = { onSelect, onMoved, movable, marks, boxes }
   })
   /** Ends the hold that Escape has on a dragged mark. */
   const release = useRef<() => void>(undefined)
   useEffect(() => () => release.current?.(), [])
 
-  const onPress = useCallback(
-    (event: PointerEvent<SVGGElement>, mark: Mark) => {
-      if (!latest.current.movable || event.button !== 0) return
+  /** Follows the pointer from a press until it is let go. `at` says what a travel in board units does to the mark. */
+  const carry = useCallback(
+    (event: PointerEvent<SVGGElement>, id: string, at: (dx: number, dy: number, now: Moving | undefined) => Moving) => {
       event.stopPropagation()
-      latest.current.onSelect(mark.id)
       const target = event.currentTarget
       target.setPointerCapture(event.pointerId)
       const start = { x: event.clientX, y: event.clientY }
-      const zoom = flow.getViewport().zoom
       let shift: Moving | undefined
       let cancelled = false
       let inHand: (() => void) | undefined
       const move = (e: globalThis.PointerEvent) => {
-        const dx = (e.clientX - start.x) / zoom
-        const dy = (e.clientY - start.y) / zoom
         if (cancelled || (!shift && Math.hypot(e.clientX - start.x, e.clientY - start.y) < MOVE_SLOP)) return
         inHand ??= release.current = takeInHand(() => {
           cancelled = true
           setMoving(undefined)
         })
-        shift = { id: mark.id, dx: Math.round(dx * 10) / 10, dy: Math.round(dy * 10) / 10 }
+        const { zoom } = flow.getViewport()
+        shift = at(Math.round(((e.clientX - start.x) / zoom) * 10) / 10, Math.round(((e.clientY - start.y) / zoom) * 10) / 10, shift)
         setMoving(shift)
       }
       const done = (e: globalThis.PointerEvent) => {
@@ -143,16 +183,47 @@ export function InkLayer({ marks, selected, interactive, movable, onSelect, onMo
         target.releasePointerCapture?.(e.pointerId)
         inHand?.()
         setMoving(undefined)
-        if (e.type === 'pointerup' && shift && !cancelled) {
-          const current = latest.current.marks.find((m) => m.id === mark.id)
-          if (current) latest.current.onMoved(mark.id, translateMark(current, shift.dx, shift.dy))
-        }
+        if (e.type !== 'pointerup' || !shift || cancelled) return
+        const current = latest.current.marks.find((m) => m.id === id)
+        if (current) latest.current.onMoved(id, current.kind === 'arrow' ? { ...current, ...shift.ends } : translateMark(current, shift.dx, shift.dy))
       }
       target.addEventListener('pointermove', move)
       target.addEventListener('pointerup', done)
       target.addEventListener('pointercancel', done)
     },
     [flow],
+  )
+  const reach = useCallback(() => REACH / flow.getViewport().zoom, [flow])
+
+  const onPress = useCallback(
+    (event: PointerEvent<SVGGElement>, mark: Mark) => {
+      if (!latest.current.movable || event.button !== 0) return
+      latest.current.onSelect(mark.id)
+      if (mark.kind !== 'arrow') {
+        carry(event, mark.id, (dx, dy) => ({ id: mark.id, dx, dy }))
+        return
+      }
+      // An arrow is carried by the two places that it points at, so a small move keeps it on its parts.
+      const [a, b] = [aimOf(mark.from, latest.current.boxes), aimOf(mark.to, latest.current.boxes)]
+      carry(event, mark.id, (dx, dy, now) => {
+        const { from, to } = now?.ends ?? mark
+        const ends = arrowAt({ x: a.x + dx, y: a.y + dy }, { x: b.x + dx, y: b.y + dy }, latest.current.boxes, reach(), { from: from.on, to: to.on })
+        return { id: mark.id, dx, dy, ends, held: ['from', 'to'] }
+      })
+    },
+    [carry, reach],
+  )
+  const onEndPress = useCallback(
+    (event: PointerEvent<SVGGElement>, arrow: Arrow, end: keyof Ends) => {
+      if (!latest.current.movable || event.button !== 0) return
+      // The end goes to the pointer, so what it would stick to is what the pointer is on.
+      const start = flow.screenToFlowPosition({ x: event.clientX, y: event.clientY })
+      carry(event, arrow.id, (dx, dy, now) => {
+        const p = { x: start.x + dx, y: start.y + dy }
+        return { id: arrow.id, dx, dy, ends: reaimed(arrow, end, p, latest.current.boxes, reach(), (now?.ends ?? arrow)[end].on), held: [end] }
+      })
+    },
+    [carry, flow, reach],
   )
   const onKey = useCallback((event: KeyboardEvent<SVGGElement>, mark: Mark) => {
     if (event.key !== 'Enter' && event.key !== ' ') return
@@ -163,15 +234,25 @@ export function InkLayer({ marks, selected, interactive, movable, onSelect, onMo
   // Changes only with the tool, so the memoized marks draw again only then.
   const handlers = useMemo<Handlers>(() => ({ interactive, movable, onSelect: select, onPress, onKey }), [interactive, movable, select, onPress, onKey])
 
-  const chosen = selected ? marks.find((m) => m.id === selected) : undefined
-  const box = chosen ? markBounds(moving?.id === chosen.id ? translateMark(chosen, moving.dx, moving.dy) : chosen) : undefined
+  // An arrow is drawn where the boxes are now. Without one that moved, the list stays the same, so nothing is drawn again.
+  const drawn = useMemo(() => {
+    const placed = marks.map((m) => (m.kind !== 'arrow' ? m : moving?.id === m.id && moving.ends ? { ...m, ...moving.ends } : settled(m, boxes)))
+    return placed.every((m, i) => m === marks[i]) ? marks : placed
+  }, [marks, boxes, moving])
+  const chosen = selected ? drawn.find((m) => m.id === selected) : undefined
+  const box = chosen && chosen.kind !== 'arrow' ? markBounds(moving?.id === chosen.id ? translateMark(chosen, moving.dx, moving.dy) : chosen) : undefined
 
   return (
     <ViewportPortal>
-      <svg className={styles.ink} data-interactive={interactive || undefined} aria-label="Drawings" role="group">
-        <Drawings marks={marks} selected={selected} moving={moving} handlers={handlers} />
+      <svg className={styles.ink} data-interactive={interactive || undefined} data-movable={movable || undefined} aria-label="Drawings" role="group">
+        {moving?.ends &&
+          moving.held?.map((end) => {
+            const ring = ringOf(boxes, moving.ends?.[end].on)
+            return ring && <rect key={end} className={styles.target} data-on="" {...ring} />
+          })}
+        <Drawings board={board} marks={drawn} selected={selected} moving={moving} handlers={handlers} />
         {box && <rect className={styles.selection} {...inflate(box, 6)} rx={4} />}
-        {children}
+        {chosen?.kind === 'arrow' && <EndHandles arrow={chosen} onPress={onEndPress} />}
       </svg>
     </ViewportPortal>
   )

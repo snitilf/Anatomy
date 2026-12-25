@@ -5,6 +5,7 @@ import refundRaw from '../../e2e/fixtures/refund-approval.board.json?raw'
 import App from '../App'
 import type { Board } from '../board/schema'
 import { emptyLayer } from '../layer/model'
+import { storedLayer } from '../layer/stored'
 import { openStore } from '../workspace/db'
 import { EXAMPLES } from './examples'
 import { must } from '../util/must.ts'
@@ -87,7 +88,7 @@ it('saves any board that this browser keeps as a file, as it is stored, also one
   const unread = { format: 'anatomy-layer', schemaVersion: 99, boardId: broken.id, notes: [{ text: 'Still mine' }] }
   const store = await openStore()
   await store.saveBoard(refund)
-  await store.saveLayer(layer)
+  await store.saveLayer(storedLayer(layer))
   await store.saveBoard(broken)
   await store.saveLayer(unread as never)
   store.close()
@@ -130,9 +131,9 @@ it('reaches a board that only this browser keeps, and the notes on an example, f
   const kept = JSON.parse(await example.load()) as Board
   const store = await openStore()
   await store.saveBoard(refund)
-  await store.saveLayer({ ...emptyLayer(refund.id), notes: [note] })
+  await store.saveLayer(storedLayer({ ...emptyLayer(refund.id), notes: [note] }))
   await store.saveBoard(kept)
-  await store.saveLayer({ ...emptyLayer(kept.id), notes: [{ ...note, text: 'Kept on the example' }] })
+  await store.saveLayer(storedLayer({ ...emptyLayer(kept.id), notes: [{ ...note, text: 'Kept on the example' }] }))
   store.close()
 
   render(<App />)
@@ -178,7 +179,7 @@ it('opens no example over notes of a board that this browser keeps and cannot re
   const layer = { ...emptyLayer(example.boardId), notes: [note] }
   const store = await openStore()
   await store.saveBoard(kept as never)
-  await store.saveLayer(layer)
+  await store.saveLayer(storedLayer(layer))
   store.close()
 
   render(<App />)
