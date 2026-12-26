@@ -73,55 +73,69 @@ async function fitted(page: Page) {
   await rested(page)
 }
 
-/**
- * Clicks the thing with Select and with the Hand, where the fit puts it and near the right edge of the map. The panel opens,
- * the map moves only if the panel would lie over the thing, and Escape closes the panel and moves nothing.
- */
-async function clicks(page: Page, thing: Locator, pointOf: () => Promise<Point> = () => middleOf(thing)) {
-  for (const tool of ['v', 'h']) {
-    for (const near of [false, true]) {
-      const what = `${tool === 'v' ? 'Select' : 'Hand'}, ${near ? 'near the right edge' : 'as fitted'}`
-      await page.keyboard.press(tool)
-      await fitted(page)
-      if (near) await toRightEdge(page, thing)
-      await expect(panel(page), what).toBeHidden()
-      const before = await places(page)
-      const was = await boxOf(thing)
-      const at = await pointOf()
-      await page.mouse.click(at.x, at.y)
-      await expect(panel(page), what).toBeVisible()
-      await rested(page)
-      const moved = (await boxOf(thing)).x - was.x
-      expectShifted(before, await places(page), moved, what)
-      const edge = (await boxOf(panel(page))).x
-      const box = await boxOf(thing)
-      // Near the right edge the panel would lie over the thing, so the map has to move.
-      if (near) expect(moved, what).toBeLessThan(0)
-      if (moved !== 0) {
-        expect(moved, what).toBeLessThan(0)
-        expect(box.x + box.width, what).toBeLessThanOrEqual(edge)
-      }
-      const open = await places(page)
-      await page.keyboard.press('Escape')
-      await expect(panel(page), what).toBeHidden()
-      await rested(page)
-      expectShifted(open, await places(page), 0, `${what}, closed`)
+/** A click with a tool, `v` for Select or `h` for the Hand, where the fit puts the thing or near the right edge of the map. */
+type Click = readonly [tool: 'v' | 'h', near: boolean]
+
+// What a tool does with a press does not depend on the width of the window. So each tool is crossed with each place at the
+// wide size, and the narrow size takes each tool and each place once.
+const CLICKS: readonly (readonly Click[])[] = [
+  [
+    ['v', false],
+    ['v', true],
+    ['h', false],
+    ['h', true],
+  ],
+  [
+    ['v', false],
+    ['h', true],
+  ],
+]
+
+/** Clicks the thing. The panel opens, the map moves only if the panel would lie over the thing, and Escape closes it and moves nothing. */
+async function clicks(page: Page, ways: readonly Click[], thing: Locator, pointOf: () => Promise<Point> = () => middleOf(thing)) {
+  for (const [tool, near] of ways) {
+    const what = `${tool === 'v' ? 'Select' : 'Hand'}, ${near ? 'near the right edge' : 'as fitted'}`
+    await page.keyboard.press(tool)
+    await fitted(page)
+    if (near) await toRightEdge(page, thing)
+    await expect(panel(page), what).toBeHidden()
+    const before = await places(page)
+    const was = await boxOf(thing)
+    const at = await pointOf()
+    await page.mouse.click(at.x, at.y)
+    await expect(panel(page), what).toBeVisible()
+    await rested(page)
+    const moved = (await boxOf(thing)).x - was.x
+    expectShifted(before, await places(page), moved, what)
+    const edge = (await boxOf(panel(page))).x
+    const box = await boxOf(thing)
+    // Near the right edge the panel would lie over the thing, so the map has to move.
+    if (near) expect(moved, what).toBeLessThan(0)
+    if (moved !== 0) {
+      expect(moved, what).toBeLessThan(0)
+      expect(box.x + box.width, what).toBeLessThanOrEqual(edge)
     }
+    const open = await places(page)
+    await page.keyboard.press('Escape')
+    await expect(panel(page), what).toBeHidden()
+    await rested(page)
+    expectShifted(open, await places(page), 0, `${what}, closed`)
   }
 }
 
-for (const size of SIZES) {
+for (const [index, size] of SIZES.entries()) {
+  const ways = CLICKS[index]!
   test(`a click on a card or a line opens the panel at ${size.width} wide, and no box moves but to stay in sight`, async ({ page }) => {
     await openClosed(page, REFUND, size)
-    await clicks(page, page.locator('.react-flow__node-card[data-id="refund-request"]'))
+    await clicks(page, ways, page.locator('.react-flow__node-card[data-id="refund-request"]'))
     const label = page.locator('[data-label]').filter({ hasText: 'proposes a payout' }).first()
-    await clicks(page, label)
+    await clicks(page, ways, label)
   })
 
   test(`a click on a bundle opens the panel at ${size.width} wide, and no box moves but to stay in sight`, async ({ page }) => {
     await openClosed(page, SIXTY, size)
     // A bundle of several lines: one of a single line opens its connection at a zoom of its own.
-    await clicks(page, page.locator('[data-unit] button[aria-label$="Show them."]').first())
+    await clicks(page, ways, page.locator('[data-unit] button[aria-label$="Show them."]').first())
   })
 
   test(`a click on a circle or an arrow opens the panel at ${size.width} wide, and no box moves but to stay in sight`, async ({ page }) => {
@@ -136,11 +150,11 @@ for (const size of SIZES) {
     await page.keyboard.press('v')
     const circle = page.locator('[data-mark]').nth(0)
     // The circle is taken on its line, at its left end, and the arrow in its middle.
-    await clicks(page, circle, async () => {
+    await clicks(page, ways, circle, async () => {
       const b = await boxOf(circle)
       return { x: b.x + 6, y: b.y + b.height / 2 }
     })
-    await clicks(page, page.locator('[data-mark]').nth(1))
+    await clicks(page, ways, page.locator('[data-mark]').nth(1))
   })
 }
 
