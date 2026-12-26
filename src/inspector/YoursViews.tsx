@@ -121,6 +121,7 @@ function NoteField({
             placeholder="Add a note"
             value={draft}
             maxLength={LAYER_LIMITS.noteText}
+            data-draft-field={text === value ? '' : 'words'}
             onBlur={save}
             onChange={(e) => change(e.target.value)}
             onKeyDown={(e) => {
