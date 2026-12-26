@@ -1781,7 +1781,12 @@ function SpaceHand() {
       if (editsText(target) || (target instanceof Element && (target.closest(KEEPS_SPACE) || (ringsShow() && target.closest(PRESSED_BY_SPACE))))) return
       take(event)
       taken = true
-      since = somethingInHand() || document.querySelector(OPEN_LAYER) ? undefined : event.timeStamp
+      // With a line or a part in hand, the hand would drop it.
+      if (somethingInHand()) {
+        since = undefined
+        return
+      }
+      since = document.querySelector(OPEN_LAYER) ? undefined : event.timeStamp
       uiApi.setSpaceHand('waits')
       timer = window.setTimeout(show, SPACE_PRESS_MS)
     }

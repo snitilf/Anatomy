@@ -144,3 +144,22 @@ test('a lone tap of the pen draws nothing, and a dot that is left alone stays, a
   await page.keyboard.press('Shift+Digit1')
   await expect.poll(() => viewport(page)).not.toBe(fitted)
 })
+
+test('Space in the middle of a line leaves the line in hand, however the pen was chosen', async ({ page }) => {
+  await open(page, SHORTENER)
+  await settleMap(page)
+  let drawn = 0
+  for (const choose of [() => tool(page, 'Pen').click(), () => page.keyboard.press('p')]) {
+    await page.keyboard.press('v')
+    await choose()
+    const at = await bareSpot(page)
+    await page.mouse.move(at.x, at.y)
+    await page.mouse.down()
+    await page.mouse.move(at.x + 30, at.y + 5, { steps: 3 })
+    await page.keyboard.press('Space')
+    await page.mouse.move(at.x + 60, at.y + 15, { steps: 3 })
+    await page.mouse.up()
+    drawn += 1
+    await expect(marks(page)).toHaveCount(drawn)
+  }
+})
