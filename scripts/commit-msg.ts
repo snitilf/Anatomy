@@ -14,9 +14,12 @@ const REVERT = /^Revert "/
 /** The subjects that git writes for a local commit only: a merge, and the commits that `git rebase --autosquash` folds away. */
 const GIT_WRITTEN = /^(?:Merge (?:branch|branches|remote-tracking branch|pull request|tag|commit) |(?:fixup|squash|amend)! )/
 
-/** A line that says an AI tool generated the work: the verb, then with, by or using, then the name of a tool. A file that a script generated passes. */
+/**
+ * A line that says an AI tool generated the work: the verb, then with, by or using, then the name of a tool. A file that a
+ * script generated passes. The `_` of italic text is an edge of a word here, which it is not for `\b`.
+ */
 const GENERATED_LINE =
-  /\bgenerated (?:with|by|using)\b.*\b(?:claude|anthropic|openai|chatgpt|gpt|copilot|codex|gemini|devin|aider|windsurf|codeium|cursor|ai)\b/i
+  /(?<![a-z0-9])generated (?:with|by|using)\b.*(?<![a-z0-9])(?:claude|anthropic|openai|chatgpt|gpt|copilot|codex|gemini|devin|aider|windsurf|codeium|cursor|ai)(?![a-z0-9])/i
 /** The robot emoji that tools put in front of their attribution line. */
 const ROBOT = '\u{1F916}'
 const CO_AUTHOR = /^\s*co-authored-by:\s*(.*)$/i
