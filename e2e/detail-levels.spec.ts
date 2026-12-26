@@ -13,10 +13,7 @@ const REFUND = 'e2e/fixtures/refund-approval.board.json'
 /** Waits until the map has stopped moving: the viewport and the cards are the same over a quiet window of frames. */
 const settled = (page: Page) => settleMap(page, 200)
 
-/**
- * The room around the board in the part of the map that nothing covers: from the map's edges, and from 8 px above the
- * top of the hint, the tool bars, and the line that says what is hidden, whichever is highest.
- */
+/** The room around the board to the map's edges, and how far up the tool bars, the first-run hint and the detail notice reach. */
 function room(page: Page) {
   return page.evaluate(() => {
     const flow = document.querySelector('.react-flow')!
@@ -26,21 +23,23 @@ function room(page: Page) {
     const right = Math.max(...boxes.map((r) => r.right))
     const top = Math.min(...boxes.map((r) => r.top))
     const bottom = Math.max(...boxes.map((r) => r.bottom))
-    let floor = map.bottom
+    let under = 0
     for (const el of flow.querySelectorAll('[role="toolbar"], [role="note"], [data-testid="hidden-detail"]')) {
       const r = el.getBoundingClientRect()
-      if (r.width > 0 && r.height > 0) floor = Math.min(floor, r.top - 8)
+      if (r.width > 0 && r.height > 0) under = Math.max(under, map.bottom - r.top)
     }
-    return { left: left - map.left, right: map.right - right, top: top - map.top, bottom: floor - bottom }
+    return { left: left - map.left, right: map.right - right, top: top - map.top, bottom: map.bottom - bottom, under }
   })
 }
 
-/** The board is whole in the free part of the map, with room on every side, and centred in it. */
+/** The board is whole, with room on every side, and in the middle of the map, or on the hint where that comes higher. */
 async function expectWholeAndCentred(page: Page) {
   const r = await room(page)
   for (const side of ['left', 'right', 'top', 'bottom'] as const) expect(r[side], `room on the ${side}: ${JSON.stringify(r)}`).toBeGreaterThanOrEqual(24)
   expect(Math.abs(r.left - r.right), `centred across: ${JSON.stringify(r)}`).toBeLessThanOrEqual(2)
-  expect(Math.abs(r.top - r.bottom), `centred down: ${JSON.stringify(r)}`).toBeLessThanOrEqual(1)
+  expect(r.bottom, `under nothing: ${JSON.stringify(r)}`).toBeGreaterThanOrEqual(r.under - 0.5)
+  const off = r.top < r.bottom && r.bottom - r.under <= 1 ? 0 : Math.abs(r.top - r.bottom)
+  expect(off, `centred down: ${JSON.stringify(r)}`).toBeLessThanOrEqual(1)
 }
 
 test.describe('detail levels with keyboard and reduced motion', () => {

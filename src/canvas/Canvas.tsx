@@ -49,12 +49,12 @@ import { onTextMeasured } from './textMeasure'
 import { assembleGraph, GraphCache, moveCard, type Geometry } from './buildGraph'
 import { carryBundles, carryLines } from './carry'
 import {
+  bottomRooms,
   boxInView,
   clampViewport,
   contentBounds,
   comingSidebar,
   controlsBottom,
-  coveredBottom,
   coveredRight,
   coveredTop,
   backInLimits,
@@ -66,6 +66,7 @@ import {
   mayReachFar,
   easeOutCubic,
   frameViewport,
+  freeBottom,
   holdingParts,
   MAX_ZOOM,
   type Frame,
@@ -540,6 +541,8 @@ export function Canvas() {
     drawerRoom.current = drawn
     const right = Math.max(drawn, rightFloor.current)
     const bottomOpen = bottomOpenNow(el, bottom)
+    // A frame of the whole board follows the hint, which can come without changing the room of the zoom.
+    const { floor: lowest } = bottomRooms(el)
     const same = (s: MapArea) =>
       s.width === r.width &&
       s.height === r.height &&
@@ -547,9 +550,12 @@ export function Canvas() {
       s.overlayTop === barTop &&
       s.bottom === bottom &&
       (s.right ?? 0) === right &&
+      s.floor === lowest &&
       s.playing === playing
     setMapSize((s) =>
-      same(s) && s.bottomOpen === bottomOpen ? s : { width: r.width, height: r.height, top, overlayTop: barTop, bottom, right, bottomOpen, playing },
+      same(s) && s.bottomOpen === bottomOpen
+        ? s
+        : { width: r.width, height: r.height, top, overlayTop: barTop, bottom, floor: lowest, right, bottomOpen, playing },
     )
   }, [publishToast, bottomOpenNow])
   useLayoutEffect(() => {
@@ -625,11 +631,6 @@ export function Canvas() {
   const holding = useMemo(() => (board && solved ? holdingParts(board, solved, ghostRects, marks) : []), [board, solved, ghostRects, marks])
   // A move of the map keeps every drawing in reach, also a lone dot, which a fit leaves out.
   const reachBounds = useMemo(() => baseBounds && union([baseBounds, ...(marks ?? []).map(markBounds)]), [baseBounds, marks])
-  // The opening view frames the parts. A mark drawn far from them does not pull it off the board.
-  const basePartsBounds = useMemo(
-    () => (board && solved ? contentBounds([...Object.values(solved), ...ghostRects], Object.values(groupAreas(board, solved))) : undefined),
-    [board, solved, ghostRects],
-  )
   // A fitted view stays fitted while the reader leaves it alone: a new size of the map frames the whole board again.
   // Until the reader first presses, types, or scrolls, so does any other change, such as the hint coming in, or the
   // fonts loading and the map being built again with its labels measured in them. A new revision is not part of it.
@@ -645,14 +646,12 @@ export function Canvas() {
   const boundsRef = useRef(bounds)
   const baseBoundsRef = useRef(baseBounds)
   const reachBoundsRef = useRef(reachBounds)
-  const basePartsBoundsRef = useRef(basePartsBounds)
   const resolveNowRef = useRef(resolveNow)
   useLayoutEffect(() => {
     solvedRef.current = solved
     boundsRef.current = bounds
     baseBoundsRef.current = baseBounds
     reachBoundsRef.current = reachBounds
-    basePartsBoundsRef.current = basePartsBounds
     resolveNowRef.current = resolveNow
   })
   // What drawings can touch, as drawn now, for the feedback. Filled in below, once the map is built.
@@ -669,11 +668,11 @@ export function Canvas() {
       heading.current = undefined
   }, [])
   const camera = useMemo<CameraApi>(() => {
-    const size = () => {
+    const size: CameraApi['size'] = () => {
       const el = mapBox.current
       const r = el?.getBoundingClientRect()
       if (!el) return { width: 0, height: 0, top: 0 }
-      const bottom = coveredBottom(el)
+      const rooms = bottomRooms(el)
       const barTop = overlayTop(el)
       const playing = overlayBottom(el) > 0 || barTop > 0
       return {
@@ -681,9 +680,9 @@ export function Canvas() {
         height: r?.height ?? 0,
         top: coveredTop(el),
         overlayTop: barTop,
-        bottom,
+        ...rooms,
         right: coveredRight(),
-        bottomOpen: bottomOpenNow(el, bottom),
+        bottomOpen: bottomOpenNow(el, rooms.bottom),
         playing,
       }
     }
@@ -742,10 +741,13 @@ export function Canvas() {
     const sameSize = (a: ReturnType<typeof size>, b: ReturnType<typeof size>) =>
       Math.round(a.width) === Math.round(b.width) && Math.round(a.height) === Math.round(b.height)
     // What a frame of the whole board is made from, besides the room: the boxes of the cards and the threshold of the far view.
-    const contentKey = () => JSON.stringify([baseBoundsRef.current, basePartsBoundsRef.current, belowNow()])
+    const contentKey = () => JSON.stringify([baseBoundsRef.current, belowNow()])
     // Only a notice changed since the frame: the room is the same but for the top, and the board is drawn the same.
     const onlyNotice = (a: ReturnType<typeof size>, b: ReturnType<typeof size>) =>
-      sameSize(a, b) && Math.round(a.bottom ?? 0) === Math.round(b.bottom ?? 0) && Math.round(a.right ?? 0) === Math.round(b.right ?? 0)
+      sameSize(a, b) &&
+      Math.round(a.bottom ?? 0) === Math.round(b.bottom ?? 0) &&
+      Math.round(a.floor ?? 0) === Math.round(b.floor ?? 0) &&
+      Math.round(a.right ?? 0) === Math.round(b.right ?? 0)
     const moveIn = (viewport: Viewport, duration: number, within?: Rect, limits?: Limits) => {
       last.fitted = undefined
       if ((bottomFloor.current > 0 || rightFloor.current > 0) && viewport.zoom >= liveFit() - 1e-6) release()
@@ -779,14 +781,10 @@ export function Canvas() {
       const below = options.fromNear ? FAR_ENTER : belowNow()
       const room = size()
       const free = { ...room, bottom: room.bottom ?? 0 }
-      const bounds = options.box && !options.readable ? boundsRef.current : fitBounds(baseBoundsRef.current, resolveNowRef.current, free, below)
+      const bounds = options.box ? boundsRef.current : fitBounds(baseBoundsRef.current, resolveNowRef.current, free, below)
       const limits = zoomLimits(bounds, free, below, reachBoundsRef.current)
       // A frame of the whole board keeps the near view while the board still fits it. A frame of a part keeps its full room.
-      let framed: Frame = options.box && !options.readable ? options : { ...options, holdNear: below === FAR_ENTER }
-      if (options.readable) {
-        const box = fitBounds(basePartsBoundsRef.current, resolveNowRef.current, room, below)
-        framed = { ...framed, ...(box ? { box } : {}) }
-      }
+      const framed: Frame = options.box ? options : { ...options, holdNear: below === FAR_ENTER }
       return { limits, room, viewport: frameViewport(limits, room, framed) }
     }
     const frame: CameraApi['frame'] = (options = {}, duration = 0) => {
@@ -945,26 +943,22 @@ export function Canvas() {
     // A layout asked to be framed once it is drawn, such as Tidy layout. A request no layout answered soon is dropped.
     const pending = fitPending.current
     if (pending && performance.now() > pending.until) fitPending.current = undefined
-    else if (pending && basePartsBounds && solved !== pending.after) {
+    else if (pending && baseBounds && solved !== pending.after) {
       fitPending.current = undefined
       camera.zoom('fit')
       return
     }
-    if (camera.refit(stillOpening()) !== 'kept' || !arrived || !basePartsBounds) return
+    if (camera.refit(stillOpening()) !== 'kept' || !arrived || !baseBounds) return
     // A view the reader left fitted stays fitted when a revision brings a part or a ghost in beyond it: the whole board
     // is framed again, so nothing new lands out of sight. A view the reader moved is left where it is.
     const flow = flowRef.current
     if (!flow) return
     const { x, y, zoom } = flow.getViewport()
     const room = camera.size()
-    const b = basePartsBounds
-    const out =
-      b.x * zoom + x < -1 ||
-      b.y * zoom + y < -1 ||
-      (b.x + b.width) * zoom + x > room.width + 1 ||
-      (b.y + b.height) * zoom + y > room.height - (room.bottom ?? 0) + 1
+    const b = baseBounds
+    const out = b.x * zoom + x < -1 || b.y * zoom + y < -1 || (b.x + b.width) * zoom + x > room.width + 1 || (b.y + b.height) * zoom + y > freeBottom(room) + 1
     if (out) camera.zoom('fit')
-  }, [board, solved, basePartsBounds, stillOpening, camera])
+  }, [board, solved, baseBounds, stillOpening, camera])
   const slot = useContext(CameraSlotContext)
   useEffect(() => {
     slot.set(camera)
