@@ -5,7 +5,7 @@
  */
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { dragLine, dragMap, drawCircle, drawerRested, openStandInFolder, settleMap, viewport, walkStart } from './helpers.ts'
+import { dragLine, dragMap, drawCircle, drawerRested, expectShifted, openStandInFolder, places, settleMap, viewport, walkStart } from './helpers.ts'
 
 const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
@@ -40,24 +40,6 @@ async function openClosed(page: Page, board: string, size = SIZES[0]!) {
 async function rested(page: Page) {
   await drawerRested(page)
   await settleMap(page, 300)
-}
-
-/** Where every card, bundle and drawing stands on the screen. */
-const places = (page: Page) =>
-  page.evaluate(() =>
-    [...document.querySelectorAll('.react-flow__node-card, [data-unit] button, [data-mark]')].map((el) => {
-      const r = el.getBoundingClientRect()
-      return [r.x, r.y, r.width, r.height]
-    }),
-  )
-
-type Places = Awaited<ReturnType<typeof places>>
-
-/** Every box moved by the same step: by `x` sideways, and not up, down or larger. */
-function expectShifted(from: Places, to: Places, x: number, what: string) {
-  expect(to.length, what).toBe(from.length)
-  const off = to.map((box, i) => Math.max(...box.map((v, side) => Math.abs(v - from[i]![side]! - (side === 0 ? x : 0)))))
-  expect(Math.max(...off), what).toBeLessThanOrEqual(1)
 }
 
 /** Moves the map so that the thing ends a little left of the right edge of the map, where the panel comes. */
