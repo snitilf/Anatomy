@@ -296,11 +296,8 @@ class Session {
     const { things, free } = await scan(this.page)
     const thing = things[Math.floor(rnd() * things.length)]
     const at = thing && rnd() < 0.8 ? thing : { x: free.left + rnd() * (free.right - free.left), y: free.top + rnd() * (free.bottom - free.top) }
-    await this.still(`hover ${Math.round(at.x)},${Math.round(at.y)}`, false, async () => {
-      await this.page.mouse.move(at.x, at.y)
-      // Past the rest after which the light follows the pointer.
-      await this.page.waitForTimeout(130)
-    })
+    // The wait for a map that stands still is longer than the rest after which the light follows the pointer.
+    await this.still(`hover ${Math.round(at.x)},${Math.round(at.y)}`, false, () => this.page.mouse.move(at.x, at.y))
   }
 
   async clickEmpty(tool: Tool, rnd: () => number) {
