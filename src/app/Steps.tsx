@@ -1,7 +1,7 @@
 import { clsx } from 'clsx'
 import type { ReactNode } from 'react'
 import { bridgeToken } from '../workspace/bridge'
-import { CommandField } from './CommandField'
+import { CommandField, CommandName } from './CommandField'
 import styles from './EmptyState.module.css'
 import { useWorkspace } from './workspaceContext'
 
@@ -13,7 +13,6 @@ interface Step {
 /** How to map your own project: run the command, copy the prompt, give it to your agent. */
 export function Steps() {
   const { stopped } = useWorkspace()
-  const path = <code className={styles.path}>anatomy</code>
   const board = 'If it already has a board, the map opens right away.'
   let run: ReactNode = (
     <>
@@ -25,7 +24,7 @@ export function Steps() {
   if (bridgeToken() === undefined)
     run = (
       <span>
-        Install Anatomy on your computer, then run {path} in the project folder. {board}
+        Run <CommandName /> in the project folder. {board}
       </span>
     )
   else if (stopped) run = <span>In the project folder. {board}</span>

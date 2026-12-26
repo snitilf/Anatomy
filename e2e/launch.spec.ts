@@ -253,7 +253,7 @@ test('the plain address in a browser that does not know the project says how to 
   await expect(page.getByRole('heading', { level: 1, name: 'See your project as a map.' })).toBeVisible()
   await expect(page.getByTestId('start-steps').getByRole('listitem').first()).toContainText('In the project folder.')
   await page.getByRole('button', { name: 'Copy command' }).click()
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('anatomy')
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('npx @snitilf/anatomy')
   // Nothing of a project is told without a ticket.
   await expect(page.getByRole('heading', { name: 'Your maps' })).toHaveCount(0)
   await expect(page.getByRole('main').locator('[data-card]')).toHaveCount(0)

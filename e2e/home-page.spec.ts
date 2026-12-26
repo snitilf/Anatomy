@@ -422,7 +422,7 @@ test('a page with no bridge gives no command to copy, as it could not work from 
   await page.goto(`${origin}/`)
   await expect(title(page, WELCOME)).toBeVisible()
   const steps = page.getByTestId('start-steps').getByRole('listitem')
-  await expect(steps.nth(0)).toContainText('Install Anatomy on your computer, then run anatomy in the project folder.')
+  await expect(steps.nth(0)).toContainText('Run npx @snitilf/anatomy in the project folder.')
   await expect(main(page).getByRole('button', { name: 'Copy command' })).toHaveCount(0)
   await fitsEverySize(page)
 })

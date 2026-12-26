@@ -6,12 +6,20 @@ import styles from './EmptyState.module.css'
 import { Tip } from './Tip'
 import { toast } from './toast'
 
+/** It works with and without an installed Anatomy, so the page never names a command that the user may not have. */
+const COMMAND = 'npx @snitilf/anatomy'
+
+/** The command of a project, to read. */
+export function CommandName() {
+  return <code className={styles.path}>{COMMAND}</code>
+}
+
 /** The command of a project, with a button that copies it. */
 export function CommandField() {
-  const copy = () => void copyText('anatomy').then((ok) => (ok ? toast('Copied') : toast.error('Could not copy')))
+  const copy = () => void copyText(COMMAND).then((ok) => (ok ? toast('Copied') : toast.error('Could not copy')))
   return (
     <span className={styles.command}>
-      <code className={styles.path}>anatomy</code>
+      <CommandName />
       <Tip label="Copy command">
         <button type="button" className={clsx(buttons.button, buttons.small, buttons.quiet, buttons.icon)} aria-label="Copy command" onClick={copy}>
           <Copy size={14} />

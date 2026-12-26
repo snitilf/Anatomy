@@ -49,7 +49,7 @@ describe('App', () => {
     const main = within(screen.getByRole('main'))
     expect(await main.findByRole('heading', { level: 1, name: 'See your project as a map.' })).toBeInTheDocument()
     // jsdom has no bridge, as the public demo has none, so the start screen says to install the command.
-    expect(await main.findByTestId('start-steps')).toHaveTextContent('Install Anatomy on your computer, then run anatomy in the project folder.')
+    expect(await main.findByTestId('start-steps')).toHaveTextContent('Run npx @snitilf/anatomy in the project folder.')
     expect(main.queryByRole('button', { name: /^Open (file|folder)$/ })).not.toBeInTheDocument()
     // Each example is one action.
     expect(main.getByRole('button', { name: /^How Claude Code works$/ })).toBeInTheDocument()

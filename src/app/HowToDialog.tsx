@@ -6,11 +6,11 @@ import { copyPromptAndFiles } from './agentFiles'
 import { AGENT_PROMPT, FIRST_BOARD_PROMPT } from './agentPrompts'
 import { AppToaster } from './AppToaster'
 import { formatKeys } from '../commands/keys'
-import { bridgeToken } from '../workspace/bridge'
 import guideText from '../../docs/authoring-guide.md?raw'
 import schemaText from '../../schema/board.v1.schema.json?raw'
 import { closeOnBackdrop } from './backdrop'
 import buttons from './buttons.module.css'
+import { CommandName } from './CommandField'
 import { handBack, keepTab } from './dialogFocus'
 import styles from './HowToDialog.module.css'
 import { Tip } from './Tip'
@@ -122,8 +122,7 @@ export function HowToDialog({ open, onClose }: { open: boolean; onClose: () => v
               <li>Give your agent the guide and the schema.</li>
               <li>Give it the prompt, and say what to explain.</li>
               <li>
-                {bridgeToken() === undefined ? 'Install Anatomy on your computer, then run ' : 'Run '}
-                <code className={styles.path}>anatomy</code> in your project to open the map.
+                Run <CommandName /> in your project to open the map.
               </li>
             </ol>
             <div className={styles.row}>

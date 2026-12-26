@@ -580,7 +580,7 @@ test.describe('How to make a board', () => {
     const dialog = page.getByRole('dialog', { name: 'How to make a board' })
     await expect(dialog).toBeVisible()
     // With no folder open, the last step ends on the command, as the start screen does.
-    await expect(dialog.getByRole('listitem').last()).toContainText('Run anatomy in your project to open the map.')
+    await expect(dialog.getByRole('listitem').last()).toContainText('Run npx @snitilf/anatomy in your project to open the map.')
     expect(await gaps(dialog)).toEqual({ between: [16, 16, 16], field: 12 })
   })
 
