@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { addNote, confirmNote, relinkNote } from './edits'
 import { emptyLayer } from './model'
 import { noteStatus } from './status'
-import { anatomyBoard, clone } from '../test/testBoards'
+import type { Board } from '../board/schema'
+import { anatomyBoard, clone, refundBoard } from '../test/testBoards'
 
 const now = new Date('2026-01-01T00:00:00.000Z')
 
@@ -38,5 +39,25 @@ describe('note status', () => {
     const board = anatomyBoard()
     const layer = addNote(emptyLayer(board.id), board, { kind: 'note', text: 'x', target: { type: 'board' } }, now, 'note-dddddd')
     expect(noteStatus({ ...board, title: 'Renamed' }, layer.notes[0]!)).toBe('possibly-outdated')
+  })
+
+  it('follows the name, the description and the parts of a box, and needs relinking when the box is gone', () => {
+    const board = refundBoard()
+    const group = board.groups[0]!
+    const target = { type: 'group' as const, id: group.id, board: '' }
+    const layer = addNote(emptyLayer(board.id), board, { kind: 'note', text: 'x', target }, now, 'note-eeeeee')
+    const status = (change: (next: Board) => void) => {
+      const next = clone(board)
+      change(next)
+      return noteStatus(next, layer.notes[0]!)
+    }
+    expect(status(() => undefined)).toBe('current')
+    expect(status((b) => b.components.reverse())).toBe('current')
+    expect(status((b) => (b.title = 'Renamed'))).toBe('current')
+    expect(status((b) => (b.groups[0]!.label = 'Renamed'))).toBe('possibly-outdated')
+    expect(status((b) => (b.groups[0]!.description = 'Another.'))).toBe('possibly-outdated')
+    // With no parts the box has no page, and it is still on the board.
+    expect(status((b) => b.components.forEach((c) => c.group === group.id && delete c.group))).toBe('possibly-outdated')
+    expect(status((b) => (b.groups = b.groups.filter((g) => g.id !== group.id)))).toBe('needs-relinking')
   })
 })

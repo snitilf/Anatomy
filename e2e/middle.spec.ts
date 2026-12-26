@@ -78,8 +78,7 @@ for (const file of MAP_BOARDS) {
       for (const panel of ['as it was', 'toggled']) {
         if (panel === 'toggled') await toggle.click()
         const when = `${size.width}x${size.height}, panel ${panel}`
-        await page.keyboard.press(FIT)
-        if (!uneven) await expectMiddle(page, when)
+        // From a view that is not the fitted one, so the key has to bring the board there.
         await page.keyboard.press('+')
         await page.keyboard.press(FIT)
         if (!uneven) await expectMiddle(page, `${when}, after plus and fit`)

@@ -49,10 +49,14 @@ window.matchMedia = (query: string) =>
     dispatchEvent: () => false,
   }) as MediaQueryList
 
-afterEach(() => {
+afterEach(async () => {
+  // Sonner takes a leaving toast away 200ms later, on a timer that an unmount does not clear. The window of a file goes
+  // after its last test, and a timer that fires then fails the whole run, so such a test ends after it.
+  const leaving = document.querySelector('[data-sonner-toast][data-removed="true"]') !== null
   cleanup()
   // A test that fails or times out on a fake clock must not leave it to the next one.
   vi.useRealTimers()
   // The sidebar's width and collapse are kept per browser. Each test starts from the default.
   localStorage.removeItem('anatomy:sidebar')
+  if (leaving) await new Promise((done) => setTimeout(done, 250))
 })

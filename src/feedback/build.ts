@@ -216,6 +216,10 @@ function snapshotOf(board: Board, note: Note): Snapshot | undefined {
     const c = board.components.find((x) => x.id === target.id)
     return c ? { type: 'component', label: c.label, summary: c.summary } : undefined
   }
+  if (target.type === 'group') {
+    const g = board.groups.find((x) => x.id === target.id)
+    return g ? { type: 'group', label: g.label, ...(g.description === undefined ? {} : { description: g.description }) } : undefined
+  }
   const r = board.relationships.find((x) => x.id === target.id)
   if (!r) return undefined
   const name = (id: string) => board.components.find((c) => c.id === id)?.label ?? id
@@ -280,7 +284,9 @@ function describe(scene: Scene, board: Board, entry: UserItem): FeedbackItem | S
             ? stepRef(board, target)
             : target.type === 'component'
               ? scene.part(target.id)
-              : (scene.connection(target.id) ?? ({ type: 'missing', id: target.id } as const))
+              : target.type === 'group'
+                ? scene.group(target.id)
+                : (scene.connection(target.id) ?? ({ type: 'missing', id: target.id } as const))
       const snapshot = snapshotOf(board, n)
       return { id: n.id, type: n.kind, text: n.text, about, ...(snapshot ? { snapshot } : {}), ...(status === 'current' ? {} : { status }) }
     }

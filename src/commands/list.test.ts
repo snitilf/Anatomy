@@ -267,6 +267,7 @@ describe('Cmd+X and the Delete that explains itself', () => {
     const cases = [
       [{ type: 'component', id: board.components[0]!.id }, 'Only your agent can delete this part'],
       [{ type: 'relationship', id: 'r1' }, 'Only your agent can delete this connection'],
+      [{ type: 'group', id: board.groups[0]!.id }, 'Only your agent can delete this group'],
     ] as const
     for (const [selection, message] of cases) {
       const { ctx, dispatch } = withSelection(selection)
@@ -279,7 +280,7 @@ describe('Cmd+X and the Delete that explains itself', () => {
       )
       expect(dispatch).not.toHaveBeenCalled()
     }
-    expect(toast).toHaveBeenCalledTimes(2)
+    expect(toast).toHaveBeenCalledTimes(cases.length)
   })
 
   it('on a bundle points to a line and offers no action, because a bundle has no note field', () => {
@@ -414,13 +415,14 @@ describe('the key review', () => {
     expect(isEnabled(commandById('sidebar.toggle'), makeContext({ hasBoard: true, view: 'overview' }).ctx)).toBe(true)
   })
 
-  it('offers Add note for a part and a mark, and not for a bundle', () => {
+  it('offers Add note for a part, a box and a mark, and not for a bundle', () => {
     const note = commandById('note.add')
     const on = (selection: NonNullable<CommandContext['state']['selection']>) => {
       const { ctx } = makeContext({ hasBoard: true, view: 'map' })
       return isEnabled(note, { ...ctx, state: { ...ctx.state, selection } })
     }
     expect(on({ type: 'component', id: board.components[0]!.id })).toBe(true)
+    expect(on({ type: 'group', id: board.groups[0]!.id })).toBe(true)
     expect(on({ type: 'mark', id: 'm2' })).toBe(true)
     expect(on({ type: 'bundle', id: 'a|b', a: 'a', b: 'b' })).toBe(false)
   })

@@ -19,7 +19,7 @@ import { prefersStillness, SIDEBAR_MOVES, type SidebarMove } from '../canvas/cam
 import { findItem } from '../layer/edits'
 import type { Layer, StepTarget, Target } from '../layer/model'
 import { currentTargetOf } from '../layer/steps'
-import { sameTarget, stepPlace } from '../notes/targets'
+import { groupTarget, sameTarget, stepPlace } from '../notes/targets'
 import type { Board } from '../board/schema'
 import { PanelHead } from './BackRow'
 import { BundleView } from './BundleView'
@@ -58,8 +58,7 @@ function composerTarget(board: Board | undefined, layer: Layer | undefined, s: S
   if (!board) return undefined
   // A bundle is many connections, so a note has no one to be about.
   if (s?.type === 'bundle') return undefined
-  // A box has no note field.
-  if (s?.type === 'group') return undefined
+  if (s?.type === 'group' && board.groups.some((g) => g.id === s.id)) return groupTarget(board, s.id)
   if (s?.type === 'component' && board.components.some((c) => c.id === s.id)) return { type: 'component', id: s.id }
   if (s?.type === 'relationship' && board.relationships.some((r) => r.id === s.id)) return { type: 'relationship', id: s.id }
   if (s && layer && s.type === 'mark' && findItem(layer, s.id)) return undefined
@@ -239,7 +238,7 @@ function Body() {
         target && (
           <Composer
             // One field for the board and the steps on it, so it keeps the focus as a walkthrough ends.
-            key={target.type === 'component' || target.type === 'relationship' ? `${target.type}:${target.id}` : 'board'}
+            key={target.type === 'board' || target.type === 'step' ? 'board' : `${target.type}:${target.id}`}
             target={target}
           />
         )

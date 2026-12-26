@@ -2,13 +2,15 @@ import rowsCss from '../app/rows.module.css'
 import { GroupDot } from '../app/GroupDot'
 import { hueOf } from '../board/hue'
 import type { Board } from '../board/schema'
+import { groupTarget } from '../notes/targets'
 import { plainText } from '../text/markdown'
 import { Group, Heading } from './bits'
+import { NotesSection } from './notes'
 import { usePanel } from './panelContext'
 import { spotProps } from './spotlight'
 import styles from './view.module.css'
 
-/** What the sidebar shows for a box of the map: its circle and name, what it is, and its parts as rows. */
+/** What the sidebar shows for a box of the map: its circle and name, what it is, its parts as rows, and its notes. */
 export function GroupView({ board, place }: { board: Board; place: number }) {
   const { choose } = usePanel()
   const group = board.groups[place]
@@ -34,6 +36,7 @@ export function GroupView({ board, place }: { board: Board; place: number }) {
           ))}
         </ul>
       </Group>
+      <NotesSection target={groupTarget(board, group.id)} />
     </div>
   )
 }

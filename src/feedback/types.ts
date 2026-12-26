@@ -51,6 +51,7 @@ export type Snapshot =
   | { type: 'board'; title: string; goal: string }
   | { type: 'component'; label: string; summary: string }
   | { type: 'relationship'; label: string; kind: string; from: string; to: string }
+  | { type: 'group'; label: string; description?: string }
   /** The caption the step had when the note was written. */
   | { type: 'step'; caption: string }
 
@@ -59,7 +60,7 @@ export type FeedbackItem =
       id: string
       type: 'note' | 'question'
       text: string
-      about: { type: 'board' } | Ref | MissingRef | StepRef
+      about: { type: 'board' } | Ref | GroupRef | MissingRef | StepRef
       /** The target as the user saw it. Missing when the target left the board. */
       snapshot?: Snapshot
       /** Set when the board changed under the note since it was written. */

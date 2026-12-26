@@ -18,6 +18,7 @@ import {
   simplifyStroke,
   updateMark,
 } from './edits'
+import { fingerprintBoard } from './fingerprint'
 import { emptyLayer, LAYER_LIMITS, type Layer, type Mark } from './model'
 import { layerSchema } from './schema'
 import { parseBoard } from '../board/validate'
@@ -30,6 +31,28 @@ const iso = t0.toISOString()
 function valid(layer: Layer) {
   expect(layerSchema.safeParse(layer).success).toBe(true)
 }
+
+describe('a note on a box', () => {
+  const board = refundBoard()
+  const [one, two] = board.groups
+  const on = (id: string) => ({ type: 'group' as const, id, board: 'stale' })
+  const boardOf = (l: Layer) => (l.notes[0]!.target.type === 'group' ? l.notes[0]!.target.board : undefined)
+
+  it('keeps the board as it was when the note was written, confirmed or put on another box', () => {
+    const added = addNote(emptyLayer(board.id), board, { kind: 'note', text: 'hi', target: on(one!.id) }, t0, 'note-abcdef')
+    expect(added.notes[0]!.target).toEqual({ type: 'group', id: one!.id, board: fingerprintBoard(board) })
+    const next = clone(board)
+    next.title = 'Renamed'
+    expect(boardOf(confirmNote(added, next, 'note-abcdef', t1))).toBe(fingerprintBoard(next))
+    const moved = relinkNote(added, next, 'note-abcdef', on(two!.id), t1)
+    expect(moved.notes[0]!.target).toEqual({ type: 'group', id: two!.id, board: fingerprintBoard(next) })
+  })
+
+  it('is refused for a box that is not on the board', () => {
+    const empty = emptyLayer(board.id)
+    expect(addNote(empty, board, { kind: 'note', text: 'hi', target: on('ghost') }, t0, 'note-abcdef')).toBe(empty)
+  })
+})
 
 describe('notes', () => {
   const board = anatomyBoard()

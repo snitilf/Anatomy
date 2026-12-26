@@ -1,6 +1,7 @@
 import type { Board } from '../board/schema'
 import type { Layer, Response, Target } from '../layer/model'
 import { stepTargetAt } from '../layer/steps'
+import { groupTarget, hasPage } from '../notes/targets'
 import { plainText } from '../text/markdown'
 import type { PickerItem } from './pickerItems'
 
@@ -17,6 +18,7 @@ export function targetItems(board: Board, { steps = false } = {}): PickerItem[] 
     ...(steps ? board.scenarios : []).flatMap((s) =>
       s.steps.map((step, i) => ({ value: `step:${s.id}:${i}`, label: `${s.title}, step ${i + 1}: ${plainText(step.caption)}`, group: 'Steps' })),
     ),
+    ...board.groups.flatMap((g) => (hasPage(board, groupTarget(board, g.id)) ? [{ value: `group:${g.id}`, label: g.label, group: 'Groups' }] : [])),
     ...board.components.map((c) => ({ value: `component:${c.id}`, label: c.label, group: 'Parts' })),
     ...board.relationships.map((r) => ({
       value: `relationship:${r.id}`,
@@ -31,5 +33,6 @@ export function pickedTarget(board: Board, value: string): Target | undefined {
   if (value === 'board') return { type: 'board' }
   const [type, id = '', step = ''] = value.split(':')
   if (type === 'step') return stepTargetAt(board, id, Number(step))
+  if (type === 'group') return groupTarget(board, id)
   return { type: type as 'component' | 'relationship', id }
 }

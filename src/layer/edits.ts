@@ -1,7 +1,7 @@
 import type { Board } from '../board/schema'
 import type { Point, Size } from '../layout/geometry'
 import { currentTargetOf } from './steps'
-import { fingerprintTarget } from './fingerprint'
+import { fingerprintBoard, fingerprintTarget } from './fingerprint'
 import { archiveEntry, mark as markSchema } from './schema'
 import {
   LAYER_LIMITS,
@@ -104,8 +104,14 @@ export function editNote(layer: Layer, id: string, text: string, now: Date): Lay
   return mapItem(layer, 'note', id, (n) => (n.text === trimmed ? n : { ...n, text: trimmed, updatedAt: now.toISOString() }))
 }
 
-/** A step is kept as the board holds it now: its caption and its place. */
-const asNow = (board: Board, target: Target): Target => (target.type === 'step' ? (currentTargetOf(board, target) ?? target) : target)
+/**
+ * A target as it is kept at this moment: a step with its caption and place in this board, and a box with the fingerprint of
+ * the board, which the file holds for an older Anatomy.
+ */
+function asNow(board: Board, target: Target): Target {
+  if (target.type === 'step') return currentTargetOf(board, target) ?? target
+  return target.type === 'group' ? { ...target, board: fingerprintBoard(board) } : target
+}
 
 /** Marks the note as still right: refreshes its fingerprint to the current target. */
 export function confirmNote(layer: Layer, board: Board, id: string, now: Date): Layer {

@@ -3,9 +3,11 @@ import { z } from 'zod'
 import { placeCards } from '../layout/cards'
 import { refundBoard } from '../test/testBoards'
 import { roundPoint } from './arrow'
-import { fingerprintItem } from './fingerprint'
+import { addNote } from './edits'
+import { fingerprintBoard, fingerprintItem, fingerprintTarget } from './fingerprint'
 import { mergeLayers } from './merge'
 import { emptyLayer, type Arrow, type Layer } from './model'
+import { noteStatus, wasSent } from './status'
 import { tidyLayout } from './places'
 import { serializeLayer, storedLayer } from './stored'
 import { readLayer } from './upgrade'
@@ -118,5 +120,111 @@ describe('the file of a layer with an arrow', () => {
   it('leaves a line of the pen a line of the pen', () => {
     const line = { id: 'mark-line000001', createdAt: AT, kind: 'stroke' as const, points: [0, 1, 2, 1, 3].map((n) => ({ x: n * 40, y: n * 11 })) }
     expect(read(serializeLayer({ ...layer, marks: [line] })).marks).toEqual([line])
+  })
+})
+
+/**
+ * A note as the versions before the note on a box read it, frozen: a target of another kind, or with another field, made them
+ * refuse the whole file. Never bring this up to date.
+ */
+const olderId = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/)
+const olderNote = z.strictObject({
+  id: z.string().regex(/^(?:note|mark|link|part|edit)-[a-z0-9]{6,32}$/),
+  kind: z.enum(['note', 'question']),
+  text: z.string().min(1).max(2000),
+  target: z.discriminatedUnion('type', [
+    z.strictObject({ type: z.literal('board') }),
+    z.strictObject({ type: z.literal('component'), id: olderId }),
+    z.strictObject({ type: z.literal('relationship'), id: olderId }),
+    z.strictObject({ type: z.literal('step'), id: olderId, step: z.number(), of: z.number(), caption: z.string(), highlight: z.array(olderId) }),
+  ]),
+  targetFingerprint: z.string().min(1).max(64),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+})
+
+describe('the file of a layer with a note on a box', () => {
+  const group = board.groups[0]!
+  const target = { type: 'group' as const, id: group.id, board: '' }
+  const added = addNote(emptyLayer(board.id), board, { kind: 'note', text: 'About the box', target }, new Date(AT), 'note-bbbbbbbb')
+  const onBox = added.notes[0]!
+  const boxed: Layer = { ...emptyLayer(board.id), placed, notes: [note, onBox], marks: [arrow] }
+  const fileTarget = fingerprintTarget(board, target)
+  const response = { respondsTo: 'feedback-aaaaaa', status: 'adopted' as const, text: 'Done', changed: [] }
+  type File = { notes: unknown[]; archive: { item: unknown }[]; groupNotes?: Record<string, unknown> }
+  const fileOf = (l: Layer) => JSON.parse(serializeLayer(l)) as File
+  const asRead = { ...onBox, target: { type: 'board' }, targetFingerprint: fingerprintBoard(board) }
+
+  /** An older Anatomy reads the file and saves it: it leaves out the fields that it does not know. */
+  const older = (text: string): string => {
+    const { groupNotes: _unknown, ...rest } = JSON.parse(text) as Record<string, unknown>
+    return JSON.stringify(rest)
+  }
+
+  it('holds it as a note on the board that an older Anatomy reads, and the box beside the notes', () => {
+    const file = fileOf(boxed)
+    expect(file.notes[1]).toEqual(asRead)
+    for (const n of file.notes) expect(olderNote.safeParse(n).error).toBeUndefined()
+    expect(file.groupNotes).toEqual({ [onBox.id]: { id: group.id, fingerprint: fileTarget } })
+  })
+
+  it('holds a note on a box in the archive the same way', () => {
+    const file = fileOf({ ...boxed, notes: [note], archive: [{ type: 'note', item: onBox, response, archivedAt: AT }] })
+    expect(file.archive[0]!.item).toEqual(asRead)
+    expect(olderNote.safeParse(file.archive[0]!.item).error).toBeUndefined()
+    expect(Object.keys(file.groupNotes!)).toEqual([onBox.id])
+  })
+
+  it('has no new field while no note is on a box', () => {
+    expect(storedLayer(layer)).not.toHaveProperty('groupNotes')
+  })
+
+  it('reads back as it was, on the map and in the archive', () => {
+    expect(read(serializeLayer(boxed))).toEqual(boxed)
+    const archived: Layer = { ...boxed, notes: [], archive: [{ type: 'note', item: onBox, response, archivedAt: AT }] }
+    expect(read(serializeLayer(archived))).toEqual(archived)
+  })
+
+  it('is written byte for byte as it was when nothing changed', () => {
+    const second = { ...onBox, id: 'note-cccccccc' }
+    const full: Layer = {
+      ...boxed,
+      notes: [onBox, note, second],
+      archive: [{ type: 'note', item: { ...onBox, id: 'note-dddddddd' }, response, archivedAt: AT }],
+    }
+    // As a file that this version wrote over one it had read, with its fields in the order of the format.
+    for (const l of [full, layer]) {
+      const text = serializeLayer(read(serializeLayer(l)))
+      expect(serializeLayer(read(text))).toBe(text)
+    }
+  })
+
+  it('keeps the words as a note on the board after an older Anatomy saved the file, and counts it as changed since it was sent', () => {
+    const items = [{ id: onBox.id, fingerprint: fingerprintItem(onBox) }]
+    const sent: Layer = { ...boxed, sent: { feedbackId: 'feedback-aaaaaa', baseRevision: 1, at: AT, items } }
+    expect(wasSent(sent, read(serializeLayer(sent)).notes[1]!)).toBe(true)
+    const back = read(older(serializeLayer(sent)))
+    expect(back.notes[1]).toEqual(asRead)
+    expect(noteStatus(board, back.notes[1]!)).toBe('current')
+    expect(wasSent(back, back.notes[1]!)).toBe(false)
+  })
+
+  it('ignores an entry without its note, or for a note that is not on the board', () => {
+    const onPart = { ...note, id: 'note-eeeeeeee', target: { type: 'component' as const, id: first.id } }
+    const entry = { id: group.id, fingerprint: 'g' }
+    const file = { ...fileOf({ ...layer, notes: [onPart] }), groupNotes: { 'note-nothere1': entry, [onPart.id]: entry } }
+    expect(read(JSON.stringify(file))).toEqual({ ...layer, notes: [onPart] })
+  })
+
+  it('takes the ID of every note as a key, also one that an older version made, and checks the ID of the box', () => {
+    for (const id of ['mark-aaaaaaaa', 'link-aaaaaaaa', 'part-aaaaaaaa', 'edit-aaaaaaaa']) {
+      const kept: Layer = { ...boxed, notes: [{ ...onBox, id }] }
+      expect(read(serializeLayer(kept))).toEqual(kept)
+    }
+    const file = fileOf(boxed)
+    const refused = (groupNotes: object) => readLayer({ ...file, groupNotes }, board).ok
+    expect(refused({ [onBox.id]: { id: 'Not an ID', fingerprint: 'g' } })).toBe(false)
+    expect(refused({ 'no-such-note': { id: group.id, fingerprint: 'g' } })).toBe(false)
+    expect(refused({ [onBox.id]: { id: group.id, fingerprint: 'g', more: 1 } })).toBe(false)
   })
 })
