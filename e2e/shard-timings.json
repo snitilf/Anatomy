@@ -34,6 +34,7 @@
  "e2e/fold.spec.ts": 2.85,
  "e2e/folder.spec.ts": 5.27,
  "e2e/group-drag.spec.ts": 5.84,
+ "e2e/group-page.spec.ts": 14,
  "e2e/harden.spec.ts": 3.88,
  "e2e/home-page.spec.ts": 8.29,
  "e2e/hover.spec.ts": 4.25,

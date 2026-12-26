@@ -95,6 +95,7 @@ import { bundleGroups } from './bundles'
 import { useRouteBox } from './useRouteBox'
 import { blocksOf, ROUTE_SHRINK, sharedBundles, type Bundle } from './bundleRoutes'
 import { frameArea } from './groupFrame'
+import { groupAt } from './groupAt'
 import { FarLayer, type FarGroup, type FarLit } from './FarLayer'
 import { CardNode, GhostNode } from './CardNode'
 import { NO_MARKS, revisionMarkers } from './revisionMarkers'
@@ -889,6 +890,7 @@ export function Canvas() {
         if (!shown || s.type === 'board') return undefined
         if (s.type === 'component') return rectOf(s.id)
         if (s.type === 'bundle') return boundsOf([blockRect(shown, rectOf, s.a), blockRect(shown, rectOf, s.b)])
+        if (s.type === 'group') return blockRect(shown, rectOf, `group:${s.id}`)
         if (s.type === 'relationship') {
           const r = shown.relationships.find((x) => x.id === s.id)
           return r && boundsOf([rectOf(r.from), rectOf(r.to)])
@@ -1100,6 +1102,29 @@ export function Canvas() {
       frameArea(camera, area)
     },
     [camera],
+  )
+  /** Focus reaches only what shows: a box's name that the keys land on beside the map is panned into view. */
+  const showName = useCallback(
+    (name: Element) => {
+      const flow = flowRef.current
+      const map = mapBox.current?.getBoundingClientRect()
+      if (!flow || !map) return
+      const { x, y, zoom } = flow.getViewport()
+      const r = name.getBoundingClientRect()
+      const at = { x: (r.left - map.left - x) / zoom, y: (r.top - map.top - y) / zoom, width: r.width / zoom, height: r.height / zoom }
+      const next = viewportShowing(camera.heading() ?? flow.getViewport(), camera.size(), at)
+      if (next) camera.move(next, 0)
+    },
+    [camera],
+  )
+  /** Chooses a box, with its page in the panel. From far away the map also zooms to it, in the room that the panel leaves. */
+  const chooseGroup = useCallback(
+    (id: string) => {
+      dispatch({ type: 'select', selection: { type: 'group', id } })
+      uiApi.openByItself()
+      if (farRef.current) requestAnimationFrame(() => pickGroup(id))
+    },
+    [dispatch, pickGroup, uiApi],
   )
   /** The two ends of the selected bundle. One array for as long as the selection stands, so the far layer's memo holds. */
   const selectedEnds = useMemo(() => (selection?.type === 'bundle' ? [selection.a, selection.b] : undefined), [selection])
@@ -1426,9 +1451,12 @@ export function Canvas() {
   const onNodeClick = useCallback(
     (event: unknown, node: { id: string }) => {
       if (node.id.startsWith('group:')) {
-        // A drag that pans the map across a group ends in a click too. Only a press that stayed put picks the group.
+        // A drag that pans the map across a box ends in a click too. Only a press that stayed put chooses; a key has no place.
         const e = event as MouseEvent
-        if (farRef.current && Math.hypot(e.clientX - pressedAt.current.x, e.clientY - pressedAt.current.y) < 5) pickGroup(node.id.slice('group:'.length))
+        if (e.detail > 0 && Math.hypot(e.clientX - pressedAt.current.x, e.clientY - pressedAt.current.y) >= 5) return
+        const named = (e.target as Element).closest<HTMLElement>('[data-group-name]')?.dataset.groupName
+        const under = mapBox.current ? groupAt(mapBox.current, e.clientX, e.clientY) : undefined
+        chooseGroup(named ?? under ?? node.id.slice('group:'.length))
         return
       }
       // A click on a part opens the panel, including the one that is selected already, whose selection does not change.
@@ -1437,7 +1465,7 @@ export function Canvas() {
       pickedOnMap.current = node.id
       dispatch({ type: 'select', selection: { type: 'component', id: node.id } })
     },
-    [dispatch, pickGroup, uiApi],
+    [chooseGroup, dispatch, uiApi],
   )
 
   /** A group is dragged by its name, or by its block in the far view. A drop makes one undo step, like a card's. */
@@ -1583,7 +1611,7 @@ export function Canvas() {
   const props = mapProps(activeTool, step ? 'select' : chosenTool)
   // Under a tool that was chosen the cards take no focus, so the map takes it from the one that had it.
   useLayoutEffect(() => {
-    if (!props.nodesFocusable && document.activeElement?.closest('.react-flow__node, .react-flow__edge')) focusByHand(mapItself())
+    if (!props.nodesFocusable && document.activeElement?.closest('.react-flow__node, .react-flow__edge, [data-group-name]')) focusByHand(mapItself())
   }, [props.nodesFocusable])
 
   if (!board || !graph) return null
@@ -1608,6 +1636,7 @@ export function Canvas() {
       onFocusCapture={(e) => {
         focusInFar.current = e.target instanceof Element && e.target.closest('[data-unit], [data-far-label]') !== null
         litStore.point(focusedLines(e.target))
+        if (lastInputWasKeyboard() && e.target instanceof Element && e.target.matches('[data-group-name]')) showName(e.target)
       }}
       onBlurCapture={(e) => {
         litStore.point(focusedLines(undefined))
@@ -1702,7 +1731,7 @@ export function Canvas() {
                 selected={selection?.type === 'bundle' ? selection.id : undefined}
                 selectedEnds={selectedEnds}
                 words={describeBundle}
-                onPick={pickGroup}
+                onPick={chooseGroup}
                 onOpen={openBundle}
               />
             )}

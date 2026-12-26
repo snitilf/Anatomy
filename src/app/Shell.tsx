@@ -64,7 +64,7 @@ const CutTip = lazyOrNothing(() => import('./CutTip').then((m) => m.default))
 const HowToDialog = lazy(() => import('./HowToDialog').then((m) => ({ default: m.HowToDialog })))
 
 /** Elements on the map that can hold keyboard focus. */
-const MAP_FOCUS = '.react-flow__node, .react-flow__edge, [data-unit] button, button[data-far-label]'
+const MAP_FOCUS = '.react-flow__node, .react-flow__edge, [data-group-name], [data-unit] button, button[data-far-label]'
 
 export function Shell() {
   const [ui] = useState(createUi)
