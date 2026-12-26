@@ -159,6 +159,7 @@ The dev server and the preview server (`npm run preview`) listen on the loopback
 CI runs `npm run check`, a production build, a schema freshness check, and the browser tests on each pull request and each push to `main`.
 It reports the frame-time gate but does not enforce it.
 Before you merge a change that can slow the map, run `npx playwright test e2e/performance.spec.ts --workers=1`.
+After a change to how the map moves or what a click does, run `STRESS=long npx playwright test e2e/stress.spec.ts --workers=1`, which mixes clicks, keys and drawing on every test board for about 40 minutes.
 
 To cut a release, follow [the release checklist](docs/release-checklist.md).
 A tag `v<version>` that matches `version` in `package.json` starts the release workflow.

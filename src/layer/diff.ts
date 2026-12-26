@@ -1,7 +1,7 @@
 import type { Board } from '../board/schema'
 import type { Target } from './model'
 import { currentTargetOf, sameLit } from './steps'
-import { fingerprintBoard, fingerprintComponent, fingerprintRelationship } from './fingerprint'
+import { fingerprintBoard, fingerprintComponent, fingerprintRelationship, groupSays } from './fingerprint'
 
 export interface IdChanges {
   components: string[]
@@ -47,13 +47,14 @@ const COMPONENT_FIELDS = {
 } as const
 const RELATIONSHIP_FIELDS = { from: 'start', to: 'end', kind: 'kind', label: 'label', explanation: 'explanation', source: 'source' } as const
 const BOARD_FIELDS = { title: 'title', goal: 'goal', scope: 'scope' } as const
+const GROUP_FIELDS = { label: 'name', description: 'description', parts: 'parts' } as const
 
 function fieldsThatDiffer<T extends object>(before: T, after: T, names: Partial<Record<keyof T, string>>): string[] {
   return (Object.keys(names) as (keyof T)[]).filter((k) => JSON.stringify(before[k]) !== JSON.stringify(after[k])).map((k) => names[k] as string)
 }
 
 /**
- * The fields of one part, connection, or the board that differ between two revisions, in plain words.
+ * The fields of one part, group, connection, or the board that differ between two revisions, in plain words.
  * Empty when the target is missing from either revision, or nothing differs.
  */
 export function changedFields(prev: Board, next: Board, target: Target): string[] {
@@ -63,6 +64,10 @@ export function changedFields(prev: Board, next: Board, target: Target): string[
     return step ? [...(step.caption === target.caption ? [] : ['caption']), ...(sameLit(step.highlight, target.highlight) ? [] : ['highlight'])] : []
   }
   if (target.type === 'board') return fieldsThatDiffer(prev, next, BOARD_FIELDS)
+  if (target.type === 'group') {
+    const [a, b] = [groupSays(prev, target.id), groupSays(next, target.id)]
+    return a && b ? fieldsThatDiffer(a, b, GROUP_FIELDS) : []
+  }
   if (target.type === 'component') {
     const a = prev.components.find((c) => c.id === target.id)
     const b = next.components.find((c) => c.id === target.id)

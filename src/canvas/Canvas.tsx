@@ -19,8 +19,8 @@ import { sameRects, solve } from './solve'
 import { currentStep, mainCommand } from '../scenarios/step'
 import { deletedToast } from '../notes/undoToast'
 import { useShallow } from 'zustand/react/shallow'
-import { lastInputWasKeyboard } from '../app/inputMode'
-import { playingOf } from '../app/state'
+import { lastInputWasKeyboard, ringsShow } from '../app/inputMode'
+import { isThing, playingOf } from '../app/state'
 import { useAppDispatch, useAppStore, useAppStoreApi } from '../app/store'
 import { useUi, useUiApi } from '../app/ui'
 import { clearSelection } from '../app/stepBack'
@@ -33,12 +33,12 @@ import { settleMoves } from '../layout/groups'
 import { LANE } from '../layout/groupArea'
 import { newId } from '../layer/edits'
 import type { Board } from '../board/schema'
-import type { Boxes } from '../layer/arrow'
+import { settled, type Boxes } from '../layer/arrow'
 import { spokenMark } from '../layer/markWords'
 import type { Mark } from '../layer/model'
 import { cleanMark } from '../whiteboard/cleanMark'
-import { DrawSurface, type Drawn } from '../whiteboard/DrawSurface'
-import { markBounds, type Scene } from '../whiteboard/geometry'
+import { CLICK_PX, DrawSurface, type Drawn } from '../whiteboard/DrawSurface'
+import { DOT_NEAR, isLoneDot, markBounds, type Scene } from '../whiteboard/geometry'
 import { InkLayer, type Tidied } from '../whiteboard/InkLayer'
 import { LitContext, LitStore, type Pointed } from './litLabels'
 import { LitPlacer } from './LitPlacer'
@@ -49,12 +49,12 @@ import { onTextMeasured } from './textMeasure'
 import { assembleGraph, GraphCache, moveCard, type Geometry } from './buildGraph'
 import { carryBundles, carryLines } from './carry'
 import {
+  bottomRooms,
   boxInView,
   clampViewport,
   contentBounds,
   comingSidebar,
   controlsBottom,
-  coveredBottom,
   coveredRight,
   coveredTop,
   backInLimits,
@@ -66,6 +66,7 @@ import {
   mayReachFar,
   easeOutCubic,
   frameViewport,
+  freeBottom,
   holdingParts,
   MAX_ZOOM,
   type Frame,
@@ -80,7 +81,8 @@ import {
   type Limits,
   type MapArea,
 } from './camera'
-import { CameraContext, CameraSlotContext, GLIDE_MS, prefersStillness, type Camera as CameraApi } from './cameraContext'
+import { CameraContext, CameraSlotContext, prefersStillness, type Camera as CameraApi } from './cameraContext'
+import { createRide } from './ride'
 import { DIRECTIONS } from './focusOrder'
 import { Camera, DetailMode, KeepInLimits, KeepSelectionInView, LabelMode, LabelScale, MapDrag, StepFocus, WheelZoom, StepOffScreen } from './CameraControls'
 import { FAR_ENTER, FAR_EXIT, hiddenDetailText, labelStep, type DetailLevel } from './far'
@@ -94,6 +96,7 @@ import { bundleGroups } from './bundles'
 import { useRouteBox } from './useRouteBox'
 import { blocksOf, ROUTE_SHRINK, sharedBundles, type Bundle } from './bundleRoutes'
 import { frameArea } from './groupFrame'
+import { groupAt } from './groupAt'
 import { FarLayer, type FarGroup, type FarLit } from './FarLayer'
 import { CardNode, GhostNode } from './CardNode'
 import { NO_MARKS, revisionMarkers } from './revisionMarkers'
@@ -540,6 +543,8 @@ export function Canvas() {
     drawerRoom.current = drawn
     const right = Math.max(drawn, rightFloor.current)
     const bottomOpen = bottomOpenNow(el, bottom)
+    // A frame of the whole board follows the hint, which can come without changing the room of the zoom.
+    const { floor: lowest } = bottomRooms(el)
     const same = (s: MapArea) =>
       s.width === r.width &&
       s.height === r.height &&
@@ -547,9 +552,12 @@ export function Canvas() {
       s.overlayTop === barTop &&
       s.bottom === bottom &&
       (s.right ?? 0) === right &&
+      s.floor === lowest &&
       s.playing === playing
     setMapSize((s) =>
-      same(s) && s.bottomOpen === bottomOpen ? s : { width: r.width, height: r.height, top, overlayTop: barTop, bottom, right, bottomOpen, playing },
+      same(s) && s.bottomOpen === bottomOpen
+        ? s
+        : { width: r.width, height: r.height, top, overlayTop: barTop, bottom, floor: lowest, right, bottomOpen, playing },
     )
   }, [publishToast, bottomOpenNow])
   useLayoutEffect(() => {
@@ -623,11 +631,8 @@ export function Canvas() {
     [board, solved, ghostRects, marks],
   )
   const holding = useMemo(() => (board && solved ? holdingParts(board, solved, ghostRects, marks) : []), [board, solved, ghostRects, marks])
-  // The opening view frames the parts. A mark drawn far from them does not pull it off the board.
-  const basePartsBounds = useMemo(
-    () => (board && solved ? contentBounds([...Object.values(solved), ...ghostRects], Object.values(groupAreas(board, solved))) : undefined),
-    [board, solved, ghostRects],
-  )
+  // A move of the map keeps every drawing in reach, also a lone dot, which a fit leaves out.
+  const reachBounds = useMemo(() => baseBounds && union([baseBounds, ...(marks ?? []).map(markBounds)]), [baseBounds, marks])
   // A fitted view stays fitted while the reader leaves it alone: a new size of the map frames the whole board again.
   // Until the reader first presses, types, or scrolls, so does any other change, such as the hint coming in, or the
   // fonts loading and the map being built again with its labels measured in them. A new revision is not part of it.
@@ -639,16 +644,16 @@ export function Canvas() {
   const below = far ? FAR_EXIT : FAR_ENTER
   const { box: routes, resolveNow } = useRouteBox(routesBox, far, mayReachFar(baseBounds, mapSize, below), board)
   const bounds = useMemo(() => fitBounds(baseBounds, () => routes, mapSize, below), [baseBounds, routes, mapSize, below])
-  const limits = useMemo(() => zoomLimits(bounds, mapSize, below, baseBounds), [bounds, mapSize, below, baseBounds])
+  const limits = useMemo(() => zoomLimits(bounds, mapSize, below, reachBounds), [bounds, mapSize, below, reachBounds])
   const boundsRef = useRef(bounds)
   const baseBoundsRef = useRef(baseBounds)
-  const basePartsBoundsRef = useRef(basePartsBounds)
+  const reachBoundsRef = useRef(reachBounds)
   const resolveNowRef = useRef(resolveNow)
   useLayoutEffect(() => {
     solvedRef.current = solved
     boundsRef.current = bounds
     baseBoundsRef.current = baseBounds
-    basePartsBoundsRef.current = basePartsBounds
+    reachBoundsRef.current = reachBounds
     resolveNowRef.current = resolveNow
   })
   // What drawings can touch, as drawn now, for the feedback. Filled in below, once the map is built.
@@ -665,11 +670,13 @@ export function Canvas() {
       heading.current = undefined
   }, [])
   const camera = useMemo<CameraApi>(() => {
-    const size = () => {
+    // The one movement of the wheel, the zoom buttons, the keys and the fit.
+    const lead = createRide()
+    const size: CameraApi['size'] = () => {
       const el = mapBox.current
       const r = el?.getBoundingClientRect()
       if (!el) return { width: 0, height: 0, top: 0 }
-      const bottom = coveredBottom(el)
+      const rooms = bottomRooms(el)
       const barTop = overlayTop(el)
       const playing = overlayBottom(el) > 0 || barTop > 0
       return {
@@ -677,9 +684,9 @@ export function Canvas() {
         height: r?.height ?? 0,
         top: coveredTop(el),
         overlayTop: barTop,
-        bottom,
+        ...rooms,
         right: coveredRight(),
-        bottomOpen: bottomOpenNow(el, bottom),
+        bottomOpen: bottomOpenNow(el, rooms.bottom),
         playing,
       }
     }
@@ -694,11 +701,11 @@ export function Canvas() {
       }
     }
     const belowNow = () => (farRef.current && framedBoard.current === viewRef.current?.board.id ? FAR_EXIT : FAR_ENTER)
-    const current = (): Limits => zoomLimits(boundsRef.current, limitRoom(), belowNow(), baseBoundsRef.current)
+    const current = (): Limits => zoomLimits(boundsRef.current, limitRoom(), belowNow(), reachBoundsRef.current)
     // The limits with the far-view lines solved now, if the last layout's are still waiting for the browser to be idle.
     // Fit, zooming out, and the wheel ask for these. A card dropped off screen does not, so a drop never solves lines.
     const fresh = (): Limits =>
-      zoomLimits(fitBounds(baseBoundsRef.current, resolveNowRef.current, limitRoom(), belowNow()), limitRoom(), belowNow(), baseBoundsRef.current)
+      zoomLimits(fitBounds(baseBoundsRef.current, resolveNowRef.current, limitRoom(), belowNow()), limitRoom(), belowNow(), reachBoundsRef.current)
     // Fit's lowest zoom now, without the room the hint or a closed drawer took.
     const liveFit = () => zoomLimits(fitBounds(baseBoundsRef.current, resolveNowRef.current, size(), belowNow()), size(), belowNow()).minZoom
     /** Drops the room of the hint and of a closed drawer from the zoom limits, so they agree with Fit again. */
@@ -710,7 +717,7 @@ export function Canvas() {
     }
     const headingNow = (): Viewport | undefined => {
       const going = heading.current
-      return going && performance.now() < going.until ? going.viewport : undefined
+      return lead.goal() ?? (going && performance.now() < going.until ? going.viewport : undefined)
     }
     const place = (viewport: Viewport, duration = 0, limits: Limits = current()) => {
       const flow = flowRef.current
@@ -722,6 +729,7 @@ export function Canvas() {
       const retarget = time > 0 && headingNow() !== undefined
       heading.current = time > 0 ? { viewport: next, until: performance.now() + time + HEADING_SLACK_MS } : undefined
       const path = along ? { ease: along.ease, straight: true } : retarget ? { ease: easeOutCubic } : undefined
+      lead.stop()
       return moveCamera(flow, next, limits, size(), time, path)
     }
     // The last frame of the whole board: how it was framed, where it went, and the room it was framed in. Any other
@@ -738,13 +746,20 @@ export function Canvas() {
     const sameSize = (a: ReturnType<typeof size>, b: ReturnType<typeof size>) =>
       Math.round(a.width) === Math.round(b.width) && Math.round(a.height) === Math.round(b.height)
     // What a frame of the whole board is made from, besides the room: the boxes of the cards and the threshold of the far view.
-    const contentKey = () => JSON.stringify([baseBoundsRef.current, basePartsBoundsRef.current, belowNow()])
+    const contentKey = () => JSON.stringify([baseBoundsRef.current, belowNow()])
     // Only a notice changed since the frame: the room is the same but for the top, and the board is drawn the same.
     const onlyNotice = (a: ReturnType<typeof size>, b: ReturnType<typeof size>) =>
-      sameSize(a, b) && Math.round(a.bottom ?? 0) === Math.round(b.bottom ?? 0) && Math.round(a.right ?? 0) === Math.round(b.right ?? 0)
+      sameSize(a, b) &&
+      Math.round(a.bottom ?? 0) === Math.round(b.bottom ?? 0) &&
+      Math.round(a.floor ?? 0) === Math.round(b.floor ?? 0) &&
+      Math.round(a.right ?? 0) === Math.round(b.right ?? 0)
+    /** A zoom that Fit reaches too needs the room of the hint and of a closed drawer no longer. */
+    const roomFor = (zoom: number) => {
+      if ((bottomFloor.current > 0 || rightFloor.current > 0) && zoom >= liveFit() - 1e-6) release()
+    }
     const moveIn = (viewport: Viewport, duration: number, within?: Rect, limits?: Limits) => {
       last.fitted = undefined
-      if ((bottomFloor.current > 0 || rightFloor.current > 0) && viewport.zoom >= liveFit() - 1e-6) release()
+      roomFor(viewport.zoom)
       const now = limits ?? current()
       return place(viewport, duration, within ? { ...now, board: union([now.board, within]) ?? within } : now)
     }
@@ -775,23 +790,47 @@ export function Canvas() {
       const below = options.fromNear ? FAR_ENTER : belowNow()
       const room = size()
       const free = { ...room, bottom: room.bottom ?? 0 }
-      const bounds = options.box && !options.readable ? boundsRef.current : fitBounds(baseBoundsRef.current, resolveNowRef.current, free, below)
-      const limits = zoomLimits(bounds, free, below, baseBoundsRef.current)
+      const bounds = options.box ? boundsRef.current : fitBounds(baseBoundsRef.current, resolveNowRef.current, free, below)
+      const limits = zoomLimits(bounds, free, below, reachBoundsRef.current)
       // A frame of the whole board keeps the near view while the board still fits it. A frame of a part keeps its full room.
-      let framed: Frame = options.box && !options.readable ? options : { ...options, holdNear: below === FAR_ENTER }
-      if (options.readable) {
-        const box = fitBounds(basePartsBoundsRef.current, resolveNowRef.current, room, below)
-        framed = { ...framed, ...(box ? { box } : {}) }
-      }
+      const framed: Frame = options.box ? options : { ...options, holdNear: below === FAR_ENTER }
       return { limits, room, viewport: frameViewport(limits, room, framed) }
     }
+    const fittedAt = (options: Frame, at: Viewport, room: ReturnType<typeof size>) => ({
+      options,
+      at,
+      room,
+      board: viewRef.current?.board.id,
+      content: contentKey(),
+      banner: revisionBannerBottom(),
+    })
     const frame: CameraApi['frame'] = (options = {}, duration = 0) => {
       release()
       const { limits, room, viewport } = framing(options)
       const at = place(viewport, duration, limits)
       if (!options.box) framedBoard.current = viewRef.current?.board.id
-      last.fitted = options.box ? undefined : { options, at, room, board: viewRef.current?.board.id, content: contentKey(), banner: revisionBannerBottom() }
+      last.fitted = options.box ? undefined : fittedAt(options, at, room)
       return at
+    }
+    const ride: CameraApi['ride'] = (to, how) => {
+      const flow = flowRef.current
+      if (!flow) return
+      const view = flow.getViewport()
+      heading.current = undefined
+      if (to === 'fit') {
+        release()
+        const { limits, room, viewport } = framing({})
+        const at = clampViewport(viewport, limits, room)
+        lead.go(flow, at, () => frame(), how)
+        framedBoard.current = viewRef.current?.board.id
+        last.fitted = fittedAt({}, at, room)
+        return
+      }
+      roomFor(to.zoom)
+      const limits = to.zoom < view.zoom ? fresh() : current()
+      const goal = clampViewport(to, limits, size())
+      last.fitted = undefined
+      lead.go(flow, goal, () => moveIn(goal, 0, undefined, limits), how)
     }
     const preview: CameraApi['preview'] = (options = {}) => {
       const { limits, room, viewport } = framing(options)
@@ -814,7 +853,9 @@ export function Canvas() {
       if (!fitted || !flow || fitted.board !== viewRef.current?.board.id) return undefined
       // A view somewhere else, set without the camera or still gliding to the fit, is not fitted now. A sidebar that turns
       // round finds the view on its way to the fit.
-      if (!near((gliding.current && headingNow()) || flow.getViewport(), fitted.at)) return undefined
+      if (!near(((gliding.current || lead.goal()) && headingNow()) || flow.getViewport(), fitted.at)) return undefined
+      // A movement on its way to the fit goes on to the new one. A panel that glides takes the map with it instead.
+      const again = () => (lead.goal() && !gliding.current ? ride('fit') : frame(fitted.options))
       // A card in hand stays under the pointer: the view is not moved under it.
       if (hold.current) return 'kept'
       // The revision banner that comes or grows, or a revision that lands under it, frames the board once below it, when it
@@ -830,29 +871,42 @@ export function Canvas() {
           fitted.content = contentKey()
           return 'kept'
         }
-        frame(fitted.options)
+        again()
         return 'framed'
       }
       if (onlyNotice(size(), fitted.room) && fitted.content === contentKey()) return 'kept'
       // The drawer that the reader closes never moves the camera.
       if (!opening && sameSize(size(), fitted.room)) return 'kept'
-      frame(fitted.options)
+      again()
       return 'framed'
     }
     const now = (): Viewport => headingNow() ?? flowRef.current?.getViewport() ?? { x: 0, y: 0, zoom: 1 }
-    const zoom: CameraApi['zoom'] = (command, animate = false) => {
-      const duration = animate && !prefersStillness() ? GLIDE_MS : 0
+    const zoom: CameraApi['zoom'] = (command, animate = false, held = false) => {
+      const glides = animate && !prefersStillness()
       const box = size()
       // The zoom buttons and keys keep the middle of the uncovered rectangle still, which the drawer and the bottom controls shrink.
       const middle = uncoveredMiddle(box)
       const limits = command === 'fit' || command === 'out' ? fresh() : current()
-      // At the lowest zoom there is nothing further out, and Fit would zoom in where the hint's room is still kept.
+      // At either end of the zoom there is nothing further. Fit would zoom in where the hint's room is still kept.
       if (command === 'out' && now().zoom <= limits.minZoom + 1e-6) return
+      if (command === 'in' && now().zoom >= limits.maxZoom - 1e-6) return
+      const flow = flowRef.current
+      if (held && glides && flow && (command === 'in' || command === 'out')) {
+        const end = command === 'in' ? limits.maxZoom : limits.minZoom
+        // Zoomed all the way out, the whole board is in view.
+        const atEnd = () => ride(command === 'out' ? 'fit' : zoomAround(flow.getViewport(), end, middle))
+        lead.hold(flow, command === 'in' ? 1 : -1, middle, end, atEnd, ride)
+        return
+      }
       const step = stepZoom(now().zoom, command === 'in' ? 1 : -1, limits)
       // Zoomed all the way out, the whole board is in view, wherever the view was before.
-      if (command === 'fit' || (command === 'out' && step <= limits.minZoom + 1e-6)) frame({}, duration)
-      else {
-        moveIn(zoomAround(now(), command === 'reset' ? 1 : step, middle), duration, undefined, limits)
+      if (command === 'fit' || (command === 'out' && step <= limits.minZoom + 1e-6)) {
+        if (glides) ride('fit')
+        else frame()
+      } else {
+        const goal = zoomAround(now(), command === 'reset' ? 1 : step, middle)
+        if (glides) ride(goal)
+        else moveIn(goal, 0, undefined, limits)
       }
     }
     const rectOf = (id: string) => viewRef.current?.rects[id]
@@ -862,6 +916,9 @@ export function Canvas() {
       inside: (viewport) => backInLimits(viewport, current(), size()),
       move,
       zoomAt,
+      ride,
+      riding: lead.goal,
+      halt: lead.stop,
       glide,
       pull,
       frame,
@@ -874,11 +931,20 @@ export function Canvas() {
       },
       zoom,
       rectOf,
+      stay: (floor = 0) => {
+        last.fitted = undefined
+        if (floor <= 0) return
+        // The new size is read first, so the floor is not taken for the room of the old one.
+        measureMap()
+        rightFloor.current = floor
+        measureMap()
+      },
       boxOf: (s) => {
         const { board: shown, layer } = store.getState()
         if (!shown || s.type === 'board') return undefined
         if (s.type === 'component') return rectOf(s.id)
         if (s.type === 'bundle') return boundsOf([blockRect(shown, rectOf, s.a), blockRect(shown, rectOf, s.b)])
+        if (s.type === 'group') return blockRect(shown, rectOf, `group:${s.id}`)
         if (s.type === 'relationship') {
           const r = shown.relationships.find((x) => x.id === s.id)
           return r && boundsOf([rectOf(r.from), rectOf(r.to)])
@@ -941,26 +1007,22 @@ export function Canvas() {
     // A layout asked to be framed once it is drawn, such as Tidy layout. A request no layout answered soon is dropped.
     const pending = fitPending.current
     if (pending && performance.now() > pending.until) fitPending.current = undefined
-    else if (pending && basePartsBounds && solved !== pending.after) {
+    else if (pending && baseBounds && solved !== pending.after) {
       fitPending.current = undefined
       camera.zoom('fit')
       return
     }
-    if (camera.refit(stillOpening()) !== 'kept' || !arrived || !basePartsBounds) return
+    if (camera.refit(stillOpening()) !== 'kept' || !arrived || !baseBounds) return
     // A view the reader left fitted stays fitted when a revision brings a part or a ghost in beyond it: the whole board
     // is framed again, so nothing new lands out of sight. A view the reader moved is left where it is.
     const flow = flowRef.current
     if (!flow) return
     const { x, y, zoom } = flow.getViewport()
     const room = camera.size()
-    const b = basePartsBounds
-    const out =
-      b.x * zoom + x < -1 ||
-      b.y * zoom + y < -1 ||
-      (b.x + b.width) * zoom + x > room.width + 1 ||
-      (b.y + b.height) * zoom + y > room.height - (room.bottom ?? 0) + 1
+    const b = baseBounds
+    const out = b.x * zoom + x < -1 || b.y * zoom + y < -1 || (b.x + b.width) * zoom + x > room.width + 1 || (b.y + b.height) * zoom + y > freeBottom(room) + 1
     if (out) camera.zoom('fit')
-  }, [board, solved, basePartsBounds, stillOpening, camera])
+  }, [board, solved, baseBounds, stillOpening, camera])
   const slot = useContext(CameraSlotContext)
   useEffect(() => {
     slot.set(camera)
@@ -1095,6 +1157,29 @@ export function Canvas() {
     },
     [camera],
   )
+  /** Focus reaches only what shows: a box's name that the keys land on beside the map is panned into view. */
+  const showName = useCallback(
+    (name: Element) => {
+      const flow = flowRef.current
+      const map = mapBox.current?.getBoundingClientRect()
+      if (!flow || !map) return
+      const { x, y, zoom } = flow.getViewport()
+      const r = name.getBoundingClientRect()
+      const at = { x: (r.left - map.left - x) / zoom, y: (r.top - map.top - y) / zoom, width: r.width / zoom, height: r.height / zoom }
+      const next = viewportShowing(camera.heading() ?? flow.getViewport(), camera.size(), at)
+      if (next) camera.move(next, 0)
+    },
+    [camera],
+  )
+  /** Chooses a box, with its page in the panel. From far away the map also zooms to it, in the room that the panel leaves. */
+  const chooseGroup = useCallback(
+    (id: string) => {
+      dispatch({ type: 'select', selection: { type: 'group', id } })
+      uiApi.openByItself()
+      if (farRef.current) requestAnimationFrame(() => pickGroup(id))
+    },
+    [dispatch, pickGroup, uiApi],
+  )
   /** The two ends of the selected bundle. One array for as long as the selection stands, so the far layer's memo holds. */
   const selectedEnds = useMemo(() => (selection?.type === 'bundle' ? [selection.a, selection.b] : undefined), [selection])
   /** The parts a selected bundle's connections touch, lifted like a spotlighted card. One rule, so the map does not render again. */
@@ -1121,9 +1206,10 @@ export function Canvas() {
       const only = b.count === 1 ? board.relationships.find((c) => c.id === b.connectionIds[0]) : undefined
       const selection = only ? ({ type: 'relationship', id: only.id } as const) : bundleSelection(b.a, b.b)
       dispatch({ type: 'select', selection })
+      uiApi.openByItself()
       if (only) requestAnimationFrame(() => frameConnection(camera, camera.rectOf(only.from), camera.rectOf(only.to)))
     },
-    [board, dispatch, camera],
+    [board, dispatch, camera, uiApi],
   )
   const lineCount = board?.relationships.length ?? 0
   const crowded = lineCount > CROWDED_LINES || (board !== undefined && lineCount > board.components.length * CROWDED_RATIO)
@@ -1275,8 +1361,8 @@ export function Canvas() {
           // While a step shows, picking up a card must not change what the panel shows. A click still does, and so does Enter.
           if (playing.current && !lastInputWasKeyboard()) continue
           pickedOnMap.current = change.id
-          // Picking a card up to drag it must not slide the drawer over it. A click opens the drawer (`onNodeClick`).
-          selectQuietly('component', change.id)
+          // Picking a card up to drag it must not open the panel. A click opens it (`onNodeClick`), and Enter at once.
+          if (!lastInputWasKeyboard()) selectQuietly('component', change.id)
           dispatch({ type: 'select', selection: { type: 'component', id: change.id } })
         }
       }
@@ -1288,14 +1374,14 @@ export function Canvas() {
 
   /**
    * A press that moved a little is a click to the reader, but React Flow already took it for a drag and drops the click.
-   * At mid width, a press that stayed within 5 px opens the drawer, as a click does (`onNodeClick`).
+   * A press that stayed within 5 px opens the panel, as a click does (`onNodeClick`).
    */
   const openIfClicked = useCallback(
     (event: unknown) => {
       const e = event as MouseEvent
-      if (playing.current || !onMid() || typeof e.clientX !== 'number') return
+      if (playing.current || typeof e.clientX !== 'number') return
       if (Math.hypot(e.clientX - pressedAt.current.x, e.clientY - pressedAt.current.y) >= 5) return
-      uiApi.setSidebarOpen(true)
+      uiApi.openByItself()
     },
     [uiApi],
   )
@@ -1419,18 +1505,21 @@ export function Canvas() {
   const onNodeClick = useCallback(
     (event: unknown, node: { id: string }) => {
       if (node.id.startsWith('group:')) {
-        // A drag that pans the map across a group ends in a click too. Only a press that stayed put picks the group.
+        // A drag that pans the map across a box ends in a click too. Only a press that stayed put chooses; a key has no place.
         const e = event as MouseEvent
-        if (farRef.current && Math.hypot(e.clientX - pressedAt.current.x, e.clientY - pressedAt.current.y) < 5) pickGroup(node.id.slice('group:'.length))
+        if (e.detail > 0 && Math.hypot(e.clientX - pressedAt.current.x, e.clientY - pressedAt.current.y) >= 5) return
+        const named = (e.target as Element).closest<HTMLElement>('[data-group-name]')?.dataset.groupName
+        const under = mapBox.current ? groupAt(mapBox.current, e.clientX, e.clientY) : undefined
+        chooseGroup(named ?? under ?? node.id.slice('group:'.length))
         return
       }
-      // A click on a part opens the drawer, including the one that is selected already, whose selection does not change.
-      if (onMid()) uiApi.setSidebarOpen(true)
+      // A click on a part opens the panel, including the one that is selected already, whose selection does not change.
+      uiApi.openByItself()
       if (!playing.current) return
       pickedOnMap.current = node.id
       dispatch({ type: 'select', selection: { type: 'component', id: node.id } })
     },
-    [dispatch, pickGroup, uiApi],
+    [chooseGroup, dispatch, uiApi],
   )
 
   /** A group is dragged by its name, or by its block in the far view. A drop makes one undo step, like a card's. */
@@ -1507,6 +1596,9 @@ export function Canvas() {
     [dispatch],
   )
 
+  // A click on a line that is chosen already changes nothing, and opens the panel all the same.
+  const onEdgeClick = useCallback(() => uiApi.openByItself(), [uiApi])
+
   const nameOfMark = useCallback((mark: Mark) => (board ? spokenMark(mark, board) : ''), [board])
   const [tidied, setTidied] = useState<Tidied | undefined>(undefined)
   const boxesNow = useRef(boxes)
@@ -1520,9 +1612,13 @@ export function Canvas() {
   const onDrawn = useCallback(
     (drawn: Drawn) => {
       const mark: Mark = { ...drawn, id: newId('mark'), createdAt: new Date().toISOString() }
-      const before = store.getState().layer?.marks.at(-1)
-      dispatch({ type: 'markAdded', mark })
       const zoom = flowRef.current?.getZoom() ?? 1
+      const marks = store.getState().layer?.marks ?? []
+      // A tap of the pen with no ink near it draws nothing.
+      const inked = marks.map((m) => (m.kind === 'arrow' ? settled(m, boxesNow.current) : m))
+      if (isLoneDot(mark, inked, CLICK_PX / zoom, DOT_NEAR / zoom)) return
+      const before = marks.at(-1)
+      dispatch({ type: 'markAdded', mark })
       const clean = mark.kind === 'stroke' ? cleanMark(mark, before, zoom, boxesNow.current) : undefined
       if (clean) dispatch({ type: 'markTidied', lines: clean.lines.map((l) => l.id), mark: clean.mark })
       const { id } = clean?.mark ?? mark
@@ -1533,18 +1629,34 @@ export function Canvas() {
       dispatch({ type: 'select', selection: { type: 'mark', id } })
       // The surface takes no focus, so it goes to the map, and the keys go on working.
       focusByHand(mapItself())
+      uiApi.openByItself()
+    },
+    [dispatch, store, uiApi],
+  )
+
+  // A press chooses a drawing at once and opens nothing. Letting go of a click opens the panel (`onInkOpen`).
+  const onInkSelect = useCallback(
+    (id: string) => {
+      const picked = store.getState().selection
+      if (picked?.type === 'mark' && picked.id === id) return
+      selectQuietly('mark', id)
+      dispatch({ type: 'select', selection: { type: 'mark', id } })
     },
     [dispatch, store],
   )
-
-  const onInkSelect = useCallback((id: string) => dispatch({ type: 'select', selection: { type: 'mark', id } }), [dispatch])
+  const onInkOpen = useCallback(
+    (id: string) => {
+      onInkSelect(id)
+      uiApi.openByItself()
+    },
+    [onInkSelect, uiApi],
+  )
   const onInkMoved = useCallback((id: string, mark: Mark) => dispatch({ type: 'markChanged', id, mark }), [dispatch])
 
-  // A click beside a part does what Escape does to the selection and the drawer.
+  // A click beside a part does what Escape does to the selection and the panel.
   const onPaneClick = useCallback(() => {
-    const picked = store.getState().selection
-    if (uiApi.store.getState().tool !== 'select') dispatch({ type: 'select', selection: { type: 'board' } })
-    else if (picked && picked.type !== 'board') clearSelection(dispatch, uiApi)
+    if (isThing(store.getState().selection)) clearSelection(dispatch, uiApi)
+    else if (uiApi.store.getState().byItself) uiApi.closeByItself()
     // With nothing to clear, a click on the empty map puts the drawer away.
     else if (onMid()) uiApi.setSidebarOpen(false)
   }, [dispatch, store, uiApi])
@@ -1553,7 +1665,7 @@ export function Canvas() {
   const props = mapProps(activeTool, step ? 'select' : chosenTool)
   // Under a tool that was chosen the cards take no focus, so the map takes it from the one that had it.
   useLayoutEffect(() => {
-    if (!props.nodesFocusable && document.activeElement?.closest('.react-flow__node, .react-flow__edge')) focusByHand(mapItself())
+    if (!props.nodesFocusable && document.activeElement?.closest('.react-flow__node, .react-flow__edge, [data-group-name]')) focusByHand(mapItself())
   }, [props.nodesFocusable])
 
   if (!board || !graph) return null
@@ -1578,6 +1690,7 @@ export function Canvas() {
       onFocusCapture={(e) => {
         focusInFar.current = e.target instanceof Element && e.target.closest('[data-unit], [data-far-label]') !== null
         litStore.point(focusedLines(e.target))
+        if (lastInputWasKeyboard() && e.target instanceof Element && e.target.matches('[data-group-name]')) showName(e.target)
       }}
       onBlurCapture={(e) => {
         litStore.point(focusedLines(undefined))
@@ -1588,10 +1701,17 @@ export function Canvas() {
       onPointerDownCapture={(e) => {
         pressedAt.current = { x: e.clientX, y: e.clientY }
         pointing.press()
+        // Nothing moves under a pointer that is down: a glide in flight stops where it is, for a press on the map itself. A
+        // press on a control of the map lets it land, and a zoom button goes on from where it is going.
+        const view = flowRef.current?.getViewport()
+        const onMap = e.target instanceof Element && e.target.closest('.react-flow__renderer, [data-draw-surface]')
+        if (view && onMap && e.button === 0 && camera.heading()) camera.move(view)
         // A click ends move mode as well.
         if (moving.current) endMove('putBack')
       }}
       data-tool={activeTool}
+      // The tool that was chosen, while the hand under a held Space does not show yet.
+      data-hand-waits={spaceHand === 'waits' && activeTool !== chosenTool ? chosenTool : undefined}
       data-group-drag={groupMovable || undefined}
       data-moving={moveOn || undefined}
       data-hover-scope=""
@@ -1613,6 +1733,7 @@ export function Canvas() {
             onNodeDragStart={onDragStart}
             onNodeDragStop={onDragStop}
             onNodeClick={onNodeClick}
+            onEdgeClick={onEdgeClick}
             autoPanOnNodeDrag={false}
             panOnScroll={false}
             zoomOnScroll
@@ -1666,7 +1787,7 @@ export function Canvas() {
                 selected={selection?.type === 'bundle' ? selection.id : undefined}
                 selectedEnds={selectedEnds}
                 words={describeBundle}
-                onPick={pickGroup}
+                onPick={chooseGroup}
                 onOpen={openBundle}
               />
             )}
@@ -1680,6 +1801,7 @@ export function Canvas() {
               interactive={activeTool === 'select' || activeTool === 'hand'}
               movable={activeTool === 'select'}
               onSelect={onInkSelect}
+              onOpen={onInkOpen}
               onMoved={onInkMoved}
             />
             {isDrawing(activeTool) && <DrawSurface tool={activeTool} boxes={boxes} onDrawn={onDrawn} />}
@@ -1719,15 +1841,19 @@ function HiddenDetail({ detail, quiet, heldBack, noRoomAt }: { detail: DetailLev
   )
 }
 
-/** A press of Space that is let go within this time is a press. Any longer, it was the hand. */
+/** A press of Space that is let go within this time is a press. Any longer, it was the hand, which shows then. */
 const SPACE_PRESS_MS = 250
 /** A menu, a popover or a dialog over the page, which a press of Space must not act behind. */
 const OPEN_LAYER = 'dialog[open], [role="dialog"], [role="menu"]'
+/** A menu or a dialog, and the button of an open one, where Space always presses. */
+const KEEPS_SPACE = 'dialog, [role="dialog"], [role="menu"], [role="listbox"], [aria-expanded="true"][aria-haspopup]'
+/** What Space presses. It keeps the key only while its focus ring shows. */
+const PRESSED_BY_SPACE = 'button, a, input, summary, [data-mark]'
 
 /**
  * Holding Space pans the map from anywhere, whatever the tool, as in every drawing app. A short press does the main thing:
  * the main button of the walkthrough, or it puts everything away and shows the whole board.
- * Neither is so while a field, a button, or a menu has focus, where Space types or presses.
+ * Neither is so in a field, a menu or a dialog, or on a control with a focus ring, where Space types or presses.
  */
 function SpaceHand() {
   const uiApi = useUiApi()
@@ -1735,41 +1861,73 @@ function SpaceHand() {
   useEffect(() => {
     /** When Space went down, until something else is pressed under it. */
     let since: number | undefined
-    const down = (event: KeyboardEvent) => {
-      if (event.code !== 'Space') since = undefined
-      if (event.code !== 'Space' || event.repeat || event.metaKey || event.ctrlKey || event.altKey) return
-      if (uiApi.store.getState().view !== 'map') return
-      const target = event.target
-      if (
-        editsText(target) ||
-        (target instanceof Element && target.closest('button, a, [data-mark], [role="menu"], [role="dialog"], dialog, [role="listbox"]'))
-      )
-        return
+    /** Space went down for the map, so its repeats and its release are the map's too, or a button would still press. */
+    let taken = false
+    let timer: number | undefined
+    /** Where the pointer went down, to tell a drag. */
+    let from = { x: 0, y: 0 }
+    const take = (event: KeyboardEvent) => {
       event.preventDefault()
-      since = somethingInHand() || document.querySelector(OPEN_LAYER) ? undefined : event.timeStamp
-      uiApi.setSpaceHand(true)
+      event.stopPropagation()
+    }
+    const show = () => {
+      if (uiApi.store.getState().spaceHand) uiApi.setSpaceHand('shown')
+    }
+    const release = () => {
+      since = undefined
+      taken = false
+      window.clearTimeout(timer)
+      uiApi.setSpaceHand(false)
+    }
+    const down = (event: KeyboardEvent) => {
+      if (event.code !== 'Space') {
+        since = undefined
+        return
+      }
+      if (event.repeat) {
+        if (taken) take(event)
+        return
+      }
+      if (event.metaKey || event.ctrlKey || event.altKey || uiApi.store.getState().view !== 'map') return
+      const target = event.target
+      if (editsText(target) || (target instanceof Element && (target.closest(KEEPS_SPACE) || (ringsShow() && target.closest(PRESSED_BY_SPACE))))) return
+      take(event)
+      taken = true
+      // With a line or a part in hand, the hand would drop it.
+      if (somethingInHand()) {
+        since = undefined
+        return
+      }
+      since = document.querySelector(OPEN_LAYER) ? undefined : event.timeStamp
+      uiApi.setSpaceHand('waits')
+      timer = window.setTimeout(show, SPACE_PRESS_MS)
     }
     const up = (event: KeyboardEvent) => {
-      if (event.code !== 'Space') return
-      uiApi.setSpaceHand(false)
+      if (event.code !== 'Space' || !taken) return
+      take(event)
       const short = since !== undefined && event.timeStamp - since < SPACE_PRESS_MS
-      since = undefined
+      release()
       if (short) press(mainCommand(context().state))
     }
     const used = () => (since = undefined)
-    const release = () => {
+    const pointerDown = (event: PointerEvent) => {
       used()
-      uiApi.setSpaceHand(false)
+      from = { x: event.clientX, y: event.clientY }
+    }
+    const pointerMove = (event: PointerEvent) => {
+      if (event.buttons && Math.hypot(event.clientX - from.x, event.clientY - from.y) >= (event.pointerType === 'touch' ? 10 : 2)) show()
     }
     window.addEventListener('keydown', down, true)
     window.addEventListener('keyup', up, true)
-    window.addEventListener('pointerdown', used, true)
+    window.addEventListener('pointerdown', pointerDown, true)
+    window.addEventListener('pointermove', pointerMove, true)
     window.addEventListener('wheel', used, { capture: true, passive: true })
     window.addEventListener('blur', release)
     return () => {
       window.removeEventListener('keydown', down, true)
       window.removeEventListener('keyup', up, true)
-      window.removeEventListener('pointerdown', used, true)
+      window.removeEventListener('pointerdown', pointerDown, true)
+      window.removeEventListener('pointermove', pointerMove, true)
       window.removeEventListener('wheel', used, { capture: true })
       window.removeEventListener('blur', release)
       release()

@@ -660,3 +660,67 @@ export async function toFar(page: Page): Promise<boolean> {
   await settleMap(page)
   return true
 }
+
+/** Where every card, bundle and drawing stands on the screen. `without` leaves out one drawing, such as one just made. */
+export const places = (page: Page, without = '') =>
+  page.evaluate(
+    (left) =>
+      [...document.querySelectorAll('.react-flow__node-card, [data-unit] button, [data-mark]')]
+        .filter((el) => el.getAttribute('data-mark') !== left)
+        .map((el) => {
+          const r = el.getBoundingClientRect()
+          return [r.x, r.y, r.width, r.height]
+        }),
+    without,
+  )
+
+export type Places = Awaited<ReturnType<typeof places>>
+
+/** Every box moved by the same step: by `x` sideways, and not up, down or larger. */
+export function expectShifted(from: Places, to: Places, x: number, what: string) {
+  expect(to.length, what).toBe(from.length)
+  const off = to.map((box, i) => Math.max(...box.map((v, side) => Math.abs(v - from[i]![side]! - (side === 0 ? x : 0)))))
+  expect(Math.max(...off), what).toBeLessThanOrEqual(1)
+}
+
+/** The room around the board on each side of the free part of the map, and how far the highest tool bar reaches up. */
+const gaps = (page: Page) =>
+  page.evaluate(() => {
+    const map = document.querySelector('.react-flow')!.getBoundingClientRect()
+    const drawer = document.querySelector('aside[data-drawer][data-open]')?.getBoundingClientRect()
+    const notice = document.querySelector('[data-notices] > *')?.getBoundingClientRect()
+    const far = document.querySelector('[data-hover-scope][data-far]') !== null
+    // In the far view the lines run around the outside of the blocks, and are part of the board.
+    const boxes = [...document.querySelectorAll(far ? '.react-flow__node, [data-mark], [data-unit] path[data-hit]' : '.react-flow__node, [data-mark]')].map(
+      (el) => el.getBoundingClientRect(),
+    )
+    const bars = [...document.querySelectorAll('.react-flow [role="toolbar"]')].filter((b) => !b.closest('.react-flow__viewport'))
+    const top = notice && notice.height > 0 && notice.bottom > map.top ? notice.bottom + 8 : map.top
+    return {
+      left: Math.min(...boxes.map((b) => b.left)) - map.left,
+      right: (drawer?.left ?? map.right) - Math.max(...boxes.map((b) => b.right)),
+      top: Math.min(...boxes.map((b) => b.top)) - top,
+      bottom: map.bottom - Math.max(...boxes.map((b) => b.bottom)),
+      tools: map.bottom - Math.min(...bars.map((b) => b.getBoundingClientRect().top)),
+    }
+  })
+
+/** A tool bar keeps 8px, and 18px more so that a toast covers 20px of the board at most. */
+const TOOLS_CLEAR = 8 + 18
+
+/** `uneven` leaves the two sides out: the lines of the far view can lie unevenly around the blocks. */
+export async function expectMiddle(page: Page, when: string, uneven = false) {
+  await settleMap(page)
+  await expect
+    .poll(
+      async () => {
+        const g = await gaps(page)
+        const sides = uneven || Math.abs(g.left - g.right) <= 2
+        // Equal above and below, or as low as the lifted tool bar lets it come.
+        const ends = Math.abs(g.top - g.bottom) <= 2 || (g.top < g.bottom && Math.abs(g.bottom - g.tools - TOOLS_CLEAR) <= 2)
+        return sides && ends && g.bottom >= g.tools + 8 ? 'in the middle' : JSON.stringify(g)
+      },
+      { message: when },
+    )
+    .toBe('in the middle')
+}

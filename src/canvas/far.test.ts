@@ -5,6 +5,7 @@ import { boardSources, fileName } from '../test/boards'
 import { textWidth } from './textMeasure'
 import {
   detailFor,
+  detailOnTheWay,
   FAR_ENTER,
   FAR_EXIT,
   farLabelScale,
@@ -35,6 +36,18 @@ describe('the three detail levels and their thresholds', () => {
     expect(detailFor(TITLE_ENTER - 0.01)).toBe('title')
     expect(detailFor(TITLE_ENTER)).toBe('full')
     expect(detailFor(1)).toBe('full')
+  })
+
+  it('keeps the level at a threshold when a glide lands a rounding error below it', () => {
+    // A pan beside the panel leaves the zoom a few units of the last place off what it was.
+    const under = (zoom: number) => zoom - 1e-12
+    expect(detailFor(under(FAR_ENTER))).toBe('title')
+    expect(nextDetail('title', under(FAR_ENTER))).toBe('title')
+    expect(nextFar(false, under(FAR_ENTER))).toBe(false)
+    expect(nextDetail('far', under(FAR_EXIT))).toBe('title')
+    expect(detailFor(under(TITLE_ENTER))).toBe('full')
+    expect(nextDetail('full', under(TITLE_ENTER))).toBe('full')
+    expect(nextDetail('title', under(TITLE_EXIT))).toBe('full')
   })
 
   it('transitions cleanly across both boundaries in either direction', () => {
@@ -145,4 +158,10 @@ describe('one rule per zoom for the names in the far view', () => {
     expect(farNaming(0.45, mixed)).toBe('count')
     expect(farNaming(0.45, mixed)).toBe(farNaming(0.4499, mixed))
   })
+})
+
+it('keeps the level while a glide that ends at it zooms out on its way', () => {
+  expect(detailOnTheWay('title', 0.44, FAR_ENTER)).toBe('title')
+  expect(detailOnTheWay('title', 0.44, 0.3)).toBe('far')
+  expect(detailOnTheWay('title', 0.44)).toBe('far')
 })

@@ -80,6 +80,20 @@ describe('feedback', () => {
     expect(run(['feedback'], { [BOARD]: other, [FEEDBACK]: feedbackOf() }).stdout.split('\n')[0]).toContain('board is "elsewhere"')
   })
 
+  it('names the box that a note is about, and what the box said when it has changed', () => {
+    const item = {
+      id: 'note-box001',
+      type: 'question',
+      text: 'Why one box?',
+      about: { type: 'group', id: 'backend', label: 'Backend' },
+      snapshot: { type: 'group', label: 'Backend', description: 'What runs on the server.' },
+      status: 'possibly-outdated',
+    }
+    const lines = run(['feedback'], { [BOARD]: base(), [FEEDBACK]: feedbackOf({ items: [item] }) }).stdout
+    expect(lines).toContain('on group backend "Backend"')
+    expect(lines).toContain('possibly-outdated  was "Backend" "What runs on the server."')
+  })
+
   it('works when the board cannot be read, because it only needs the feedback', () => {
     const result = run(['feedback'], { [FEEDBACK]: feedbackOf() })
     expect(result.code).toBe(0)

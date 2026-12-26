@@ -18,30 +18,39 @@ export const FAR_ENTER = 0.45
 /** Hysteresis band above `FAR_ENTER` so a small resize at the threshold does not flip the level. */
 export const FAR_EXIT = 0.49
 
+/** A glide at one zoom can come out a rounding error under it on its way, which must not change the level at a threshold. */
+const under = (zoom: number, level: number) => zoom < level - 1e-6
+
 /** The detail level for a zoom on its own, used when a board opens (never from an earlier board's state). */
 export function detailFor(zoom: number): DetailLevel {
-  if (zoom < FAR_ENTER) return 'far'
-  if (zoom < TITLE_ENTER) return 'title'
+  if (under(zoom, FAR_ENTER)) return 'far'
+  if (under(zoom, TITLE_ENTER)) return 'title'
   return 'full'
 }
 
 /** The next detail level for a zoom, with hysteresis at both thresholds so small resizes do not flicker. */
 export function nextDetail(was: DetailLevel, zoom: number): DetailLevel {
   if (was === 'far') {
-    if (zoom < FAR_EXIT) return 'far'
-    return zoom < TITLE_ENTER ? 'title' : 'full'
+    if (under(zoom, FAR_EXIT)) return 'far'
+    return under(zoom, TITLE_ENTER) ? 'title' : 'full'
   }
   if (was === 'title') {
-    if (zoom < FAR_ENTER) return 'far'
-    if (zoom >= TITLE_EXIT) return 'full'
+    if (under(zoom, FAR_ENTER)) return 'far'
+    if (!under(zoom, TITLE_EXIT)) return 'full'
     return 'title'
   }
   return detailFor(zoom)
 }
 
+/** The level the map takes while the camera is on its way to the zoom `going`: only one that still holds there. */
+export function detailOnTheWay(was: DetailLevel, zoom: number, going?: number): DetailLevel {
+  const next = nextDetail(was, zoom)
+  return going !== undefined && nextDetail(was, going) !== next ? was : next
+}
+
 /** Whether the map is in the far view at this zoom, given whether it was before. */
 export function nextFar(was: boolean, zoom: number): boolean {
-  return was ? zoom < FAR_EXIT : zoom < FAR_ENTER
+  return under(zoom, was ? FAR_EXIT : FAR_ENTER)
 }
 
 /** Quarter steps of growth in the far view, so group and bundle labels hold 12 to 14px on screen. */

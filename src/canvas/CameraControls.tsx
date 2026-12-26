@@ -3,8 +3,8 @@ import { useCallback, useContext, useEffect, useLayoutEffect, useRef } from 'rea
 import { useShallow } from 'zustand/react/shallow'
 import { isThing, type Selection } from '../app/state'
 import { useAppStore, useAppStoreApi } from '../app/store'
-import { useUi, useUiApi } from '../app/ui'
-import { onSmall } from '../app/useMid'
+import { sidebarShown, useUi, useUiApi } from '../app/ui'
+import { onMid, onSmall, useMid } from '../app/useMid'
 import { hasRememberedView, writeHash } from '../app/view'
 import type { Rect } from '../layout/geometry'
 import {
@@ -25,16 +25,15 @@ import {
   zoomAround,
   type Edges,
 } from './camera'
-import { GLIDE_MS, prefersStillness, SIDEBAR_MOVES, useCamera, type SidebarMove } from './cameraContext'
+import { GLIDE_MS, prefersStillness, SIDEBAR_MOVES, useCamera, type Camera as CameraApi, type SidebarMove } from './cameraContext'
 import { lastInputWasKeyboard } from '../app/inputMode'
 import { boundsOf } from './bundleFrame'
 import { DUR } from '../app/motion'
 import { EASE_OUT } from '../app/curves'
 import { LitContext } from './litLabels'
 import { choosePlace, coverOf, PLACES, underStep, type Cover, type Place } from './walkPlace'
-import { blockRect } from './bundleFrame'
 import { uncoveredArea, type Limits, type MapArea } from './framing'
-import { detailFor, FAR_ENTER, labelScale, labelStep, nextDetail, type DetailLevel } from './far'
+import { detailFor, detailOnTheWay, FAR_ENTER, labelScale, labelStep, type DetailLevel } from './far'
 
 /** No limit for React Flow's own gesture. */
 const ANYWHERE: CoordinateExtent = [
@@ -65,26 +64,41 @@ function landedSize(map: Element) {
 /** Whether two viewports are the same view, under a pixel apart. */
 const same = (a: Viewport, b: Viewport) => Math.abs(a.x - b.x) <= 1 && Math.abs(a.y - b.y) <= 1 && Math.abs(a.zoom - b.zoom) <= 1e-3
 
+/** The box that a connection or a bundle is read by on the page: its label or count, else its line. */
+function drawnOf(selection: Selection): DOMRect | undefined {
+  if (selection.type !== 'relationship' && selection.type !== 'bundle') return undefined
+  const key = CSS.escape(selection.id)
+  const [name, line] =
+    selection.type === 'relationship'
+      ? [`[data-label][data-edge="${key}"]`, `g[data-edge="${key}"] .react-flow__edge-path`]
+      : [`[data-unit="${key}"] button`, `[data-unit="${key}"] path`]
+  // One with no label, or none laid out, is found by its line.
+  return [name, line].map((q) => document.querySelector(q)?.getBoundingClientRect()).find((r) => r && (r.width > 0 || r.height > 0))
+}
+
 /**
- * The viewport that pans a selected connection clear of the sidebar drawer, or undefined when its label (or its line, when
- * it has no label) is in the uncovered rectangle already. The two rects are read once, from the page.
- * A label held back for want of room (`data-hidden`, `data-no-room`) still has its place, and selection shows it there.
+ * The view that pans a chosen thing clear of the panel or the drawer, just far enough, or nothing when it does not lie under
+ * it. It never zooms and never moves up or down. It works from where the camera is going, so asking twice moves once.
  */
-function viewportBesideDrawer(view: Viewport, area: Parameters<typeof uncoveredArea>[0], id: string, ends?: Rect): Viewport | undefined {
+function viewBeside(camera: CameraApi, flow: { getViewport(): Viewport }, selection: Selection): Viewport | undefined {
+  const view = camera.heading() ?? flow.getViewport()
   const map = document.querySelector('.react-flow')?.getBoundingClientRect()
-  if (!map) return undefined
-  const key = CSS.escape(id)
-  const drawn = (el: Element | null) => {
-    const r = el?.getBoundingClientRect()
-    return r && (r.width > 0 || r.height > 0) ? r : undefined
+  const box = camera.boxOf(selection)
+  if (!map || !box) return undefined
+  const spanOf = (r: Rect) => ({ left: r.x * view.zoom + view.x, right: (r.x + r.width) * view.zoom + view.x })
+  let span = spanOf(box)
+  let whole: typeof span | undefined
+  if (selection.type === 'relationship' || selection.type === 'bundle') {
+    const drawn = drawnOf(selection)
+    if (!drawn) return undefined
+    // What is drawn is read where it is now, and then seen as the camera will show it.
+    const at = flow.getViewport()
+    const x = (screen: number) => ((screen - map.left - at.x) / at.zoom) * view.zoom + view.x
+    // The cards at both ends clear the panel with the label when the zoom leaves room for all three.
+    whole = span
+    span = { left: x(drawn.left), right: x(drawn.right) }
   }
-  // A connection with no label, or none laid out, is found by its line.
-  const target =
-    drawn(document.querySelector(`[data-label][data-edge="${key}"]`)) ?? drawn(document.querySelector(`g[data-edge="${key}"] .react-flow__edge-path`))
-  if (!target) return undefined
-  // The cards at both ends, where they are on screen now. They clear the drawer with the label when the zoom leaves room for all three.
-  const whole = ends && { left: ends.x * view.zoom + view.x, right: (ends.x + ends.width) * view.zoom + view.x }
-  const dx = shiftBesideDrawer({ left: target.left - map.left, right: target.right - map.left }, uncoveredArea(area), whole)
+  const dx = shiftBesideDrawer(span, uncoveredArea(camera.size()), whole)
   return dx === 0 ? undefined : { ...view, x: view.x + dx }
 }
 
@@ -106,6 +120,9 @@ export function KeepSelectionInView({
   const camera = useCamera()
   const width = useViewportStore((s) => s.width)
   const drawer = useUi((u) => u.drawer)
+  const ui = useUiApi()
+  const asked = useUi((u) => u.asked)
+  const answered = useRef(asked)
   const previous = useRef<string | undefined>(undefined)
   // Moving the view under a card in hand would move it away from the pointer.
   const holding = useRef(held)
@@ -120,6 +137,10 @@ export function KeepSelectionInView({
   const reveal = useCallback(
     (picked: boolean) => {
       if (!selection || selection.type === 'board' || !board || holding.current) return
+      // A press moves nothing. Once the panel is open, one that opened by itself only uncovers the thing (below), and so
+      // does one that opens for a choice made with the panel shut.
+      const u = ui.store.getState()
+      if (u.byItself ? picked || selection.type !== 'component' : picked && !sidebarShown(u, onMid())) return
       const area = camera.size()
       const narrow = width > 0 && width < 600
       if (selection.type === 'relationship') {
@@ -128,30 +149,32 @@ export function KeepSelectionInView({
         if (!ends) return
         if (!narrow) {
           // At mid width the open drawer may lie over the line or its label: pan, never zoom, just clear of it.
-          const next = area.right ? viewportBesideDrawer(flow.getViewport(), area, selection.id, camera.boxOf(selection) ?? ends) : undefined
+          const next = area.right ? viewBeside(camera, flow, selection) : undefined
           if (next) camera.move(next, prefersStillness() || lastInputWasKeyboard() ? 0 : DRAWER_MS)
           return
         }
         camera.frame({ box: ends, padding: 0.25, maxZoom: 0.9 })
         return
       }
-      if (selection.type === 'bundle') {
-        const ends = boundsOf([blockRect(board, rectOf, selection.a), blockRect(board, rectOf, selection.b)])
-        if (!ends || !narrow) return
-        camera.frame({ box: ends, padding: 0.12, maxZoom: 1 })
+      // A bundle and a box are framed only on a narrow map.
+      if (selection.type === 'bundle' || selection.type === 'group') {
+        const box = camera.boxOf(selection)
+        if (box && narrow) camera.frame({ box, padding: 0.12, maxZoom: 1 })
         return
       }
       const node = rectOf(selection.id)
       if (!node) return
-      const { x, zoom } = flow.getViewport()
+      // Where the camera is going, such as beside a panel that opens in the same moment.
+      const view = camera.heading() ?? flow.getViewport()
+      const { x, zoom } = view
       // A card picked on the map is under the pointer already, so the view stays put.
       // Only a card under the sidebar drawer moves.
       if (selection.type === 'component' && picked && (node.x + node.width) * zoom + x <= freeWidth(area)) return
-      const next = viewportFor(flow.getViewport(), area, node, narrow)
+      const next = viewportFor(view, area, node, narrow)
       // The card glides left as the drawer slides in, one motion for the two.
       if (next) camera.move(next, !area.right || prefersStillness() || lastInputWasKeyboard() ? 0 : DRAWER_MS)
     },
-    [selection, board, camera, flow, width, rectOf],
+    [selection, board, camera, flow, width, rectOf, ui],
   )
 
   useEffect(() => {
@@ -164,13 +187,58 @@ export function KeepSelectionInView({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `reveal` follows the size of the map, which does not start a reveal of its own
   }, [key, selection, takePicked])
 
+  // A panel that opens by itself, or is asked for again, moves the map only as far as it would hide the chosen thing.
+  useEffect(() => {
+    if (answered.current === asked) return
+    answered.current = asked
+    if (!ui.store.getState().byItself || !selection || selection.type === 'board' || holding.current) return
+    const next = viewBeside(camera, flow, selection)
+    const duration = prefersStillness() || lastInputWasKeyboard() ? 0 : DRAWER_MS
+    if (next) camera.glide(duration, easeOut, () => camera.move(next, duration))
+  }, [asked, selection, camera, flow, ui])
+
   // The sidebar drawer opening over a part that is already selected.
   useEffect(() => {
-    if (drawer) reveal(pickedKey.current === key)
+    if (drawer && !ui.store.getState().byItself) reveal(pickedKey.current === key)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a new reveal starts only when the drawer opens or closes
   }, [drawer])
 
   return null
+}
+
+/**
+ * The tool bar stands in the middle of the map that the panel leaves, and glides there in step with the panel, from where it
+ * was. A map left too narrow for it beside the zoom bar lifts it, on the same glide.
+ */
+function useToolsGlide(map: Element | null) {
+  const ui = useUiApi()
+  const mid = useMid()
+  const shown = useUi((u) => sidebarShown(u, mid))
+  const from = useRef<DOMRect>(undefined)
+  const slide = useRef<Animation>(undefined)
+  const bar = useCallback(() => map?.querySelector<HTMLElement>('[role="toolbar"][aria-label="Whiteboard tools"]'), [map])
+  // Where the bar stands, read as the store changes, before the page does.
+  useEffect(
+    () =>
+      ui.store.subscribe((now, before) => {
+        const moves = now.view === 'map' && before.view === 'map' && !now.drawerInstant && sidebarShown(now, onMid()) !== sidebarShown(before, onMid())
+        if (moves) from.current = bar()?.getBoundingClientRect()
+      }),
+    [ui, bar],
+  )
+  useLayoutEffect(() => {
+    const el = bar()
+    const was = from.current
+    from.current = undefined
+    if (!el || was === undefined) return
+    slide.current?.cancel()
+    if (lastInputWasKeyboard() || prefersStillness() || typeof el.animate !== 'function') return
+    const now = el.getBoundingClientRect()
+    slide.current = el.animate([{ translate: `${was.left - now.left}px ${was.top - now.top}px` }, { translate: '0 0' }], {
+      duration: shown ? DUR.long : DUR.base,
+      easing: EASE_OUT,
+    })
+  }, [shown, bar])
 }
 
 /**
@@ -211,9 +279,13 @@ export function Camera({
   const inFront = useUi((u) => u.view === 'map')
   const thing = useAppStore((s) => (isThing(s.selection) ? s.selection : undefined))
   const map = useOptionsStore((s) => s.domNode)
+  useToolsGlide(map)
   const width = useViewportStore((s) => s.width)
   const height = useViewportStore((s) => s.height)
   const drawer = useUi((u) => u.drawer)
+  const byItself = useUi((u) => u.byItself)
+  /** Whether the panel had opened by itself at the last look, for the drawer, which says nothing as it moves. */
+  const stood = useRef(byItself)
   const latest = useRef({ playing, shownStep, inFront })
   /** The walkthrough step that was framed last. It stays through the time that a chosen thing puts it aside. */
   const shown = useRef<object | undefined>(undefined)
@@ -349,7 +421,7 @@ export function Camera({
       const covers = {} as Record<Place, Cover>
       for (const place of PLACES) {
         bar.dataset.place = place
-        const view = camera.preview(stepFrame(rects, camera.size()) ?? { readable: true, fromNear: true })
+        const view = camera.preview(stepFrame(rects, camera.size()) ?? { fromNear: true })
         const box = { x: bar.offsetLeft, y: bar.offsetTop, width: bar.offsetWidth, height: bar.offsetHeight }
         covers[place] = coverOf(box, view, under)
       }
@@ -369,7 +441,7 @@ export function Camera({
       if (moved) placeBar(rects)
       const bar = moved ? glideBar(duration) : undefined
       // A step that names no parts is the whole board: the overview, in the far view if need be.
-      const framing = stepFrame(rects, camera.size()) ?? { readable: true, fromNear: step }
+      const framing = stepFrame(rects, camera.size()) ?? { fromNear: step }
       // A frame the camera is at already, or already heading for, is no move at all.
       const going = camera.heading()
       const next = camera.preview(framing)
@@ -438,6 +510,9 @@ export function Camera({
     shown.current = latest.current.playing
     if (shown.current) fit(false, true, true)
     else if (thing) frameThing(thing)
+    // The first frame shows what was chosen or played away from the map. A map that is in front by now has seen it.
+    seen.current = { playing: latest.current.playing, thing }
+    behind.current = !latest.current.inFront
     // In a very small window, a board opened for the first time whose whole is in the far view opens on the Overview, which
     // lists everything grouped. A view the reader has chosen before wins, and the Map tab still shows the far view.
     const overview = onSmall() && boardId !== undefined && !shown.current && !hasRememberedView(boardId) && flow.getViewport().zoom < FAR_ENTER
@@ -502,13 +577,31 @@ export function Camera({
     fit(true, true, !again)
   }, [playing, thing, inFront, fit, frameThing, keepMiddle, camera, store])
 
-  // The docked sidebar opening or closing: the view goes where it would end up, in step with the panel.
+  // A drawer that opens by itself covers the map and moves nothing, and neither does its closing: the view is not fitted.
+  useEffect(() => {
+    if (stood.current === byItself) return
+    stood.current = byItself
+    if (onMid()) camera.stay()
+  }, [byItself, camera])
+
+  // The docked sidebar opening or closing: the view goes where it would end up, in step with the panel. For a panel that
+  // opened by itself the map keeps its place instead, so every box stays where it is on the screen.
   useEffect(() => {
     const main = map?.closest('main')
     if (!main) return
     const move = (event: Event) => {
-      const { duration, slide } = (event as CustomEvent<SidebarMove>).detail
-      if (!started.current || busy.current || ui.store.getState().view !== 'map') return
+      const { duration, slide, still } = (event as CustomEvent<SidebarMove>).detail
+      if (!started.current || ui.store.getState().view !== 'map') return
+      // Also with a card still in hand, as it is let go: the new size is taken as seen, so nothing moves for it later.
+      if (still) {
+        const before = framed.current
+        const now = landedSize(map as Element)
+        framed.current = now
+        camera.stay(before ? now.width - before.width : 0)
+        glideBar(duration)
+        return
+      }
+      if (busy.current) return
       // The map sets off now and waits for no frame. A fitted view is fitted again as soon as the map reports its new size,
       // and by then the glide must be on its way, or there is nothing left to glide.
       // The middle of the map moves, so the walkthrough bar goes along with the panel.
@@ -516,7 +609,7 @@ export function Camera({
     }
     main.addEventListener(SIDEBAR_MOVES, move)
     return () => main.removeEventListener(SIDEBAR_MOVES, move)
-  }, [map, ui, keepMiddle, glideBar, glideWith])
+  }, [map, ui, camera, keepMiddle, glideBar, glideWith])
 
   useEffect(() => {
     if (!started.current) return
@@ -711,10 +804,6 @@ const STEP_MOST = Math.log2(1.2)
 const NOTCH_PIXELS = 100
 /** The furthest a swipe may move the board at once as it reaches the lowest zoom, in screen pixels. */
 const JUMP_MOST = 8
-/** How fast a notch arrives, per millisecond: nine tenths of the way in 100 ms. */
-const NOTCH_PACE = 1 / 25
-/** A notch from rest has a frame behind it already, so the next one shows it move. */
-const FRAME_MS = 16
 
 /**
  * One axis of a wheel event in pixels, and whether it is a mouse notch, which is eased so the map does not jump. A trackpad
@@ -752,35 +841,13 @@ function wheelSideways(event: AnyWheel): { pixels: number; notch: boolean } {
   return { pixels: notch ? Math.sign(pixels) * Math.max(NOTCH_PIXELS, Math.abs(pixels)) : pixels, notch }
 }
 
-/** The point of the screen that stays still between two views of different zooms: a zoom around it leads from the one to the other. */
-const stillPoint = (from: Viewport, to: Viewport) => ({
-  x: (from.x * to.zoom - to.x * from.zoom) / (to.zoom - from.zoom),
-  y: (from.y * to.zoom - to.y * from.zoom) / (to.zoom - from.zoom),
-})
-
-/** What the notches of the wheel are moving, from where the view is towards where they lead so far. */
-interface WheelGlide {
-  axis: 'zoom' | 'sideways'
-  /** Octaves of the zoom, or the x of the view: where it is, how fast it goes per millisecond, and where it leads. */
-  value: number
-  speed: number
-  to: number
-  /** How near to `to` counts as there: too little to see. */
-  near: number
-  /** Puts the view at a value. The last time it is asked for `to` itself. */
-  show: (value: number) => Viewport
-  /** The frame that `value` was worked out for. */
-  time: number
-  put: Viewport
-  frame: number
-}
-
 /**
  * Every wheel and swipe over the map zooms at the pointer: up is in, down is out. With Shift it moves the map sideways, for a
  * mouse that has one wheel. The map moves up and down by a drag, never by the wheel. A sideways swipe without Shift does
  * nothing, and it is taken, so the browser does not turn the page back. A pinch and a swipe are taken at once. The notches of
- * a mouse glide on one curve that keeps its speed from notch to notch, so a fast roll is one movement. All the way out the whole
- * board is framed, and the last step goes there in one straight glide. At both ends of the zoom the map rests.
+ * a mouse lead the one movement of the zoom (`Camera.ride`), so a fast roll is one movement. All the way out the whole
+ * board is framed, and the last step goes there in one straight glide. At both ends of the zoom the map rests. A press on
+ * the map ends the movement where the map is.
  */
 export function WheelZoom({ parts }: { parts: readonly Rect[] }) {
   const flow = useReactFlow()
@@ -793,57 +860,17 @@ export function WheelZoom({ parts }: { parts: readonly Rect[] }) {
   useEffect(() => {
     if (!map) return
     const mac = /Mac/i.test(navigator.platform)
-    let glide: WheelGlide | undefined
-    const stop = () => {
-      if (glide) window.cancelAnimationFrame(glide.frame)
-      glide = undefined
-    }
-    const step = (time: number) => {
-      const now = glide
-      if (!now) return
-      const at = flow.getViewport()
-      // Anything else that moves the camera, such as a drag or the glide to a walkthrough step, takes it over.
-      if (camera.heading() || Math.abs(at.x - now.put.x) + Math.abs(at.y - now.put.y) > 1 || Math.abs(at.zoom - now.put.zoom) > 1e-4) return stop()
-      const ms = Math.max(0, time - now.time)
-      now.time = Math.max(now.time, time)
-      // A spring with no bounce, worked out for the time that passed, so a slow frame lands where the fast ones would.
-      const away = now.value - now.to
-      const push = now.speed + NOTCH_PACE * away
-      const left = Math.exp(-NOTCH_PACE * ms)
-      now.value = now.to + (away + push * ms) * left
-      now.speed = (now.speed - NOTCH_PACE * push * ms) * left
-      const there = Math.abs(now.value - now.to) <= now.near
-      now.put = now.show(there ? now.to : now.value)
-      if (there) glide = undefined
-      else now.frame = window.requestAnimationFrame(step)
-    }
-    /** Glides from where the view is, at this speed. A glide the same way goes on at the speed it has. */
-    const start = (next: Omit<WheelGlide, 'time' | 'put' | 'frame'>) => {
-      const was = glide
-      stop()
-      const on = was?.axis === next.axis && was.speed * (next.to - next.value) > 0 ? was : undefined
-      // Counted from the last frame, not from the event, so a notch between two frames takes nothing off the movement of either.
-      const time = on?.time ?? performance.now() - FRAME_MS
-      // The camera is taken where it is first, so a glide in flight stops at once and does not move it under the notch.
-      glide = { ...next, speed: on?.speed ?? next.speed, time, put: camera.move(flow.getViewport()), frame: window.requestAnimationFrame(step) }
-    }
     /** Where the notches lead with this one: on from where they led so far, or from the view when this one turns back. */
-    const goal = (axis: WheelGlide['axis'], from: number, by: number) => {
-      const so = glide?.axis === axis ? glide.to : from
-      return (by < 0 ? Math.min(from, so) : Math.max(from, so)) + by
-    }
+    const goal = (from: number, so: number, by: number) => (by < 0 ? Math.min(from, so) : Math.max(from, so)) + by
     const sideways = (event: WheelEvent) => {
       const { pixels, notch } = wheelSideways(event)
       if (pixels === 0) return
       const view = flow.getViewport()
-      const show = (x: number) => {
-        const now = flow.getViewport()
-        return camera.move(dragStep(now, { x, y: now.y }, Infinity, dragLimits(latest.current, now.zoom, camera.size())))
-      }
-      const to = goal('sideways', view.x, -pixels)
-      if (notch && !prefersStillness()) return start({ axis: 'sideways', value: view.x, speed: 0, to, near: 0.5, show })
-      stop()
-      show(to)
+      const so = camera.riding()
+      const x = goal(view.x, so && Math.abs(so.zoom - view.zoom) < 1e-6 ? so.x : view.x, -pixels)
+      const next = dragStep(view, { x, y: view.y }, Infinity, dragLimits(latest.current, view.zoom, camera.size()))
+      if (notch && !prefersStillness()) camera.ride(next, 'notch')
+      else camera.move(next)
     }
     const zoom = (event: WheelEvent) => {
       const { octaves, notch } = wheelZoom(event, mac)
@@ -851,10 +878,9 @@ export function WheelZoom({ parts }: { parts: readonly Rect[] }) {
       const view = flow.getViewport()
       const { minZoom, maxZoom } = camera.limits()
       // At or under the lowest zoom, as when the hint has gone from under a fitted view, there is nothing further out.
-      if (octaves < 0 ? view.zoom <= minZoom + 1e-6 : view.zoom >= maxZoom - 1e-6) return stop()
+      if (octaves < 0 ? view.zoom <= minZoom + 1e-6 : view.zoom >= maxZoom - 1e-6) return camera.halt()
       const value = Math.log2(view.zoom)
-      const to = Math.min(Math.log2(maxZoom), goal('zoom', value, octaves))
-      const near = 5e-4
+      const to = Math.min(Math.log2(maxZoom), goal(value, Math.log2(camera.riding()?.zoom ?? view.zoom), octaves))
       const rect = map.getBoundingClientRect()
       const point = { x: event.clientX - rect.left, y: event.clientY - rect.top }
       if (to <= Math.log2(minZoom)) {
@@ -863,21 +889,10 @@ export function WheelZoom({ parts }: { parts: readonly Rect[] }) {
         const here = zoomAround(view, whole.zoom, point)
         // A swipe is taken at once too, but where that would throw the board across the map it glides there.
         const far = notch || Math.hypot(whole.x - here.x, whole.y - here.y) > JUMP_MOST
-        if (!far || prefersStillness() || Math.abs(whole.zoom - view.zoom) < 1e-6) {
-          stop()
-          camera.frame()
-          return
-        }
-        const still = stillPoint(view, whole)
-        const end = Math.log2(whole.zoom)
-        // A swipe was moving the map already, so it goes on as fast as it can and still come to rest at the end.
-        const speed = notch ? 0 : NOTCH_PACE * (end - value)
-        return start({ axis: 'zoom', value, speed, to: end, near, show: (at) => (at === end ? camera.frame() : camera.zoomAt(2 ** at, still)) })
-      }
-      const show = (at: number) => camera.zoomAt(2 ** at, point)
-      if (notch && !prefersStillness()) return start({ axis: 'zoom', value, speed: 0, to, near, show })
-      stop()
-      show(to)
+        if (!far || prefersStillness() || Math.abs(whole.zoom - view.zoom) < 1e-6) camera.frame()
+        else camera.ride('fit', notch ? 'notch' : 'swipe')
+      } else if (notch && !prefersStillness()) camera.ride(zoomAround(view, 2 ** to, point), 'notch')
+      else camera.zoomAt(2 ** to, point)
     }
     const onWheel = (event: WheelEvent) => {
       if ((event.target as Element | null)?.closest('.nowheel')) return
@@ -888,10 +903,16 @@ export function WheelZoom({ parts }: { parts: readonly Rect[] }) {
       if (event.shiftKey && !event.ctrlKey && !event.metaKey) sideways(event)
       else zoom(event)
     }
+    // The zoom buttons move the target instead.
+    const onPress = (event: Event) => {
+      if (!(event.target as Element).closest('[role="toolbar"]')) camera.halt()
+    }
     map.addEventListener('wheel', onWheel, { capture: true, passive: false })
+    map.addEventListener('pointerdown', onPress, true)
     return () => {
-      stop()
+      camera.halt()
       map.removeEventListener('wheel', onWheel, { capture: true })
+      map.removeEventListener('pointerdown', onPress, true)
     }
   }, [map, flow, camera])
   return null
@@ -943,10 +964,9 @@ export function DetailMode({ onChange }: { onChange: (detail: DetailLevel) => vo
     onChange(detail)
     return viewportStore.subscribe((state, prev) => {
       if (state.transform === prev.transform) return
-      const next = nextDetail(detail, state.transform[2])
-      const going = camera.heading()
-      // A glide can dip into another level on its way. The map takes only a level that still holds where the camera is going.
-      if (next === detail || (going && nextDetail(next, going.zoom) !== next)) return
+      // A glide can dip into another level on its way.
+      const next = detailOnTheWay(detail, state.transform[2], camera.heading()?.zoom)
+      if (next === detail) return
       detail = next
       onChange(detail)
     })

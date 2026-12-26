@@ -4,10 +4,11 @@ import { groupAreas } from '../layout/cards'
 import { union, type Point, type Rect } from '../layout/geometry'
 import { EASE_OUT } from '../app/curves'
 import type { Mark } from '../layer/model'
-import { markBounds } from '../whiteboard/geometry'
+import { isLoneDot, markBounds } from '../whiteboard/geometry'
 import { FAR_ENTER, FAR_EXIT } from './far'
 import {
   boardFitZoom,
+  boardTop,
   clampViewport,
   CORNER_ROOM,
   FIT_ROOM,
@@ -31,9 +32,9 @@ export const MAX_ZOOM = 2
 /** The zoom steps of the zoom buttons and keys. */
 export const ZOOM_STEPS = [0.1, 0.15, 0.25, 0.33, 0.5, 0.67, 0.8, 1, 1.25, 1.5, 2] as const
 
-/** Everything on the map, as one box: cards, group areas, and drawings. */
+/** Everything on the map, as one box: cards, group areas, and drawings. A lone dot takes no room in it. */
 export function contentBounds(cards: readonly Rect[], groups: readonly Rect[] = [], marks: readonly Mark[] = []): Rect | undefined {
-  return union([...cards, ...groups, ...marks.map(markBounds)])
+  return union([...cards, ...groups, ...marks.filter((m) => !isLoneDot(m, marks)).map(markBounds)])
 }
 
 /**
@@ -129,10 +130,10 @@ export function fitBounds(base: Rect | undefined, routes: () => Rect | undefined
   return lines ? union([base, lines]) : base
 }
 
-/** The middle of the uncovered rectangle: where the zoom buttons and keys keep the view still. */
+/** The middle that the whole board stands in, left of the open drawer: where the zoom buttons and keys keep the view still. */
 export function uncoveredMiddle(map: MapArea): { x: number; y: number } {
-  const { x, y, width, height } = uncoveredArea(map)
-  return { x: x + width / 2, y: y + height / 2 }
+  const { x, width } = uncoveredArea(map)
+  return { x: x + width / 2, y: boardTop(map, 0) }
 }
 
 /**
@@ -383,14 +384,26 @@ export function coveredRight(): number {
 /** The room a toast takes above the bottom controls: the same as the first-run hint, one line of it and its 8 px gap. */
 export const TOAST_ROOM = 46
 
+/**
+ * The left and top of a control of the window where it is laid out, not where it is drawn while it moves, so the room it takes
+ * is the same during its movement and after it. `drawn` is its box as it is drawn.
+ */
+function laidOut(el: HTMLElement, drawn: DOMRect): [number, number] {
+  const host = el.offsetParent
+  if (!(host instanceof HTMLElement)) return [drawn.left, drawn.top]
+  const box = host.getBoundingClientRect()
+  return [box.left + host.clientLeft + el.offsetLeft, box.top + host.clientTop + el.offsetTop]
+}
+
 /** The room at the bottom of the map that the toolbars cover. A toast sits right above it. */
 function toolbarRoom(map: HTMLElement): number {
   const box = map.getBoundingClientRect()
   let bottom = CORNER_ROOM
-  for (const el of map.querySelectorAll('[role="toolbar"]')) {
+  for (const el of map.querySelectorAll<HTMLElement>('[role="toolbar"]')) {
     if (el.closest('.react-flow__viewport')) continue
     const r = el.getBoundingClientRect()
-    if (r.width > 0 && r.height > 0 && r.top < box.bottom) bottom = Math.max(bottom, box.bottom - r.top + 8)
+    const [, top] = laidOut(el, r)
+    if (r.width > 0 && r.height > 0 && top < box.bottom) bottom = Math.max(bottom, box.bottom - top + 8)
   }
   return bottom
 }
@@ -400,8 +413,7 @@ export const OVERLAY_ROOM = 16
 
 /**
  * Where each overlay from outside the map, such as the walkthrough bar, is laid out, in the pixels of the map, and whether
- * it stands along the top. An overlay says that it is one with `data-covers-map`. This is where it is laid out, not where
- * it is drawn while it moves, so the room it takes is the same during its movement and after it.
+ * it stands along the top. An overlay says that it is one with `data-covers-map`.
  */
 export function overlays(map: Element): (Edges & { atTop: boolean })[] {
   const box = map.getBoundingClientRect()
@@ -409,14 +421,8 @@ export function overlays(map: Element): (Edges & { atTop: boolean })[] {
   return [...(map.parentElement ?? document).querySelectorAll<HTMLElement>('[data-covers-map]')].flatMap((el) => {
     const r = el.getBoundingClientRect()
     if (r.width === 0 || r.height === 0) return []
-    const host = el.offsetParent
-    const [left, top] =
-      host instanceof HTMLElement
-        ? [
-            host.getBoundingClientRect().left + host.clientLeft + el.offsetLeft - box.left,
-            host.getBoundingClientRect().top + host.clientTop + el.offsetTop - box.top,
-          ]
-        : [r.left - box.left, r.top - box.top]
+    const [x, y] = laidOut(el, r)
+    const [left, top] = [x - box.left, y - box.top]
     return [{ left, top, right: left + r.width, bottom: top + r.height, atTop: el.dataset.place?.startsWith('top') === true }]
   })
 }
@@ -438,21 +444,34 @@ export function overlayTop(map: Element): number {
  * never lands on a card of a fitted view.
  */
 export function controlsBottom(map: HTMLElement): number {
+  const notes = noteRoom(map)
+  return Math.max(toolbarRoom(map) + TOAST_ROOM, notes && notes + 8)
+}
+
+/** From the bottom of the map to the top of the hint and the detail notice, or 0 without them. The hint keeps its room while it steps aside. */
+function noteRoom(map: HTMLElement): number {
   const box = map.getBoundingClientRect()
-  let bottom = toolbarRoom(map) + TOAST_ROOM
+  let room = 0
   for (const el of map.querySelectorAll('[role="note"], [data-testid="hidden-detail"]')) {
     if (el.closest('.react-flow__viewport')) continue
     const r = el.getBoundingClientRect()
-    if (r.width > 0 && r.height > 0 && r.top < box.bottom) {
-      bottom = Math.max(bottom, box.bottom - r.top + 8)
-    }
+    if (r.width > 0 && r.height > 0 && r.top < box.bottom) room = Math.max(room, box.bottom - r.top)
   }
-  return bottom
+  return room
 }
 
 /** The room at the bottom of the map that is not free: the controls with the toast slot, or an overlay such as the walkthrough bar. */
 export function coveredBottom(map: HTMLElement): number {
   return Math.max(controlsBottom(map), overlayBottom(map))
+}
+
+/** A toast is 38px high and may cover 20px of the lowest edge of the board while it shows. The first-run hint covers none. */
+const TOAST_CLEAR = 18
+
+/** The rooms at the bottom of the map: for the zoom of a fit (`bottom`), and for the middle of the board (`under`, `floor`). */
+export function bottomRooms(map: HTMLElement): { bottom: number; under: number; floor: number } {
+  const under = overlayBottom(map)
+  return { bottom: coveredBottom(map), under, floor: Math.max(toolbarRoom(map) + TOAST_CLEAR, noteRoom(map), under) }
 }
 
 /**
@@ -473,8 +492,8 @@ export function stepZoom(zoom: number, direction: 1 | -1, limits: Pick<Limits, '
   return next ?? (direction > 0 ? limits.maxZoom : limits.minZoom)
 }
 
-/** The lowest line of the free part of the map: above the bottom controls and the toast slot. Both selection cameras stop there. */
-export const freeBottom = (map: Size & { bottom?: number }) => map.height - (map.bottom ?? 0)
+/** The lowest line of the free part of the map: the lowest the whole board reaches. Both selection cameras stop there. */
+export const freeBottom = (map: Size & { bottom?: number; floor?: number }) => map.height - (map.floor ?? map.bottom ?? 0)
 
 /** The rightmost line of the free part of the map: left of the sidebar drawer, when it is open. */
 export const freeWidth = (map: Size & { right?: number }) => map.width - (map.right ?? 0)
@@ -483,14 +502,14 @@ export const freeWidth = (map: Size & { right?: number }) => map.width - (map.ri
  * The lowest line a part is placed above: `freeBottom`, kept at least `LEAST_ROOM` below the top of the free area, so a
  * short window whose notices and walkthrough bar cover almost all of the map never sends a part above the map.
  */
-const placeBottom = (map: Size & { top: number; bottom?: number }) => Math.max(map.top + LEAST_ROOM, freeBottom(map))
+const placeBottom = (map: MapArea & { top: number }) => Math.max(map.top + LEAST_ROOM, freeBottom(map))
 
 /**
  * Whether all of a box shows in the free part of the map at this viewport: inside its sides, below the notices, and above
  * the bottom controls (`freeBottom`), with half a pixel allowed for rounding. A card half cut off, or under a control, is
  * out of view. A walkthrough step and a review item whose targets already show leave the camera where it is.
  */
-export function boxInView(viewport: Viewport, map: Size & { top: number; bottom?: number; right?: number }, box: Rect): boolean {
+export function boxInView(viewport: Viewport, map: MapArea & { top: number }, box: Rect): boolean {
   const { x, y, zoom } = viewport
   const left = box.x * zoom + x
   const top = box.y * zoom + y
@@ -500,7 +519,7 @@ export function boxInView(viewport: Viewport, map: Size & { top: number; bottom?
 }
 
 /** The part of the board that shows in the free area of the map, in board units, a few pixels in from its edges. */
-export function visibleBox(viewport: Viewport, map: Size & { top: number; bottom?: number; right?: number }): Rect {
+export function visibleBox(viewport: Viewport, map: MapArea & { top: number }): Rect {
   const { x, y, zoom } = viewport
   const edge = DROP_ROOM / 2
   return {
@@ -557,12 +576,7 @@ export const LEGIBLE_ZOOM = 0.8
  * step looks for it, so a step moves the camera once. When it is smaller than `LEGIBLE_WIDTH` on screen, or the screen is
  * narrow, the zoom is raised to `LEGIBLE_ZOOM` and the part is centered. Returns undefined when nothing needs to move.
  */
-export function viewportFor(
-  viewport: Viewport,
-  map: Size & { top: number; bottom?: number; right?: number },
-  card: Rect,
-  narrow = false,
-): Viewport | undefined {
+export function viewportFor(viewport: Viewport, map: MapArea & { top: number }, card: Rect, narrow = false): Viewport | undefined {
   const { x, y } = viewport
   const small = card.width * viewport.zoom < LEGIBLE_WIDTH
   const zoom = narrow || small ? Math.max(viewport.zoom, LEGIBLE_ZOOM) : viewport.zoom
@@ -615,7 +629,14 @@ export interface Path {
 }
 
 /** Moves the camera, always inside the limits, on the camera's own curve unless a path is given. Returns where it goes. */
-export function moveCamera(flow: ReactFlowInstance, viewport: Viewport, limits: Limits, map: Size, duration = 0, path?: Path): Viewport {
+export function moveCamera(
+  flow: ReactFlowInstance,
+  viewport: Viewport,
+  limits: Pick<Limits, 'minZoom' | 'maxZoom' | 'board'>,
+  map: Size,
+  duration = 0,
+  path?: Path,
+): Viewport {
   const next = clampViewport(viewport, limits, map)
   // oxlint-disable-next-line no-restricted-properties -- the one place that moves the camera, inside the limits
   void flow.setViewport(next, path ? { duration, ease: path.ease, ...(path.straight ? { interpolate: 'linear' as const } : {}) } : { duration })

@@ -31,7 +31,7 @@ import { DraftItem } from './Drafts'
 import { MARK_ICONS } from './markIcons'
 import { draftsOf } from './draftsOf'
 import { markName } from '../layer/markWords'
-import { targetName } from '../notes/targets'
+import { hasPage, targetName } from '../notes/targets'
 import { AgentAnswer, NoteBlock, NoteEditor, NoteText, StatusLine, YouLine } from './notes'
 import notes from './notes.module.css'
 import { shortDate } from './names'
@@ -58,7 +58,8 @@ function ThreadHead({ board, entry, id, onShow }: { board: Board; entry: UserIte
       {aboutName(gone ? (previous ?? board) : board, entry, previous)}
     </span>
   )
-  if (!onShow) return <p className={clsx(rowsCss.row, rowsCss.nav, notes.feedRow, styles.staticRow)}>{name}</p>
+  if (!onShow || (entry.type === 'note' && !hasPage(board, entry.item.target)))
+    return <p className={clsx(rowsCss.row, rowsCss.nav, notes.feedRow, styles.staticRow)}>{name}</p>
   return (
     <button
       type="button"
@@ -262,9 +263,11 @@ function PendingItem({ board, layer, entry, fresh }: { board: Board; layer: Laye
         >
           Dismiss
         </button>
-        <button type="button" className={quietAction} aria-describedby={describedBy} onClick={reply}>
-          Reply
-        </button>
+        {(entry.type !== 'note' || hasPage(board, entry.item.target)) && (
+          <button type="button" className={quietAction} aria-describedby={describedBy} onClick={reply}>
+            Reply
+          </button>
+        )}
       </div>
     </li>
   )

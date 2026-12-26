@@ -389,3 +389,25 @@ describe('buildFeedback', () => {
     expect(items[1]).toMatchObject({ about: { type: 'missing', id: b!.id }, status: 'needs-relinking' })
   })
 })
+
+describe('a note on a box', () => {
+  const board = refundBoard()
+  const group = board.groups[0]!
+  const target = { type: 'group' as const, id: group.id, board: '' }
+  const layer = addNote(emptyLayer(board.id), board, { kind: 'question', text: 'Why one box?', target }, t0, 'note-box001')
+  const about = { type: 'group', id: group.id, label: group.label }
+  const snapshot = { type: 'group', label: group.label, description: group.description }
+
+  it('says that it is about the box, by name and ID, and what the box said', () => {
+    expect(build(board, layer).feedback.items).toEqual([{ id: 'note-box001', type: 'question', text: 'Why one box?', about, snapshot }])
+  })
+
+  it('says that the box changed, or left the board', () => {
+    const renamed = { ...board, groups: board.groups.map((g) => (g.id === group.id ? { ...g, label: 'Renamed' } : g)) }
+    expect(build(renamed, layer).feedback.items[0]).toMatchObject({ about: { ...about, label: 'Renamed' }, status: 'possibly-outdated' })
+    const without = { ...board, groups: board.groups.filter((g) => g.id !== group.id) }
+    const item = build(without, layer).feedback.items[0]!
+    expect(item).toMatchObject({ about: { type: 'missing', id: group.id }, status: 'needs-relinking' })
+    expect(item).not.toHaveProperty('snapshot')
+  })
+})

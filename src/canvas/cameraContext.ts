@@ -4,12 +4,17 @@ import type { Selection } from '../app/state'
 import { createContext, useContext } from 'react'
 import type { Rect } from '../layout/geometry'
 import type { Scene } from '../whiteboard/geometry'
-import type { Frame, Limits, Size } from './framing'
+import type { Frame, Limits, MapArea } from './framing'
+import type { RideFrom } from './ride'
 
 /** Sent by the docked sidebar on `main` as it starts to open or close, with the time it takes in milliseconds. */
 export const SIDEBAR_MOVES = 'sidebar-moves'
-/** What `SIDEBAR_MOVES` carries: how long the move takes, and the panel's own animation, which the glide of the map takes along. */
+/**
+ * What `SIDEBAR_MOVES` carries: how long the move takes, the panel's own animation, which the glide of the map takes along,
+ * and whether the map keeps still instead, as it does for a panel that opened by itself.
+ */
 export interface SidebarMove {
+  still: boolean
   duration: number
   slide?: Animation | undefined
 }
@@ -18,7 +23,7 @@ export interface SidebarMove {
 export interface Camera {
   limits(): Limits
   /** The size of the map, and how much of its top and bottom overlays cover. */
-  size(): Size & { top: number; bottom?: number; right?: number; playing?: boolean }
+  size(): MapArea & { top: number }
   /** Where a view goes that the limits have moved past (`backInLimits`), or nothing when it stays. */
   inside(viewport: Viewport): Viewport | undefined
   /**
@@ -28,6 +33,15 @@ export interface Camera {
   move(viewport: Viewport, duration?: number, within?: Rect): Viewport
   /** Zooms at once, keeping the point of the map where it is, inside the limits of that zoom. Returns where the camera goes. */
   zoomAt(zoom: number, point: { x: number; y: number }): Viewport
+  /**
+   * Leads to a view, or to the whole board, in the one movement of the wheel, the zoom buttons and the keys (`createRide`).
+   * `how` says that a wheel or a swipe leads it (`RideFrom`).
+   */
+  ride(to: Viewport | 'fit', how?: RideFrom): void
+  /** Where that movement leads, while there is one. */
+  riding(): Viewport | undefined
+  /** Ends that movement where the map is. */
+  halt(): void
   /** Makes the moves that `run` asks for one straight glide of this long on this curve, in step with something else that moves. */
   glide(duration: number, ease: (time: number) => number, run: () => void): void
   /** Moves the view back inside new limits. Unlike `move`, it leaves a fitted view fitted, so the board is still framed again when the map changes. */
@@ -53,10 +67,18 @@ export interface Camera {
    * is not fitted.
    */
   refit(opening?: boolean): 'framed' | 'kept' | undefined
+  /**
+   * The view stays where it is although the room for it changes: it no longer counts as fitted. `floor` is the width the map
+   * has just got back, which the zoom limits keep as room until the next fit, so the lowest zoom does not jump above the view.
+   */
+  stay(floor?: number): void
   /** Frames the whole board once the map has drawn its next layout, such as after Tidy layout. */
   fitAfterLayout(): void
-  /** Steps the zoom in or out, resets it to 100%, or fits the whole board. It glides when `animate` and motion is allowed. */
-  zoom(command: ZoomCommand, animate?: boolean): void
+  /**
+   * Steps the zoom in or out, resets it to 100%, or fits the whole board. It glides when `animate` and motion is allowed.
+   * `held` says that the key is still down, for a zoom at an even speed.
+   */
+  zoom(command: ZoomCommand, animate?: boolean, held?: boolean): void
   /** Where a card is on the map now. */
   rectOf(id: string): Rect | undefined
   /**
@@ -93,7 +115,7 @@ export function useCamera(): Camera {
   return camera
 }
 
-/** Glides that the user starts with a pointer. Keys and reduced motion move at once. */
+/** How long a glide of the camera takes. Reduced motion moves at once. */
 export const GLIDE_MS = DUR.base
 
 export function prefersStillness(): boolean {
