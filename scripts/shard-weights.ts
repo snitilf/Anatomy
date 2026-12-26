@@ -2,15 +2,28 @@ import { spawnSync } from 'node:child_process'
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
-import { listedTests, parseTimingsLog, secondsOf, shardSeconds, shardTotalOf, weightsFor, weightsLineOf, type ListedSuite } from './lib/shardWeights.ts'
+import {
+  CI_WORKERS,
+  listedTests,
+  parseTimingsLog,
+  secondsOf,
+  shardSeconds,
+  shardTotalOf,
+  weightsFor,
+  weightsLineOf,
+  type ListedSuite,
+  type ListedTest,
+  type Timings,
+} from './lib/shardWeights.ts'
 
-// Splits the browser tests over the shards by seconds, so every shard of CI holds about the same test seconds.
-// The shard count is `shardTotal` in .github/workflows/ci.yml. The seconds are the means in e2e/shard-timings.json.
+// Splits the browser tests over the shards by seconds, so every shard of CI takes about the same time on its workers.
+// The shard count is `shardTotal` in .github/workflows/ci.yml. The seconds are those in e2e/shard-timings.json.
 //
 //   npm run shard-weights                      prints the line for PWTEST_SHARD_WEIGHTS in ci.yml
 //   npm run shard-weights -- --verify          lists every shard with the weights that ci.yml sets, and fails unless each test is in exactly one
-//   npm run shard-weights -- --timings <log>   writes e2e/shard-timings.json again from the log of a green run (gh run view <id> --log)
-const { values } = parseArgs({ options: { verify: { type: 'boolean', default: false }, timings: { type: 'string' } } })
+//   npm run shard-weights -- --timings <log>   writes e2e/shard-timings.json again from the log of a run (gh run view <id> --log).
+//                                              Name it once for each of several runs, because runners differ.
+const { values } = parseArgs({ options: { verify: { type: 'boolean', default: false }, timings: { type: 'string', multiple: true } } })
 
 const root = join(import.meta.dirname, '..')
 const workflow = readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8')
@@ -39,9 +52,9 @@ function list(extraArgs: string[] = [], env: Record<string, string> = {}): { sui
 }
 
 if (values.timings) {
-  const timings = parseTimingsLog(readFileSync(values.timings, 'utf8'))
+  const timings = parseTimingsLog(values.timings.map((path) => readFileSync(path, 'utf8')).join('\n'))
   if (Object.keys(timings).length === 0) {
-    console.error(`No passed browser test lines in ${values.timings}.`)
+    console.error(`No passed browser test lines in ${values.timings.join(', ')}.`)
     process.exit(1)
   }
   writeFileSync(timingsPath, `${JSON.stringify(timings, null, 1)}\n`)
@@ -55,16 +68,16 @@ const specs = readdirSync(join(root, 'e2e')).filter((name) => name.endsWith('.sp
 const lastFiles = new Set(
   specs.filter((name) => /test\.use\(.*(launchOptions|trace):/.test(readFileSync(join(root, 'e2e', name), 'utf8'))).map((name) => `e2e/${name}`),
 )
-const inOrder = listedTests(list())
-const tests = [...inOrder.filter((test) => !lastFiles.has(test.file)), ...inOrder.filter((test) => lastFiles.has(test.file))]
-const timings = JSON.parse(readFileSync(timingsPath, 'utf8')) as Record<string, number>
+const inRunOrder = (listed: ListedTest[]) => [...listed.filter((test) => !lastFiles.has(test.file)), ...listed.filter((test) => lastFiles.has(test.file))]
+const tests = inRunOrder(listedTests(list()))
+const timings = JSON.parse(readFileSync(timingsPath, 'utf8')) as Timings
 const seconds = secondsOf(tests, timings)
-const counts = weightsFor(seconds, shards)
+const counts = weightsFor(seconds, shards, CI_WORKERS)
 const line = counts.join(':')
-const largest = Math.max(...shardSeconds(counts, seconds))
+const largest = Math.max(...shardSeconds(counts, seconds, CI_WORKERS))
 const total = seconds.reduce((a, b) => a + b, 0)
 console.error(
-  `${tests.length} tests, ${total.toFixed(0)} test seconds, ${shards} shards: largest ${largest.toFixed(0)} s, even share ${(total / shards).toFixed(0)} s`,
+  `${tests.length} tests, ${total.toFixed(0)} test seconds, ${shards} shards of ${CI_WORKERS} workers: slowest ${largest.toFixed(0)} s, even share ${(total / shards / CI_WORKERS).toFixed(0)} s`,
 )
 
 if (!values.verify) {
@@ -84,8 +97,9 @@ for (const test of tests) seen.set(test.key, 0)
 const problems: string[] = []
 for (let shard = 1; shard <= shards; shard++) {
   const listed = listedTests(list([`--shard=${shard}/${shards}`], { PWTEST_SHARD_WEIGHTS: weights }))
-  const held = listed.reduce((sum, test) => sum + (timings[test.file] ?? total / tests.length), 0)
-  console.error(`shard ${shard}/${shards}: ${listed.length} tests, ${held.toFixed(0)} test seconds`)
+  const part = secondsOf(inRunOrder(listed), timings)
+  const [time = 0] = shardSeconds([part.length], part, CI_WORKERS)
+  console.error(`shard ${shard}/${shards}: ${listed.length} tests, ${time.toFixed(0)} s on ${CI_WORKERS} workers`)
   for (const test of listed) {
     if (!seen.has(test.key)) problems.push(`shard ${shard} lists a test that the full list does not have: ${test.key}`)
     else seen.set(test.key, (seen.get(test.key) ?? 0) + 1)
