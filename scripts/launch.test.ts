@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, parse, posix, win32 } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { mayOpen, nodeProblem, openerFor, plain, projectFolder, readWords, serverSpawn } from './release/launch.mjs'
+import { commandOf, mayOpen, nodeProblem, openerFor, plain, projectFolder, readWords, serverSpawn } from './release/launch.mjs'
 import { readState, writeState, type ServerState } from './release/lifecycle.mjs'
 import { ticketStore } from './release/tickets.mjs'
 
@@ -42,6 +42,18 @@ describe('the Node version', () => {
     const source = readFileSync('scripts/release/launch.mjs', 'utf8')
     expect(source.startsWith('#!/usr/bin/env node\n')).toBe(true)
     for (const [, from = ''] of source.matchAll(/^(?:import|export) .*from '([^']+)'$/gm)) expect(from).toMatch(/^node:/)
+  })
+})
+
+describe('the command that the messages name', () => {
+  it('is npx for a copy in the cache of npx, which puts no anatomy on the PATH', () => {
+    expect(commandOf('/Users/ada/.npm/_npx/515228b7c8d004a2/node_modules/@snitilf/anatomy')).toBe('npx @snitilf/anatomy')
+    expect(commandOf('C:\\Users\\ada\\AppData\\Local\\npm-cache\\_npx\\515228b7c8d004a2\\node_modules\\@snitilf\\anatomy')).toBe('npx @snitilf/anatomy')
+  })
+
+  it('is anatomy for an installed copy and for the folder of the zip', () => {
+    expect(commandOf('/usr/local/lib/node_modules/@snitilf/anatomy')).toBe('anatomy')
+    expect(commandOf('/Users/ada/Downloads/anatomy-0.4.0')).toBe('anatomy')
   })
 })
 

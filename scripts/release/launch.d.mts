@@ -4,6 +4,9 @@ import type { PlatformPath } from 'node:path'
 /** The text without control characters, so it is safe in a terminal. */
 export function plain(text: string): string
 
+/** What the user types to run the copy of the command in this folder. */
+export function commandOf(folder: string): string
+
 /** The message for a Node version that is too old. */
 export function nodeProblem(version: string): string | undefined
 
