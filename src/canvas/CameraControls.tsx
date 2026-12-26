@@ -349,7 +349,7 @@ export function Camera({
       const covers = {} as Record<Place, Cover>
       for (const place of PLACES) {
         bar.dataset.place = place
-        const view = camera.preview(stepFrame(rects, camera.size()) ?? { readable: true, fromNear: true })
+        const view = camera.preview(stepFrame(rects, camera.size()) ?? { fromNear: true })
         const box = { x: bar.offsetLeft, y: bar.offsetTop, width: bar.offsetWidth, height: bar.offsetHeight }
         covers[place] = coverOf(box, view, under)
       }
@@ -369,7 +369,7 @@ export function Camera({
       if (moved) placeBar(rects)
       const bar = moved ? glideBar(duration) : undefined
       // A step that names no parts is the whole board: the overview, in the far view if need be.
-      const framing = stepFrame(rects, camera.size()) ?? { readable: true, fromNear: step }
+      const framing = stepFrame(rects, camera.size()) ?? { fromNear: step }
       // A frame the camera is at already, or already heading for, is no move at all.
       const going = camera.heading()
       const next = camera.preview(framing)

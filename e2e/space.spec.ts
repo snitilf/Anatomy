@@ -117,6 +117,8 @@ test('Save on the note of a drawing turns the pen and the arrow into the Hand, a
 })
 
 test('a lone tap of the pen draws nothing, and a dot that is left alone stays, and takes no room in a fit', async ({ page }) => {
+  // The first press puts the first-run hint away, and a fit without it stands a little lower.
+  await page.addInitScript(() => window.localStorage.setItem('anatomy:map-hint-seen', '1'))
   await open(page, SHORTENER)
   await settleMap(page)
   const fitted = await viewport(page)

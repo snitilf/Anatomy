@@ -4,7 +4,7 @@ import type { Selection } from '../app/state'
 import { createContext, useContext } from 'react'
 import type { Rect } from '../layout/geometry'
 import type { Scene } from '../whiteboard/geometry'
-import type { Frame, Limits, Size } from './framing'
+import type { Frame, Limits, MapArea } from './framing'
 
 /** Sent by the docked sidebar on `main` as it starts to open or close, with the time it takes in milliseconds. */
 export const SIDEBAR_MOVES = 'sidebar-moves'
@@ -18,7 +18,7 @@ export interface SidebarMove {
 export interface Camera {
   limits(): Limits
   /** The size of the map, and how much of its top and bottom overlays cover. */
-  size(): Size & { top: number; bottom?: number; right?: number; playing?: boolean }
+  size(): MapArea & { top: number }
   /** Where a view goes that the limits have moved past (`backInLimits`), or nothing when it stays. */
   inside(viewport: Viewport): Viewport | undefined
   /**
