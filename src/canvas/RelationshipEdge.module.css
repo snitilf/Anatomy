@@ -145,7 +145,8 @@
 }
 
 /* The place of a lit label has room for its words at this width, so a word too long for it breaks. */
-.pill[data-lit='at'] {
+.pill[data-lit='at'],
+.pill[data-out] {
   overflow-wrap: anywhere;
 }
 
@@ -155,6 +156,10 @@
   z-index: 2;
   opacity: 1;
   pointer-events: all;
+}
+
+/* Words that are fading out stand as they did while lit. */
+.pill[data-hidden]:is([data-lit='at'], [data-out]) {
   width: calc(var(--label-width, 150px) * var(--label-scale, 1));
   max-width: none;
 }
@@ -164,6 +169,7 @@
  * pointer (see Canvas.module.css): both are lifted above the rest, as a held-back label is.
  */
 .pill[data-lit='at'],
+.pill[data-out],
 .pill[data-no-room],
 .revision[data-no-room] {
   z-index: 2;

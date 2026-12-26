@@ -1,0 +1,418 @@
+/// <reference lib="dom" />
+/**
+ * The panel opens by itself for a click or a drawing, at both widths. The map keeps its place, unless the panel would hide
+ * what was chosen: then it moves sideways, just far enough. Escape, a click on the empty map or Space closes it again.
+ */
+import type { Locator, Page } from '@playwright/test'
+import { expect, test } from './test.ts'
+import { dragLine, dragMap, drawCircle, drawerRested, openStandInFolder, settleMap, viewport, walkStart } from './helpers.ts'
+
+const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
+const REFUND = 'e2e/fixtures/refund-approval.board.json'
+/** Opens in the far view at these sizes, where the lines of two groups are one bundle. */
+const SIXTY = 'e2e/fixtures/sixty-parts.board.json'
+const SIZES = [
+  { width: 1440, height: 900 },
+  { width: 1024, height: 768 },
+]
+
+type Point = { x: number; y: number }
+
+const panel = (page: Page) => page.getByRole('complementary', { name: 'Sidebar' })
+const mapOf = async (page: Page) => (await page.locator('.react-flow').boundingBox())!
+const boxOf = async (of: Locator) => (await of.boundingBox())!
+const middleOf = async (of: Locator) => {
+  const b = await boxOf(of)
+  return { x: b.x + b.width / 2, y: b.y + b.height / 2 }
+}
+const toolBar = (page: Page) => page.getByRole('toolbar', { name: 'Whiteboard tools' })
+
+/** Opens a board in a browser where the user has closed the panel, so that only a click or a drawing shows it. */
+async function openClosed(page: Page, board: string, size = SIZES[0]!) {
+  await page.setViewportSize(size)
+  await page.addInitScript(() => {
+    if (localStorage.getItem('anatomy:sidebar') === null) localStorage.setItem('anatomy:sidebar', JSON.stringify({ open: false, groups: {} }))
+  })
+  await openStandInFolder(page, board)
+}
+
+/** The panel has come or gone, and the map stands still for longer than it takes to answer a new size. */
+async function rested(page: Page) {
+  await drawerRested(page)
+  await settleMap(page, 300)
+}
+
+/** Where every card, bundle and drawing stands on the screen. */
+const places = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('.react-flow__node-card, [data-unit] button, [data-mark]')].map((el) => {
+      const r = el.getBoundingClientRect()
+      return [r.x, r.y, r.width, r.height]
+    }),
+  )
+
+type Places = Awaited<ReturnType<typeof places>>
+
+/** Every box moved by the same step: by `x` sideways, and not up, down or larger. */
+function expectShifted(from: Places, to: Places, x: number, what: string) {
+  expect(to.length, what).toBe(from.length)
+  const off = to.map((box, i) => Math.max(...box.map((v, side) => Math.abs(v - from[i]![side]! - (side === 0 ? x : 0)))))
+  expect(Math.max(...off), what).toBeLessThanOrEqual(1)
+}
+
+/** Moves the map so that the thing ends a little left of the right edge of the map, where the panel comes. */
+async function toRightEdge(page: Page, thing: Locator) {
+  const map = await mapOf(page)
+  const box = await boxOf(thing)
+  await dragMap(page, map.x + map.width - 60 - (box.x + box.width), 0)
+  await settleMap(page)
+}
+
+async function fitted(page: Page) {
+  await page.keyboard.press('Shift+1')
+  await rested(page)
+}
+
+/** A click with a tool, `v` for Select or `h` for the Hand, where the fit puts the thing or near the right edge of the map. */
+type Click = readonly [tool: 'v' | 'h', near: boolean]
+
+// What a tool does with a press does not depend on the width of the window. So each tool is crossed with each place at the
+// wide size, and the narrow size takes each tool and each place once.
+const CLICKS: readonly (readonly Click[])[] = [
+  [
+    ['v', false],
+    ['v', true],
+    ['h', false],
+    ['h', true],
+  ],
+  [
+    ['v', false],
+    ['h', true],
+  ],
+]
+
+/** Clicks the thing. The panel opens, the map moves only if the panel would lie over the thing, and Escape closes it and moves nothing. */
+async function clicks(page: Page, ways: readonly Click[], thing: Locator, pointOf: () => Promise<Point> = () => middleOf(thing)) {
+  for (const [tool, near] of ways) {
+    const what = `${tool === 'v' ? 'Select' : 'Hand'}, ${near ? 'near the right edge' : 'as fitted'}`
+    await page.keyboard.press(tool)
+    await fitted(page)
+    if (near) await toRightEdge(page, thing)
+    await expect(panel(page), what).toBeHidden()
+    const before = await places(page)
+    const was = await boxOf(thing)
+    const at = await pointOf()
+    await page.mouse.click(at.x, at.y)
+    await expect(panel(page), what).toBeVisible()
+    await rested(page)
+    const moved = (await boxOf(thing)).x - was.x
+    expectShifted(before, await places(page), moved, what)
+    const edge = (await boxOf(panel(page))).x
+    const box = await boxOf(thing)
+    // Near the right edge the panel would lie over the thing, so the map has to move.
+    if (near) expect(moved, what).toBeLessThan(0)
+    if (moved !== 0) {
+      expect(moved, what).toBeLessThan(0)
+      expect(box.x + box.width, what).toBeLessThanOrEqual(edge)
+    }
+    const open = await places(page)
+    await page.keyboard.press('Escape')
+    await expect(panel(page), what).toBeHidden()
+    await rested(page)
+    expectShifted(open, await places(page), 0, `${what}, closed`)
+  }
+}
+
+for (const [index, size] of SIZES.entries()) {
+  const ways = CLICKS[index]!
+  test(`a click on a card or a line opens the panel at ${size.width} wide, and no box moves but to stay in sight`, async ({ page }) => {
+    await openClosed(page, REFUND, size)
+    await clicks(page, ways, page.locator('.react-flow__node-card[data-id="refund-request"]'))
+    const label = page.locator('[data-label]').filter({ hasText: 'proposes a payout' }).first()
+    await clicks(page, ways, label)
+  })
+
+  test(`a click on a bundle opens the panel at ${size.width} wide, and no box moves but to stay in sight`, async ({ page }) => {
+    await openClosed(page, SIXTY, size)
+    // A bundle of several lines: one of a single line opens its connection at a zoom of its own.
+    await clicks(page, ways, page.locator('[data-unit] button[aria-label$="Show them."]').first())
+  })
+
+  test(`a click on a circle or an arrow opens the panel at ${size.width} wide, and no box moves but to stay in sight`, async ({ page }) => {
+    await openClosed(page, SHORTENER, size)
+    const map = await mapOf(page)
+    const at = (x: number, up: number) => ({ x: map.x + x, y: map.y + map.height - up })
+    await page.keyboard.press('p')
+    await drawCircle(page, at(60, 200), at(200, 110))
+    await page.keyboard.press('a')
+    await dragLine(page, at(260, 110), at(360, 190))
+    await expect(page.locator('[data-mark]')).toHaveCount(2)
+    await page.keyboard.press('v')
+    const circle = page.locator('[data-mark]').nth(0)
+    // The circle is taken on its line, at its left end, and the arrow in its middle.
+    await clicks(page, ways, circle, async () => {
+      const b = await boxOf(circle)
+      return { x: b.x + 6, y: b.y + b.height / 2 }
+    })
+    await clicks(page, ways, page.locator('[data-mark]').nth(1))
+  })
+}
+
+test('each drawing opens the panel on release, the focus stays on the map, and the tool bar glides over once', async ({ page }) => {
+  await openClosed(page, SHORTENER)
+  const map = await mapOf(page)
+  const before = await places(page)
+  await page.keyboard.press('p')
+  // Where the tool bar stands, at every frame.
+  await page.evaluate(() => {
+    const w = window as unknown as { bar: number[] }
+    w.bar = []
+    const look = () => {
+      w.bar.push(document.querySelector('[role="toolbar"][aria-label="Whiteboard tools"]')!.getBoundingClientRect().x)
+      requestAnimationFrame(look)
+    }
+    look()
+  })
+  const start = (await boxOf(toolBar(page))).x
+  for (let i = 0; i < 4; i++) {
+    const x = map.x + 60 + i * 130
+    const y = map.y + map.height - 150
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + 90, y - 30, { steps: 6 })
+    if (i === 0) await expect(panel(page)).toBeHidden()
+    await page.mouse.up()
+    await expect(page.locator('[data-mark]')).toHaveCount(i + 1)
+    await expect(panel(page)).toBeVisible()
+    await expect(page.locator('[data-map-focus]')).toBeFocused()
+    await rested(page)
+  }
+  expectShifted(before, (await places(page)).slice(0, before.length), 0, 'four drawings')
+  const xs = await page.evaluate(() => (window as unknown as { bar: number[] }).bar)
+  const end = (await boxOf(toolBar(page))).x
+  expect(end).toBeLessThan(start - 100)
+  expect(xs.every((x, i) => i === 0 || x <= xs[i - 1]! + 0.5)).toBe(true)
+  expect(new Set(xs.filter((x) => x < start - 1 && x > end + 1).map(Math.round)).size).toBeGreaterThan(3)
+})
+
+test('a press or a drag opens nothing, and a click on what is chosen already opens the panel again', async ({ page }) => {
+  await openClosed(page, SHORTENER)
+  const card = page.locator('.react-flow__node-card').first()
+  const at = await middleOf(card)
+  await page.mouse.move(at.x, at.y)
+  await page.mouse.down()
+  await settleMap(page)
+  await expect(panel(page)).toBeHidden()
+  await page.mouse.move(at.x + 30, at.y + 10, { steps: 6 })
+  await page.mouse.up()
+  await rested(page)
+  await expect(panel(page)).toBeHidden()
+
+  // With the Hand the same drag moves the map, from a card or the words of a line, and opens nothing.
+  await page.keyboard.press('h')
+  for (const thing of [card, page.locator('[data-label]').first()]) {
+    const from = await middleOf(thing)
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    await page.mouse.move(from.x + 40, from.y + 20, { steps: 6 })
+    await page.mouse.up()
+    await rested(page)
+    await expect(panel(page)).toBeHidden()
+  }
+  await page.keyboard.press('v')
+
+  // A press that moved a few pixels is a click all the same, and the map keeps its view.
+  const view = await viewport(page)
+  const now = await middleOf(card)
+  await page.mouse.move(now.x, now.y)
+  await page.mouse.down()
+  await page.mouse.move(now.x + 3, now.y, { steps: 2 })
+  await page.mouse.up()
+  await expect(panel(page)).toBeVisible()
+  await rested(page)
+  expect(await viewport(page)).toBe(view)
+
+  const toggle = page.getByRole('button', { name: /^(Show|Hide) sidebar$/ })
+  for (const thing of [card, page.locator('[data-label]').first()]) {
+    const click = async () => {
+      const p = await middleOf(thing)
+      await page.mouse.click(p.x, p.y)
+    }
+    await click()
+    await expect(panel(page)).toBeVisible()
+    await toggle.click()
+    await expect(panel(page)).toBeHidden()
+    await rested(page)
+    await click()
+    await expect(panel(page)).toBeVisible()
+    await page.keyboard.press('Escape')
+    await rested(page)
+  }
+
+  // A drawing that is dragged opens nothing.
+  const map = await mapOf(page)
+  await page.keyboard.press('p')
+  await drawCircle(page, { x: map.x + 60, y: map.y + map.height - 200 }, { x: map.x + 200, y: map.y + map.height - 110 })
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await expect(panel(page)).toBeHidden()
+  const ring = await boxOf(page.locator('[data-mark]'))
+  await page.mouse.move(ring.x + 6, ring.y + ring.height / 2)
+  await page.mouse.down()
+  await expect(page.locator('[data-mark]')).toHaveAttribute('data-selected', 'true')
+  await expect(panel(page)).toBeHidden()
+  await page.mouse.move(ring.x + 50, ring.y + ring.height / 2, { steps: 6 })
+  await page.mouse.up()
+  await rested(page)
+  await expect(panel(page)).toBeHidden()
+
+  // The choice of the user is still "closed" after a reload.
+  await page.reload()
+  await expect(card).toBeVisible()
+  await expect(panel(page)).toBeHidden()
+})
+
+test('a double click near the right edge leaves the panel open on the thing', async ({ page }) => {
+  await openClosed(page, REFUND)
+  const card = page.locator('.react-flow__node-card[data-id="refund-request"]')
+  await toRightEdge(page, card)
+  const at = await middleOf(card)
+  await page.mouse.dblclick(at.x, at.y, { delay: 60 })
+  await rested(page)
+  await expect(panel(page).getByRole('heading', { level: 2 })).toHaveText(/request/i)
+  await expect(card).toHaveClass(/selected/)
+})
+
+test('the empty map and Space close it too, words that are not saved hold it, and a zoom beside it stays', async ({ page }) => {
+  await openClosed(page, SHORTENER)
+  const card = page.locator('.react-flow__node-card').first()
+  const open = async () => {
+    const p = await middleOf(card)
+    await page.mouse.click(p.x, p.y)
+    await expect(panel(page)).toBeVisible()
+    await rested(page)
+  }
+  const empty = async () => {
+    const map = await mapOf(page)
+    await page.mouse.click(map.x + 20, map.y + map.height / 2)
+  }
+  await open()
+  await empty()
+  await expect(panel(page)).toBeHidden()
+
+  await rested(page)
+  await open()
+  await page.keyboard.press(' ')
+  await expect(panel(page)).toBeHidden()
+
+  await rested(page)
+  await open()
+  const note = panel(page).getByRole('textbox')
+  await note.fill('look at this')
+  // Escape leaves the field, and then clears the choice. The panel stays for the words.
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await expect(card).not.toHaveClass(/selected/)
+  await expect(panel(page)).toBeVisible()
+  // The field in front has no words now, so the next one closes it. The words wait for their part.
+  await page.keyboard.press('Escape')
+  await expect(panel(page)).toBeHidden()
+  await rested(page)
+  await open()
+  await expect(note).toHaveValue('look at this')
+  for (const press of [empty, () => page.keyboard.press(' ')]) {
+    await note.fill('look at this')
+    await press()
+    await expect(panel(page)).toBeVisible()
+    await rested(page)
+    await open()
+  }
+  await note.fill('')
+  await page.keyboard.press('Escape')
+
+  // Zoomed all the way out beside the panel, a view that closing leaves below the lowest zoom of the wide map stays.
+  for (let i = 0; i < 6; i++) await page.keyboard.press('-')
+  await page.keyboard.press('Escape')
+  await expect(panel(page)).toBeHidden()
+  await rested(page)
+  const zoom = async () => (await viewport(page)).match(/scale\([^)]*\)/)![0]
+  const was = await zoom()
+  await dragMap(page, 60, 20)
+  await settleMap(page)
+  expect(await zoom()).toBe(was)
+})
+
+test('a panel that the user took stays, and its button moves the map with it again', async ({ page }) => {
+  await openClosed(page, REFUND)
+  const card = page.locator('.react-flow__node-card[data-id="refund-request"]')
+  const p = await middleOf(card)
+  await page.mouse.click(p.x, p.y)
+  await expect(panel(page)).toBeVisible()
+  await rested(page)
+  // C asks for the note field, which makes the panel the user's.
+  await page.keyboard.press('c')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await expect(card).not.toHaveClass(/selected/)
+  await expect(panel(page)).toBeVisible()
+  await rested(page)
+  const before = await boxOf(card)
+  await page.getByRole('button', { name: 'Hide sidebar' }).click()
+  await rested(page)
+  expect((await boxOf(card)).x).toBeGreaterThan(before.x + 50)
+})
+
+test('Enter on a card opens it too, and with less motion the map still keeps its place', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await openClosed(page, REFUND)
+  const card = page.locator('.react-flow__node-card[data-id="refund-request"]')
+  const before = await places(page)
+  await card.focus()
+  await page.keyboard.press('Enter')
+  await expect(panel(page)).toBeVisible()
+  await expect(card).toBeFocused()
+  await rested(page)
+  expectShifted(before, await places(page), 0, 'open')
+  await page.keyboard.press('Escape')
+  await expect(panel(page)).toBeHidden()
+  await rested(page)
+  expectShifted(before, await places(page), 0, 'closed')
+})
+
+test('a press during the glide stops the map where it is, so nothing moves under the pointer', async ({ page }) => {
+  await openClosed(page, REFUND)
+  const first = page.locator('.react-flow__node-card[data-id="refund-request"]')
+  const second = page.locator('.react-flow__node-card[data-id="spending-limit"]')
+  await toRightEdge(page, first)
+  const view = await viewport(page)
+  const p = await middleOf(first)
+  await page.mouse.click(p.x, p.y)
+  // The map is on its way to uncover the card.
+  await page.waitForFunction((was) => document.querySelector<HTMLElement>('.react-flow__viewport')!.style.transform !== was, view, { polling: 'raf' })
+  const q = await middleOf(second)
+  await page.mouse.move(q.x, q.y)
+  await page.mouse.down()
+  const held = await viewport(page)
+  await rested(page)
+  expect(await viewport(page)).toBe(held)
+  await page.mouse.up()
+})
+
+test('a walkthrough that comes back leaves the drawer open for words that are not saved', async ({ page }) => {
+  await openClosed(page, REFUND, SIZES[1])
+  await page.getByRole('button', { name: 'Show sidebar' }).click()
+  await (await walkStart(panel(page), 'Approve and pay')).click()
+  const walk = page.getByRole('region', { name: 'Walkthrough: Approve and pay' })
+  await expect(walk).toBeVisible()
+  await expect(panel(page)).toBeHidden()
+  await rested(page)
+  const card = page.locator('.react-flow__node-card[data-id="refund-request"]')
+  const p = await middleOf(card)
+  await page.mouse.click(p.x, p.y)
+  await panel(page).getByRole('textbox').fill('look at this')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await expect(card).not.toHaveClass(/selected/)
+  await rested(page)
+  await expect(panel(page)).toBeVisible()
+})

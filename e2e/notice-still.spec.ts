@@ -111,29 +111,44 @@ test('a board file with many problems over a fitted board leaves the zoom and th
   expect(await text()).toBe(before.hidden)
 })
 
-test('a banner over thirteen parts frames them once at 0.45 below it, and Dismiss leaves 0.45', async ({ page }) => {
+test('a banner over thirteen parts at their fit lies above the board, and moves nothing', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 })
   const board = await openStandInFolder(page, BOARDS['thirteen-parts'])
   expect(await zoomOf(page)).toBeCloseTo(0.4654, 3)
+  const before = await viewport(page)
   await reviseSummary(page, board)
-  expect(await zoomOf(page)).toBeCloseTo(0.45, 3)
+  expect(await viewport(page)).toBe(before)
   const shown = await page.evaluate(() => {
     const bottom = document.querySelector('[role="status"][aria-label="Revision update"]')!.getBoundingClientRect().bottom
-    const tops = (selector: string) => [...document.querySelectorAll(selector)].map((n) => n.getBoundingClientRect().top)
-    return {
-      far: document.querySelector('[data-hover-scope][data-far]') !== null,
-      bottom,
-      cards: Math.min(...tops('.react-flow__node-card')),
-      names: Math.min(...tops('[data-group-name]')),
-      labels: Math.min(...tops('[data-label]')),
-    }
+    const tops = [...document.querySelectorAll('.react-flow__node-card, [data-group-name], [data-label]')].map((n) => n.getBoundingClientRect().top)
+    return { bottom, top: Math.min(...tops) }
   })
-  expect(shown.far).toBe(false)
-  for (const top of [shown.cards, shown.names, shown.labels]) expect(top).toBeGreaterThanOrEqual(shown.bottom - 1)
+  expect(shown.top).toBeGreaterThanOrEqual(shown.bottom)
   await banner(page).getByRole('button', { name: 'Dismiss' }).click()
   await expect(banner(page)).toBeHidden()
   await settleMap(page, 400, 4000)
-  expect(await zoomOf(page)).toBeCloseTo(0.45, 3)
+  expect(await viewport(page)).toBe(before)
+})
+
+test('a banner tall enough to cover the fitted board frames it once below itself, with no key, and Dismiss moves nothing', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 })
+  const board = await openStandInFolder(page, BOARDS['refund-approval'])
+  // A banner of one line covers nothing at a fit, so this one is made tall, as a long one would be.
+  await page.addStyleTag({ content: '[role="status"][aria-label="Revision update"] { min-height: 160px }' })
+  const before = await viewport(page)
+  await reviseSummary(page, board)
+  const framed = await viewport(page)
+  expect(framed).not.toBe(before)
+  const shown = await page.evaluate(() => {
+    const bottom = document.querySelector('[role="status"][aria-label="Revision update"]')!.getBoundingClientRect().bottom
+    const tops = [...document.querySelectorAll('.react-flow__node-card, [data-group-name], [data-label]')].map((n) => n.getBoundingClientRect().top)
+    return { bottom, top: Math.min(...tops) }
+  })
+  expect(shown.top).toBeGreaterThanOrEqual(shown.bottom)
+  await banner(page).getByRole('button', { name: 'Dismiss' }).click()
+  await expect(banner(page)).toBeHidden()
+  await settleMap(page, 400, 4000)
+  expect(await viewport(page)).toBe(framed)
 })
 
 test('a revision with a new part outside the fitted frame frames the whole board again, clear of the banner', async ({ page }) => {

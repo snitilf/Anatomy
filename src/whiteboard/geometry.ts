@@ -1,6 +1,7 @@
 import type { Point, Rect } from '../layout/geometry'
 import { headOf } from '../layer/arrow'
 import type { Mark } from '../layer/model'
+import { lineWithin } from './nearLine'
 
 /**
  * Where drawings sit on the map. Pure functions over board coordinates.
@@ -37,4 +38,28 @@ export function markBounds(mark: Mark): Rect {
     maxY = Math.max(maxY, p.y)
   }
   return { x: minX, y: minY, width: maxX - minX, height: maxY - minY }
+}
+
+/** A stroke that is no wider and no taller than this, in board pixels, shows as a dot and no more. */
+const DOT = 8
+/** Ink this near a dot makes it part of what was written, as the dot on an "i". */
+export const DOT_NEAR = 24
+
+/** The points that the ink of a mark runs through, a circle as a line of its own. */
+function inkOf(mark: Mark): readonly Point[] {
+  if (mark.kind !== 'ellipse') return mark.kind === 'arrow' ? [mark.from, mark.to] : mark.points
+  const { x, y, width, height } = mark
+  return Array.from({ length: 33 }, (_, i) => ({
+    x: x + (width * (1 + Math.cos((i * Math.PI) / 16))) / 2,
+    y: y + (height * (1 + Math.sin((i * Math.PI) / 16))) / 2,
+  }))
+}
+
+/** Whether a mark is a dot with no note and no other ink near it, which nobody notices. `size` and `near` are in board pixels. */
+export function isLoneDot(mark: Mark, marks: readonly Mark[], size = DOT, near = DOT_NEAR): boolean {
+  if (mark.kind !== 'stroke' || mark.note) return false
+  const { x, y, width, height } = markBounds(mark)
+  if (width > size || height > size) return false
+  const middle = { x: x + width / 2, y: y + height / 2 }
+  return !marks.some((other) => other.id !== mark.id && lineWithin(inkOf(other), middle, near))
 }

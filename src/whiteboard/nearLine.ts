@@ -1,6 +1,6 @@
 import type { Point } from '../layout/geometry'
 
-/** Whether a drawing is near a drawn line. The feedback uses it, so it is apart from `geometry.ts`, which loads with the map. */
+/** Whether a drawing is near a drawn line. The feedback and the map use it. */
 
 /** Whether any part of a line lies within `reach` of `p`. A segment far from `p` is skipped by its box, so a long line is cheap to ask about. */
 export function lineWithin(points: readonly Point[], p: Point, reach: number): boolean {

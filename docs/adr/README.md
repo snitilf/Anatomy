@@ -29,5 +29,6 @@ A new record replaces it, and the old one gets the status `superseded by` and th
 | [0021](0021-the-system-font-and-square-buttons.md) | The system font is back, and every button has square corners. |
 | [0022](0022-the-hue-of-a-group-is-a-line.md) | A group box is neutral with its hue in the line around it, and a change is a bead. |
 | [0023](0023-an-arrow-is-stored-as-a-line.md) | The user draws arrows that stick to parts, and a file stores each as a line of the pen. |
+| [0024](0024-a-note-on-a-box-is-stored-as-a-note-on-the-board.md) | The user writes notes on a box, and a file stores each as a note on the board. |
 
 The shape of a record: Status, Context, Decision, Alternatives, Consequences.

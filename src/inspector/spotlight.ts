@@ -23,15 +23,13 @@ export interface SpotProps {
  * A finger never hovers, so touch does nothing here. Moving off the row clears it.
  */
 export function spotProps(spot: Spot | undefined): SpotProps {
-  const on = () => spotlight(spot)
-  const off = () => spotlight(undefined)
   return {
     onPointerEnter: (event) => {
-      if (event.pointerType !== 'touch') on()
+      if (event.pointerType !== 'touch') spotlight(spot, true)
     },
-    onPointerLeave: off,
-    onFocus: on,
-    onBlur: off,
+    onPointerLeave: () => spotlight(undefined, true),
+    onFocus: () => spotlight(spot),
+    onBlur: () => spotlight(undefined),
   }
 }
 

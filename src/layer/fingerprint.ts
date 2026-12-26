@@ -66,11 +66,23 @@ export function fingerprintBoard(b: Board): string {
 const fingerprintStep = (step: { caption: string; highlight: readonly string[] }) =>
   cyrb53(canonical({ caption: step.caption, highlight: [...step.highlight].sort() }))
 
+/** What a group is: its name, what it says it is, and which parts are in it, in whatever order the board lists them. */
+export function groupSays(board: Board, id: string) {
+  const g = board.groups.find((x) => x.id === id)
+  if (!g) return undefined
+  const parts = board.components.filter((c) => c.group === id).map((c) => c.id)
+  return { label: g.label, description: g.description, parts: parts.sort() }
+}
+
 /** The current fingerprint of a target, or undefined when the target is not in the board. */
 export function fingerprintTarget(board: Board, target: Target): string | undefined {
   switch (target.type) {
     case 'board':
       return fingerprintBoard(board)
+    case 'group': {
+      const group = groupSays(board, target.id)
+      return group ? cyrb53(canonical(group)) : undefined
+    }
     case 'component': {
       const c = board.components.find((x) => x.id === target.id)
       return c ? fingerprintComponent(c) : undefined
