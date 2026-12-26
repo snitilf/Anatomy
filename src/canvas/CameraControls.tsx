@@ -438,6 +438,9 @@ export function Camera({
     shown.current = latest.current.playing
     if (shown.current) fit(false, true, true)
     else if (thing) frameThing(thing)
+    // The first frame shows what was chosen or played away from the map. A map that is in front by now has seen it.
+    seen.current = { playing: latest.current.playing, thing }
+    behind.current = !latest.current.inFront
     // In a very small window, a board opened for the first time whose whole is in the far view opens on the Overview, which
     // lists everything grouped. A view the reader has chosen before wins, and the Map tab still shows the far view.
     const overview = onSmall() && boardId !== undefined && !shown.current && !hasRememberedView(boardId) && flow.getViewport().zoom < FAR_ENTER

@@ -64,7 +64,11 @@ export function putAllAway({ state, store, ui, uiApi, dispatch, camera }: Comman
   endTrail(uiApi, left)
   focusIfNone()
   // The box and the drawer cover the map, so the board is framed once React has drawn it without them, before the screen shows it.
-  queueMicrotask(() => camera?.zoom('fit', glides))
+  queueMicrotask(() => {
+    // A control of the panel may have gone with what was put away, and had the focus.
+    focusIfNone()
+    camera?.zoom('fit', glides)
+  })
 }
 
 /** Brings the map to the front, from a link of the Overview or from the search over it. Back returns to the page it was on. */
