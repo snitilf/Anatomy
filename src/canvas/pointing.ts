@@ -5,11 +5,11 @@
  * marked `data-pointed`, and `data-left` holds the fade of a click back from what was just left. All that follows from it waits
  * until the pointer has settled: the lines of a card, the words that a lit line shows, the cards at its ends and the block of a
  * group (`data-joined`), and the rest of the map that steps back. So a pointer that crosses twenty cards lights each of them
- * exactly, and the map around them stays calm.
+ * exactly, and the map around them stays calm. All that follows eases, in together and out together (`easeLight`).
  *
  * It changes only when the pointer moves. A map that zooms, glides or pans under a still pointer keeps its light where it was.
  */
-import { SETTLE, stepBackRules } from './emphasis'
+import { easeLight, SETTLE, stepBackRules } from './emphasis'
 import type { LitStore } from './litLabels'
 import { clampTip } from './useTipClamp'
 
@@ -63,13 +63,15 @@ function rulesFor({ card, line }: Thing, far: boolean): string {
 [data-hover-scope] [data-bundle] { opacity: var(--spot-line); }`
   return `${stepBackRules(own)}
 [data-hover-scope] ${own} { opacity: 1; --line-ink: var(--fg-2); }
-[data-hover-scope][data-labels="quiet"] [data-label]${own}:not([data-lit="none"]) { visibility: visible !important; }`
+[data-hover-scope][data-labels="quiet"] [data-label]${own}:not([data-lit="none"]) { visibility: visible !important; filter: none !important; }`
 }
 
 export class Pointing {
   private key = ''
   private marked = new Map<Element, MarkName>()
   private timer = 0
+  /** A press came after the last move: what it chooses changes at once, also when the light settles with it. */
+  private pressed = false
   private style: HTMLStyleElement | null = null
   private readonly store: LitStore
 
@@ -87,6 +89,9 @@ export class Pointing {
     const thing = target && thingAt(target)
     if ((thing?.key ?? '') === this.key || !map) return
     this.key = thing?.key ?? ''
+    this.pressed = false
+    // The pointer leads now, so what follows it eases, also after a key.
+    if (thing) delete document.documentElement.dataset['input']
     const next = new Map<Element, MarkName>()
     for (const [el, mark] of this.marked) if (mark !== 'data-left') next.set(el, mark === 'data-joined' ? mark : 'data-left')
     if (thing) for (const el of map.querySelectorAll(thing.same)) next.set(el, 'data-pointed')
@@ -98,18 +103,22 @@ export class Pointing {
       if (thing?.joined) for (const el of map.querySelectorAll(thing.joined)) settled.set(el, 'data-joined')
       this.mark(settled)
       this.store.point({ card: thing?.card, line: thing?.line })
+      if (!this.pressed) easeLight(thing ? 'in' : 'out')
       this.write(thing ? rulesFor(thing, far) : '')
     }, SETTLE)
   }
 
   /** A press may choose something new, and then the card just left fades with all the others: it goes dark at once only for the pointer. */
   press(): void {
+    this.pressed = true
+    easeLight()
     this.mark(new Map([...this.marked].filter(([, mark]) => mark !== 'data-left')))
   }
 
   /** Nothing is pointed at, now. A card that was just picked up keeps its own light while its lines go. */
   clear(held = false): void {
     window.clearTimeout(this.timer)
+    easeLight()
     this.key = ''
     if (!held) this.mark(new Map())
     this.store.point({ card: undefined, line: undefined })

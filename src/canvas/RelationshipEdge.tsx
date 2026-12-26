@@ -156,7 +156,7 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
   // Where the label is: the layout's place, or the one it was given as a lit label. `undefined` while it is not on the map:
   // held back or with no room at this scale, or lit and with no free place.
   const spot = useMemo(() => {
-    if (lit) return lit.spot ?? undefined
+    if (lit && !lit.out) return lit.spot ?? undefined
     if (!data || data.labelHidden || data.noRoom.split(' ').includes(String(step))) return undefined
     return { x: data.labelX, y: data.labelY, width: data.labelWidth, lines: data.labelLines }
   }, [lit, data, step])
@@ -213,7 +213,8 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
           data-moving={data.moving || undefined}
           data-hidden={data.labelHidden || undefined}
           data-no-room={data.noRoom || undefined}
-          data-lit={lit ? (at ? 'at' : 'none') : undefined}
+          data-lit={lit && !lit.out ? (at ? 'at' : 'none') : undefined}
+          data-out={lit?.out}
           data-kind={data.kind}
           data-revision={data.revision}
           style={
@@ -248,7 +249,7 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
             data-edge={id}
             data-ends={ends}
             data-no-room={data.noRoom || undefined}
-            data-lit={lit ? 'at' : undefined}
+            data-lit={lit && !lit.out ? 'at' : undefined}
             data-selected={selected || undefined}
             data-active={data.active || undefined}
             data-highlighted={data.highlighted || undefined}

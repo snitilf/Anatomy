@@ -10,6 +10,10 @@
    * The browser rounds a border down to a whole pixel, which takes the growth away again, so it is rounded to the nearest one here.
    */
   border-width: round(nearest, calc(1px * var(--label-scale, 1)), 1px);
+  /* The second pixel of a lit edge is there at rest and clear, so that it can ease in. */
+  outline: 1px solid transparent;
+  outline-width: round(nearest, calc(1px * var(--label-scale, 1)), 1px);
+  outline-offset: calc(-2 * round(nearest, calc(1px * var(--label-scale, 1)), 1px));
   box-sizing: border-box;
   pointer-events: none;
 }
