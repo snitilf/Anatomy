@@ -268,6 +268,12 @@
  "e2e/space.spec.ts": 5.01,
  "e2e/status.spec.ts": 4.64,
  "e2e/still-list.spec.ts": 7.19,
+ "e2e/stress.spec.ts": {
+  "mean": 15,
+  "tests": {
+   "Select and the Hand, far from the drawer and near it, at 1024 wide": 22
+  }
+ },
  "e2e/tab-tips.spec.ts": 4.92,
  "e2e/top-bar.spec.ts": 4.02,
  "e2e/two-windows.spec.ts": 9.72,
