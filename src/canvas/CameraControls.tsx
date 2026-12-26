@@ -33,7 +33,7 @@ import { EASE_OUT } from '../app/curves'
 import { LitContext } from './litLabels'
 import { choosePlace, coverOf, PLACES, underStep, type Cover, type Place } from './walkPlace'
 import { uncoveredArea, type Limits, type MapArea } from './framing'
-import { detailFor, FAR_ENTER, labelScale, labelStep, nextDetail, type DetailLevel } from './far'
+import { detailFor, detailOnTheWay, FAR_ENTER, labelScale, labelStep, type DetailLevel } from './far'
 
 /** No limit for React Flow's own gesture. */
 const ANYWHERE: CoordinateExtent = [
@@ -964,10 +964,9 @@ export function DetailMode({ onChange }: { onChange: (detail: DetailLevel) => vo
     onChange(detail)
     return viewportStore.subscribe((state, prev) => {
       if (state.transform === prev.transform) return
-      const next = nextDetail(detail, state.transform[2])
-      const going = camera.heading()
-      // A glide can dip into another level on its way. The map takes only a level that still holds where the camera is going.
-      if (next === detail || (going && nextDetail(next, going.zoom) !== next)) return
+      // A glide can dip into another level on its way.
+      const next = detailOnTheWay(detail, state.transform[2], camera.heading()?.zoom)
+      if (next === detail) return
       detail = next
       onChange(detail)
     })

@@ -18,7 +18,7 @@ export const FAR_ENTER = 0.45
 /** Hysteresis band above `FAR_ENTER` so a small resize at the threshold does not flip the level. */
 export const FAR_EXIT = 0.49
 
-/** A glide can land a rounding error off the zoom it was sent to, which must not change the level at a threshold. */
+/** A glide at one zoom can come out a rounding error under it on its way, which must not change the level at a threshold. */
 const under = (zoom: number, level: number) => zoom < level - 1e-6
 
 /** The detail level for a zoom on its own, used when a board opens (never from an earlier board's state). */
@@ -40,6 +40,12 @@ export function nextDetail(was: DetailLevel, zoom: number): DetailLevel {
     return 'title'
   }
   return detailFor(zoom)
+}
+
+/** The level the map takes while the camera is on its way to the zoom `going`: only one that still holds there. */
+export function detailOnTheWay(was: DetailLevel, zoom: number, going?: number): DetailLevel {
+  const next = nextDetail(was, zoom)
+  return going !== undefined && nextDetail(was, going) !== next ? was : next
 }
 
 /** Whether the map is in the far view at this zoom, given whether it was before. */

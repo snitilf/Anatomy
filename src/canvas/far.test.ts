@@ -5,6 +5,7 @@ import { boardSources, fileName } from '../test/boards'
 import { textWidth } from './textMeasure'
 import {
   detailFor,
+  detailOnTheWay,
   FAR_ENTER,
   FAR_EXIT,
   farLabelScale,
@@ -157,4 +158,10 @@ describe('one rule per zoom for the names in the far view', () => {
     expect(farNaming(0.45, mixed)).toBe('count')
     expect(farNaming(0.45, mixed)).toBe(farNaming(0.4499, mixed))
   })
+})
+
+it('keeps the level while a glide that ends at it zooms out on its way', () => {
+  expect(detailOnTheWay('title', 0.44, FAR_ENTER)).toBe('title')
+  expect(detailOnTheWay('title', 0.44, 0.3)).toBe('far')
+  expect(detailOnTheWay('title', 0.44)).toBe('far')
 })
