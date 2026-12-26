@@ -126,14 +126,16 @@ describe('the setup section of the agent instructions', () => {
   const setup = section('Set up Anatomy for the user')
   const own = section('Changing Anatomy itself')
 
-  it('has the user run anatomy in the project folder', () => {
-    expect(setup).toMatch(/run `anatomy` in the project folder/)
+  it('has the user run the command that needs no install in the project folder', () => {
+    expect(setup).toContain('run `npx @snitilf/anatomy` in the project folder')
+    expect(docs['skills/anatomy/SKILL.md']).toContain('run `npx @snitilf/anatomy` in the project folder')
+    // The package `anatomy` on npm is another project.
+    for (const [name, text] of Object.entries(docs)) expect(text, name).not.toMatch(/npx anatomy/)
   })
 
-  it('has the agent check for the command, and install it as docs/command.md says', () => {
-    expect(setup).toContain('run `anatomy --version`')
-    expect(setup).toContain('section "Install" of `docs/command.md`')
-    expect(setup).not.toContain('section "Install" of `README.md`')
+  it('has the agent find in docs/command.md how to install the command', () => {
+    expect(setup).toContain('`docs/command.md` says which folder it opens, how to stop it, how to install it')
+    expect(read('docs/command.md')).toMatch(/^## Install\n[\s\S]*?^npm install -g @snitilf\/anatomy$/m)
   })
 
   it('says that its paths are relative to the Anatomy repository, and never says "this repository"', () => {
@@ -144,9 +146,10 @@ describe('the setup section of the agent instructions', () => {
   it('has README.md send the reader to the command, and to no other way to open a project', () => {
     const readme = docs['README.md']!
     const quick = readme.split(/^## Quick start\n/m)[1]!.split(/^## /m)[0]!
-    expect(quick).toMatch(/^1\. Build and install the `anatomy` command:/m)
-    expect(quick).toContain('npm install -g ./release/anatomy.tgz')
-    expect(quick).toMatch(/^2\. Open a terminal in your project folder and run the command:\n\n {3}```sh\n {3}anatomy\n/m)
+    expect(quick).toMatch(/^1\. Open a terminal in your project folder and run the command:\n\n {3}```sh\n {3}npx @snitilf\/anatomy\n/m)
+    // The first command of the page is this one, and the Node version stands above it.
+    expect(blocks(readme)[0]).toBe('npx @snitilf/anatomy')
+    expect(readme.split('```')[0]).toContain('Requires Node 24+')
     expect(readme).not.toMatch(/Open folder|folder picker/i)
   })
 
@@ -161,7 +164,7 @@ describe('the setup section of the agent instructions', () => {
   it('keeps the steps for the dev server under the work on Anatomy itself', () => {
     expect(own).toContain('npm run dev')
     expect(own).toContain('http://127.0.0.1:5173')
-    expect(own).toContain('Users of Anatomy need it only when they cannot install the command.')
+    expect(own).toContain('Users of Anatomy need it only when they cannot run the command.')
   })
 
   it('names no word of the command that this test reads as a board tool command', () => {

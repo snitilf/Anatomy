@@ -12,7 +12,7 @@ The release workflow refuses a tag that is not `v` and the `version` in `package
 - [ ] Run `npm version <version> --no-git-tag-version`, which changes `package.json` and `package-lock.json`.
 - [ ] Put the same version in `scripts/release.test.ts`, which pins it.
 - [ ] Write `docs/release-notes/<version>.md`, which the release shows as its notes.
-  Follow the last one: a title, what Anatomy is, "Run it" with `node serve.mjs`, "What is new", "From <last version>", and "Known limits".
+  Follow the last one: a title, what Anatomy is, "Run it" with `npx @snitilf/anatomy` and `node serve.mjs`, "What is new", "From <last version>", and "Known limits".
 
 ## Build
 
@@ -86,3 +86,16 @@ git push origin v<version>
 - [ ] The release workflow is green, and the release has the zip `anatomy-<version>.zip`, the tarballs, and the notes.
 - [ ] On another computer, unzip the zip, run `node serve.mjs`, and open an example.
   Install the downloaded `anatomy.tgz`: `anatomy --version` prints the tagged version.
+
+## npm
+
+The release workflow does not publish on npm.
+Publish the tarball of the release, so that npm holds the file that the workflow tested.
+
+```sh
+gh release download v<version> --repo snitilf/Anatomy --pattern anatomy-<version>.tgz --dir /tmp/anatomy-npm
+npm publish /tmp/anatomy-npm/anatomy-<version>.tgz
+```
+
+- [ ] `npx @snitilf/anatomy@latest --version`, in a folder outside the repository, prints the version.
+- [ ] The page https://www.npmjs.com/package/@snitilf/anatomy shows the README with its picture, and its links work.

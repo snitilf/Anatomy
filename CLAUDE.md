@@ -11,15 +11,13 @@ Paths in this file are relative to the Anatomy repository, https://github.com/sn
 
 You need Node.js 24 or later, which includes npm.
 
-1. Check that the command exists: run `anatomy --version`.
-   If it prints no version, install the command once as the section "Install" of `docs/command.md` says.
-2. Tell the user to open a terminal in the project and to run `anatomy` in the project folder.
-   The user must run it, because a sandbox or an ssh session may not open a browser.
-3. If the project has no board yet, the user clicks **Copy prompt** on the page.
+1. Tell the user to open a terminal in the project and to run `npx @snitilf/anatomy` in the project folder.
+   It needs no install, and the user must run it, because a sandbox or an ssh session may not open a browser.
+2. If the project has no board yet, the user clicks **Copy prompt** on the page.
    It copies the first prompt and writes the agent files into `.anatomy/` in the project.
 
-The command `anatomy` is not the board tool, which is for you: `node .anatomy/anatomy.mjs` in the project, followed by a command.
-`docs/command.md` says which folder `anatomy` opens, how to stop it, and what to do over ssh.
+That command is not the board tool, which is for you: `node .anatomy/anatomy.mjs` in the project, followed by a command.
+`docs/command.md` says which folder it opens, how to stop it, how to install it as `anatomy`, and what to do over ssh.
 
 ## Write a board
 
@@ -66,7 +64,7 @@ Decisions that are costly to reverse are in `docs/adr/`.
 
 To run Anatomy from the source, run `npm ci` and `npm run dev` in the repository, and open http://127.0.0.1:5173.
 The dev server is not the `anatomy` command.
-Users of Anatomy need it only when they cannot install the command.
+Users of Anatomy need it only when they cannot run the command.
 
 - `docs/authoring-guide.md` is the one source of the topics in `.anatomy/guide/`, split at its `##` headings by `src/cli/topics.ts`.
   `src/app/agentReadme.ts` repeats only the rules that every agent must keep.

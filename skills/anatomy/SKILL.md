@@ -12,7 +12,7 @@ You write the board, and the user sends questions back.
 ## Set up `.anatomy/`
 
 If `.anatomy/README.md` exists, read it and skip to the next section.
-Otherwise tell the user to run `anatomy` in the project folder and click **Copy prompt**.
+Otherwise tell the user to run `npx @snitilf/anatomy` in the project folder and click **Copy prompt**.
 Anatomy then writes `README.md` (the rules you must keep), `guide/` (topics to read when you need them), `board.schema.json`, and `anatomy.mjs` into `.anatomy/`.
 `anatomy.mjs` checks and edits the board.
 Run it with Node.js 24 or later, and do not read it.

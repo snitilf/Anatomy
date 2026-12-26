@@ -1,12 +1,31 @@
 # The anatomy command
 
-`anatomy` opens your project in Anatomy.
+The command opens your project in Anatomy.
 It is the only way to open a project.
 It needs Node.js 24 or later.
 
+## Run it with no install
+
+```sh
+cd my-project
+npx @snitilf/anatomy
+```
+
+`npx` downloads the command the first time and keeps it in the cache of npm.
+It can keep using the version that it has: run `npx @snitilf/anatomy@latest` to get the newest one.
+Write the whole name, because the package `anatomy` on npm is another project.
+
 ## Install
 
-In a clone of the repository, build the tarball and install it:
+To have the shorter command `anatomy`, install it once:
+
+```sh
+npm install -g @snitilf/anatomy
+```
+
+To remove it, run `npm uninstall -g @snitilf/anatomy`.
+
+To install it from a clone of the repository, build the tarball first:
 
 ```sh
 npm ci
@@ -15,14 +34,9 @@ node scripts/package-release.ts
 npm install -g ./release/anatomy.tgz
 ```
 
-To remove the command, run `npm uninstall -g @snitilf/anatomy`.
-
 ## Use
 
-```sh
-cd my-project
-anatomy
-```
+With no install, write `npx @snitilf/anatomy` in place of `anatomy`, for example `npx @snitilf/anatomy stop`.
 
 - `anatomy` opens the project in your browser and gives the terminal back.
 - `anatomy status` says if Anatomy is running, and where its files are.
