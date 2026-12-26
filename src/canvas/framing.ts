@@ -35,6 +35,10 @@ export interface MapArea extends Size {
   playing?: boolean
   /** The room at the bottom with the drawer closed, while the open drawer takes more: it lifts the tool bar above the zoom bar. */
   bottomOpen?: number | undefined
+  /** The room at the bottom that the middle of the whole board is counted above: the walkthrough bar. `bottom` when left out. */
+  under?: number
+  /** The room at the bottom that the board never reaches into: the tool bars and the walkthrough bar. `bottom` when left out. */
+  floor?: number
 }
 
 /** How far the map can zoom, and what is on it, which sets how far it can move (`viewRange`). */
@@ -62,6 +66,18 @@ export function uncoveredArea(map: MapArea): Rect {
   const top = map.top ?? 0
   const bottom = map.bottom ?? CORNER_ROOM
   return { x: 0, y: top, width: Math.max(LEAST_ROOM, map.width - (map.right ?? 0)), height: Math.max(LEAST_ROOM, map.height - top - bottom) }
+}
+
+/**
+ * How far down the whole board stands when it is `height` tall on screen: in the middle of the map, or of what a notice and
+ * the walkthrough bar leave of it. The room that `bottom` keeps for a toast only sets the zoom and is no part of this. The
+ * board never goes onto the tool bars (`floor`), and never higher than the middle of the uncovered area.
+ */
+export function boardTop(map: MapArea, height: number): number {
+  const area = uncoveredArea(map)
+  const { under = map.bottom ?? CORNER_ROOM, floor = map.bottom ?? CORNER_ROOM } = map
+  const middle = (area.y + map.height - under - height) / 2
+  return Math.max(area.y + (area.height - height) / 2, Math.min(middle, map.height - floor - height))
 }
 
 const fitArea = (map: MapArea): Size => {
@@ -131,8 +147,6 @@ export interface Frame {
   box?: Rect
   padding?: number
   maxZoom?: number
-  /** Whole-board opening frame: fits the parts box centered in the free area. */
-  readable?: boolean
   /** Never frame below this zoom: a box too big for it shows its top left corner, so text stays readable. */
   floorZoom?: number
   /** A frame of the whole board in the near view: a notice or the drawer takes its room before its lines and labels (`boardFitZoom`). */
@@ -146,9 +160,9 @@ export interface Frame {
 /**
  * The viewport that frames a box in the uncovered area of the map (`uncoveredArea`): below the notices, above the bottom
  * controls or the walkthrough bar, and left of the open drawer. Content smaller than that is centered in it and never shown
- * larger than `maxZoom`.
+ * larger than `maxZoom`. The whole board, with no box given, stands in the middle of the map (`boardTop`).
  */
-export function frameViewport(limits: Limits, map: Size & { top: number; bottom?: number; right?: number }, options: Frame = {}): Viewport {
+export function frameViewport(limits: Limits, map: MapArea & { top: number }, options: Frame = {}): Viewport {
   const { box = limits.bounds, padding = 0, maxZoom = FIT_MAX_ZOOM, minZoom = 0, floorZoom } = options
   const area = uncoveredArea(map)
   const inflated = {
@@ -164,6 +178,7 @@ export function frameViewport(limits: Limits, map: Size & { top: number; bottom?
     return clampViewport({ x: area.x + EDGE_ROOM - inflated.x * zoom, y: area.y + EDGE_ROOM - inflated.y * zoom, zoom }, limits, map)
   }
   const x = area.x + (area.width - inflated.width * zoom) / 2 - inflated.x * zoom
-  const y = area.y + (area.height - inflated.height * zoom) / 2 - inflated.y * zoom
+  const height = inflated.height * zoom
+  const y = (options.box ? area.y + (area.height - height) / 2 : boardTop(map, height)) - inflated.y * zoom
   return clampViewport({ x, y, zoom }, limits, map)
 }

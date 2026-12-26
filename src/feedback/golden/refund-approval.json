@@ -74,6 +74,21 @@
         }
       },
       {
+        "id": "note-box001",
+        "type": "note",
+        "text": "Split this box in two.",
+        "about": {
+          "type": "group",
+          "id": "screens",
+          "label": "Team screens"
+        },
+        "snapshot": {
+          "type": "group",
+          "label": "Team screens",
+          "description": "What the team member sees and acts on."
+        }
+      },
+      {
         "id": "mark-ring01",
         "type": "shape",
         "shape": "ellipse",
@@ -222,6 +237,7 @@
     "note-part01",
     "note-line01",
     "edit-moved01",
+    "note-box001",
     "mark-ring01",
     "mark-ring02",
     "mark-trace1",
@@ -249,6 +265,10 @@
       {
         "id": "edit-moved01",
         "fingerprint": "0c8d45a38e3ab0"
+      },
+      {
+        "id": "note-box001",
+        "fingerprint": "14b1564810d361"
       },
       {
         "id": "mark-ring01",

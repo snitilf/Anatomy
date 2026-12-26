@@ -2,6 +2,7 @@ import type { Board } from '../board/schema'
 import type { StepTarget, Target } from '../layer/model'
 import { findStep, sameLit } from '../layer/steps'
 import { focusParts } from '../board/focusParts'
+import { fingerprintBoard } from '../layer/fingerprint'
 
 /** Whether two targets are the same thing on this board. Two steps are when they are found at the same place. */
 export function sameTarget(board: Board, a: Target, b: Target): boolean {
@@ -35,11 +36,18 @@ export function noteWhere(board: Board, target: Target): string {
   return target.type === 'step' ? `on ${targetName(board, target)}` : targetName(board, target)
 }
 
+/** The target of a note on a box. The edit that writes the note settles the board again. */
+export const groupTarget = (board: Board, id: string): Target => ({ type: 'group', id, board: fingerprintBoard(board) })
+
+/** False for a box that no part is in: it is on no map, so nothing leads to it. */
+export const hasPage = (board: Board, target: Target): boolean => target.type !== 'group' || board.components.some((c) => c.group === target.id)
+
 /** What a note is attached to, in words. Falls back to the ID when the part is gone. */
 export function targetName(board: Board, target: Target): string {
   if (target.type === 'board') return 'The whole board'
   if (target.type === 'step') return stepName(board, target)
   if (target.type === 'component') return board.components.find((c) => c.id === target.id)?.label ?? target.id
+  if (target.type === 'group') return board.groups.find((g) => g.id === target.id)?.label ?? target.id
   const r = board.relationships.find((x) => x.id === target.id)
   if (!r) return target.id
   const names = new Map(board.components.map((c) => [c.id, c.label]))
