@@ -38,6 +38,24 @@ interface Scene {
   group: (id: string) => GroupRef | MissingRef
   /** The connection if the map draws it. It does not solve the lines for a board whose connections are all routed. */
   connection: (id: string) => ConnectionRef | undefined
+  /** What the drawings read against this map say. Without a map there is none, because nothing would hold it. */
+  readonly told?: Told | undefined
+}
+
+type Told = WeakMap<Mark, DrawnItem | SkipReason>
+
+/**
+ * What each drawing says, so that a change describes only the drawing that changed. It holds for the same map, the same board
+ * and the same drawing: a card that moves makes a new map, a revision a new board, and an edit a new drawing. It goes with its map.
+ */
+const toldOn = new WeakMap<MapScene, { board: Board; told: Told }>()
+
+function toldFor(map: MapScene, board: Board): Told {
+  const held = toldOn.get(map)
+  if (held?.board === board) return held.told
+  const told: Told = new WeakMap()
+  toldOn.set(map, { board, told })
+  return told
 }
 
 /** The line of each connection by the connection's ID. */
@@ -131,6 +149,7 @@ function sceneOf(board: Board, layer: Layer, map?: MapScene): Scene {
       if (r && !map && r.from !== r.to && components.has(r.from) && components.has(r.to)) return relationshipRef(r)
       return scene.connections.find((c) => c.ref.id === id)?.ref
     },
+    told: map && toldFor(map, board),
   }
   return scene
 }
@@ -248,6 +267,12 @@ function unsaid({ from, to }: { from?: EndRef; to?: EndRef }): SkipReason | unde
 }
 
 function describeMark(scene: Scene, mark: Mark): DrawnItem | SkipReason {
+  const said = scene.told?.get(mark) ?? readMark(scene, mark)
+  scene.told?.set(mark, said)
+  return said
+}
+
+function readMark(scene: Scene, mark: Mark): DrawnItem | SkipReason {
   if (mark.kind === 'arrow') {
     const ends = endRefs(scene, mark)
     return (mark.note === undefined ? unsaid(ends) : undefined) ?? { id: mark.id, type: 'arrow', ...withNote(mark.note), ...ends }
