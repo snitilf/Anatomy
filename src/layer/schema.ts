@@ -56,12 +56,21 @@ export const stepTarget = z.strictObject({
   highlight: z.array(boardId).max(BOARD_LIMITS.highlights),
 })
 
-export const target = z.discriminatedUnion('type', [
+const fingerprint = z.string().min(1).max(64)
+
+/**
+ * What a note is on, as the file holds it. An older Anatomy refuses the whole file for a target that it does not know. So
+ * nothing is added here: a note on a box is a note on the board, and `groupNotes` says the rest.
+ */
+const fileTarget = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('board') }),
   z.strictObject({ type: z.literal('component'), id: boardId }),
   z.strictObject({ type: z.literal('relationship'), id: boardId }),
   stepTarget,
 ])
+
+/** What a note is on, as the page holds it. `board` is the fingerprint of the board when the note was written or last confirmed. */
+export const target = z.discriminatedUnion('type', [...fileTarget.options, z.strictObject({ type: z.literal('group'), id: boardId, board: fingerprint })])
 
 /**
  * A note keeps the ID of what it was made from, when an earlier version of Anatomy stored it as a text, a sticky note, a link,
@@ -69,16 +78,19 @@ export const target = z.discriminatedUnion('type', [
  */
 const noteId = z.string().regex(/^(?:note|mark|link|part|edit)-[a-z0-9]{6,32}$/, 'must look like "note-" followed by 6 to 32 lowercase letters or digits')
 
-export const note = z.strictObject({
+export const fileNote = z.strictObject({
   id: noteId,
   kind: z.enum(['note', 'question']),
   text: text(LAYER_LIMITS.noteText),
-  target,
+  target: fileTarget,
   /** Fingerprint of the target when the note was written or last confirmed. */
-  targetFingerprint: z.string().min(1).max(64),
+  targetFingerprint: fingerprint,
   createdAt: isoDate,
   updatedAt: isoDate,
 })
+
+/** A note, as the page holds it. */
+export const note = fileNote.extend({ target })
 
 const markBase = {
   id: ownId('mark'),
@@ -119,7 +131,7 @@ const archived = <T extends string, S extends z.ZodType>(type: T, item: S) => z.
 
 /** An item the agent resolved. It leaves the map but is kept, so it can be restored. */
 export const archiveEntry = z.discriminatedUnion('type', [archived('note', note), archived('mark', mark)])
-const fileEntry = z.discriminatedUnion('type', [archived('note', note), archived('mark', fileMark)])
+const fileEntry = z.discriminatedUnion('type', [archived('note', fileNote), archived('mark', fileMark)])
 
 /** The agent's latest answer to one of the user's items that is still on the map. */
 export const answer = z.strictObject({ id: z.string().max(64), response })
@@ -133,7 +145,7 @@ export const sent = z.strictObject({
   baseRevision: z.number().int().min(1),
   at: isoDate,
   /** Every item sent so far, with its fingerprint at the time. */
-  items: z.array(z.strictObject({ id: z.string().max(64), fingerprint: z.string().min(1).max(64) })).max(LAYER_LIMITS.sentItems),
+  items: z.array(z.strictObject({ id: z.string().max(64), fingerprint })).max(LAYER_LIMITS.sentItems),
 })
 
 /**
@@ -155,13 +167,18 @@ export const layerSchema = z.object({
    * work. A part a revision removed keeps its place here until the next revision, for its ghost. Missing until then.
    */
   placed: byComponent(rect, LAYER_LIMITS.placed).optional(),
-  notes: z.array(note).max(LAYER_LIMITS.notes),
+  notes: z.array(fileNote).max(LAYER_LIMITS.notes),
   marks: z.array(fileMark).max(LAYER_LIMITS.marks),
   /**
    * What the ends of each arrow stick to, by the ID of the line in `marks` or in the archive that draws it. An older Anatomy leaves
    * this field out and keeps the line. `stored.ts` puts the two together.
    */
   arrows: z.record(ownId('mark'), z.strictObject({ from: hold.optional(), to: hold.optional() })).optional(),
+  /**
+   * The box that a note is about, and its fingerprint, by the ID of the note in `notes` or in the archive, which holds it as a
+   * note on the board. An older Anatomy leaves this field out and keeps the words. `stored.ts` puts the two together.
+   */
+  groupNotes: z.record(noteId, z.strictObject({ id: boardId, fingerprint })).optional(),
   archive: z.array(fileEntry).max(LAYER_LIMITS.archive),
   /** Answers the agent gave to items still on the map. Layers written before answers were kept have none. */
   answers: z.array(answer).max(LAYER_LIMITS.answers).default([]),

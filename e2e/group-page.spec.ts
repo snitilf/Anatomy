@@ -5,7 +5,7 @@
  */
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { drawCircle, drawerRested, openStandInFolder, settleMap } from './helpers.ts'
+import { drawCircle, drawerRested, openStandInFolder, settleMap, showNotes } from './helpers.ts'
 
 const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
@@ -23,6 +23,8 @@ const rows = (page: Page) => panel(page).getByRole('region', { name: 'Parts' }).
 const area = (page: Page, id: string) => page.locator(`.react-flow__node[data-id="group:${id}"] > div`)
 const name = (page: Page, id: string) => page.locator(`[data-group-name="${id}"]`)
 const chosen = (page: Page) => page.locator('.react-flow__node-group-area > div[data-chosen]')
+const field = (page: Page) => panel(page).getByRole('textbox', { name: /^Add a (note|question)/ })
+const WORDS = 'split this in two'
 
 /** How the map is moved and zoomed now. */
 const view = (page: Page) =>
@@ -96,8 +98,7 @@ for (const file of [SHORTENER, REFUND]) {
     if (box!.description) await expect(panel(page).getByText(box!.description)).toBeVisible()
     await expect(rows(page)).toHaveCount(box!.parts.length)
     for (const [i, part] of box!.parts.entries()) await expect(rows(page).nth(i)).toContainText(part.label)
-    // The panel has no field for a note on a box.
-    await expect(panel(page).getByRole('textbox')).toHaveCount(0)
+    await expect(field(page)).toHaveValue('')
 
     await rested(page)
     await page.keyboard.press('Escape')
@@ -122,6 +123,43 @@ for (const file of [SHORTENER, REFUND]) {
     await page.mouse.click(out.x, out.y)
     await expect(panel(page)).toBeHidden()
     await expect(chosen(page)).toHaveCount(0)
+  })
+
+  test(`a note written on a box is still about the box after a reload (${on})`, async ({ page }) => {
+    const [box] = await openClosed(page, file)
+    await clickGround(page, box!.id)
+    await expect(title(page)).toHaveText(box!.label)
+    await rested(page)
+    await page.keyboard.press('c')
+    await expect(field(page)).toBeFocused()
+    await field(page).fill(WORDS)
+
+    // Words that are not saved hold the panel, and wait for their box.
+    const out = await outside(page)
+    await page.mouse.click(out.x, out.y)
+    await expect(chosen(page)).toHaveCount(0)
+    await expect(panel(page)).toBeVisible()
+    await rested(page)
+    await clickGround(page, box!.id)
+    await expect(field(page)).toHaveValue(WORDS)
+
+    await field(page).press('ControlOrMeta+Enter')
+    await expect(field(page)).toHaveValue('')
+    await expect(panel(page).getByText(WORDS)).toBeVisible()
+    await expect(page.locator('[data-save-state="saved"]')).toBeAttached()
+
+    await page.reload()
+    await rested(page)
+    await clickGround(page, box!.id)
+    await expect(title(page)).toHaveText(box!.label)
+    await expect(panel(page).getByText(WORDS)).toBeVisible()
+
+    // In the notes the row names the box, and leads to it.
+    await page.keyboard.press('Escape')
+    await showNotes(page)
+    await panel(page).getByRole('button', { name: box!.label, exact: true }).click()
+    await expect(chosen(page)).toHaveCount(1)
+    await expect(area(page, box!.id)).toHaveAttribute('data-chosen', 'true')
   })
 
   test(`a card, a line or a drawing inside a box is chosen by itself (${on})`, async ({ page }) => {
