@@ -13,6 +13,26 @@ let timer = 0
  */
 export const SETTLE = 100
 
+/**
+ * Lets the light ease, in or out (`data-light`, Canvas.module.css). With nothing, the map changes at once again, as it
+ * does from the next press, key or turn of the wheel, so that a choice, a drag or a zoom is not eased. It is not taken
+ * off on a clock: that restyles the whole map once more for each change, and a large map drops a frame for it.
+ */
+export function easeLight(to?: 'in' | 'out'): void {
+  const map = document.querySelector<HTMLElement>('[data-hover-scope]')
+  if (!map) return
+  if (!to) {
+    delete map.dataset['light']
+    return
+  }
+  map.dataset['light'] = to
+  for (const type of ['pointerdown', 'keydown', 'wheel']) window.addEventListener(type, still, { capture: true, once: true, passive: true })
+}
+
+function still(): void {
+  easeLight()
+}
+
 /** The rules that let every line and label outside `keep` (an attribute selector) step back. */
 export function stepBackRules(keep: string): string {
   // Lines fade by opacity. A label keeps its cutout, so only its words step back, by color, the same way as a faded label.
@@ -56,16 +76,27 @@ ${each(ids, '[data-hover-scope]', 'g', ' .react-flow__edge-path')} { stroke: var
 ${each(ids, far, 'g')} { opacity: 1 !important; }
 ${each(ids, far, 'g', ' .react-flow__edge-path')} { stroke-dasharray: none !important; stroke-width: calc(2px * var(--label-scale, 1)) !important; }
 ${each(ids, '[data-hover-scope]', '[data-label]')} { color: var(--fg); }
-${each(ids, quiet, '[data-label]')} { visibility: visible !important; opacity: 1 !important; }`
+${each(ids, quiet, '[data-label]')} { visibility: visible !important; opacity: 1 !important; filter: none !important; }`
 }
 
 /**
  * Outlines parts and lines on the map while the pointer or focus is on their row in the sidebar.
  * A transient spotlight, lighter than selection's. It is one style rule in the page, so the map does not render again.
  * It never moves the camera: a target out of view shows nothing.
+ * What a pointer lights eases, and goes as the light of the map does: all of it together, once the pointer has settled
+ * off the row. What a key or another page changes is there at once.
  */
-export function spotlight(spot: Spot | undefined) {
+export function spotlight(spot: Spot | undefined, pointer = false) {
   if (typeof document === 'undefined') return
+  window.clearTimeout(timer)
+  if (pointer && !spot) {
+    timer = window.setTimeout(() => {
+      rest = ''
+      if (sheet) sheet.textContent = ''
+      easeLight('out')
+    }, SETTLE)
+    return
+  }
   if (!sheet) {
     sheet = document.createElement('style')
     document.head.append(sheet)
@@ -76,10 +107,12 @@ export function spotlight(spot: Spot | undefined) {
   const lit = [parts.length > 0 ? partRules(parts) : '', groups.length > 0 ? groupRules(groups) : '', edges.length > 0 ? edgeRules(edges) : '']
     .filter(Boolean)
     .join('\n')
+  const ease = pointer ? 'in' : undefined
+  easeLight(ease)
   sheet.textContent = `${rest}\n${lit}`
-  window.clearTimeout(timer)
   timer = window.setTimeout(() => {
     rest = edges.length > 0 ? stepBackRules(edges.map((id) => `[data-edge="${CSS.escape(id)}"]`).join()) : ''
+    easeLight(ease)
     if (sheet) sheet.textContent = `${rest}\n${lit}`
   }, SETTLE)
 }

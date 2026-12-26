@@ -69,6 +69,8 @@ export interface GhostData extends Record<string, unknown> {
 }
 export interface GroupData extends Record<string, unknown> {
   label: string
+  /** The box is the chosen thing, so its edge is marked. */
+  chosen: boolean
   hue: number
   /** The largest scale at which the whole name fits its area. See `nameScaleCap`. */
   nameCap: number
@@ -231,6 +233,7 @@ export function assembleGraph(
   const selectedPart = selection?.type === 'component' ? selection.id : undefined
   // Picking a part leaves its own lines strong and softens the rest. Not while a card is held, and not during a walkthrough.
   const selectedLine = selection?.type === 'relationship' ? selection.id : undefined
+  const selectedGroup = selection?.type === 'group' ? selection.id : undefined
   // A part or a line selected is a spotlight: what it touches stays, the rest steps far back.
   // A bundle selected keeps the parts of its two ends and its own connections.
   const bundle = selection?.type === 'bundle' ? selection : undefined
@@ -277,6 +280,7 @@ export function assembleGraph(
         nameRoom: nameRoom(g),
         gliding: movedGroups.has(g.id),
         nameTint: areaTint(geometry.groups, g.x + NAME_LEFT - NAME_CUT_X, g.y + NAME_MIDDLE, groupBand(g)),
+        chosen: g.id === selectedGroup,
       },
       selectable: false,
       draggable: false,

@@ -120,10 +120,12 @@
 
 /*
  * On a quiet map, only the labels of the selection, of a walkthrough step, and of the card or line under the pointer show.
- * The rest are hidden, not faded, so they never cover anything.
+ * The rest are hidden, so they never cover anything. Their `filter` draws nothing of them too: it is what the light of
+ * the pointer fades them by, and no other rule eases it, so a zoom shows and hides them at once.
  */
 .canvas[data-labels='quiet'] [data-label]:not([data-active], [data-selected], [data-highlighted], [data-revision]) {
   visibility: hidden;
+  filter: opacity(0);
 }
 
 /*
@@ -147,6 +149,7 @@
 .canvas [data-label-step='22'] [data-no-room~='22']:not([data-lit]),
 .canvas [data-label-step='23'] [data-no-room~='23']:not([data-lit]) {
   visibility: hidden;
+  filter: opacity(0);
 }
 
 /* A lit label with no free place at this zoom stays out. Its line is lit, and the sidebar has its words. */
@@ -165,14 +168,22 @@
 }
 
 /* Hand: the map pans from anywhere, whatever is under the pointer. */
-.canvas[data-tool='hand'] :global(.react-flow__pane),
-.canvas[data-tool='hand'] :global(.react-flow__pane) * {
+.canvas[data-tool='hand']:not([data-hand-waits]) :global(.react-flow__pane),
+.canvas[data-tool='hand']:not([data-hand-waits]) :global(.react-flow__pane) * {
   cursor: grab !important;
 }
 
-.canvas[data-tool='hand'] :global(.react-flow__pane.dragging),
-.canvas[data-tool='hand'] :global(.react-flow__pane.dragging) * {
+.canvas[data-tool='hand']:not([data-hand-waits]) :global(.react-flow__pane.dragging),
+.canvas[data-tool='hand']:not([data-hand-waits]) :global(.react-flow__pane.dragging) * {
   cursor: grabbing !important;
+}
+
+/* The hand under a held Space works at once. Until it shows, the pointer of a drawing tool stays. */
+.canvas[data-hand-waits='pen'] :global(.react-flow__pane),
+.canvas[data-hand-waits='pen'] :global(.react-flow__pane) *,
+.canvas[data-hand-waits='arrow'] :global(.react-flow__pane),
+.canvas[data-hand-waits='arrow'] :global(.react-flow__pane) * {
+  cursor: crosshair !important;
 }
 
 /* Away from Select nothing is moved or resized by hand, and under a drawing tool labels stay out of the way of the line. */
@@ -280,4 +291,57 @@
   :global([data-drawer-open]) .hiddenDetail {
     display: none;
   }
+}
+
+/*
+ * The light that follows the pointer, or a row of the panel, eases: what follows arrives together and leaves together.
+ * `easeLight` sets `data-light`, and takes it off at a press, a key or a turn of the wheel, so a zoom, a drag or a choice
+ * does not ease. What is under the pointer is left out and answers in one frame. Only color and opacity change.
+ */
+.canvas[data-light='in'] {
+  --light: var(--dur-base);
+}
+
+.canvas[data-light='out'] {
+  --light: var(--dur-quick);
+}
+
+.canvas[data-light] :global(g[data-ends]:not([data-pointed], [data-left])) {
+  transition: opacity var(--light) var(--ease-out);
+}
+
+.canvas[data-light] :global(g[data-ends]:not([data-pointed], [data-left], [data-active]) .react-flow__edge-path) {
+  transition:
+    stroke var(--light) var(--ease-out),
+    stroke-width var(--dur-quick) var(--ease-out);
+}
+
+.canvas[data-light]:not([data-far]) :global([data-label]:not([data-pointed], [data-left], [data-selected], [data-moving], [data-lit='none'])) {
+  transition:
+    opacity var(--light) var(--ease-out),
+    color var(--light) var(--ease-out),
+    filter var(--light) var(--ease-out),
+    visibility var(--light);
+}
+
+/* The edges of the parts that a line joins, and a part that comes forward with them. */
+.canvas[data-light] :global(.react-flow__node:not([data-pointed], [data-left]) [data-card]:not([data-selected])) {
+  transition:
+    opacity var(--light) var(--ease-out),
+    border-color var(--light) var(--ease-out),
+    background-color var(--light) var(--ease-out);
+}
+
+/* The block of a group. */
+.canvas[data-light] :global(.react-flow__node-group-area:not([data-pointed]) > div:not([data-chosen])) {
+  transition:
+    outline-color var(--light) var(--ease-out),
+    background-color var(--light) var(--ease-out);
+}
+
+/* The bundles of the far view. */
+.canvas[data-light] :global([data-unit]:not([data-pointed], [data-left], [data-on]) [data-bundle]) {
+  transition:
+    opacity var(--light) var(--ease-out),
+    color var(--light) var(--ease-out);
 }

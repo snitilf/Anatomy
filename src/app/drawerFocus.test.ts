@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { enterDrawer, focusInstead, forgetOpener, leaveDrawer, selectQuietly, takeQuiet } from './drawerFocus'
 import { leaveNotice } from './noticeFocus'
-import { stubMatchMedia } from '../test/matchMedia'
 
 const page = (card: boolean) => {
   document.body.innerHTML = `
@@ -53,25 +52,15 @@ describe('where focus goes when the drawer closes', () => {
   })
 
   describe('a quiet selection', () => {
-    const real = window.matchMedia
-    afterEach(() => {
-      window.matchMedia = real
-    })
-    const layout = (mid: boolean) => {
-      window.matchMedia = stubMatchMedia((query) => mid && query === '(width < 1100px)').matchMedia
-    }
-
-    it('is kept at mid width until the next selection reads it', () => {
-      layout(true)
+    it('is kept until the next selection reads it', () => {
       selectQuietly('component', 'a')
       expect(takeQuiet('component:a')).toBe(true)
       expect(takeQuiet('component:a')).toBe(false)
     })
 
-    it('is not kept at another width, so a later window size never finds it', () => {
-      layout(false)
+    it('ends with any selection that comes next', () => {
       selectQuietly('component', 'a')
-      layout(true)
+      expect(takeQuiet('component:b')).toBe(false)
       expect(takeQuiet('component:a')).toBe(false)
     })
   })

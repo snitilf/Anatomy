@@ -4,6 +4,7 @@ import { clone, refundBoard } from '../test/testBoards'
 import { emptyLayer, LAYER_LIMITS, type Layer, type Mark, type Note } from '../layer/model'
 import { serializeLayer } from '../layer/stored'
 import { layoutStamp } from '../layer/fingerprint'
+import { noteStatus } from '../layer/status'
 import { mergeLayers as merge } from '../layer/merge'
 import { readLayer } from '../layer/upgrade'
 import { HISTORY_LIMIT } from './history'
@@ -636,5 +637,32 @@ describe('reducer: notices', () => {
     expect(said(reducer(state, { type: 'dismissWarnings', message: 'one' }))).toEqual(['two'])
     expect(reducer(state, { type: 'dismissWarnings', message: 'three' })).toBe(state)
     expect(said(reducer(state, { type: 'dismissWarnings' }))).toEqual([])
+  })
+})
+
+describe('reducer: a note on a box', () => {
+  const group = refundBoard().groups[0]!
+  const target = { type: 'group' as const, id: group.id, board: '' }
+  const write: Action = { type: 'noteAdded', kind: 'note', text: 'Split this box.', target, id: 'note-aaaaaa', now }
+
+  it('is one step of undo, and redo puts it back on its box', () => {
+    const written = run(opened(), write)
+    const note = written.layer!.notes[0]!
+    expect(note.target).toMatchObject({ type: 'group', id: group.id })
+    const undone = reducer(written, { type: 'undo' })
+    expect(undone.layer!.notes).toEqual([])
+    expect(reducer(undone, { type: 'redo' }).layer!.notes).toEqual([note])
+  })
+
+  it('stays when a revision drops its box, and then needs relinking', () => {
+    const written = run(opened(), write, { type: 'select', selection: { type: 'group', id: group.id } })
+    const next = clone(refundBoard())
+    next.revision = 2
+    next.groups = next.groups.filter((g) => g.id !== group.id)
+    for (const c of next.components) if (c.group === group.id) delete c.group
+    const state = reducer(written, { type: 'boardOpened', board: next, warnings: [], previous: written.board, now })
+    expect(state.layer!.notes).toEqual(written.layer!.notes)
+    expect(state.selection).toBeUndefined()
+    expect(noteStatus(next, state.layer!.notes[0]!)).toBe('needs-relinking')
   })
 })

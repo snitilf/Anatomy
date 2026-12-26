@@ -5,12 +5,15 @@ import type { Rect } from '../layout/geometry'
 import { DIRECTIONS, nearestInDirection, tabOrder } from './focusOrder'
 
 const PART = '.react-flow__node-card'
-const STOP = '.react-flow__node, .react-flow__edge'
+const NAME = '[data-group-name]'
+const STOP = `.react-flow__node, .react-flow__edge, ${NAME}`
 
 /**
- * The keys of the map that React Flow does not give. Tab goes through the parts in reading order and then the lines,
+ * The keys of the map that React Flow does not give. Tab goes through the parts in reading order, each box's name before
+ * its parts, and then the lines,
  * and an arrow key on a part moves focus to the nearest part that way. An arrow key never moves a part: that is move mode.
- * Tab into the map from the keyboard lands on the first part, or on the last line when it came from behind.
+ * Tab into the map from the keyboard lands on the first part, or on the last line when it came from behind. The name of
+ * the first part's box is one Shift+Tab before it.
  */
 export function MapKeys({ board, rects, far }: { board: Board; rects: () => Readonly<Record<string, Rect>>; far: boolean }) {
   const { optionsStore } = useReactFlowStoreApi()
@@ -26,10 +29,20 @@ export function MapKeys({ board, rects, far }: { board: Board; rects: () => Read
     const stops = () => [...root.querySelectorAll<HTMLElement>(STOP)].filter((el) => el.tabIndex >= 0)
     const part = (id: string) => root.querySelector<HTMLElement>(`${PART}[data-id="${CSS.escape(id)}"]`)
     const line = (id: string) => root.querySelector<HTMLElement>(`.react-flow__edge[data-id="${CSS.escape(id)}"]`)
-    /** The parts, then the lines, as far as the map has them to focus. */
+    const name = (group: string) => root.querySelector<HTMLElement>(`[data-group-name="${CSS.escape(group)}"]`)
+    /** The parts with the names of their boxes, then the lines, as far as the map has them to focus. */
     const sequence = () => {
-      const order = tabOrder(latest.current.board, latest.current.rects())
-      return [...order.parts.map(part), ...order.lines.map(line)].filter((el): el is HTMLElement => !!el && el.tabIndex >= 0)
+      const { board, rects } = latest.current
+      const order = tabOrder(board, rects())
+      const groups = new Map(board.components.map((c) => [c.id, c.group]))
+      const named = new Set<string>()
+      const parts = order.parts.flatMap((id) => {
+        const group = groups.get(id)
+        if (group === undefined || named.has(group)) return [part(id)]
+        named.add(group)
+        return [name(group), part(id)]
+      })
+      return [...parts, ...order.lines.map(line)].filter((el): el is HTMLElement => !!el && el.tabIndex >= 0)
     }
     const onTab = (event: KeyboardEvent) => {
       if (event.key !== 'Tab' || latest.current.far || event.ctrlKey || event.metaKey || event.altKey) return
@@ -46,7 +59,8 @@ export function MapKeys({ board, rects, far }: { board: Board; rects: () => Read
       const there = list[here + (event.shiftKey ? -1 : 1)]
       if (there) {
         event.preventDefault()
-        there.focus()
+        // The map brings a name into view itself; the browser would scroll the map's box under it.
+        there.focus({ preventScroll: there.matches(NAME) })
         return
       }
       // Past the ends focus leaves the map: it leaves from the first or the last stop in the page, whatever the map's own order is.
@@ -77,7 +91,7 @@ export function MapKeys({ board, rects, far }: { board: Board; rects: () => Read
       const from = event.relatedTarget instanceof Element ? event.relatedTarget.closest(STOP) : null
       if (from && root.contains(from)) return
       const list = sequence()
-      const first = way === 'back' ? list.at(-1) : way === 'rest' && at !== stops()[0] ? at : list[0]
+      const first = way === 'back' ? list.at(-1) : way === 'rest' && at !== stops()[0] ? at : list.find((el) => !el.matches(NAME))
       if (first && first !== at) first.focus()
     }
     document.addEventListener('keydown', onTab, true)

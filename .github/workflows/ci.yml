@@ -73,10 +73,10 @@ jobs:
         shardIndex: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
         shardTotal: [14]
     # The shard count is shardTotal. At 14 shards one run starts 20 jobs at once, which is every runner slot of the plan (scripts/ci.test.ts counts them).
-    # The weights are the number of tests each shard takes, so every shard holds the same test seconds. `npm run shard-weights` prints the line
+    # The weights are the number of tests each shard takes, so every shard takes about the same time. `npm run shard-weights` prints the line
     # from e2e/shard-timings.json and the shardTotal above, and `npm run shard-weights -- --verify` checks that every test is in exactly one shard.
     env:
-      PWTEST_SHARD_WEIGHTS: '144:168:171:183:140:88:92:161:181:151:84:15:15:24'
+      PWTEST_SHARD_WEIGHTS: '155:221:127:207:112:115:124:141:192:148:104:14:10:29'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0

@@ -3,7 +3,7 @@ import type { Board } from '../board/schema'
 import { formatPath, type BoardProblem } from '../board/validate'
 import { v1Placement } from './v1Layout'
 import { LAYER_FORMAT, LAYER_LIMITS, type Layer, type StoredLayer } from './model'
-import { boardId, layerSchema, note } from './schema'
+import { boardId, fileNote, layerSchema } from './schema'
 import { layerOf } from './stored'
 import { upgradeV2, type Upgrade } from './upgradeV2'
 import { layerV2, link, type LayerV2 } from './v2'
@@ -17,7 +17,7 @@ const overlayV1 = z.strictObject({
   schemaVersion: z.literal(1),
   boardId,
   positions: layerSchema.shape.positions,
-  notes: z.array(note).max(500),
+  notes: z.array(fileNote).max(500),
   manualLinks: z.array(link).max(200),
 })
 type OverlayV1 = z.infer<typeof overlayV1>

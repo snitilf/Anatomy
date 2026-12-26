@@ -19,7 +19,7 @@ import { LAYER_LIMITS, type UserItem, type Note, type NoteStatus, type Response,
 import { pendingAnswers, WAITS } from '../layer/round'
 import { noteStatus, wasSent } from '../layer/status'
 import { isDraft, isNewDraft, useDrafts, useEditing, useFieldDraft } from '../app/drafts'
-import { noteWhere, sameTarget, stepPlace, targetName } from '../notes/targets'
+import { hasPage, noteWhere, sameTarget, stepPlace, targetName } from '../notes/targets'
 import { deletedMessage } from '../notes/deletedName'
 import { deletedToast, DISMISSED } from '../notes/undoToast'
 import { selectionOfTarget } from '../notes/review'
@@ -251,7 +251,7 @@ export function NoteEditor({ note, onClose, focus }: { note: Note; onClose: () =
   }
 
   return (
-    <div className={styles.editor} data-draft-field="">
+    <div className={styles.editor} data-draft-field={isDraft(draft, start) ? 'words' : ''}>
       <textarea
         className={styles.textarea}
         name="note-edit"
@@ -304,7 +304,8 @@ export function NoteBlock({ note, board, listed = false }: { note: Note; board: 
   const kind = note.kind === 'note' ? 'Note' : 'Question'
   const isRecent = recentNoteId === note.id
   const flashing = isRecent && !prefersStillness()
-  const show = () => (note.target.type === 'step' ? goToStep(note.target, choose) : choose(selectionOfTarget(note.target)))
+  const leads = hasPage(board, note.target)
+  const show = () => leads && (note.target.type === 'step' ? goToStep(note.target, choose) : choose(selectionOfTarget(note.target)))
   // A press on the words shows the thing as a press on its name does, unless it is on a control or ends a selection.
   const press = {
     onClick: (e: MouseEvent) => !(e.target as Element).closest('button, textarea') && window.getSelection()?.isCollapsed !== false && show(),
@@ -380,7 +381,7 @@ export function NoteBlock({ note, board, listed = false }: { note: Note; board: 
               {/* A step's name is long, so it has a line of its own. A note whose target is gone says so below. */}
               {listed && status !== 'needs-relinking' && (
                 <>
-                  {note.target.type === 'board' ? (
+                  {note.target.type === 'board' || !leads ? (
                     <span>{targetName(board, note.target)}</span>
                   ) : (
                     <button type="button" className={clsx(styles.on, note.target.type === 'step' && styles.onStep)} onClick={show}>
@@ -528,7 +529,7 @@ export function Composer({ target }: { target: Target }) {
   return (
     <div className={styles.composerSlot}>
       <form
-        data-draft-field=""
+        data-draft-field={empty ? '' : 'words'}
         ref={form}
         className={styles.composer}
         data-active={active || undefined}

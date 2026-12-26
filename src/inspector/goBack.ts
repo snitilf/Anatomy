@@ -1,3 +1,4 @@
+import { sidebarShown } from '../app/ui'
 import { onMid } from '../app/useMid'
 import { showView } from '../app/viewActions'
 import type { Board } from '../board/schema'
@@ -48,7 +49,8 @@ function toOverview(c: CommandContext, place: Place, arrived: () => void) {
 function toMap(c: CommandContext, place: Place, arrived: () => void) {
   showView(c.uiApi, c.state.board?.id, 'map')
   restoreWalk(c, place)
-  c.uiApi.setSidebarOpen(true)
+  // A panel that shows stays whose it was: Back inside one that opened by itself does not make it the user's.
+  if (!sidebarShown(c.uiApi.store.getState(), onMid())) c.uiApi.setSidebarOpen(true)
   c.uiApi.setTab(place.tab)
   c.dispatch({ type: 'select', selection: place.selection })
   requestAnimationFrame(() => {

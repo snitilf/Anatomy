@@ -19,17 +19,17 @@ import { leaveView } from './trail'
 import styles from './view.module.css'
 
 /** The title of a view. Focus moves to it when the view changes from inside the panel. */
-export function Heading({ children, icon: Icon }: { children: ReactNode; icon?: IconComponent | undefined }) {
+export function Heading({ children, icon: Icon, mark }: { children: ReactNode; icon?: IconComponent | undefined; mark?: ReactNode }) {
   const { headingRef } = usePanel()
   const heading = (
     <h2 className={styles.title} tabIndex={-1} ref={headingRef}>
       {children}
     </h2>
   )
-  if (!Icon) return heading
+  if (!Icon && !mark) return heading
   return (
     <div className={styles.titleRow}>
-      <Icon className={styles.titleIcon} size={14} />
+      {Icon ? <Icon className={styles.titleIcon} size={14} /> : <span className={styles.titleMark}>{mark}</span>}
       {heading}
     </div>
   )

@@ -205,13 +205,14 @@ This is an example of `.anatomy/feedback.json`:
 
 Each item says what the user meant in board terms, never in pixels.
 The user draws arrows, and lines with a pen, to point at things, and says the rest in the `note`.
-The `type` of `about` is `component`, `relationship`, `step`, or `missing` (something no longer on the board).
+The `type` of `about` is `group`, `component`, `relationship`, `step`, or `missing` (something no longer on the board).
+A `group` is a box of the map, with its `id` and `label`, and a note about it is about the box and what is in it.
 A `step` is one step of a walkthrough, with the walkthrough's `id` and title in `walkthrough`, the `step` counted from 1, its `caption`, and the `parts` it lights.
 Answer such a note about that step, not the whole board.
 
 | `type` | What the user did | Fields |
 | --- | --- | --- |
-| `note`, `question` | Wrote a note or asked a question about the board, a part, a connection, or a walkthrough step. | `text`, `about`, `snapshot` (the target as the user saw it), and `status` when the target changed or left after they wrote it. |
+| `note`, `question` | Wrote a note or asked a question about the board, a group, a part, a connection, or a walkthrough step. | `text`, `about`, `snapshot` (the target as the user saw it), and `status` when the target changed or left after they wrote it. |
 | `drawing` | Drew with the pen. | `note`, what it `encloses`, what it `touches`. |
 | `arrow` | Drew an arrow. With no `note`, the two ends are all that the user says: read it as "`from` goes to `to`", and answer whether the board shows that, or change it. | `note`, and `from` and `to`: a `component`, a `group`, a `relationship`, or `missing` (it left the board). An end on nothing has no field. |
 | `shape` | Drew a circle, which is a `shape` with `shape` set to `ellipse`. | `note`, what it `encloses`, what it `touches`. |

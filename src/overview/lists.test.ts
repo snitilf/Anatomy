@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Board } from '../board/schema'
 import { clone, everyBoard, urlShortenerBoard } from '../test/testBoards'
-import { openGroups, ownCounts, refEntries, viewCounts } from './lists'
+import { openGroups, OVERVIEW_VIEWS, ownCounts, refEntries, viewCounts } from './lists'
 
 const boards = everyBoard()
 
@@ -19,6 +19,10 @@ describe('the lists of the Overview', () => {
     expect(sizes).toContain(1)
     expect(sizes).toContain(60)
     expect(boards.length).toBeGreaterThan(10)
+  })
+
+  it('has the views in the order of the list, the scope last', () => {
+    expect(OVERVIEW_VIEWS.map((v) => v.label)).toEqual(['Goal', 'Walkthroughs', 'Open items', 'References', 'Scope'])
   })
 
   it('lists every item of every board exactly once under what it is about', () => {
