@@ -4,7 +4,8 @@ import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 
 // Stages the folder of a release: the build, the server with its bridge, the command, and the run instructions.
-// The release workflow zips the folder that this prints. The tarball beside it holds the same folder, for `npm install -g`.
+// The release workflow zips the folder that this prints. The tarball beside it holds the same folder, for npm.
+// The tarball is the package `@snitilf/anatomy`. The package.json of the repository stays private, so the source is never published by mistake.
 // Run `npm run build` first.
 //
 //   node scripts/package-release.ts [--dist dist] [--out release]
@@ -14,7 +15,9 @@ const { values } = parseArgs({ options: { dist: { type: 'string', default: 'dist
 const FILES = ['serve.mjs', 'bridge.mjs', 'launch.mjs', 'home.mjs', 'tickets.mjs', 'lifecycle.mjs', 'copies.mjs', 'README-run.txt']
 
 const root = resolve(import.meta.dirname, '..')
-const { version, engines } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { version: string; engines: { node: string } }
+const { version, description, author, license, homepage, repository, bugs, engines } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
+  version: string
+} & Record<string, unknown>
 const dist = resolve(values.dist)
 const out = resolve(values.out)
 
@@ -30,10 +33,25 @@ cpSync(dist, join(folder, 'dist'), { recursive: true })
 for (const file of FILES) cpSync(join(root, 'scripts/release', file), join(folder, file))
 // The notices of what the app bundles are in `dist/`, and this is the notice of Anatomy itself.
 cpSync(join(root, 'LICENSE'), join(folder, 'LICENSE'))
+// The page of the package on npm shows this file.
+cpSync(join(root, 'README.md'), join(folder, 'README.md'))
 
-// The scope keeps the name apart from every package of the public registry, where this is never published.
 // With no scripts and no dependencies, the install builds nothing and downloads nothing more.
-const pkg = { name: '@snitilf/anatomy', version, type: 'module', bin: { anatomy: 'launch.mjs' }, engines }
+// A package with a scope is private on npm unless it says that it is public.
+const pkg = {
+  name: '@snitilf/anatomy',
+  version,
+  description,
+  author,
+  license,
+  homepage,
+  repository,
+  bugs,
+  type: 'module',
+  bin: { anatomy: 'launch.mjs' },
+  engines,
+  publishConfig: { access: 'public' },
+}
 writeFileSync(join(folder, 'package.json'), `${JSON.stringify(pkg, null, 2)}\n`)
 
 // One fixed command line, because npm is a script that needs a shell on Windows. npm must not ask the registry for its own updates.
