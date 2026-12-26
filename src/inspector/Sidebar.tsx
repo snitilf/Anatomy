@@ -24,6 +24,7 @@ import type { Board } from '../board/schema'
 import { PanelHead } from './BackRow'
 import { BundleView } from './BundleView'
 import { ConnectionView } from './ConnectionView'
+import { GroupView } from './GroupView'
 import { BoardView } from './BoardView'
 import { PanelContext } from './panelContext'
 import { PartView } from './PartView'
@@ -57,6 +58,8 @@ function composerTarget(board: Board | undefined, layer: Layer | undefined, s: S
   if (!board) return undefined
   // A bundle is many connections, so a note has no one to be about.
   if (s?.type === 'bundle') return undefined
+  // A box has no note field.
+  if (s?.type === 'group') return undefined
   if (s?.type === 'component' && board.components.some((c) => c.id === s.id)) return { type: 'component', id: s.id }
   if (s?.type === 'relationship' && board.relationships.some((r) => r.id === s.id)) return { type: 'relationship', id: s.id }
   if (s && layer && s.type === 'mark' && findItem(layer, s.id)) return undefined
@@ -88,7 +91,7 @@ function useStepOfField(shown: boolean): StepTarget | undefined {
   return playing ?? now
 }
 
-const KIND_WORD = { board: 'Board', component: 'Part', relationship: 'Connection', mark: 'Mark', bundle: 'Bundle' } as const
+const KIND_WORD = { board: 'Board', component: 'Part', group: 'Group', relationship: 'Connection', mark: 'Mark', bundle: 'Bundle' } as const
 
 /** The view for the selection: the overview, a part, a connection, or something the user made. */
 function Details() {
@@ -98,6 +101,9 @@ function Details() {
   if (s?.type === 'component') {
     const c = board.components.find((x) => x.id === s.id)
     if (c) return <PartView board={board} component={c} />
+  } else if (s?.type === 'group') {
+    const place = board.groups.findIndex((g) => g.id === s.id)
+    if (place >= 0) return <GroupView board={board} place={place} />
   } else if (s?.type === 'bundle') {
     return <BundleView key={s.id} board={board} a={s.a} b={s.b} />
   } else if (s?.type === 'relationship') {

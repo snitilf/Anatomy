@@ -409,7 +409,8 @@ export const COMMANDS: readonly Command[] = [
     keys: ['C'],
     keywords: ['question', 'comment'],
     visible: hasBoard,
-    enabled: (c) => onMap(c) && selected(c)?.type !== 'bundle',
+    // A bundle and a box have no note field.
+    enabled: (c) => onMap(c) && selected(c)?.type !== 'bundle' && selected(c)?.type !== 'group',
     run: (c) => {
       // A sidebar that was shut, or on another tab, has no note field yet: the ask comes after it mounts.
       const ready = (onMid() ? c.ui.drawer : dockedOpen(c.ui)) && c.ui.tab === 'details'
@@ -481,6 +482,10 @@ export const COMMANDS: readonly Command[] = [
       // A bundle has no note field, so its message offers no action.
       if (s.type === 'bundle') {
         toast('Only your agent can delete these connections', { id: 'cannot-delete' })
+        return
+      }
+      if (s.type === 'group') {
+        toast('Only your agent can delete this group', { id: 'cannot-delete' })
         return
       }
       const what = s.type === 'component' ? 'part' : 'connection'

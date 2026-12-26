@@ -83,6 +83,9 @@ export function selectionExists(board: Board, layer: Layer | undefined, selectio
       return true
     case 'component':
       return board.components.some((c) => c.id === selection.id)
+    // A group with no parts has no box on the map.
+    case 'group':
+      return board.groups.some((g) => g.id === selection.id) && board.components.some((c) => c.group === selection.id)
     case 'bundle':
       return bundleGroups(board).some((p) => p.a === selection.a && p.b === selection.b)
     case 'relationship':

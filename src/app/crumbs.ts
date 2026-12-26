@@ -7,8 +7,8 @@ import type { Selection } from './state'
 export interface Trail {
   /** The group the selected part sits in, with its hue on the map. A connection and a bundle have none. */
   group?: { id: string; label: string; hue: number }
-  /** The part or the line, by the name the sidebar gives it. */
-  last: { label: string; kind: 'part' | 'line' | 'bundle' }
+  /** The part, the box or the line, by the name the sidebar gives it. A box has its own hue. */
+  last: { label: string; kind: 'part' | 'line' | 'bundle' } | { label: string; kind: 'group'; id: string; hue: number }
 }
 
 /**
@@ -23,6 +23,11 @@ export function trailOf(board: Board, selection: Selection | undefined): Trail |
     const place = board.groups.findIndex((g) => g.id === part.group)
     const group = board.groups[place]
     return { ...(group ? { group: { id: group.id, label: group.label, hue: hueOf(place) } } : {}), last: { label: part.label, kind: 'part' } }
+  }
+  if (selection.type === 'group') {
+    const place = board.groups.findIndex((g) => g.id === selection.id)
+    const group = board.groups[place]
+    return group ? { last: { label: group.label, kind: 'group', id: group.id, hue: hueOf(place) } } : undefined
   }
   if (selection.type === 'bundle') {
     const pair = bundleGroups(board).find((p) => p.a === selection.a && p.b === selection.b)

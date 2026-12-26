@@ -32,7 +32,6 @@ import { DUR } from '../app/motion'
 import { EASE_OUT } from '../app/curves'
 import { LitContext } from './litLabels'
 import { choosePlace, coverOf, PLACES, underStep, type Cover, type Place } from './walkPlace'
-import { blockRect } from './bundleFrame'
 import { uncoveredArea, type Limits, type MapArea } from './framing'
 import { detailFor, FAR_ENTER, labelScale, labelStep, nextDetail, type DetailLevel } from './far'
 
@@ -157,10 +156,10 @@ export function KeepSelectionInView({
         camera.frame({ box: ends, padding: 0.25, maxZoom: 0.9 })
         return
       }
-      if (selection.type === 'bundle') {
-        const ends = boundsOf([blockRect(board, rectOf, selection.a), blockRect(board, rectOf, selection.b)])
-        if (!ends || !narrow) return
-        camera.frame({ box: ends, padding: 0.12, maxZoom: 1 })
+      // A bundle and a box are framed only on a narrow map.
+      if (selection.type === 'bundle' || selection.type === 'group') {
+        const box = camera.boxOf(selection)
+        if (box && narrow) camera.frame({ box, padding: 0.12, maxZoom: 1 })
         return
       }
       const node = rectOf(selection.id)

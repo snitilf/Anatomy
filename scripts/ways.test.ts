@@ -25,6 +25,7 @@ const PLACES: Record<string, readonly (readonly [code: string, ...ways: string[]
     ["setTab('notes')", 'the link to the notes on the Overview'],
   ],
   'canvas/Canvas.tsx': [
+    ["type: 'select'", 'a click on a box', 'a click on the name of a box', 'Enter on the name of a box', 'a name of the far view'],
     ["type: 'select'", 'a bundle of the far view'],
     ["type: 'select'", 'Enter on a part'],
     ["type: 'select'", 'a click on a part'],

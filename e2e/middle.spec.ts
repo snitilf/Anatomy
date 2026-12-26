@@ -56,6 +56,12 @@ async function expectMiddle(page: Page, when: string) {
     .toBe('in the middle')
 }
 
+/**
+ * Fit board, by the key that does what a short press of Space does. A Space counts as short only when it is let go in time,
+ * and on a loaded runner the release can reach the page so late that the app takes the press as the hand.
+ */
+const FIT = 'Shift+Digit1'
+
 const hintSeen = (page: Page) => page.addInitScript(() => window.localStorage.setItem('anatomy:map-hint-seen', '1'))
 
 test.use({ reducedMotion: 'reduce', viewport: SIZES[0]! })
@@ -72,11 +78,11 @@ for (const file of MAP_BOARDS) {
       for (const panel of ['as it was', 'toggled']) {
         if (panel === 'toggled') await toggle.click()
         const when = `${size.width}x${size.height}, panel ${panel}`
-        await page.keyboard.press('Space')
+        await page.keyboard.press(FIT)
         if (!uneven) await expectMiddle(page, when)
         await page.keyboard.press('+')
-        await page.keyboard.press('Space')
-        if (!uneven) await expectMiddle(page, `${when}, after plus and Space`)
+        await page.keyboard.press(FIT)
+        if (!uneven) await expectMiddle(page, `${when}, after plus and fit`)
         else {
           await settleMap(page)
           const g = await gaps(page)
@@ -98,7 +104,7 @@ for (const file of ['e2e/fixtures/sixteen-parts.board.json', 'e2e/fixtures/six-p
     board.components[0]!.summary = 'Changed in the next revision.'
     await writeStandInFile(page, 'board.json', JSON.stringify(board))
     await expect(page.locator('[data-notice="revision"]')).toBeVisible()
-    await page.keyboard.press('Space')
+    await page.keyboard.press(FIT)
     await expectMiddle(page, 'below the revision banner')
   })
 }

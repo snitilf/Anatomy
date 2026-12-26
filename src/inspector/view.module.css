@@ -56,6 +56,14 @@
   color: var(--yours);
 }
 
+/* The circle of a group, on the middle of the first line of the title, as a glyph is. */
+.titleMark {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: var(--title-line);
+}
+
 .title {
   margin: 0;
   font-size: var(--text-xl);

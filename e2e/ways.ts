@@ -33,6 +33,7 @@ export const lit = (page: Page): Promise<Lit> =>
       ...all('.react-flow__edge.selected').map((el) => `relationship ${el.dataset.id}`),
       ...all('[data-mark][data-selected]').map((el) => `mark ${el.dataset.mark}`),
       ...all('[data-unit][data-on]').map((el) => `bundle ${el.dataset.unit}`),
+      ...all('.react-flow__node-group-area > [data-chosen]').map((el) => `group ${el.parentElement!.dataset.id}`),
     ]
     const box = document.querySelector('main [data-covers-map]')
     const whole = Boolean(box?.querySelector('[aria-label="Close walkthrough"]'))
@@ -300,7 +301,7 @@ export interface Way {
   leaves: Leaves
   go(page: Page, stand: Stand): Promise<void>
   /** What the board must have for the way to be there. */
-  needs?: 'line' | 'far'
+  needs?: 'line' | 'far' | 'box'
   /** The way is not there while this holds, so there is nothing to cross. */
   closed?: (now: Lit) => boolean
 }
@@ -392,10 +393,22 @@ export const WAYS: readonly Way[] = [
       await click(page, '[data-unit] button')
     },
   },
+  { name: 'a click on a box', leaves: 'beside', closed: drawing, needs: 'box', go: onMap((page) => click(page, '.react-flow__node-group-area')) },
+  { name: 'a click on the name of a box', leaves: 'beside', closed: drawing, needs: 'box', go: onMap((page) => click(page, '[data-group-name]')) },
   {
-    name: 'a group of the far view',
-    // It zooms in, where the lines of a bundle are apart again and the bundle has no light.
-    leaves: 'any',
+    name: 'Enter on the name of a box',
+    leaves: 'beside',
+    closed: drawing,
+    needs: 'box',
+    go: onMap(async (page) => {
+      await near(page)
+      await focused(page, '[data-group-name]', 'Enter')
+    }),
+  },
+  {
+    name: 'a name of the far view',
+    // It chooses the box and zooms in to it.
+    leaves: 'beside',
     closed: drawing,
     needs: 'far',
     go: async (page) => {
@@ -681,6 +694,7 @@ export const STATES: readonly State[] = [
   { name: 'a line', needs: 'line', enter: way('a click on a line') },
   { name: 'a drawing', enter: way('a click on a drawing') },
   { name: 'a bundle', needs: 'far', enter: way('a bundle of the far view') },
+  { name: 'a box', needs: 'box', enter: way('a click on a box') },
   { name: 'a step', enter: step },
   {
     name: 'the last step',
@@ -758,7 +772,8 @@ export const STATES: readonly State[] = [
 export async function haves(page: Page, stand: Stand): Promise<(needs: Way['needs']) => boolean> {
   await far(page)
   const bundles = (await page.locator('[data-unit]').count()) > 0
-  return (needs) => needs === undefined || (needs === 'line' ? stand.line !== undefined : bundles)
+  const boxes = (await page.locator('[data-group-name]').count()) > 0
+  return (needs) => needs === undefined || (needs === 'line' ? stand.line !== undefined : needs === 'box' ? boxes : bundles)
 }
 
 /** What must be on the map after a way, from what was there before it. */

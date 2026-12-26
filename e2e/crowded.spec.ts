@@ -64,7 +64,8 @@ test.describe('the far view of a crowded board', () => {
     await settleMap(page)
     await expect(farOn(page)).toHaveCount(0)
     await expect.poll(() => opacityOf(page, '.react-flow__node-card p')).toBe(1)
-    await expect(page.getByText('Summary for part 2.', { exact: true })).toBeVisible()
+    // The card's own text: the page of the chosen box says it too, in the row of the part.
+    await expect(page.locator('.react-flow__node-card').getByText('Summary for part 2.', { exact: true })).toBeVisible()
     // Back in the full view, the parts can be reached with the keyboard again.
     await expect(page.locator('.react-flow__node-card').first()).toHaveAttribute('tabindex', '0')
   })

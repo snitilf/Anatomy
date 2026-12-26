@@ -24,10 +24,23 @@
   outline-offset: calc(-2 * round(nearest, calc(1px * var(--label-scale, 1)), 1px));
 }
 
+/* The chosen box has the edge of a chosen card, 2px of ink. It comes after the pointed edge and wins over it. */
+:global(.react-flow__node) .area[data-chosen] {
+  border-color: var(--accent);
+  outline: 1px solid var(--accent);
+  outline-width: round(nearest, calc(1px * var(--label-scale, 1)), 1px);
+  outline-offset: calc(-2 * round(nearest, calc(1px * var(--label-scale, 1)), 1px));
+}
+
 .name {
   position: absolute;
   top: 0;
   left: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: start;
   /* The cutout under the words is drawn behind them, inside the name. */
   isolation: isolate;
   overflow: hidden;
