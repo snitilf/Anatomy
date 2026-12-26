@@ -106,8 +106,11 @@ const scan = (page: Page) =>
     // A bundle of one line opens its connection at a zoom of its own, so only a bundle of several is taken here.
     for (const el of document.querySelectorAll('[data-unit] button[aria-label$="Show them."]')) {
       const unit = el.closest('[data-unit]')!
-      const reach = [...unit.querySelectorAll('path')].map((p) => p.getBoundingClientRect().right)
-      add('bundle', unit.getAttribute('data-unit')!, el, middle(rect(el)!), (hit) => el.contains(hit), reach)
+      const id = unit.getAttribute('data-unit')!
+      // Its tag, its line, and the parts at both ends, which the map also clears when all of them fit.
+      const ends = id.split('|').map((end) => rect(document.querySelector(`.react-flow__node[data-id="${CSS.escape(end)}"]`))?.right ?? 0)
+      const reach = [...ends, ...[...unit.querySelectorAll('path')].map((p) => p.getBoundingClientRect().right)]
+      add('bundle', id, el, middle(rect(el)!), (hit) => el.contains(hit), reach)
     }
     for (const el of document.querySelectorAll('[data-mark]')) {
       const points = [...el.querySelectorAll<SVGGeometryElement>('path, ellipse, line, polyline, rect')].flatMap((shape) => {
