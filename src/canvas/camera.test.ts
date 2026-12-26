@@ -69,6 +69,13 @@ describe('zoom limits', () => {
     )
     expect(bounds).toEqual({ x: -20, y: -40, width: 540, height: 440 })
   })
+
+  it('leaves a lone dot out of the content, and counts one that has a note', () => {
+    const card = { x: 0, y: 0, width: 100, height: 100 }
+    const dot = { id: 'mark-aaaaaa', createdAt: '2026-11-14T00:00:00Z', kind: 'stroke' as const, points: [{ x: 5000, y: 50 }] }
+    expect(contentBounds([card], [], [dot])).toEqual(card)
+    expect(contentBounds([card], [], [{ ...dot, note: 'here' }])?.width).toBe(5000)
+  })
 })
 
 describe('far-view routes in the fit', () => {

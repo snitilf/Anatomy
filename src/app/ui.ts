@@ -53,8 +53,8 @@ export interface UiState {
   composerDraft?: { kind?: Note['kind']; key?: string } | undefined
   /** The whiteboard tool in use. */
   tool: Tool
-  /** Space is held: the map pans from anywhere, whatever the tool. */
-  spaceHand: boolean
+  /** Space is held: the map pans from anywhere, whatever the tool. The hand shows after a moment, or with a drag. */
+  spaceHand: false | 'waits' | 'shown'
   /** How many parts of the walkthrough step are off the screen, and how to bring them into view. The map sets it. */
   offScreen?: { count: number; show(): void } | undefined
 }
@@ -163,7 +163,7 @@ export interface UiApi {
   /** Opens the note composer. A reply sets the kind it starts as, unless the user has words in it already. */
   askComposer(draft?: { kind?: Note['kind']; key?: string }): void
   setTool(tool: Tool): void
-  setSpaceHand(held: boolean): void
+  setSpaceHand(hand: UiState['spaceHand']): void
   setOffScreen(offScreen: UiState['offScreen']): void
 }
 

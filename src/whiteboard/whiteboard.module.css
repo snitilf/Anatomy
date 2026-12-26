@@ -33,6 +33,8 @@
   fill: none;
   stroke: transparent;
   stroke-width: 14px;
+  /* A dot is a line with no length, which only a round end gives a place to press. */
+  stroke-linecap: round;
   vector-effect: non-scaling-stroke;
   pointer-events: none;
 }

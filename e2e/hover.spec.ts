@@ -20,28 +20,33 @@ const ground = (el: Locator) => el.evaluate((node) => getComputedStyle(node).bac
 const fill = (el: Locator) => el.evaluate((node) => getComputedStyle(node, '::before').backgroundColor)
 const place = (page: Page, name: string) => page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name })
 
-test('a button that was clicked shows its press for Enter and Space, and no ring', async ({ page }) => {
+test('a button that was clicked shows its press for Enter, not for Space, and no ring', async ({ page }) => {
   await open(page, SHORTENER)
   const button = page.getByRole('banner').getByRole('button', { name: /^(Show|Hide) sidebar$/ })
   await button.click()
   await page.mouse.move(400, 500)
   await expect.poll(() => ground(button)).toBe(NONE)
-  for (const key of ['Space', 'Enter']) {
-    // Noted from inside the page, frame by frame: Enter shows its press for a moment only, which a look from outside can miss.
-    await button.evaluate((node, none) => {
-      delete node.dataset['pressSeen']
-      const look = () => {
-        const { backgroundColor, boxShadow } = getComputedStyle(node)
-        if (backgroundColor === none) requestAnimationFrame(look)
-        else node.dataset['pressSeen'] = boxShadow
-      }
-      requestAnimationFrame(look)
-    }, NONE)
-    await page.keyboard.down(key)
-    await expect(button, `${key} shows a press, and no ring`).toHaveAttribute('data-press-seen', 'none')
-    await page.keyboard.up(key)
-    await expect.poll(() => ground(button), `${key} is let go`).toBe(NONE)
-  }
+  // Noted from inside the page, frame by frame: Enter shows its press for a moment only, which a look from outside can miss.
+  await button.evaluate((node, none) => {
+    const look = () => {
+      const { backgroundColor, boxShadow } = getComputedStyle(node)
+      if (backgroundColor === none) requestAnimationFrame(look)
+      else node.dataset['pressSeen'] = boxShadow
+    }
+    requestAnimationFrame(look)
+  }, NONE)
+  // Space is the map's after a click: the button is not pressed, so it shows nothing and does nothing.
+  const name = await button.getAttribute('aria-label')
+  await page.keyboard.down('Space')
+  await quiet(button)
+  expect(await ground(button), 'Space shows no press').toBe(NONE)
+  await page.keyboard.up('Space')
+  await expect(button).toHaveAttribute('aria-label', name!)
+  await expect(button).not.toHaveAttribute('data-press-seen')
+  await page.keyboard.down('Enter')
+  await expect(button, 'Enter shows a press, and no ring').toHaveAttribute('data-press-seen', 'none')
+  await page.keyboard.up('Enter')
+  await expect.poll(() => ground(button), 'Enter is let go').toBe(NONE)
 })
 
 test('a list that scrolls under a still pointer lights nothing until the pointer moves', async ({ page }) => {

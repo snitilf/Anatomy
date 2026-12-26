@@ -84,6 +84,7 @@
  "e2e/sidebar-order.spec.ts": 3.42,
  "e2e/sidebar.spec.ts": 5.24,
  "e2e/small-window.spec.ts": 4.77,
+ "e2e/space.spec.ts": 3.0,
  "e2e/status.spec.ts": 4.0,
  "e2e/still-list.spec.ts": 6.28,
  "e2e/tab-tips.spec.ts": 4.3,

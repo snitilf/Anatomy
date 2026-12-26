@@ -165,14 +165,22 @@
 }
 
 /* Hand: the map pans from anywhere, whatever is under the pointer. */
-.canvas[data-tool='hand'] :global(.react-flow__pane),
-.canvas[data-tool='hand'] :global(.react-flow__pane) * {
+.canvas[data-tool='hand']:not([data-hand-waits]) :global(.react-flow__pane),
+.canvas[data-tool='hand']:not([data-hand-waits]) :global(.react-flow__pane) * {
   cursor: grab !important;
 }
 
-.canvas[data-tool='hand'] :global(.react-flow__pane.dragging),
-.canvas[data-tool='hand'] :global(.react-flow__pane.dragging) * {
+.canvas[data-tool='hand']:not([data-hand-waits]) :global(.react-flow__pane.dragging),
+.canvas[data-tool='hand']:not([data-hand-waits]) :global(.react-flow__pane.dragging) * {
   cursor: grabbing !important;
+}
+
+/* The hand under a held Space works at once. Until it shows, the pointer of a drawing tool stays. */
+.canvas[data-hand-waits='pen'] :global(.react-flow__pane),
+.canvas[data-hand-waits='pen'] :global(.react-flow__pane) *,
+.canvas[data-hand-waits='arrow'] :global(.react-flow__pane),
+.canvas[data-hand-waits='arrow'] :global(.react-flow__pane) * {
+  cursor: crosshair !important;
 }
 
 /* Away from Select nothing is moved or resized by hand, and under a drawing tool labels stay out of the way of the line. */
