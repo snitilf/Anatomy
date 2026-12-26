@@ -31,7 +31,6 @@ const PLACES: Record<string, readonly (readonly [code: string, ...ways: string[]
     ["type: 'select'", 'a click on a line', 'Enter on a line'],
     ["type: 'select'", 'a new drawing'],
     ["type: 'select'", 'a click on a drawing', 'Enter on a drawing'],
-    ["type: 'select'", 'a click on the empty map'],
     ['clearSelection(', 'a click on the empty map'],
   ],
   'canvas/RelationshipEdge.tsx': [["type: 'select'", 'a click on the words of a line']],

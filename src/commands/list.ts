@@ -48,7 +48,7 @@ import type { Deleted } from '../notes/deletedName'
 import { boardCode } from '../app/boardCode'
 import { ESCAPE } from './escape'
 import { playingOf } from '../app/state'
-import { dockedOpen, sidebarShown } from '../app/ui'
+import { dockedOpen } from '../app/ui'
 import { onMid } from '../app/useMid'
 import type { Tool } from '../whiteboard/tools'
 import type { Command, CommandContext } from './types'
@@ -96,7 +96,7 @@ export const threadRow = (id: string) => document.querySelector<HTMLElement>(`[d
  */
 export function frontAnswer(c: CommandContext, id: string) {
   // A closed sidebar opens for the step, and so does a New answers group the user closed, so the card is shown and can take the focus.
-  if (!sidebarShown(c.ui, onMid())) c.uiApi.setSidebarOpen(true)
+  c.uiApi.setSidebarOpen(true)
   c.uiApi.showGroup('answers')
   requestAnimationFrame(() =>
     requestAnimationFrame(() => {

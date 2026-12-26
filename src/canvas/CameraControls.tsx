@@ -3,8 +3,8 @@ import { useCallback, useContext, useEffect, useLayoutEffect, useRef } from 'rea
 import { useShallow } from 'zustand/react/shallow'
 import { isThing, type Selection } from '../app/state'
 import { useAppStore, useAppStoreApi } from '../app/store'
-import { useUi, useUiApi } from '../app/ui'
-import { onSmall } from '../app/useMid'
+import { sidebarShown, useUi, useUiApi } from '../app/ui'
+import { onMid, onSmall, useMid } from '../app/useMid'
 import { hasRememberedView, writeHash } from '../app/view'
 import type { Rect } from '../layout/geometry'
 import {
@@ -25,7 +25,7 @@ import {
   zoomAround,
   type Edges,
 } from './camera'
-import { GLIDE_MS, prefersStillness, SIDEBAR_MOVES, useCamera, type SidebarMove } from './cameraContext'
+import { GLIDE_MS, prefersStillness, SIDEBAR_MOVES, useCamera, type Camera as CameraApi, type SidebarMove } from './cameraContext'
 import { lastInputWasKeyboard } from '../app/inputMode'
 import { boundsOf } from './bundleFrame'
 import { DUR } from '../app/motion'
@@ -65,26 +65,41 @@ function landedSize(map: Element) {
 /** Whether two viewports are the same view, under a pixel apart. */
 const same = (a: Viewport, b: Viewport) => Math.abs(a.x - b.x) <= 1 && Math.abs(a.y - b.y) <= 1 && Math.abs(a.zoom - b.zoom) <= 1e-3
 
+/** The box that a connection or a bundle is read by on the page: its label or count, else its line. */
+function drawnOf(selection: Selection): DOMRect | undefined {
+  if (selection.type !== 'relationship' && selection.type !== 'bundle') return undefined
+  const key = CSS.escape(selection.id)
+  const [name, line] =
+    selection.type === 'relationship'
+      ? [`[data-label][data-edge="${key}"]`, `g[data-edge="${key}"] .react-flow__edge-path`]
+      : [`[data-unit="${key}"] button`, `[data-unit="${key}"] path`]
+  // One with no label, or none laid out, is found by its line.
+  return [name, line].map((q) => document.querySelector(q)?.getBoundingClientRect()).find((r) => r && (r.width > 0 || r.height > 0))
+}
+
 /**
- * The viewport that pans a selected connection clear of the sidebar drawer, or undefined when its label (or its line, when
- * it has no label) is in the uncovered rectangle already. The two rects are read once, from the page.
- * A label held back for want of room (`data-hidden`, `data-no-room`) still has its place, and selection shows it there.
+ * The view that pans a chosen thing clear of the panel or the drawer, just far enough, or nothing when it does not lie under
+ * it. It never zooms and never moves up or down. It works from where the camera is going, so asking twice moves once.
  */
-function viewportBesideDrawer(view: Viewport, area: Parameters<typeof uncoveredArea>[0], id: string, ends?: Rect): Viewport | undefined {
+function viewBeside(camera: CameraApi, flow: { getViewport(): Viewport }, selection: Selection): Viewport | undefined {
+  const view = camera.heading() ?? flow.getViewport()
   const map = document.querySelector('.react-flow')?.getBoundingClientRect()
-  if (!map) return undefined
-  const key = CSS.escape(id)
-  const drawn = (el: Element | null) => {
-    const r = el?.getBoundingClientRect()
-    return r && (r.width > 0 || r.height > 0) ? r : undefined
+  const box = camera.boxOf(selection)
+  if (!map || !box) return undefined
+  const spanOf = (r: Rect) => ({ left: r.x * view.zoom + view.x, right: (r.x + r.width) * view.zoom + view.x })
+  let span = spanOf(box)
+  let whole: typeof span | undefined
+  if (selection.type === 'relationship' || selection.type === 'bundle') {
+    const drawn = drawnOf(selection)
+    if (!drawn) return undefined
+    // What is drawn is read where it is now, and then seen as the camera will show it.
+    const at = flow.getViewport()
+    const x = (screen: number) => ((screen - map.left - at.x) / at.zoom) * view.zoom + view.x
+    // The cards at both ends clear the panel with the label when the zoom leaves room for all three.
+    whole = span
+    span = { left: x(drawn.left), right: x(drawn.right) }
   }
-  // A connection with no label, or none laid out, is found by its line.
-  const target =
-    drawn(document.querySelector(`[data-label][data-edge="${key}"]`)) ?? drawn(document.querySelector(`g[data-edge="${key}"] .react-flow__edge-path`))
-  if (!target) return undefined
-  // The cards at both ends, where they are on screen now. They clear the drawer with the label when the zoom leaves room for all three.
-  const whole = ends && { left: ends.x * view.zoom + view.x, right: (ends.x + ends.width) * view.zoom + view.x }
-  const dx = shiftBesideDrawer({ left: target.left - map.left, right: target.right - map.left }, uncoveredArea(area), whole)
+  const dx = shiftBesideDrawer(span, uncoveredArea(camera.size()), whole)
   return dx === 0 ? undefined : { ...view, x: view.x + dx }
 }
 
@@ -106,6 +121,9 @@ export function KeepSelectionInView({
   const camera = useCamera()
   const width = useViewportStore((s) => s.width)
   const drawer = useUi((u) => u.drawer)
+  const ui = useUiApi()
+  const asked = useUi((u) => u.asked)
+  const answered = useRef(asked)
   const previous = useRef<string | undefined>(undefined)
   // Moving the view under a card in hand would move it away from the pointer.
   const holding = useRef(held)
@@ -120,6 +138,10 @@ export function KeepSelectionInView({
   const reveal = useCallback(
     (picked: boolean) => {
       if (!selection || selection.type === 'board' || !board || holding.current) return
+      // A press moves nothing. Once the panel is open, one that opened by itself only uncovers the thing (below), and so
+      // does one that opens for a choice made with the panel shut.
+      const u = ui.store.getState()
+      if (u.byItself ? picked || selection.type !== 'component' : picked && !sidebarShown(u, onMid())) return
       const area = camera.size()
       const narrow = width > 0 && width < 600
       if (selection.type === 'relationship') {
@@ -128,7 +150,7 @@ export function KeepSelectionInView({
         if (!ends) return
         if (!narrow) {
           // At mid width the open drawer may lie over the line or its label: pan, never zoom, just clear of it.
-          const next = area.right ? viewportBesideDrawer(flow.getViewport(), area, selection.id, camera.boxOf(selection) ?? ends) : undefined
+          const next = area.right ? viewBeside(camera, flow, selection) : undefined
           if (next) camera.move(next, prefersStillness() || lastInputWasKeyboard() ? 0 : DRAWER_MS)
           return
         }
@@ -143,15 +165,17 @@ export function KeepSelectionInView({
       }
       const node = rectOf(selection.id)
       if (!node) return
-      const { x, zoom } = flow.getViewport()
+      // Where the camera is going, such as beside a panel that opens in the same moment.
+      const view = camera.heading() ?? flow.getViewport()
+      const { x, zoom } = view
       // A card picked on the map is under the pointer already, so the view stays put.
       // Only a card under the sidebar drawer moves.
       if (selection.type === 'component' && picked && (node.x + node.width) * zoom + x <= freeWidth(area)) return
-      const next = viewportFor(flow.getViewport(), area, node, narrow)
+      const next = viewportFor(view, area, node, narrow)
       // The card glides left as the drawer slides in, one motion for the two.
       if (next) camera.move(next, !area.right || prefersStillness() || lastInputWasKeyboard() ? 0 : DRAWER_MS)
     },
-    [selection, board, camera, flow, width, rectOf],
+    [selection, board, camera, flow, width, rectOf, ui],
   )
 
   useEffect(() => {
@@ -164,13 +188,52 @@ export function KeepSelectionInView({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `reveal` follows the size of the map, which does not start a reveal of its own
   }, [key, selection, takePicked])
 
+  // A panel that opens by itself, or is asked for again, moves the map only as far as it would hide the chosen thing.
+  useEffect(() => {
+    if (answered.current === asked) return
+    answered.current = asked
+    if (!ui.store.getState().byItself || !selection || selection.type === 'board' || holding.current) return
+    const next = viewBeside(camera, flow, selection)
+    const duration = prefersStillness() || lastInputWasKeyboard() ? 0 : DRAWER_MS
+    if (next) camera.glide(duration, easeOut, () => camera.move(next, duration))
+  }, [asked, selection, camera, flow, ui])
+
   // The sidebar drawer opening over a part that is already selected.
   useEffect(() => {
-    if (drawer) reveal(pickedKey.current === key)
+    if (drawer && !ui.store.getState().byItself) reveal(pickedKey.current === key)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a new reveal starts only when the drawer opens or closes
   }, [drawer])
 
   return null
+}
+
+/** The tool bar stands in the middle of the map that the panel leaves, and glides there in step with the panel, from where it was. */
+function useToolsGlide(map: Element | null) {
+  const ui = useUiApi()
+  const mid = useMid()
+  const shown = useUi((u) => sidebarShown(u, mid))
+  const from = useRef<number>(undefined)
+  const slide = useRef<Animation>(undefined)
+  const bar = useCallback(() => map?.querySelector<HTMLElement>('[role="toolbar"][aria-label="Whiteboard tools"]'), [map])
+  // Where the bar stands, read as the store changes, before the page does.
+  useEffect(
+    () =>
+      ui.store.subscribe((now, before) => {
+        const moves = now.view === 'map' && before.view === 'map' && !now.drawerInstant && sidebarShown(now, onMid()) !== sidebarShown(before, onMid())
+        if (moves) from.current = bar()?.getBoundingClientRect().left
+      }),
+    [ui, bar],
+  )
+  useLayoutEffect(() => {
+    const el = bar()
+    const was = from.current
+    from.current = undefined
+    if (!el || was === undefined) return
+    slide.current?.cancel()
+    if (lastInputWasKeyboard() || prefersStillness() || typeof el.animate !== 'function') return
+    const by = was - el.getBoundingClientRect().left
+    slide.current = el.animate([{ translate: `${by}px 0` }, { translate: '0 0' }], { duration: shown ? DUR.long : DUR.base, easing: EASE_OUT })
+  }, [shown, bar])
 }
 
 /**
@@ -211,9 +274,13 @@ export function Camera({
   const inFront = useUi((u) => u.view === 'map')
   const thing = useAppStore((s) => (isThing(s.selection) ? s.selection : undefined))
   const map = useOptionsStore((s) => s.domNode)
+  useToolsGlide(map)
   const width = useViewportStore((s) => s.width)
   const height = useViewportStore((s) => s.height)
   const drawer = useUi((u) => u.drawer)
+  const byItself = useUi((u) => u.byItself)
+  /** Whether the panel had opened by itself at the last look, for the drawer, which says nothing as it moves. */
+  const stood = useRef(byItself)
   const latest = useRef({ playing, shownStep, inFront })
   /** The walkthrough step that was framed last. It stays through the time that a chosen thing puts it aside. */
   const shown = useRef<object | undefined>(undefined)
@@ -349,7 +416,7 @@ export function Camera({
       const covers = {} as Record<Place, Cover>
       for (const place of PLACES) {
         bar.dataset.place = place
-        const view = camera.preview(stepFrame(rects, camera.size()) ?? { readable: true, fromNear: true })
+        const view = camera.preview(stepFrame(rects, camera.size()) ?? { fromNear: true })
         const box = { x: bar.offsetLeft, y: bar.offsetTop, width: bar.offsetWidth, height: bar.offsetHeight }
         covers[place] = coverOf(box, view, under)
       }
@@ -369,7 +436,7 @@ export function Camera({
       if (moved) placeBar(rects)
       const bar = moved ? glideBar(duration) : undefined
       // A step that names no parts is the whole board: the overview, in the far view if need be.
-      const framing = stepFrame(rects, camera.size()) ?? { readable: true, fromNear: step }
+      const framing = stepFrame(rects, camera.size()) ?? { fromNear: step }
       // A frame the camera is at already, or already heading for, is no move at all.
       const going = camera.heading()
       const next = camera.preview(framing)
@@ -438,6 +505,9 @@ export function Camera({
     shown.current = latest.current.playing
     if (shown.current) fit(false, true, true)
     else if (thing) frameThing(thing)
+    // The first frame shows what was chosen or played away from the map. A map that is in front by now has seen it.
+    seen.current = { playing: latest.current.playing, thing }
+    behind.current = !latest.current.inFront
     // In a very small window, a board opened for the first time whose whole is in the far view opens on the Overview, which
     // lists everything grouped. A view the reader has chosen before wins, and the Map tab still shows the far view.
     const overview = onSmall() && boardId !== undefined && !shown.current && !hasRememberedView(boardId) && flow.getViewport().zoom < FAR_ENTER
@@ -502,13 +572,31 @@ export function Camera({
     fit(true, true, !again)
   }, [playing, thing, inFront, fit, frameThing, keepMiddle, camera, store])
 
-  // The docked sidebar opening or closing: the view goes where it would end up, in step with the panel.
+  // A drawer that opens by itself covers the map and moves nothing, and neither does its closing: the view is not fitted.
+  useEffect(() => {
+    if (stood.current === byItself) return
+    stood.current = byItself
+    if (onMid()) camera.stay()
+  }, [byItself, camera])
+
+  // The docked sidebar opening or closing: the view goes where it would end up, in step with the panel. For a panel that
+  // opened by itself the map keeps its place instead, so every box stays where it is on the screen.
   useEffect(() => {
     const main = map?.closest('main')
     if (!main) return
     const move = (event: Event) => {
-      const { duration, slide } = (event as CustomEvent<SidebarMove>).detail
-      if (!started.current || busy.current || ui.store.getState().view !== 'map') return
+      const { duration, slide, still } = (event as CustomEvent<SidebarMove>).detail
+      if (!started.current || ui.store.getState().view !== 'map') return
+      // Also with a card still in hand, as it is let go: the new size is taken as seen, so nothing moves for it later.
+      if (still) {
+        const before = framed.current
+        const now = landedSize(map as Element)
+        framed.current = now
+        camera.stay(before ? now.width - before.width : 0)
+        glideBar(duration)
+        return
+      }
+      if (busy.current) return
       // The map sets off now and waits for no frame. A fitted view is fitted again as soon as the map reports its new size,
       // and by then the glide must be on its way, or there is nothing left to glide.
       // The middle of the map moves, so the walkthrough bar goes along with the panel.
@@ -516,7 +604,7 @@ export function Camera({
     }
     main.addEventListener(SIDEBAR_MOVES, move)
     return () => main.removeEventListener(SIDEBAR_MOVES, move)
-  }, [map, ui, keepMiddle, glideBar, glideWith])
+  }, [map, ui, camera, keepMiddle, glideBar, glideWith])
 
   useEffect(() => {
     if (!started.current) return

@@ -310,27 +310,30 @@ function ResizeHandle() {
 }
 
 /**
- * At mid width a part chosen anywhere opens the drawer. The board does not, and neither does a choice made quietly: a card
- * picked up to drag it, or a mark just drawn.
+ * A thing chosen anywhere opens the panel. The board does not, and neither does a choice made quietly: a card or a drawing
+ * that is only pressed, which a click opens when it is let go, or a mark just drawn.
  */
-function DrawerFollowsSelection() {
+function useFollowSelection() {
   const ui = useUiApi()
   const key = useAppStore((s) => selectionKey(s.selection))
-  const previous = useRef(key)
+  const marks = useAppStore((s) => s.layer?.marks)
+  const previous = useRef({ key, marks })
   useEffect(() => {
-    if (previous.current === key) return
-    previous.current = key
-    if (takeQuiet(key) || key === 'board') return
-    ui.setSidebarOpen(true)
-  }, [key, ui])
-  return null
+    const was = previous.current
+    previous.current = { key, marks }
+    if (was.key === key) return
+    // A drawing that has only just come back, by Undo or from another window, was not chosen by the user.
+    const back = key.startsWith('mark:') && !was.marks?.some((m) => `mark:${m.id}` === key)
+    if (takeQuiet(key) || key === 'board' || back) return
+    ui.openByItself()
+  }, [key, marks, ui])
 }
 
 /** The picture of a panel that is sliding out. There is never more than one. */
 let leaving: HTMLElement | undefined
 
 /** What the map is to be told of a panel that closes, said once the panel is off the page. */
-let gone: (() => void) | undefined
+let gone: ((still: boolean) => void) | undefined
 
 function dropLeaving() {
   leaving?.remove()
@@ -341,8 +344,8 @@ function dropLeaving() {
 const mayMove = (panel: HTMLElement) => typeof panel.animate === 'function' && !lastInputWasKeyboard() && !prefersStillness()
 
 /** Tells the map that the docked panel starts to move, so the view moves with it. */
-const say = (main: Element | null, duration: number, slide?: Animation) =>
-  main?.dispatchEvent(new CustomEvent<SidebarMove>(SIDEBAR_MOVES, { detail: { duration, slide } }))
+const say = (main: Element | null, still: boolean, duration: number, slide?: Animation) =>
+  main?.dispatchEvent(new CustomEvent<SidebarMove>(SIDEBAR_MOVES, { detail: { still, duration, slide } }))
 
 /** Leaves a picture of the panel where it stood, and slides it out past the right edge. */
 function slideOut(panel: HTMLElement) {
@@ -350,7 +353,7 @@ function slideOut(panel: HTMLElement) {
   const host = panel.parentElement
   const main = panel.closest('main')
   if (!host || !mayMove(panel)) {
-    gone = () => say(main, 0)
+    gone = (still) => say(main, still, 0)
     return
   }
   const ghost = picture(panel)
@@ -376,7 +379,7 @@ function slideOut(panel: HTMLElement) {
   if (scroller) scroller.scrollTop = scrolled
   leaving = ghost
   const slide = ghost.animate([{ translate: from }, { translate: '100% 0' }], { duration: DUR.base, easing: EASE_OUT, fill: 'both' })
-  gone = () => say(main, DUR.base, slide)
+  gone = (still) => say(main, still, DUR.base, slide)
   slide.onfinish = () => ghost.remove()
   slide.oncancel = () => ghost.remove()
 }
@@ -406,10 +409,15 @@ function useSlideIn(open: boolean, mid: boolean) {
   const boardId = useAppStore((s) => s.board?.id)
   const view = useUi((u) => u.view)
   const last = useRef({ open, boardId, view })
+  const ui = useUiApi()
+  const byItself = useUi((u) => u.byItself)
+  /** Whether the panel had opened by itself before this change. */
+  const stood = useRef(byItself)
   useLayoutEffect(() => {
     // A panel that closed in this change is off the page by now, so the map has its new width. The map hears it here, in the
     // change itself: told any later, it may first be measured, and a fitted view then goes to its end with no glide.
-    gone?.()
+    // The map keeps still for a panel that opened by itself: as it opens, and as it closes, whatever closes it.
+    gone?.(stood.current)
     gone = undefined
     const opened = open && !last.current.open && last.current.boardId === boardId && last.current.view === view
     last.current = { open, boardId, view }
@@ -419,8 +427,9 @@ function useSlideIn(open: boolean, mid: boolean) {
     const el = panel.current
     if (!opened || mid || !el) return
     const main = el.closest('main')
+    const still = ui.store.getState().byItself
     if (!main || !mayMove(el)) {
-      say(main, 0)
+      say(main, still, 0)
       return
     }
     // The map keeps its width under the panel until the panel has landed (`Shell.module.css`), so no empty strip shows.
@@ -428,12 +437,16 @@ function useSlideIn(open: boolean, mid: boolean) {
     const land = () => delete main.dataset.sidebarComing
     const slide = el.animate([{ translate: from }, { translate: 'none' }], { duration: DUR.long, easing: EASE_OUT, fill: 'backwards' })
     slide.onfinish = land
-    say(main, DUR.long, slide)
+    say(main, still, DUR.long, slide)
     return () => {
       slide.cancel()
       land()
     }
-  }, [open, mid, boardId, view])
+  }, [open, mid, boardId, view, ui])
+  // After the effect above, which reads what it was before. Not one of its changes: a slide is not cut short as the panel becomes the user's.
+  useLayoutEffect(() => {
+    stood.current = byItself
+  })
   return panel
 }
 
@@ -450,6 +463,7 @@ export function Sidebar() {
   useEffect(() => watchTrail(store, ui), [store, ui])
   // A page that comes back is there at once, folds and all.
   const restoring = useStore(trailStore(ui), (s) => s.restoring) || undefined
+  useFollowSelection()
   if (mid)
     return (
       <aside
@@ -465,7 +479,6 @@ export function Sidebar() {
       >
         <ResizeHandle />
         <Body />
-        <DrawerFollowsSelection />
       </aside>
     )
   if (!open) return null
