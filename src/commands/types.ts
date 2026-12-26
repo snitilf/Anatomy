@@ -73,5 +73,6 @@ export interface Command {
   inFields?: boolean
   /** Holding the key runs it again and again. Only what takes one more step does. */
   repeat?: boolean
-  run(ctx: CommandContext): void
+  /** `held` says that the key that runs it is held down, and this is one of its repeats. */
+  run(ctx: CommandContext, held?: boolean): void
 }

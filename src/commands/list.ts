@@ -557,7 +557,7 @@ export const COMMANDS: readonly Command[] = [
     keys: ['+', 'Mod+='],
     repeat: true,
     visible: (c) => hasBoard(c) && onMap(c),
-    run: (c) => c.camera?.zoom('in'),
+    run: (c, held) => c.camera?.zoom('in', true, held),
   },
   {
     id: 'zoom.out',
@@ -567,7 +567,7 @@ export const COMMANDS: readonly Command[] = [
     keys: ['-', 'Mod+-'],
     repeat: true,
     visible: (c) => hasBoard(c) && onMap(c),
-    run: (c) => c.camera?.zoom('out'),
+    run: (c, held) => c.camera?.zoom('out', true, held),
   },
   ...TOOLS,
   {

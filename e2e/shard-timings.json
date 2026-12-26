@@ -282,5 +282,6 @@
  },
  "e2e/walkthrough-framing.spec.ts": 3.99,
  "e2e/walkthrough-glide.spec.ts": 5.43,
- "e2e/whiteboard.spec.ts": 5.39
+ "e2e/whiteboard.spec.ts": 5.39,
+ "e2e/zoom-movement.spec.ts": 5.71
 }

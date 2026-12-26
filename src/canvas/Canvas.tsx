@@ -81,7 +81,8 @@ import {
   type Limits,
   type MapArea,
 } from './camera'
-import { CameraContext, CameraSlotContext, GLIDE_MS, prefersStillness, type Camera as CameraApi } from './cameraContext'
+import { CameraContext, CameraSlotContext, prefersStillness, type Camera as CameraApi } from './cameraContext'
+import { createRide } from './ride'
 import { DIRECTIONS } from './focusOrder'
 import { Camera, DetailMode, KeepInLimits, KeepSelectionInView, LabelMode, LabelScale, MapDrag, StepFocus, WheelZoom, StepOffScreen } from './CameraControls'
 import { FAR_ENTER, FAR_EXIT, hiddenDetailText, labelStep, type DetailLevel } from './far'
@@ -669,6 +670,8 @@ export function Canvas() {
       heading.current = undefined
   }, [])
   const camera = useMemo<CameraApi>(() => {
+    // The one movement of the wheel, the zoom buttons, the keys and the fit.
+    const lead = createRide()
     const size: CameraApi['size'] = () => {
       const el = mapBox.current
       const r = el?.getBoundingClientRect()
@@ -714,7 +717,7 @@ export function Canvas() {
     }
     const headingNow = (): Viewport | undefined => {
       const going = heading.current
-      return going && performance.now() < going.until ? going.viewport : undefined
+      return lead.goal() ?? (going && performance.now() < going.until ? going.viewport : undefined)
     }
     const place = (viewport: Viewport, duration = 0, limits: Limits = current()) => {
       const flow = flowRef.current
@@ -726,6 +729,7 @@ export function Canvas() {
       const retarget = time > 0 && headingNow() !== undefined
       heading.current = time > 0 ? { viewport: next, until: performance.now() + time + HEADING_SLACK_MS } : undefined
       const path = along ? { ease: along.ease, straight: true } : retarget ? { ease: easeOutCubic } : undefined
+      lead.stop()
       return moveCamera(flow, next, limits, size(), time, path)
     }
     // The last frame of the whole board: how it was framed, where it went, and the room it was framed in. Any other
@@ -749,9 +753,13 @@ export function Canvas() {
       Math.round(a.bottom ?? 0) === Math.round(b.bottom ?? 0) &&
       Math.round(a.floor ?? 0) === Math.round(b.floor ?? 0) &&
       Math.round(a.right ?? 0) === Math.round(b.right ?? 0)
+    /** A zoom that Fit reaches too needs the room of the hint and of a closed drawer no longer. */
+    const roomFor = (zoom: number) => {
+      if ((bottomFloor.current > 0 || rightFloor.current > 0) && zoom >= liveFit() - 1e-6) release()
+    }
     const moveIn = (viewport: Viewport, duration: number, within?: Rect, limits?: Limits) => {
       last.fitted = undefined
-      if ((bottomFloor.current > 0 || rightFloor.current > 0) && viewport.zoom >= liveFit() - 1e-6) release()
+      roomFor(viewport.zoom)
       const now = limits ?? current()
       return place(viewport, duration, within ? { ...now, board: union([now.board, within]) ?? within } : now)
     }
@@ -788,13 +796,41 @@ export function Canvas() {
       const framed: Frame = options.box ? options : { ...options, holdNear: below === FAR_ENTER }
       return { limits, room, viewport: frameViewport(limits, room, framed) }
     }
+    const fittedAt = (options: Frame, at: Viewport, room: ReturnType<typeof size>) => ({
+      options,
+      at,
+      room,
+      board: viewRef.current?.board.id,
+      content: contentKey(),
+      banner: revisionBannerBottom(),
+    })
     const frame: CameraApi['frame'] = (options = {}, duration = 0) => {
       release()
       const { limits, room, viewport } = framing(options)
       const at = place(viewport, duration, limits)
       if (!options.box) framedBoard.current = viewRef.current?.board.id
-      last.fitted = options.box ? undefined : { options, at, room, board: viewRef.current?.board.id, content: contentKey(), banner: revisionBannerBottom() }
+      last.fitted = options.box ? undefined : fittedAt(options, at, room)
       return at
+    }
+    const ride: CameraApi['ride'] = (to, how) => {
+      const flow = flowRef.current
+      if (!flow) return
+      const view = flow.getViewport()
+      heading.current = undefined
+      if (to === 'fit') {
+        release()
+        const { limits, room, viewport } = framing({})
+        const at = clampViewport(viewport, limits, room)
+        lead.go(flow, at, () => frame(), how)
+        framedBoard.current = viewRef.current?.board.id
+        last.fitted = fittedAt({}, at, room)
+        return
+      }
+      roomFor(to.zoom)
+      const limits = to.zoom < view.zoom ? fresh() : current()
+      const goal = clampViewport(to, limits, size())
+      last.fitted = undefined
+      lead.go(flow, goal, () => moveIn(goal, 0, undefined, limits), how)
     }
     const preview: CameraApi['preview'] = (options = {}) => {
       const { limits, room, viewport } = framing(options)
@@ -817,7 +853,9 @@ export function Canvas() {
       if (!fitted || !flow || fitted.board !== viewRef.current?.board.id) return undefined
       // A view somewhere else, set without the camera or still gliding to the fit, is not fitted now. A sidebar that turns
       // round finds the view on its way to the fit.
-      if (!near((gliding.current && headingNow()) || flow.getViewport(), fitted.at)) return undefined
+      if (!near(((gliding.current || lead.goal()) && headingNow()) || flow.getViewport(), fitted.at)) return undefined
+      // A movement on its way to the fit goes on to the new one. A panel that glides takes the map with it instead.
+      const again = () => (lead.goal() && !gliding.current ? ride('fit') : frame(fitted.options))
       // A card in hand stays under the pointer: the view is not moved under it.
       if (hold.current) return 'kept'
       // The revision banner that comes or grows, or a revision that lands under it, frames the board once below it, when it
@@ -833,29 +871,42 @@ export function Canvas() {
           fitted.content = contentKey()
           return 'kept'
         }
-        frame(fitted.options)
+        again()
         return 'framed'
       }
       if (onlyNotice(size(), fitted.room) && fitted.content === contentKey()) return 'kept'
       // The drawer that the reader closes never moves the camera.
       if (!opening && sameSize(size(), fitted.room)) return 'kept'
-      frame(fitted.options)
+      again()
       return 'framed'
     }
     const now = (): Viewport => headingNow() ?? flowRef.current?.getViewport() ?? { x: 0, y: 0, zoom: 1 }
-    const zoom: CameraApi['zoom'] = (command, animate = false) => {
-      const duration = animate && !prefersStillness() ? GLIDE_MS : 0
+    const zoom: CameraApi['zoom'] = (command, animate = false, held = false) => {
+      const glides = animate && !prefersStillness()
       const box = size()
       // The zoom buttons and keys keep the middle of the uncovered rectangle still, which the drawer and the bottom controls shrink.
       const middle = uncoveredMiddle(box)
       const limits = command === 'fit' || command === 'out' ? fresh() : current()
-      // At the lowest zoom there is nothing further out, and Fit would zoom in where the hint's room is still kept.
+      // At either end of the zoom there is nothing further. Fit would zoom in where the hint's room is still kept.
       if (command === 'out' && now().zoom <= limits.minZoom + 1e-6) return
+      if (command === 'in' && now().zoom >= limits.maxZoom - 1e-6) return
+      const flow = flowRef.current
+      if (held && glides && flow && (command === 'in' || command === 'out')) {
+        const end = command === 'in' ? limits.maxZoom : limits.minZoom
+        // Zoomed all the way out, the whole board is in view.
+        const atEnd = () => ride(command === 'out' ? 'fit' : zoomAround(flow.getViewport(), end, middle))
+        lead.hold(flow, command === 'in' ? 1 : -1, middle, end, atEnd, ride)
+        return
+      }
       const step = stepZoom(now().zoom, command === 'in' ? 1 : -1, limits)
       // Zoomed all the way out, the whole board is in view, wherever the view was before.
-      if (command === 'fit' || (command === 'out' && step <= limits.minZoom + 1e-6)) frame({}, duration)
-      else {
-        moveIn(zoomAround(now(), command === 'reset' ? 1 : step, middle), duration, undefined, limits)
+      if (command === 'fit' || (command === 'out' && step <= limits.minZoom + 1e-6)) {
+        if (glides) ride('fit')
+        else frame()
+      } else {
+        const goal = zoomAround(now(), command === 'reset' ? 1 : step, middle)
+        if (glides) ride(goal)
+        else moveIn(goal, 0, undefined, limits)
       }
     }
     const rectOf = (id: string) => viewRef.current?.rects[id]
@@ -865,6 +916,9 @@ export function Canvas() {
       inside: (viewport) => backInLimits(viewport, current(), size()),
       move,
       zoomAt,
+      ride,
+      riding: lead.goal,
+      halt: lead.stop,
       glide,
       pull,
       frame,
