@@ -108,10 +108,12 @@ describe('README.md', () => {
     const img = /<img\b[^>]*>/.exec(readme)?.[0] ?? ''
     const attr = (name: string) => new RegExp(`${name}="([^"]*)"`).exec(img)?.[1] ?? ''
 
-    it('sits in the centered header block, after the link row and before the description', () => {
+    it('sits in the centered header block, after the link row and the command, and before the description', () => {
       const at = readme.indexOf(img)
+      const command = readme.indexOf('\nnpx @snitilf/anatomy\n')
       expect(img).not.toBe('')
-      expect(at).toBeGreaterThan(readme.indexOf('[Try it]('))
+      expect(command).toBeGreaterThan(readme.indexOf('[Live demo]('))
+      expect(at).toBeGreaterThan(command)
       expect(at).toBeLessThan(readme.indexOf('</div>'))
       expect(at).toBeLessThan(readme.indexOf('Anatomy is a local web app'))
     })

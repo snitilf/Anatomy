@@ -6,15 +6,11 @@
 
 [Live demo](https://snitilf.github.io/Anatomy/) · [Quick start](#quick-start) · [Docs](#documentation)
 
-</div>
-
 Requires Node 24+. Run this in your project folder:
 
 ```sh
 npx @snitilf/anatomy
 ```
-
-<div align="center">
 
 <img src="docs/images/anatomy-demo.avif" alt="Anatomy maps how Claude Code works, shows where a part's claim comes from, and takes a question that the agent answers in the next revision." width="880">
 
