@@ -98,7 +98,7 @@ const LAST: Record<string, (page: Page, stand: Stand) => Promise<unknown>> = {
   'Back in the browser': (page) => page.evaluate(() => window.history.back()),
 }
 /** The page of the Overview that each way starts on. */
-const PAGE: Record<string, string> = { 'an open item on the Overview': '4', 'Start on the Overview': '3' }
+const PAGE: Record<string, string> = { 'an open item on the Overview': '3', 'Start on the Overview': '2' }
 
 /** What the map was on before the Overview. Every board starts from the first, and one board from each. */
 const FROM = ['the Overview, over a part over a step', 'the Overview, over a part', 'the Overview, over a step']

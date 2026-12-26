@@ -54,7 +54,7 @@ describe('the shortcut sheet', () => {
         .map((row) => row.textContent)
     expect(rows('Notes')).toEqual(['Next answerJ', 'Previous answerK'])
     expect(within(section('Go to')).queryByText('Next answer')).not.toBeInTheDocument()
-    expect(rows('Overview')).toEqual(['Goal1', 'Scope2', 'Walkthroughs3', 'Open items4', 'References5'])
+    expect(rows('Overview')).toEqual(['Goal1', 'Walkthroughs2', 'Open items3', 'References4', 'Scope5'])
   })
 
   it('says what the pointer does: a drag moves the map, a scroll zooms it, and with Shift it moves it sideways', () => {

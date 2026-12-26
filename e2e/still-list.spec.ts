@@ -131,7 +131,7 @@ test('a double click on Start on the Overview starts the walkthrough, and choose
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, 'e2e/fixtures/refund-approval.board.json')
   for (const [key, name] of [
-    ['3', /^Start /],
+    ['2', /^Start /],
     ['1', 'Start the first walkthrough'],
   ] as const) {
     await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
