@@ -223,7 +223,11 @@ export function createUi(): UiApi {
   const api: UiApi = {
     store,
     setSidebarOpen: (open) => {
-      if (onMid()) return setDrawer(open)
+      if (onMid()) {
+        // A drawer that opened by itself and is taken by the user is one they opened: Space leaves it.
+        if (open && store.getState().byItself) store.setState({ drawerByUser: true })
+        return setDrawer(open)
+      }
       // On the Overview the sidebar has its own state, so opening it there never changes what the Map keeps.
       if (store.getState().view === 'overview') return store.setState({ overviewSidebar: open })
       setSidebar({ ...store.getState().sidebar, open }, false)

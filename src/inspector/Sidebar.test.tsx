@@ -1,8 +1,9 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { useEffect } from 'react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AppStoreContext, createAppStore, type AppStoreApi } from '../app/store'
-import { useUiApi, type UiApi } from '../app/ui'
+import type { Selection } from '../app/state'
+import { unsavedWords, useUiApi, type UiApi } from '../app/ui'
 import { refundBoard } from '../test/testBoards'
 import { stubMatchMedia } from '../test/matchMedia'
 import { Shellless } from '../test/Shellless'
@@ -154,6 +155,32 @@ describe('the Note field of a mark', () => {
   const mark: Mark = { id: 'mark-notefocus', kind: 'ellipse', createdAt: '2026-11-28T10:00:00.000Z', x: 0, y: 0, width: 160, height: 96 }
   afterEach(() => {
     window.matchMedia = real
+  })
+
+  it('holds a panel that opened by itself for the words of a drawing that are not saved', () => {
+    window.localStorage.setItem('anatomy:sidebar', JSON.stringify({ open: false, groups: {} }))
+    layout(false)
+    const store = mount()
+    const choose = (selection: Selection) =>
+      act(() => {
+        store.dispatch({ type: 'select', selection })
+      })
+    act(() => {
+      store.dispatch({ type: 'markAdded', mark })
+    })
+    choose({ type: 'board' })
+    choose({ type: 'mark', id: mark.id })
+    const field = () => screen.getByRole('textbox', { name: 'Note' })
+    expect(unsavedWords()).toBe(false)
+    fireEvent.change(field(), { target: { value: 'half a note' } })
+    // The field goes without the blur that saves it, and comes back with the words.
+    choose({ type: 'board' })
+    choose({ type: 'mark', id: mark.id })
+    expect(field()).toHaveValue('half a note')
+    act(() => ui.closeByItself())
+    expect(screen.getByRole('complementary', { name: 'Sidebar' })).toBeInTheDocument()
+    fireEvent.blur(field())
+    expect(unsavedWords()).toBe(false)
   })
 
   it('takes focus when the note is asked for, and not on mount', () => {

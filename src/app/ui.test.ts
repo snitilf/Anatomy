@@ -299,6 +299,13 @@ describe('a panel that opens by itself', () => {
     })
   }
 
+  it('stays for Space once the user takes a drawer that opened by itself', () => {
+    const ui = closed(true)
+    ui.openByItself()
+    ui.setSidebarOpen(true)
+    expect(ui.store.getState()).toMatchObject({ byItself: false, drawer: true, drawerByUser: true })
+  })
+
   it('opens over the map only', () => {
     const ui = closed(false)
     ui.setViewState('overview')

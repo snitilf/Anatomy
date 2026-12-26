@@ -35,7 +35,7 @@ import { useAppDispatch, useAppStore, useAppStoreApi } from './store'
 import { useTabTitle } from './tabTitle'
 import { TipProvider } from './Tip'
 import { TopBar } from './TopBar'
-import { createUi, dockedOpen, UiContext, useSidebarWidth, useUi, useUiApi } from './ui'
+import { createUi, dockedOpen, UiContext, unsavedWords, useSidebarWidth, useUi, useUiApi } from './ui'
 import { useMid } from './useMid'
 import { entryBoard, rememberedView, rememberView, viewFromHash, writeHash } from './view'
 import { showView } from './viewActions'
@@ -180,7 +180,8 @@ function ShellBody() {
     uiApi.store.setState({ drawer: false, drawerInstant: true, byItself: false })
   }, [mid, uiApi])
 
-  // A walkthrough frames its steps in the whole map, so the drawer is out of the way when one starts or goes on. It closes in the
+  // A walkthrough frames its steps in the whole map, so the drawer is out of the way when one starts or goes on. One that only
+  // comes back, once the thing chosen over it is put away, leaves a drawer with words that are not saved. It closes in the
   // update that brings the step, not in an effect after it, so the first frame of the walkthrough already has the
   // whole map and is not framed beside a drawer that then goes.
   const midNow = useRef(mid)
@@ -190,7 +191,10 @@ function ShellBody() {
   useEffect(
     () =>
       store.subscribe((state, before) => {
-        if (midNow.current && playingOf(state) && !playingOf(before)) uiApi.setSidebarOpen(false)
+        if (!midNow.current || !playingOf(state) || playingOf(before)) return
+        // Read before React draws the change, while the fields are still those of the thing.
+        if (state.walkthrough === before.walkthrough && unsavedWords()) return
+        uiApi.setSidebarOpen(false)
       }),
     [store, uiApi],
   )

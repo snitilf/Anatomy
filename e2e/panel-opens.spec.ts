@@ -5,7 +5,7 @@
  */
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { dragLine, dragMap, drawCircle, drawerRested, openStandInFolder, settleMap, viewport } from './helpers.ts'
+import { dragLine, dragMap, drawCircle, drawerRested, openStandInFolder, settleMap, viewport, walkStart } from './helpers.ts'
 
 const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
@@ -363,4 +363,42 @@ test('Enter on a card opens it too, and with less motion the map still keeps its
   await expect(panel(page)).toBeHidden()
   await rested(page)
   expectShifted(before, await places(page), 0, 'closed')
+})
+
+test('a press during the glide stops the map where it is, so nothing moves under the pointer', async ({ page }) => {
+  await openClosed(page, REFUND)
+  const first = page.locator('.react-flow__node-card[data-id="refund-request"]')
+  const second = page.locator('.react-flow__node-card[data-id="spending-limit"]')
+  await toRightEdge(page, first)
+  const view = await viewport(page)
+  const p = await middleOf(first)
+  await page.mouse.click(p.x, p.y)
+  // The map is on its way to uncover the card.
+  await page.waitForFunction((was) => document.querySelector<HTMLElement>('.react-flow__viewport')!.style.transform !== was, view, { polling: 'raf' })
+  const q = await middleOf(second)
+  await page.mouse.move(q.x, q.y)
+  await page.mouse.down()
+  const held = await viewport(page)
+  await rested(page)
+  expect(await viewport(page)).toBe(held)
+  await page.mouse.up()
+})
+
+test('a walkthrough that comes back leaves the drawer open for words that are not saved', async ({ page }) => {
+  await openClosed(page, REFUND, SIZES[1])
+  await page.getByRole('button', { name: 'Show sidebar' }).click()
+  await (await walkStart(panel(page), 'Approve and pay')).click()
+  const walk = page.getByRole('region', { name: 'Walkthrough: Approve and pay' })
+  await expect(walk).toBeVisible()
+  await expect(panel(page)).toBeHidden()
+  await rested(page)
+  const card = page.locator('.react-flow__node-card[data-id="refund-request"]')
+  const p = await middleOf(card)
+  await page.mouse.click(p.x, p.y)
+  await panel(page).getByRole('textbox').fill('look at this')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await expect(card).not.toHaveClass(/selected/)
+  await rested(page)
+  await expect(panel(page)).toBeVisible()
 })

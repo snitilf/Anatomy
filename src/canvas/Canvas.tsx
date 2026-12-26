@@ -1618,9 +1618,11 @@ export function Canvas() {
       onPointerDownCapture={(e) => {
         pressedAt.current = { x: e.clientX, y: e.clientY }
         pointing.press()
-        // A line starts on a map that stands: a glide in flight, such as one that uncovers the last drawing, stops where it is.
+        // Nothing moves under a pointer that is down: a glide in flight stops where it is, for a press on the map itself. A
+        // press on a control of the map lets it land, and a zoom button goes on from where it is going.
         const view = flowRef.current?.getViewport()
-        if (view && e.button === 0 && isDrawing(activeTool) && camera.heading()) camera.move(view)
+        const onMap = e.target instanceof Element && e.target.closest('.react-flow__renderer, [data-draw-surface]')
+        if (view && onMap && e.button === 0 && camera.heading()) camera.move(view)
         // A click ends move mode as well.
         if (moving.current) endMove('putBack')
       }}
