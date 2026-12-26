@@ -1,9 +1,8 @@
 import { ringsShow } from './inputMode'
-import { onMid } from './useMid'
 
 /** The control the user opened the drawer with, so closing it can give focus back there. */
 let opener: HTMLElement | null = null
-/** A selection the drawer must not open for: a card picked up on the map, or a mark just drawn. Only a click on it opens the drawer. */
+/** A selection the panel must not open for: a card or a drawing pressed on the map, or a mark just drawn. Letting go of a click opens it. */
 let quiet: string | undefined
 
 const DRAWER = 'aside[data-drawer]'
@@ -20,9 +19,9 @@ export function forgetOpener() {
   opener = null
 }
 
-/** Call just before a selection that must not open the drawer. Only the drawer at mid width reads it, so it is kept only there. */
+/** Call just before a selection that must not open the panel. */
 export function selectQuietly(type: string, id: string) {
-  quiet = onMid() ? `${type}:${id}` : undefined
+  quiet = `${type}:${id}`
 }
 
 /** Whether the selection with this key was made quietly. Any selection that comes next ends the quiet. */

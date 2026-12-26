@@ -37,7 +37,7 @@ interface Moving {
 interface Handlers {
   interactive: boolean
   movable: boolean
-  onSelect(id: string): void
+  onOpen(id: string): void
   onPress(event: PointerEvent<SVGGElement>, mark: Mark): void
   onKey(event: KeyboardEvent<SVGGElement>, mark: Mark): void
 }
@@ -88,7 +88,7 @@ const InkMark = memo(function InkMark({
       aria-pressed={selected}
       onPointerDown={(e) => handlers.onPress(e, mark)}
       // A mark that cannot move takes its click here: its press is left to the map, which pans on a drag.
-      onClick={() => handlers.interactive && !handlers.movable && handlers.onSelect(mark.id)}
+      onClick={() => handlers.interactive && !handlers.movable && handlers.onOpen(mark.id)}
       onKeyDown={(e) => handlers.onKey(e, mark)}
     >
       {drawn ? (
@@ -174,7 +174,10 @@ export interface InkLayerProps {
   interactive: boolean
   /** A press can move a mark, and the keyboard reaches it: under Select only. */
   movable: boolean
+  /** A press chose this mark. */
   onSelect(id: string): void
+  /** A click or a key asked for this mark. */
+  onOpen(id: string): void
   onMoved(id: string, mark: Mark): void
 }
 
@@ -182,13 +185,13 @@ export interface InkLayerProps {
  * The pen lines, circles and arrows, in one SVG in board coordinates above the cards.
  * Only the lines take the pointer, through a wide invisible copy of each, so the cards under a circle stay reachable.
  */
-export function InkLayer({ nameOf, marks, boxes, tidied, selected, interactive, movable, onSelect, onMoved }: InkLayerProps) {
+export function InkLayer({ nameOf, marks, boxes, tidied, selected, interactive, movable, onSelect, onOpen, onMoved }: InkLayerProps) {
   const flow = useReactFlow()
   const scale = useViewportStore((s) => inkScale(s.transform[2]))
   const [moving, setMoving] = useState<Moving | undefined>(undefined)
-  const latest = useRef({ onSelect, onMoved, movable, marks, boxes })
+  const latest = useRef({ onSelect, onOpen, onMoved, selected, movable, marks, boxes })
   useLayoutEffect(() => {
-    latest.current = { onSelect, onMoved, movable, marks, boxes }
+    latest.current = { onSelect, onOpen, onMoved, selected, movable, marks, boxes }
   })
   /** Ends the hold that Escape has on a dragged mark. */
   const release = useRef<() => void>(undefined)
@@ -221,7 +224,12 @@ export function InkLayer({ nameOf, marks, boxes, tidied, selected, interactive, 
         target.releasePointerCapture?.(e.pointerId)
         inHand?.()
         setMoving(undefined)
-        if (e.type !== 'pointerup' || !shift || cancelled) return
+        if (e.type !== 'pointerup' || cancelled) return
+        // A click that moved nothing opens the mark, unless Escape cleared the choice while the button was down.
+        if (!shift) {
+          if (latest.current.selected === id) latest.current.onOpen(id)
+          return
+        }
         const current = latest.current.marks.find((m) => m.id === id)
         if (current) latest.current.onMoved(id, current.kind === 'arrow' ? { ...current, ...shift.ends } : translateMark(current, shift.dx, shift.dy))
       }
@@ -266,11 +274,11 @@ export function InkLayer({ nameOf, marks, boxes, tidied, selected, interactive, 
   const onKey = useCallback((event: KeyboardEvent<SVGGElement>, mark: Mark) => {
     if (event.key !== 'Enter' && event.key !== ' ') return
     event.preventDefault()
-    latest.current.onSelect(mark.id)
+    latest.current.onOpen(mark.id)
   }, [])
-  const select = useCallback((id: string) => latest.current.onSelect(id), [])
+  const open = useCallback((id: string) => latest.current.onOpen(id), [])
   // Changes only with the tool, so the memoized marks draw again only then.
-  const handlers = useMemo<Handlers>(() => ({ interactive, movable, onSelect: select, onPress, onKey }), [interactive, movable, select, onPress, onKey])
+  const handlers = useMemo<Handlers>(() => ({ interactive, movable, onOpen: open, onPress, onKey }), [interactive, movable, open, onPress, onKey])
 
   // An arrow is drawn where the boxes are now. Without one that moved, the list stays the same, so nothing is drawn again.
   const drawn = useMemo(() => {
