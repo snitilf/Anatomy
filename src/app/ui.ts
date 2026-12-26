@@ -24,6 +24,10 @@ export interface UiState {
   drawer: boolean
   /** The user opened the drawer with its toggle, so it stays until they close it. One that opened by itself goes with what it opened for. */
   drawerByUser: boolean
+  /** The panel of the map shows only because a click or a drawing opened it, so it can close by itself. Never kept: `sidebar.open` stays as the user left it. */
+  byItself: boolean
+  /** Counts the times the panel was asked to open by itself, also while it shows, so the map then uncovers the chosen thing. */
+  asked: number
   /** The window or the view took the drawer away, so it went without animation. A key's motion is stopped by tokens.css. */
   drawerInstant: boolean
   /** Which sidebar groups the user opened or closed, by group name. A group that is not here follows its default. */
@@ -53,8 +57,8 @@ export interface UiState {
   composerDraft?: { kind?: Note['kind']; key?: string } | undefined
   /** The whiteboard tool in use. */
   tool: Tool
-  /** Space is held: the map pans from anywhere, whatever the tool. */
-  spaceHand: boolean
+  /** Space is held: the map pans from anywhere, whatever the tool. The hand shows after a moment, or with a drag. */
+  spaceHand: false | 'waits' | 'shown'
   /** How many parts of the walkthrough step are off the screen, and how to bring them into view. The map sets it. */
   offScreen?: { count: number; show(): void } | undefined
 }
@@ -122,7 +126,7 @@ function writeSidebar(sidebar: UiState['sidebar'], groups: UiState['groups']) {
 }
 
 /** Whether the docked sidebar is open on the view in front. The Map keeps the stored choice, and the Overview has its own. */
-export const dockedOpen = (u: UiState) => (u.view === 'overview' ? u.overviewSidebar : u.sidebar.open)
+export const dockedOpen = (u: UiState) => (u.view === 'overview' ? u.overviewSidebar : u.sidebar.open || u.byItself)
 
 /** Whether the sidebar is on the screen: the drawer below the wide layout, the docked sidebar otherwise. */
 export const sidebarShown = (u: UiState, mid: boolean) => (mid ? u.drawer : dockedOpen(u))
@@ -132,10 +136,18 @@ export function useSidebarShown(): boolean {
   return useUi((u) => sidebarShown(u, mid))
 }
 
+/** Whether a field of the panel holds words that are not saved, which keeps a panel that opened by itself. */
+export const unsavedWords = () => document.querySelector('#sidebar [data-draft-field="words"]') !== null
+
 export interface UiApi {
   store: StoreApi<UiState>
+  /** The user's own opening or closing: a panel that opened by itself is theirs from then on. */
   setSidebarOpen(open: boolean): void
   toggleSidebar(): void
+  /** Shows the panel of the map for something the user clicked or drew. It saves nothing, and leaves a panel of the user as it is. */
+  openByItself(): void
+  /** Closes a panel that opened by itself, unless it holds words that are not saved. */
+  closeByItself(): void
   setSidebarWidth(width: number): void
   /** Back to the width that follows the window, and the stored width is forgotten. */
   resetSidebarWidth(): void
@@ -163,7 +175,7 @@ export interface UiApi {
   /** Opens the note composer. A reply sets the kind it starts as, unless the user has words in it already. */
   askComposer(draft?: { kind?: Note['kind']; key?: string }): void
   setTool(tool: Tool): void
-  setSpaceHand(held: boolean): void
+  setSpaceHand(hand: UiState['spaceHand']): void
   setOffScreen(offScreen: UiState['offScreen']): void
 }
 
@@ -173,6 +185,8 @@ export function createUi(): UiApi {
     overviewSidebar: false,
     drawer: false,
     drawerByUser: false,
+    byItself: false,
+    asked: 0,
     drawerInstant: false,
     groups: typeof window === 'undefined' ? {} : readGroups(),
     shown: {},
@@ -189,32 +203,56 @@ export function createUi(): UiApi {
     tool: 'select',
     spaceHand: false,
   }))
-  const setSidebar = (sidebar: UiState['sidebar']) => {
-    store.setState({ sidebar })
+  const setSidebar = (sidebar: UiState['sidebar'], byItself = store.getState().byItself) => {
+    store.setState({ sidebar, byItself })
     writeSidebar(sidebar, store.getState().groups)
   }
   // Who opened the drawer is settled as it opens. Asking for one that is open already changes nothing about that.
   const setDrawer = (drawer: boolean, byUser = false) => {
     const opens = drawer && !store.getState().drawer
     if (opens && !byUser) loadedBoardCode()?.boardFocus.forgetOpener()
-    store.setState({ drawer, drawerInstant: false, ...(opens ? { drawerByUser: byUser } : {}) })
+    store.setState({ drawer, drawerInstant: false, byItself: false, ...(opens ? { drawerByUser: byUser } : {}) })
+  }
+  /** The width of the edge was set by hand, which makes a panel that opened by itself the user's. */
+  const setWidth = (width: number | undefined) => {
+    const { sidebar, byItself } = store.getState()
+    const mid = onMid()
+    if (byItself && mid) store.setState({ drawerByUser: true })
+    setSidebar({ open: sidebar.open || (byItself && !mid), ...(width === undefined ? {} : { width }) }, false)
   }
   const api: UiApi = {
     store,
     setSidebarOpen: (open) => {
-      if (onMid()) return setDrawer(open)
+      if (onMid()) {
+        // A drawer that opened by itself and is taken by the user is one they opened: Space leaves it.
+        if (open && store.getState().byItself) store.setState({ drawerByUser: true })
+        return setDrawer(open)
+      }
       // On the Overview the sidebar has its own state, so opening it there never changes what the Map keeps.
       if (store.getState().view === 'overview') return store.setState({ overviewSidebar: open })
-      setSidebar({ ...store.getState().sidebar, open })
+      setSidebar({ ...store.getState().sidebar, open }, false)
     },
     toggleSidebar: () => {
       if (onMid()) return setDrawer(!store.getState().drawer, true)
       if (store.getState().view === 'overview') return store.setState({ overviewSidebar: !store.getState().overviewSidebar })
-      const s = store.getState().sidebar
-      setSidebar({ ...s, open: !s.open })
+      const state = store.getState()
+      setSidebar({ ...state.sidebar, open: !dockedOpen(state) }, false)
     },
-    setSidebarWidth: (width) => setSidebar({ ...store.getState().sidebar, width: clampWidth(width) }),
-    resetSidebarWidth: () => setSidebar({ open: store.getState().sidebar.open }),
+    openByItself: () => {
+      const state = store.getState()
+      if (state.view !== 'map') return
+      const mid = onMid()
+      const asked = state.asked + 1
+      if (sidebarShown(state, mid)) return store.setState({ asked })
+      if (mid) loadedBoardCode()?.boardFocus.forgetOpener()
+      store.setState({ asked, byItself: true, tab: 'details', ...(mid ? { drawer: true, drawerByUser: false, drawerInstant: false } : {}) })
+    },
+    closeByItself: () => {
+      if (!store.getState().byItself || unsavedWords()) return
+      store.setState({ byItself: false, ...(onMid() ? { drawer: false, drawerInstant: false } : {}) })
+    },
+    setSidebarWidth: (width) => setWidth(clampWidth(width)),
+    resetSidebarWidth: () => setWidth(undefined),
     setGroup: (name, open) => {
       store.setState((s) => {
         const { [name]: _chosen, ...shown } = s.shown
@@ -227,13 +265,17 @@ export function createUi(): UiApi {
     setViewState: (view) => {
       if (store.getState().view === view) return
       // The Overview starts with the sidebar closed, docked or drawer. The Map gets its own stored choice back.
-      store.setState(view === 'overview' ? { view, overviewSidebar: false, drawer: false, drawerInstant: true } : { view })
+      // Docked, a panel that opened by itself stays with the Map, so the Map comes back as it was left.
+      store.setState(
+        view === 'overview' ? { view, overviewSidebar: false, drawer: false, drawerInstant: true, ...(onMid() ? { byItself: false } : {}) } : { view },
+      )
     },
     showOverview: (overviewView, about, scroll = 0) => {
       store.setState((s) => ({ overviewView, overviewAbout: about, overviewScroll: scroll, overviewAsked: s.overviewAsked + 1 }))
       showView(api, entryBoard(window.history.state), 'overview')
     },
-    resetOverview: () => store.setState((s) => ({ overviewView: 'goal', overviewAbout: undefined, overviewScroll: 0, overviewAsked: s.overviewAsked + 1 })),
+    resetOverview: () =>
+      store.setState((s) => ({ byItself: false, overviewView: 'goal', overviewAbout: undefined, overviewScroll: 0, overviewAsked: s.overviewAsked + 1 })),
     takeAbout: () => {
       const about = store.getState().overviewAbout
       if (about !== undefined) store.setState({ overviewAbout: undefined })

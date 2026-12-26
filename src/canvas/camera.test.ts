@@ -6,6 +6,7 @@ import {
   covers,
   boxInView,
   contentBounds,
+  bottomRooms,
   coveredBottom,
   dragExtent,
   dragLimits,
@@ -68,6 +69,13 @@ describe('zoom limits', () => {
       ],
     )
     expect(bounds).toEqual({ x: -20, y: -40, width: 540, height: 440 })
+  })
+
+  it('leaves a lone dot out of the content, and counts one that has a note', () => {
+    const card = { x: 0, y: 0, width: 100, height: 100 }
+    const dot = { id: 'mark-aaaaaa', createdAt: '2026-11-14T00:00:00Z', kind: 'stroke' as const, points: [{ x: 5000, y: 50 }] }
+    expect(contentBounds([card], [], [dot])).toEqual(card)
+    expect(contentBounds([card], [], [{ ...dot, note: 'here' }])?.width).toBe(5000)
   })
 })
 
@@ -330,9 +338,9 @@ describe('backInLimits', () => {
 describe('framing', () => {
   it('opens every board fitted whole, centered in the map', () => {
     const roomy = { x: 0, y: 0, width: 900, height: 500 }
-    const fit = frameViewport(zoomLimits(roomy, map), { ...map, top: 0 }, { readable: true })
+    const fit = frameViewport(zoomLimits(roomy, map), { ...map, top: 0 }, {})
     expect(fit.zoom).toBe(1)
-    const big = frameViewport(zoomLimits(board, map), { ...map, top: 0 }, { readable: true })
+    const big = frameViewport(zoomLimits(board, map), { ...map, top: 0 }, {})
     // Fitted whole, however small that makes the text.
     expect(big.zoom).toBeLessThan(0.5)
     expect(big.zoom).toBeCloseTo(zoomLimits(board, map).fitZoom, 6)
@@ -346,7 +354,7 @@ describe('opening a board with many parts', () => {
   it('frames the box it is given, not a far mark in the limits', () => {
     const parts = { x: 0, y: 0, width: 2000, height: 1000 }
     const far = contentBounds([parts], [], [{ kind: 'ellipse', x: -9000, y: 0, width: 100, height: 100 } as never])
-    const view = frameViewport(zoomLimits(far, map), { ...map, top: 0 }, { readable: true, box: parts })
+    const view = frameViewport(zoomLimits(far, map), { ...map, top: 0 }, { box: parts })
     // The parts, not the empty space toward the far mark, are in the middle of the view.
     const middle = (map.width / 2 - view.x) / view.zoom
     expect(middle).toBeGreaterThan(900)
@@ -593,6 +601,15 @@ describe('an overlay over the bottom of the map, such as the walkthrough bar', (
     expect(coveredBottom(scene())).toBe(48 + 46)
   })
 
+  it('lets the board come down to the tool bars, but never under the first-run hint', () => {
+    const el = scene()
+    // No tool bar is taller than the corner room of 48px: the board keeps 18px of a toast clear of it.
+    expect(bottomRooms(el)).toEqual({ bottom: 48 + 46, under: 0, floor: 48 + 18 })
+    el.innerHTML = '<div role="note"></div>'
+    el.firstElementChild!.getBoundingClientRect = () => rect(400, 644, 200, 38)
+    expect(bottomRooms(el).floor).toBe(740 - 644)
+  })
+
   it('takes the room from its top to the bottom of the map, and 16 px more above it', () => {
     // The map ends at 740 in the window, and the bar starts at 600.
     expect(coveredBottom(scene({ top: 600, height: 124 }))).toBe(740 - 600 + 16)
@@ -730,6 +747,65 @@ describe('a drawer over the right of the map', () => {
     expect(framed.zoom).toBe(1)
     expect(boxInView(framed, area, card)).toBe(true)
     expect((card.x + card.width / 2) * framed.zoom + framed.x).toBeCloseTo(646 / 2, 6)
+  })
+})
+
+describe('the middle of the whole board', () => {
+  // A window of 1907x877 has a map about this size. A fit keeps 104px under it for the tool bars (58) and the toast slot (46).
+  const plain = { width: 1500, height: 830, top: 0, bottom: 104, under: 0, floor: 76 }
+  // Tall enough that the height decides the zoom.
+  const tall = { x: 0, y: 0, width: 800, height: 1400 }
+  const gaps = (map: typeof plain, content = tall) => {
+    const view = frameViewport(zoomLimits(content, map), map)
+    const top = content.y * view.zoom + view.y
+    return { zoom: view.zoom, top, bottom: map.height - top - content.height * view.zoom }
+  }
+
+  it('gives a board that fits by its height the same room above and below, at the zoom it had', () => {
+    const { zoom, top, bottom } = gaps(plain)
+    expect(zoom).toBeCloseTo((830 - 104 - 64) / 1400, 6)
+    expect(top).toBeCloseTo(84, 6)
+    expect(bottom).toBeCloseTo(84, 6)
+  })
+
+  it('does the same for a board that fits by its width', () => {
+    const { top, bottom } = gaps(plain, { x: 0, y: 0, width: 3000, height: 600 })
+    expect(top).toBeCloseTo(bottom, 6)
+  })
+
+  it('is that of the room that a notice and the walkthrough bar leave', () => {
+    // Short enough to stay in the near view in the smaller room.
+    const content = { ...tall, height: 1000 }
+    const notice = gaps({ ...plain, top: 60 }, content)
+    expect(notice.top - 60).toBeCloseTo(notice.bottom, 6)
+    const bar = gaps({ ...plain, bottom: 240, under: 240, floor: 240 }, content)
+    expect(bar.top).toBeCloseTo(bar.bottom - 240, 6)
+  })
+
+  it('never takes the board onto a tool bar that is lifted', () => {
+    const { zoom, top, bottom } = gaps({ ...plain, bottom: 148, floor: 120 })
+    expect(zoom).toBeCloseTo((830 - 148 - 64) / 1400, 6)
+    expect(bottom).toBeCloseTo(120, 6)
+    expect(top).toBeCloseTo(92, 6)
+  })
+
+  it('leaves the frame of a part of the board in the middle of the uncovered area', () => {
+    const view = frameViewport(zoomLimits(tall, plain), plain, { box: tall })
+    expect(tall.y * view.zoom + view.y).toBeCloseTo((830 - 104 - 1400 * view.zoom) / 2, 6)
+  })
+
+  it('counts a box in the lowest row of a fitted board as in view', () => {
+    const view = frameViewport(zoomLimits(tall, plain), plain)
+    expect(boxInView(view, plain, { x: 0, y: 1300, width: 200, height: 100 })).toBe(true)
+    expect(viewportFor({ x: 0, y: 0, zoom: 1 }, plain, { x: 300, y: 830 - 76 - 100 - SELECT_ROOM, width: 200, height: 100 })).toBeUndefined()
+    // Down to the lowest line, a few pixels in.
+    const seen = visibleBox(view, plain)
+    expect((seen.y + seen.height) * view.zoom + view.y).toBeCloseTo(830 - 76 - 8, 6)
+  })
+
+  it('is what zoom in and zoom out keep still', () => {
+    expect(uncoveredMiddle(plain)).toEqual({ x: 750, y: 415 })
+    expect(uncoveredMiddle({ ...plain, top: 60 })).toEqual({ x: 750, y: 445 })
   })
 })
 

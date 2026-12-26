@@ -95,6 +95,102 @@ test('the shortcut sheet fits a 1024 by 768 window and scrolls to its last secti
   await expect(sheet.getByText('Click it')).toBeInViewport()
 })
 
+for (const size of [
+  { width: 1440, height: 900 },
+  { width: 720, height: 450 },
+]) {
+  test(`under the last row of the shortcut sheet there is as much room as at its sides, at ${size.width} wide`, async ({ page }) => {
+    await page.setViewportSize(size)
+    await open(page, REFUND)
+    await page.keyboard.press('?')
+    const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' })
+    await expect(sheet).toBeVisible()
+    const list = sheet.getByRole('region', { name: 'Shortcuts' })
+    const room = () =>
+      list.evaluate((el) => {
+        el.scrollTop = el.scrollHeight
+        const rows = [...el.querySelectorAll('li')].map((row) => row.getBoundingClientRect())
+        const last = Math.max(...rows.map((r) => r.bottom))
+        const box = el.getBoundingClientRect()
+        const style = getComputedStyle(el)
+        return {
+          // What the last row leaves before the padding, and the padding itself beside the padding of a side.
+          spare: Math.round(el.firstElementChild!.getBoundingClientRect().bottom - last),
+          under: Number.parseFloat(style.paddingBottom),
+          side: Math.round(Math.min(...rows.map((r) => r.left)) - box.left),
+          // Where the list scrolls, its end is that padding under the last row.
+          end: el.scrollHeight > el.clientHeight ? Math.round(box.bottom - last) : undefined,
+        }
+      })
+    // The whole list, and searches that leave only sections of keys, only the mouse, or both.
+    for (const query of ['', 'o', 'e', 'zoom', 'drag', 'walk']) {
+      await sheet.getByRole('searchbox', { name: 'Find a shortcut' }).fill(query)
+      const { spare, under, side, end } = await room()
+      expect(spare, `"${query}"`).toBe(0)
+      expect(under, `"${query}"`).toBe(side)
+      if (end !== undefined) expect(end, `"${query}"`).toBe(side)
+    }
+  })
+}
+
+for (const folder of [false, true]) {
+  test(`the prompt of How to make a board ${folder ? 'with a folder' : 'with no folder'} is never smaller than its text or larger than the dialog shows`, async ({
+    page,
+  }) => {
+    if (folder)
+      await page.addInitScript(() => {
+        if (localStorage.getItem('anatomy:test-folder') === null)
+          localStorage.setItem('anatomy:test-folder', JSON.stringify({ name: 'project', files: {}, remembered: false }))
+      })
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Help' }).click()
+    await page.getByRole('menuitem', { name: 'How to make a board' }).click()
+    const dialog = page.getByRole('dialog', { name: 'How to make a board' })
+    const field = dialog.getByRole('textbox', { name: 'Prompt for your agent' })
+    await expect(field).toBeVisible()
+    const look = () =>
+      field.evaluate((el) => ({
+        // How much of the text is out of sight inside the field.
+        cut: el.scrollHeight - el.clientHeight,
+        height: el.getBoundingClientRect().height,
+        shows: el.closest('dialog')!.clientHeight,
+      }))
+    /** Drags the grip in the corner of the field up or down. */
+    const drag = async (by: number) => {
+      await field.evaluate((el) => el.scrollIntoView({ block: 'end' }))
+      const box = (await field.boundingBox())!
+      const grip = { x: box.x + box.width - 4, y: box.y + box.height - 4 }
+      await page.mouse.move(grip.x, grip.y)
+      await page.mouse.down()
+      await page.mouse.move(grip.x, grip.y + by, { steps: 5 })
+      await page.mouse.up()
+    }
+    // The last two are what 200% zoom leaves of a window of 1440 by 900 and of 1280 by 720.
+    for (const size of [
+      { width: 1440, height: 900 },
+      { width: 1211, height: 800 },
+      { width: 720, height: 450 },
+      { width: 640, height: 360 },
+    ]) {
+      await page.setViewportSize(size)
+      const where = `at ${size.width} by ${size.height}`
+      for (const by of [0, -800, 900, -800]) {
+        if (by) await drag(by)
+        const now = await look()
+        expect(now.height, `${where} after ${by}`).toBeLessThanOrEqual(now.shows)
+        // All the text shows, or else the field is as tall as the dialog can show and scrolls what is left.
+        if (now.cut > 0) expect(now.height, `${where} after ${by}`).toBeGreaterThanOrEqual(now.shows - 48)
+      }
+    }
+    // A drag makes the field taller where there is room.
+    await page.setViewportSize({ width: 1440, height: 900 })
+    const before = (await look()).height
+    await drag(60)
+    expect((await look()).height).toBeGreaterThan(before)
+  })
+}
+
 test('] hides the sidebar, the map takes the room and keeps its middle, and ] brings it back', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, SIXTEEN)

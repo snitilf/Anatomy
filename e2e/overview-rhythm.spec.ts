@@ -126,7 +126,7 @@ const rowPlaces = (overview: Locator) =>
     })
   })
 
-const PAGES = ['Goal', 'Scope', 'Walkthroughs', 'Open items', 'References']
+const PAGES = ['Goal', 'Walkthroughs', 'Open items', 'References', 'Scope']
 
 for (const file of BOARDS) {
   test(`every page stands on one grid: the words of a row start at one left edge, and its hairline spans the column: ${file}`, async ({ page }) => {

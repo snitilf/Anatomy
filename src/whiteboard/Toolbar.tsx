@@ -36,12 +36,12 @@ function ToolButton({ tool, active }: { tool: Tool; active: boolean }) {
 
 /**
  * The whiteboard tool bar at the bottom of the map. Arrow keys move between the tools; each tool's key works anywhere.
- * Holding Space shows Hand while it pans.
+ * Holding Space shows Hand once it is the hand and no press.
  */
 export function Toolbar() {
   const tool = useUi((u) => u.tool)
   const spaceHand = useUi((u) => u.spaceHand)
-  const active = spaceHand ? 'hand' : tool
+  const active = spaceHand === 'shown' ? 'hand' : tool
   const bar = useRef<HTMLDivElement>(null)
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {

@@ -4,12 +4,13 @@ import { addMark, addNote, moveCards } from '../layer/edits'
 import { emptyLayer, type Layer, type Mark } from '../layer/model'
 import { must } from '../util/must.ts'
 import { mapSceneOf } from '../feedback/build'
+import { groupTarget } from '../notes/targets'
 
 const at = new Date('2026-05-01T10:00:00.000Z')
 const iso = at.toISOString()
 
 /**
- * A layer with every kind of thing the user can add: notes on the board, a part and connections, drawings and circles that
+ * A layer with every kind of thing the user can add: notes on the board, a part, a box and connections, drawings and circles that
  * go around, cross and follow parts and lines, one on empty map, and one card moved. Marks sit where the
  * solved map draws the cards and lines.
  */
@@ -72,6 +73,9 @@ export function markedLayer(board: Board): Layer {
     at,
     'edit-moved01',
   )
+
+  const group = must(board.groups[0])
+  layer = addNote(layer, board, { kind: 'note', text: 'Split this box in two.', target: groupTarget(board, group.id) }, at, 'note-box001')
 
   const marks: Mark[] = [
     {

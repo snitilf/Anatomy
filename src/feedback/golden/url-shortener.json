@@ -74,6 +74,21 @@
         }
       },
       {
+        "id": "note-box001",
+        "type": "note",
+        "text": "Split this box in two.",
+        "about": {
+          "type": "group",
+          "id": "frontend",
+          "label": "Frontend"
+        },
+        "snapshot": {
+          "type": "group",
+          "label": "Frontend",
+          "description": "What the user and the visitor see in the browser."
+        }
+      },
+      {
         "id": "mark-ring01",
         "type": "shape",
         "shape": "ellipse",
@@ -208,6 +223,7 @@
     "note-part01",
     "note-line01",
     "edit-moved01",
+    "note-box001",
     "mark-ring01",
     "mark-ring02",
     "mark-trace1",
@@ -235,6 +251,10 @@
       {
         "id": "edit-moved01",
         "fingerprint": "1a4ffce37405ce"
+      },
+      {
+        "id": "note-box001",
+        "fingerprint": "116e65f1719b3c"
       },
       {
         "id": "mark-ring01",

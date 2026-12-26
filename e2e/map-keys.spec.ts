@@ -272,12 +272,16 @@ interface Board {
   relationships: { id: string; from: string; to: string }[]
 }
 
-/** The part or the line that has focus, as part:id or line:id, or nothing. */
+/** Where Tab stops on the map. */
+const STOPS = '.react-flow__node-card, .react-flow__edge, [data-group-name]'
+
+/** The name of a box, the part or the line that has focus, as group:id, part:id or line:id, or nothing. */
 const stopOf = (page: Page) =>
-  page.evaluate(() => {
-    const el = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('.react-flow__node-card, .react-flow__edge')
+  page.evaluate((stops) => {
+    const el = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>(stops)
+    if (el?.dataset.groupName) return `group:${el.dataset.groupName}`
     return el ? `${el.matches('.react-flow__edge') ? 'line' : 'part'}:${el.dataset.id}` : ''
-  })
+  }, STOPS)
 
 /**
  * Every stop of the map that Tab reaches from where focus is, until focus leaves the parts and the lines.
@@ -286,7 +290,7 @@ const stopOf = (page: Page) =>
  * The press is a real key down and key up of the browser, with no text.
  */
 async function tabStops(page: Page, key: 'Tab' | 'Shift+Tab', presses: number) {
-  await page.evaluate(() => {
+  await page.evaluate((stops) => {
     const w = window as unknown as { __stops?: string[]; __recording?: boolean }
     w.__stops = []
     if (w.__recording) return
@@ -296,12 +300,13 @@ async function tabStops(page: Page, key: 'Tab' | 'Shift+Tab', presses: number) {
       (event) => {
         // The key up of Shift comes after the key up of Tab and is not a press of its own.
         if (event.key !== 'Tab') return
-        const el = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('.react-flow__node-card, .react-flow__edge')
-        w.__stops?.push(el ? `${el.matches('.react-flow__edge') ? 'line' : 'part'}:${el.dataset.id}` : '')
+        const el = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>(stops)
+        if (el?.dataset.groupName) w.__stops?.push(`group:${el.dataset.groupName}`)
+        else w.__stops?.push(el ? `${el.matches('.react-flow__edge') ? 'line' : 'part'}:${el.dataset.id}` : '')
       },
       true,
     )
-  })
+  }, STOPS)
   // The keys go straight to the browser: a press through `page.keyboard` also takes a snapshot of the page for the trace,
   // which on a board of sixty parts costs more than the Tab itself, and is most of a slow machine's time.
   const cdp = await page.context().newCDPSession(page)
@@ -319,7 +324,7 @@ async function tabStops(page: Page, key: 'Tab' | 'Shift+Tab', presses: number) {
   return left < 0 ? seen : seen.slice(0, left)
 }
 
-/** The order that the brief gives, worked out from what is drawn: groups in reading order, rows of parts within 24 px, ungrouped parts in their own place. */
+/** The order that the brief gives, worked out from what is drawn: groups in reading order, each with its name before its rows of parts within 24 px, ungrouped parts in their own place. */
 async function readingOrderOf(page: Page, board: Board) {
   const boxes = await page.evaluate(() => {
     const at = (n: HTMLElement) => [...n.style.transform.matchAll(/-?[\d.]+/g)].map((m) => Number(m[0]))
@@ -355,7 +360,12 @@ async function readingOrderOf(page: Page, board: Board) {
       (a, b) => first(a.r) - first(b.r) || Math.max(index.get(a.r.from)!, index.get(a.r.to)!) - Math.max(index.get(b.r.from)!, index.get(b.r.to)!) || a.i - b.i,
     )
     .map((x) => x.r.id)
-  return [...parts.map((id) => `part:${id}`), ...lines.map((id) => `line:${id}`)]
+  const groupOf = new Map(board.components.map((c) => [c.id, c.group]))
+  const named = parts.flatMap((id, i) => {
+    const group = groupOf.get(id)
+    return group !== undefined && group !== groupOf.get(parts[i - 1] ?? '') ? [`group:${group}`, `part:${id}`] : [`part:${id}`]
+  })
+  return [...named, ...lines.map((id) => `line:${id}`)]
 }
 
 test.describe('Tab on the map', () => {
@@ -373,15 +383,18 @@ test.describe('Tab on the map', () => {
       }
       await expect(page.locator('.react-flow')).not.toHaveAttribute('data-far', /.*/)
       const want = await readingOrderOf(page, board)
-      // Tab into the map from the page lands on the first part, whatever the order of the page is.
+      // Tab into the map from the page lands on the first part, whatever the order of the page is. The name of its box
+      // comes just before it, and Shift+Tab reaches it on the way back.
+      const entry = want.findIndex((stop) => !stop.startsWith('group:'))
       const forward: string[] = []
       for (let i = 0; i < 80 && forward.length === 0; i++) {
         await page.keyboard.press('Tab')
         const at = await stopOf(page)
         if (at !== '') forward.push(at)
       }
-      forward.push(...(await tabStops(page, 'Tab', want.length)))
-      expect(forward).toEqual(want)
+      // One press for each stop that is left, and one that leaves the map.
+      forward.push(...(await tabStops(page, 'Tab', want.length - entry)))
+      expect(forward).toEqual(want.slice(entry))
       // Past the last line, Tab leaves the parts and the lines, for the controls of the map.
       expect(await focusedId(page)).toBe('')
       // Shift+Tab from the controls comes back in at the last line, and goes the same way back.
@@ -389,7 +402,7 @@ test.describe('Tab on the map', () => {
       expect(await focusedId(page)).toBe(want.at(-1)!.slice(want.at(-1)!.indexOf(':') + 1))
       const back = await tabStops(page, 'Shift+Tab', want.length)
       expect([want.at(-1), ...back]).toEqual([...want].reverse())
-      // Before the first part, Shift+Tab leaves the map as well.
+      // Before the first stop, Shift+Tab leaves the map as well.
       expect(await focusedId(page)).toBe('')
     })
   }
@@ -453,7 +466,7 @@ test.describe('a press that moves one pixel', () => {
     expect(await saved(page)).toBe(stored)
   })
 
-  test('one pixel outside a part selects nothing', async ({ page }) => {
+  test('one pixel outside a part is a click on the box under it, and selects no part', async ({ page }) => {
     await openStandInFolder(page, REFUND)
     const spot = await page.evaluate(() => {
       const map = document.querySelector('.react-flow')!.getBoundingClientRect()
@@ -478,6 +491,6 @@ test.describe('a press that moves one pixel', () => {
     expect(spot, 'a bare point one pixel off a card').toBeDefined()
     await page.mouse.click(spot!.x, spot!.y)
     await expect(selected(page)).toHaveCount(0)
-    await expect(page.locator('aside[data-drawer]')).toBeHidden()
+    await expect(page.locator('.react-flow__node-group-area > [data-chosen]')).toHaveCount(1)
   })
 })

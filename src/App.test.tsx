@@ -79,7 +79,7 @@ describe('App', () => {
     press(within(screen.getByRole('navigation', { name: 'Places' })).getByRole('button', { name: 'Overview' }))
     const page = within(await screen.findByTestId('overview'))
     const list = within(page.getByRole('navigation', { name: 'Overview' }))
-    expect(list.getAllByRole('button').map((b) => b.textContent)).toEqual(['Goal', 'Scope', 'Walkthroughs4', 'Open items3', 'References11'])
+    expect(list.getAllByRole('button').map((b) => b.textContent)).toEqual(['Goal', 'Walkthroughs4', 'Open items3', 'References11', 'Scope'])
     expect(list.getByRole('button', { name: 'Goal' })).toHaveAttribute('aria-current', 'page')
     expect(page.getByRole('heading', { level: 1, name: 'How Claude Code works' })).toBeInTheDocument()
     expect(page.queryByText(/waiting for you/i)).not.toBeInTheDocument()

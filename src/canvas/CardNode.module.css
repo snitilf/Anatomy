@@ -34,7 +34,10 @@
   border-color: var(--fg-3);
 }
 
-/* A card that had stepped back comes to full strength at once, and goes back at once. Only its ground eases, for a press. */
+/*
+ * The card under the pointer comes to full strength at once, and goes back at once: only its ground eases, for a press. The
+ * cards that a line joins ease with the rest of what follows the pointer (`data-light`, Canvas.module.css).
+ */
 :global(.react-flow__node):is([data-pointed], [data-joined], [data-left]) :is(.card, .revision) {
   transition-property: background-color;
 }

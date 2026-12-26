@@ -122,6 +122,7 @@ export function placeName(place: Page, board: Board, layer: Layer | undefined, f
   if (place.tab === 'notes') return 'Notes'
   const s = place.selection
   if (s.type === 'component') return board.components.find((c) => c.id === s.id)?.label ?? 'Part'
+  if (s.type === 'group') return board.groups.find((g) => g.id === s.id)?.label ?? 'Group'
   if (s.type === 'relationship') return board.relationships.find((r) => r.id === s.id)?.label ?? 'Connection'
   if (s.type === 'mark') {
     const found = layer && findItem(layer, s.id)

@@ -3,6 +3,7 @@ import { Question } from '../icons/icons'
 import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type CSSProperties } from 'react'
 import { BaseEdge, EdgeLabelRenderer, useReactFlowStoreApi, useViewportStore, type Edge, type EdgeProps } from '@xyflow/react'
 import { useAppDispatch } from '../app/store'
+import { useUiApi } from '../app/ui'
 import type { Point } from '../layout/geometry'
 import { BEAD, beadPlace } from './beadPlace'
 import type { EdgeData } from './buildGraph'
@@ -51,6 +52,7 @@ function beadTransform(at: Point, opensLeft: boolean): string {
 export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<Edge<EdgeData>>) {
   const { id, data, selected, markerEnd, interactionWidth, source, target } = props
   const dispatch = useAppDispatch()
+  const ui = useUiApi()
   const { viewportStore } = useReactFlowStoreApi()
   const store = useContext(LitContext)
   // A lit label has the place that the lit labels share out, at the scale it is drawn at.
@@ -154,7 +156,7 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
   // Where the label is: the layout's place, or the one it was given as a lit label. `undefined` while it is not on the map:
   // held back or with no room at this scale, or lit and with no free place.
   const spot = useMemo(() => {
-    if (lit) return lit.spot ?? undefined
+    if (lit && !lit.out) return lit.spot ?? undefined
     if (!data || data.labelHidden || data.noRoom.split(' ').includes(String(step))) return undefined
     return { x: data.labelX, y: data.labelY, width: data.labelWidth, lines: data.labelLines }
   }, [lit, data, step])
@@ -211,7 +213,8 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
           data-moving={data.moving || undefined}
           data-hidden={data.labelHidden || undefined}
           data-no-room={data.noRoom || undefined}
-          data-lit={lit ? (at ? 'at' : 'none') : undefined}
+          data-lit={lit && !lit.out ? (at ? 'at' : 'none') : undefined}
+          data-out={lit?.out}
           data-kind={data.kind}
           data-revision={data.revision}
           style={
@@ -224,7 +227,10 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
           data-cut=""
           data-tip={unknown ? 'Meaning unknown' : undefined}
           aria-hidden="true"
-          onClick={() => dispatch({ type: 'select', selection: { type: 'relationship', id: data.relationshipId } })}
+          onClick={() => {
+            dispatch({ type: 'select', selection: { type: 'relationship', id: data.relationshipId } })
+            ui.openByItself()
+          }}
         >
           <LabelCutout tint={at ? lit.tint : data.tint}>
             {unknown && <Question className={styles.unknown} size={12} />}
@@ -243,7 +249,7 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
             data-edge={id}
             data-ends={ends}
             data-no-room={data.noRoom || undefined}
-            data-lit={lit ? 'at' : undefined}
+            data-lit={lit && !lit.out ? 'at' : undefined}
             data-selected={selected || undefined}
             data-active={data.active || undefined}
             data-highlighted={data.highlighted || undefined}

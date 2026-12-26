@@ -217,6 +217,45 @@ describe('two windows on one note', () => {
   })
 })
 
+describe('two windows and a note on a box', () => {
+  const on = (id: string) => ({ type: 'group' as const, id, board: 'b' })
+  const boxed = (text = 'a', group = 'one'): Note => ({ ...(item.note(text) as Note), target: on(group), targetFingerprint: group })
+  /** What an older Anatomy saves: the words as a note on the whole board. */
+  const unlinked = (text = 'a'): Note => ({ ...boxed(text), target: { type: 'board' }, targetFingerprint: 'b' })
+  const other = item.note('o', 2) as Note
+  const base = layer({ notes: [boxed()] })
+
+  it('keeps the link when both windows changed other things', () => {
+    const mine = layer({ notes: [boxed(), other] })
+    const theirs = layer({ notes: [boxed()], positions: { one: { x: 1, y: 2 } } })
+    expect(merge(base, mine, theirs)).toEqual({ ok: true, layer: { ...mine, positions: theirs.positions }, keepsTheirs: true })
+    expect(merge(base, theirs, mine)).toEqual({ ok: true, layer: { ...mine, positions: theirs.positions }, keepsTheirs: true })
+  })
+
+  it('keeps mine, and says so, when one window edits the words and the other puts the note on another box', () => {
+    const words = layer({ notes: [boxed('b')] })
+    const moved = layer({ notes: [boxed('a', 'two')] })
+    expect(merge(base, words, moved)).toEqual({ ok: true, layer: words, keepsTheirs: false })
+    expect(merge(base, moved, words)).toEqual({ ok: true, layer: moved, keepsTheirs: false })
+  })
+
+  it('keeps the link of the side that archived the note', () => {
+    const put = layer({ archive: [entry({ type: 'note', item: boxed() })] })
+    expect(merge(base, put, base)).toEqual({ ok: true, layer: put, keepsTheirs: true })
+    expect(merge(base, base, put)).toEqual({ ok: true, layer: put, keepsTheirs: true })
+  })
+
+  it('takes what an older version saved, words and all, when mine did not touch the note', () => {
+    const theirs = layer({ notes: [unlinked()] })
+    expect(merge(base, base, theirs)).toEqual({ ok: true, layer: theirs, keepsTheirs: true })
+  })
+
+  it('keeps mine, and says so, when mine changed the note that an older version saved', () => {
+    const mine = layer({ notes: [boxed('b')] })
+    expect(merge(base, mine, layer({ notes: [unlinked()] }))).toEqual({ ok: true, layer: mine, keepsTheirs: false })
+  })
+})
+
 describe('the archive', () => {
   const a = make('note', 'a')
 
@@ -484,8 +523,8 @@ describe('every field of the layer', () => {
   }
 
   it('has a case here', () => {
-    // The page holds `arrows` as a part of each mark, so it is merged with the marks (`stored.ts`).
-    const { arrows: _inMarks, ...fields } = layerSchema.shape
+    // The page holds `arrows` as a part of each mark, and `groupNotes` as a part of each note, so they are merged with those (`stored.ts`).
+    const { arrows: _inMarks, groupNotes: _inNotes, ...fields } = layerSchema.shape
     expect(Object.keys(change).sort()).toEqual(Object.keys(fields).sort())
   })
 

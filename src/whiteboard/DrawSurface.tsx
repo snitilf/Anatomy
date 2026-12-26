@@ -10,7 +10,7 @@ import type { Tool } from './tools'
 import styles from './whiteboard.module.css'
 
 /** A press that moves less than this, in screen pixels, is a click. */
-const CLICK_PX = 4
+export const CLICK_PX = 4
 
 /** A mark as drawn, before it has an ID and a date. */
 export type Drawn = { [K in Mark['kind']]: Omit<Extract<Mark, { kind: K }>, 'id' | 'createdAt'> }[Mark['kind']]

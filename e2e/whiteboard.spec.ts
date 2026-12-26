@@ -153,8 +153,9 @@ for (const size of [
     const note = page.getByRole('complementary').getByRole('textbox', { name: 'Note', exact: true })
     await drawCircle(page, { x: map.x + 60, y: map.y + map.height - 200 }, { x: map.x + 220, y: map.y + map.height - 100 })
     await expect(page.locator('[data-mark]')).toHaveAttribute('data-selected', 'true')
-    // Wide: shut it. Mid: the drawer stays shut for a mark just drawn.
-    if (size.width > 1100) await page.keyboard.press(']')
+    // The panel opened for the mark just drawn: shut it.
+    await expect(note).toBeVisible()
+    await page.keyboard.press(']')
     await expect(note).toHaveCount(0)
     await page.keyboard.press('c')
     await expect(note).toBeFocused()

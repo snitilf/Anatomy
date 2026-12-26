@@ -45,7 +45,7 @@ const endOf = (board: Board, id: string, side: 'from' | 'to'): string | undefine
  * From a connection, `target` and `source` select the part at its end.
  */
 export function walkStep(board: Board, selection: Selection | undefined, trail: Trail | undefined, move: Walk): Step | undefined {
-  if (!selection || selection.type === 'board' || selection.type === 'mark' || selection.type === 'bundle') return undefined
+  if (!selection || (selection.type !== 'component' && selection.type !== 'relationship')) return undefined
   if (selection.type === 'relationship') {
     if (move === 'next' || move === 'previous') return undefined
     const here = endOf(board, selection.id, move === 'target' ? 'to' : 'from')

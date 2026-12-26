@@ -7,7 +7,7 @@ import { leaveField } from '../app/drawerFocus'
 import { Kbd } from '../app/Kbd'
 import { useKeepTheirs, useWhenLost } from '../app/otherWindow'
 import { useAppDispatch, useAppStore, useAppStoreApi } from '../app/store'
-import { useUi } from '../app/ui'
+import { useUi, useUiApi } from '../app/ui'
 import type { Board } from '../board/schema'
 import { CameraSlotContext } from '../canvas/cameraContext'
 import { arrowEnds, describeMarkFor } from '../feedback/build'
@@ -99,8 +99,12 @@ function NoteField({
     else keepTheirs(shown, value)
     onSave(text)
   }
+  const uiApi = useUiApi()
   const done = () => {
     save()
+    // With its note saved the drawing is finished, so the tool that drew it gives way to the Hand.
+    const { tool } = uiApi.store.getState()
+    if (text && (tool === 'pen' || tool === 'arrow')) uiApi.setTool('hand')
     onDone()
   }
   return (
@@ -117,6 +121,7 @@ function NoteField({
             placeholder="Add a note"
             value={draft}
             maxLength={LAYER_LIMITS.noteText}
+            data-draft-field={text === value ? '' : 'words'}
             onBlur={save}
             onChange={(e) => change(e.target.value)}
             onKeyDown={(e) => {

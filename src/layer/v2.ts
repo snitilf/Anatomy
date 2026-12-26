@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { LIMITS as BOARD_LIMITS } from '../board/limits'
 import { LAYER_LIMITS } from './model'
-import { answer, boardId, fileMark, layerSchema, note, response } from './schema'
+import { answer, boardId, fileMark, fileNote, layerSchema, response } from './schema'
 
 /**
  * The user layer, version 2, which also held rectangles, arrows, texts, sticky notes, links the user drew, parts the user
@@ -61,8 +61,11 @@ const reconnect = z
 
 const archived = <T extends string, S extends z.ZodType>(type: T, item: S) => z.strictObject({ type: z.literal(type), item, response, archivedAt: isoDate })
 
+// Version 2 has no `groupNotes`: a box had no note then.
+const { groupNotes: _later, ...shared } = layerSchema.shape
+
 export const layerV2 = z.strictObject({
-  ...layerSchema.shape,
+  ...shared,
   schemaVersion: z.literal(2),
   links: z.array(link).max(200),
   marks: z.array(oldMark).max(LAYER_LIMITS.marks),
@@ -71,7 +74,7 @@ export const layerV2 = z.strictObject({
   archive: z
     .array(
       z.discriminatedUnion('type', [
-        archived('note', note),
+        archived('note', fileNote),
         archived('link', link),
         archived('mark', oldMark),
         archived('proposal', proposal),

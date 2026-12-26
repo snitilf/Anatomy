@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { putBackInHand, takeInHand } from '../app/inHand'
 import { openBoardNotes } from '../test/boardNotes'
 import { AppStoreContext, createAppStore } from '../app/store'
-import { createUi, useUiApi, type UiApi } from '../app/ui'
+import type { Selection } from '../app/state'
+import { createUi, sidebarShown, useUiApi, type UiApi } from '../app/ui'
 import { MID } from '../app/useMid'
 import { Sidebar } from '../inspector/Sidebar'
 import { refundBoard } from '../test/testBoards'
@@ -96,7 +97,7 @@ describe('the drawer at mid width', () => {
 
   it('that opened by itself goes with the selection', () => {
     const ui = createUi()
-    ui.setSidebarOpen(true)
+    ui.openByItself()
     expect(cleared(ui)).toBe(false)
   })
 
@@ -214,5 +215,68 @@ describe('Escape in a note field', () => {
     expect(composer).toHaveFocus()
     fireEvent.keyDown(composer, { key: 'Escape' })
     expect(document.activeElement?.tagName).toBe('H2')
+  })
+})
+
+describe('a panel that opened by itself, when wide', () => {
+  const state = (ui: UiApi, selection: Selection = { type: 'board' }) => ({ state: { board: refundBoard(), selection }, ui: ui.store.getState() }) as never
+  const on = (id: string, ui: UiApi, selection?: Selection) => ESCAPE.find((c) => c.id === id)!.enabled!(state(ui, selection))
+  const made = () => {
+    window.localStorage.setItem('anatomy:sidebar', JSON.stringify({ open: false, groups: {} }))
+    const ui = createUi()
+    ui.setViewState('map')
+    return ui
+  }
+  const words = () => (document.body.innerHTML = '<aside id="sidebar"><form data-draft-field="words"></form></aside>')
+  afterEach(() => (document.body.innerHTML = ''))
+
+  it('goes with the selection, also under the Hand, and a panel of the user stays', () => {
+    for (const tool of ['select', 'hand'] as const) {
+      const ui = made()
+      ui.setTool(tool)
+      ui.openByItself()
+      clearSelection(vi.fn(), ui)
+      expect(sidebarShown(ui.store.getState(), false)).toBe(false)
+      ui.setSidebarOpen(true)
+      clearSelection(vi.fn(), ui)
+      expect(sidebarShown(ui.store.getState(), false)).toBe(true)
+    }
+  })
+
+  it('takes Escape when nothing is chosen, and a panel of the user does not', () => {
+    const ui = made()
+    ui.openByItself()
+    expect(on('sidebar.close', ui)).toBe(true)
+    ui.setSidebarOpen(true)
+    expect(on('sidebar.close', ui)).toBe(false)
+  })
+
+  it('is closed with the choice by one Escape under the Hand, and the next one leaves the Hand', () => {
+    const ui = made()
+    ui.setTool('hand')
+    ui.openByItself()
+    const thing: Selection = { type: 'component', id: part }
+    expect(on('tool.cancel', ui, thing)).toBe(false)
+    expect(on('tool.cancel', ui)).toBe(false)
+    ui.closeByItself()
+    expect(on('tool.cancel', ui)).toBe(true)
+  })
+
+  it('leaves the pen and the arrow first', () => {
+    for (const tool of ['pen', 'arrow'] as const) {
+      const ui = made()
+      ui.setTool(tool)
+      ui.openByItself()
+      expect(on('tool.cancel', ui, { type: 'component', id: part })).toBe(true)
+    }
+  })
+
+  it('gives Escape to the Hand again while words that are not saved hold the panel', () => {
+    const ui = made()
+    ui.setTool('hand')
+    ui.openByItself()
+    words()
+    expect(on('sidebar.close', ui)).toBe(false)
+    expect(on('tool.cancel', ui)).toBe(true)
   })
 })

@@ -48,7 +48,7 @@ import type { Deleted } from '../notes/deletedName'
 import { boardCode } from '../app/boardCode'
 import { ESCAPE } from './escape'
 import { playingOf } from '../app/state'
-import { dockedOpen, sidebarShown } from '../app/ui'
+import { dockedOpen } from '../app/ui'
 import { onMid } from '../app/useMid'
 import type { Tool } from '../whiteboard/tools'
 import type { Command, CommandContext } from './types'
@@ -96,7 +96,7 @@ export const threadRow = (id: string) => document.querySelector<HTMLElement>(`[d
  */
 export function frontAnswer(c: CommandContext, id: string) {
   // A closed sidebar opens for the step, and so does a New answers group the user closed, so the card is shown and can take the focus.
-  if (!sidebarShown(c.ui, onMid())) c.uiApi.setSidebarOpen(true)
+  c.uiApi.setSidebarOpen(true)
   c.uiApi.showGroup('answers')
   requestAnimationFrame(() =>
     requestAnimationFrame(() => {
@@ -409,6 +409,7 @@ export const COMMANDS: readonly Command[] = [
     keys: ['C'],
     keywords: ['question', 'comment'],
     visible: hasBoard,
+    // A bundle has no note field.
     enabled: (c) => onMap(c) && selected(c)?.type !== 'bundle',
     run: (c) => {
       // A sidebar that was shut, or on another tab, has no note field yet: the ask comes after it mounts.
@@ -483,7 +484,7 @@ export const COMMANDS: readonly Command[] = [
         toast('Only your agent can delete these connections', { id: 'cannot-delete' })
         return
       }
-      const what = s.type === 'component' ? 'part' : 'connection'
+      const what = s.type === 'component' ? 'part' : s.type === 'group' ? 'group' : 'connection'
       toast(`Only your agent can delete this ${what}`, {
         id: 'cannot-delete',
         action: { label: 'Add a note', onClick: () => commandById('note.add').run(c) },
@@ -556,7 +557,7 @@ export const COMMANDS: readonly Command[] = [
     keys: ['+', 'Mod+='],
     repeat: true,
     visible: (c) => hasBoard(c) && onMap(c),
-    run: (c) => c.camera?.zoom('in'),
+    run: (c, held) => c.camera?.zoom('in', true, held),
   },
   {
     id: 'zoom.out',
@@ -566,7 +567,7 @@ export const COMMANDS: readonly Command[] = [
     keys: ['-', 'Mod+-'],
     repeat: true,
     visible: (c) => hasBoard(c) && onMap(c),
-    run: (c) => c.camera?.zoom('out'),
+    run: (c, held) => c.camera?.zoom('out', true, held),
   },
   ...TOOLS,
   {

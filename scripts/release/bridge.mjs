@@ -54,6 +54,7 @@ export const LAYER_KEYS = [
   'links',
   'marks',
   'arrows',
+  'groupNotes',
   'proposals',
   'reconnects',
   'archive',
@@ -66,7 +67,7 @@ export const LAYER_KEYS = [
 /** A copy of version 2 is read too, or the copies an earlier version of Anatomy made would fill the folder for good. */
 const READ_VERSIONS = [2, 3]
 const LAYER_LISTS = ['notes', 'links', 'marks', 'proposals', 'reconnects', 'archive', 'answers', 'kept']
-const LAYER_MAPS = ['positions', 'sizes', 'placed', 'arrows']
+const LAYER_MAPS = ['positions', 'sizes', 'placed', 'arrows', 'groupNotes']
 const LAYER_SINGLE = ['sent', 'reviewed', 'laidOut']
 /** The file that makes the kept folder ignore itself. No request can name it. */
 const KEPT_IGNORE = { base: '.gitignore', text: '*\n' }

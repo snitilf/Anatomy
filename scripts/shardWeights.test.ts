@@ -1,5 +1,15 @@
-import { describe, expect, it } from 'vitest'
-import { listedTests, parseTimingsLog, secondsOf, shardSeconds, shardTotalOf, weightsFor, weightsLineOf, type ListedSuite } from './lib/shardWeights.ts'
+import { describe, expect, it, vi } from 'vitest'
+import {
+  CI_WORKERS,
+  listedTests,
+  parseTimingsLog,
+  secondsOf,
+  shardSeconds,
+  shardTotalOf,
+  weightsFor,
+  weightsLineOf,
+  type ListedSuite,
+} from './lib/shardWeights.ts'
 
 const sum = (numbers: number[]) => numbers.reduce((a, b) => a + b, 0)
 
@@ -51,6 +61,27 @@ describe('shardSeconds', () => {
   })
 })
 
+describe('the workers of a shard', () => {
+  it('takes the time until the last worker is done, when each takes the next test as soon as it is free', () => {
+    expect(shardSeconds([5], [3, 1, 1, 1, 4], 2)).toEqual([7])
+    expect(shardSeconds([2, 3], [3, 1, 1, 1, 4], 2)).toEqual([3, 5])
+  })
+
+  it('cuts by that time, not by the sum, so long tests are spread until the workers are full', () => {
+    // Four long tests fill four workers for 100s. A cut by sums alone puts them beside short ones and leaves workers idle.
+    const seconds = [...Array.from({ length: 40 }, () => 10), ...Array.from({ length: 8 }, () => 100)]
+    const times = shardSeconds(weightsFor(seconds, 3, 4), seconds, 4)
+    expect(Math.max(...times)).toBe(100)
+  })
+
+  it('counts on as many workers as CI has', async () => {
+    vi.stubEnv('CI', 'true')
+    const config = (await import('../playwright.config.ts')) as { default: { workers: number } }
+    vi.unstubAllEnvs()
+    expect(config.default.workers).toBe(CI_WORKERS)
+  })
+})
+
 describe('listedTests and secondsOf', () => {
   const suites: ListedSuite[] = [
     {
@@ -74,6 +105,32 @@ describe('listedTests and secondsOf', () => {
     const tests = listedTests({ suites })
     expect(secondsOf(tests, { 'e2e/a.spec.ts': 1, 'e2e/c.spec.ts': 5 })).toEqual([1, 1, 3, 3])
   })
+
+  it('names a test as the list reporter does, and takes its own time where the file has one', () => {
+    const named: ListedSuite[] = [
+      {
+        file: 'a.spec.ts',
+        title: 'a.spec.ts',
+        suites: [
+          {
+            title: 'on a board',
+            suites: [
+              {
+                title: '',
+                specs: [
+                  { line: 1, title: 'slow', tests: [{}] },
+                  { line: 2, title: 'other', tests: [{}] },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ]
+    const tests = listedTests({ suites: named })
+    expect(tests.map((test) => test.name)).toEqual(['on a board › slow', 'on a board › other'])
+    expect(secondsOf(tests, { 'e2e/a.spec.ts': { mean: 2, tests: { 'on a board › slow': 60 } } })).toEqual([60, 2])
+  })
 })
 
 describe('parseTimingsLog', () => {
@@ -83,13 +140,22 @@ describe('parseTimingsLog', () => {
     const log = [
       line('e2e-shard (1, 8)', '  ✓   1 [chrome] › e2e/a.spec.ts:10:3 › first (1.5s)'),
       line('e2e-shard (1, 8)', '  ✓   2 [chrome] › e2e/a.spec.ts:20:3 › second (500ms)'),
-      line('e2e-shard (2, 8)', '  ✓   3 [chrome] › e2e/b.spec.ts:5:1 › long (1.2m)'),
-      line('e2e-shard (2, 8)', '  -   4 [chrome] › e2e/b.spec.ts:9:1 › skipped'),
-      line('e2e-shard (2, 8)', '  ✘   5 [chrome] › e2e/b.spec.ts:9:1 › failed (3.0s)'),
+      line('e2e-shard (2, 8)', '  ✘   5 [chrome] › e2e/a.spec.ts:20:3 › failed (30.0s)'),
       line('e2e-browsers', '  ✓   6 [webkit] › e2e/journey.spec.ts:5:1 › other (9.0s)'),
       line('static', 'unrelated (4s)'),
     ].join('\n')
-    expect(parseTimingsLog(log)).toEqual({ 'e2e/a.spec.ts': 1, 'e2e/b.spec.ts': 72 })
+    expect(parseTimingsLog(log)).toEqual({ 'e2e/a.spec.ts': 1 })
+  })
+
+  it('gives a long test and a skipped test their own time, as the mean of every run in the log', () => {
+    const log = [
+      line('e2e-shard (1, 8)', '  ✓   1 [chrome] › e2e/b.spec.ts:5:1 › on a board › long (1.2m)'),
+      line('e2e-shard (1, 8)', '  ✓   2 [chrome] › e2e/b.spec.ts:9:1 › short (2.0s)'),
+      line('e2e-shard (1, 8)', '  -   3 [chrome] › e2e/b.spec.ts:12:1 › skipped'),
+      line('e2e-shard (1, 8)', '  ✓   1 [chrome] › e2e/b.spec.ts:5:1 › on a board › long (48.0s)'),
+      line('e2e-shard (1, 8)', '  ✓   2 [chrome] › e2e/b.spec.ts:9:1 › short (4.0s)'),
+    ].join('\n')
+    expect(parseTimingsLog(log)).toEqual({ 'e2e/b.spec.ts': { mean: 3, tests: { 'on a board › long': 60, skipped: 0 } } })
   })
 
   it('returns nothing for a log with no test lines', () => {

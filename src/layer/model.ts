@@ -1,6 +1,6 @@
 import type { z } from 'zod'
 import { LIMITS as BOARD_LIMITS } from '../board/limits'
-import type { archiveEntry, layerSchema, mark, note, response, sent, stepTarget, target } from './schema'
+import type { archiveEntry, fileNote, layerSchema, mark, note, response, sent, stepTarget, target } from './schema'
 
 /**
  * The user layer, version 3: everything the user adds on top of a board.
@@ -33,11 +33,12 @@ export type IdPrefix = 'note' | 'mark' | 'feedback'
 
 /** The layer as a file or this browser holds it (`stored.ts`). */
 export type StoredLayer = z.infer<typeof layerSchema>
-/** The layer as the page holds it: an arrow is one mark. */
-export type Layer = Omit<StoredLayer, 'marks' | 'arrows' | 'archive'> & { marks: Mark[]; archive: ArchiveEntry[] }
+/** The layer as the page holds it: an arrow is one mark, and a note on a box says so itself. */
+export type Layer = Omit<StoredLayer, 'notes' | 'marks' | 'arrows' | 'groupNotes' | 'archive'> & { notes: Note[]; marks: Mark[]; archive: ArchiveEntry[] }
 export type Target = z.infer<typeof target>
 export type StepTarget = z.infer<typeof stepTarget>
 export type Note = z.infer<typeof note>
+export type FileNote = z.infer<typeof fileNote>
 export type Mark = z.infer<typeof mark>
 export type Arrow = Extract<Mark, { kind: 'arrow' }>
 export type ArrowEnd = Arrow['from']

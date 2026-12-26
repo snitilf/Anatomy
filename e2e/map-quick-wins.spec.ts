@@ -75,7 +75,7 @@ for (const size of WINDOWS) {
       test.describe(`a toast sits clear of the map: ${name}`, () => {
         test.use({ viewport: size, reducedMotion: 'reduce' })
 
-        test('inside the room the fit keeps free, above the bottom controls, centered on the map', async ({ page }, testInfo) => {
+        test('under the cards, above the bottom controls, centered on the map', async ({ page }, testInfo) => {
           if (!hint) await page.addInitScript(() => window.localStorage.setItem('anatomy:map-hint-seen', '1'))
           await openStandInFolder(page, REFUND)
           if (bar) {
@@ -112,7 +112,9 @@ for (const size of WINDOWS) {
             const controls = [...document.querySelectorAll('.react-flow [role="toolbar"]')].filter(shown).map((el) => box(el.getBoundingClientRect()))
             const walkthrough = document.querySelector('section[aria-label^="Walkthrough:"]')
             const bar = walkthrough ? box(walkthrough.getBoundingClientRect()) : undefined
-            return { map, toast: t, cards, controls, bar }
+            // The lowest edge of the board: of its cards and group areas.
+            const edge = Math.max(...[...document.querySelectorAll('.react-flow__node')].filter(shown).map((el) => el.getBoundingClientRect().bottom))
+            return { map, toast: t, cards, controls, bar, edge }
           })
           const overlap = (a: Box, b: Box) =>
             Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5
@@ -129,12 +131,13 @@ for (const size of WINDOWS) {
           // Above every control at the bottom of the map, and never on one or on the bar.
           for (const control of read.controls) expect(overlap(t, control), 'not over a toolbar').toBe(false)
           if (read.bar) expect(overlap(t, read.bar), 'not over the walkthrough bar').toBe(false)
-          // The room the fit keeps free at the bottom: no card is in it. A walkthrough bar takes the bottom of the map
+          // The toast may cover the lowest edge of the board for the seconds it shows, but no card. A walkthrough bar takes the bottom of the map
           // over the cards, and walkthrough-framing.spec.ts checks the bar against the lit parts, so the cards are checked without it.
           if (!bar) for (const card of read.cards) expect(overlap(t, card), `not over the card ${card.id}`).toBe(false)
           if (!bar) {
             const lowest = Math.max(...read.cards.map((c) => c.bottom))
             expect(t.top, 'below the last row of cards').toBeGreaterThanOrEqual(lowest)
+            expect(read.edge - t.top, 'on no more than the lowest 20px of the board').toBeLessThanOrEqual(20.5)
           }
           // The first-run hint shows in the same place, so it steps aside while the toast shows and comes back after.
           if (hint && size.width > 760) {
@@ -190,8 +193,8 @@ test.describe('a toast away from the map', () => {
 test.describe('the room the fit keeps', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
-  test('is the same with the first-run hint and without it', async ({ browser }) => {
-    const views: string[] = []
+  test('gives the same zoom with the first-run hint and without it, and the board stands clear of the hint', async ({ browser }) => {
+    const views: { x: number; y: number; zoom: number }[] = []
     for (const seen of [false, true]) {
       const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
       const page = await context.newPage()
@@ -199,10 +202,14 @@ test.describe('the room the fit keeps', () => {
       // A board that fits by its height, so the room at the bottom decides its zoom.
       await open(page, SIXTEEN)
       await expect(page.getByRole('note')).toHaveCount(seen ? 0 : 1)
-      views.push(await viewport(page))
+      const [, x, y, zoom] = /translate\(([^p]+)px, ([^p]+)px\) scale\(([^)]+)\)/.exec(await viewport(page))!.map(Number)
+      views.push({ x: x!, y: y!, zoom: zoom! })
       await context.close()
     }
-    expect(views[1]).toBe(views[0])
+    const [hinted, plain] = [views[0]!, views[1]!]
+    expect([plain.x, plain.zoom]).toEqual([hinted.x, hinted.zoom])
+    // The hint is not under the board, so the board stands higher while it shows.
+    expect(hinted.y).toBeLessThan(plain.y)
   })
 })
 

@@ -96,7 +96,9 @@ function was(x: unknown): string | undefined {
       ? [text('title'), text('goal')]
       : s.type === 'component'
         ? [text('label'), text('summary')]
-        : [text('label'), shown(str(s.kind) ?? '?', 20), `${shown(str(s.from) ?? '?', NAME)} > ${shown(str(s.to) ?? '?', NAME)}`]
+        : s.type === 'group'
+          ? [text('label'), text('description')]
+          : [text('label'), shown(str(s.kind) ?? '?', 20), `${shown(str(s.from) ?? '?', NAME)} > ${shown(str(s.to) ?? '?', NAME)}`]
   return `was ${parts.filter((p) => p !== '').join(' ')}`
 }
 
