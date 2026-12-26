@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { pointAlong, type Point } from '../layout/geometry'
 import type { Mark } from '../layer/model'
-import { markBounds, translateMark } from './geometry'
+import { isLoneDot, markBounds, translateMark } from './geometry'
 import { lineWithin } from './nearLine'
 
 const iso = '2026-01-01T00:00:00.000Z'
@@ -138,5 +138,53 @@ describe('moving marks', () => {
     expect(markBounds(circle)).toEqual({ x: 10, y: 10, width: 160, height: 120 })
     // The head of an arrow is wider than its shaft.
     expect(markBounds(arrow).height).toBeCloseTo(16)
+  })
+})
+
+describe('a lone dot', () => {
+  const at = { id: 'mark-dot001', createdAt: iso }
+  const dot = (x: number, y: number): Mark => ({ ...at, kind: 'stroke', points: [{ x, y }] })
+  const ink: Mark[] = [
+    { id: 'mark-line01', createdAt: iso, kind: 'stroke', points: bent },
+    { id: 'mark-arrow1', createdAt: iso, kind: 'arrow', from: { x: 500, y: 0 }, to: { x: 600, y: 0 } },
+    { id: 'mark-ring01', createdAt: iso, kind: 'ellipse', x: 800, y: 800, width: 200, height: 100 },
+  ]
+  const lone = (mark: Mark) => isLoneDot(mark, [...ink, mark])
+
+  it('is a speck with no note and no other ink near it', () => {
+    expect(lone(dot(300, 100))).toBe(true)
+    const jittery: Mark = {
+      ...at,
+      kind: 'stroke',
+      points: [
+        { x: 300, y: 100 },
+        { x: 303, y: 102 },
+      ],
+    }
+    expect(lone(jittery)).toBe(true)
+    expect(lone({ ...dot(300, 100), note: 'here' })).toBe(false)
+  })
+
+  it('is not one near a line, an arrow, the line of a circle, or another dot', () => {
+    for (const [x, y] of [
+      [50, 190],
+      [550, 12],
+      [900, 790],
+    ] as const)
+      expect(lone(dot(x, y)), `at ${x}, ${y}`).toBe(false)
+    expect(lone(dot(900, 850)), 'in the middle of a circle, far from its line').toBe(true)
+    expect(isLoneDot(dot(300, 100), [dot(300, 100), { ...dot(310, 100), id: 'mark-dot002' }])).toBe(false)
+  })
+
+  it('is never a longer line, a circle, or an arrow', () => {
+    const line: Mark = {
+      ...at,
+      kind: 'stroke',
+      points: [
+        { x: 300, y: 100 },
+        { x: 340, y: 100 },
+      ],
+    }
+    for (const mark of [line, ...ink.slice(1)]) expect(isLoneDot(mark, [mark])).toBe(false)
   })
 })

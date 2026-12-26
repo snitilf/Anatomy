@@ -96,6 +96,19 @@ function coveredBy(page: Page, lights: Lights) {
   }, lights)
 }
 
+/**
+ * Whether another board of the set, one with no walkthrough, is this board in all but its walkthroughs. Its test then lights
+ * every line, card and part of the same map, so this one has only its steps to look at. Lit twice, the sixty parts take
+ * longer than a test may on a loaded runner.
+ */
+function litElsewhere(file: string) {
+  const mapOf = (board: ReturnType<typeof raw>) => JSON.stringify({ ...board, scenarios: undefined })
+  const board = raw(file)
+  if (!board.scenarios?.length) return false
+  const map = mapOf(board)
+  return MAP_BOARDS.some((other) => other !== file && !raw(other).scenarios?.length && mapOf(raw(other)) === map)
+}
+
 for (const file of MAP_BOARDS) {
   test(`a lit label covers no card, group name or other lit label: ${file}`, async ({ page }) => {
     test.slow()
@@ -112,8 +125,9 @@ for (const file of MAP_BOARDS) {
       }
     }
     await open(page, file)
-    // Lines first, while no part is selected.
-    await atEveryZoom('', () => [...ids(board.relationships, 'line'), ...ids(board.components, 'card'), ...ids(board.components, 'part')])
+    // Lines first, while no part is selected. A map that another board of the set has too is lit in that board's test.
+    if (!litElsewhere(file))
+      await atEveryZoom('', () => [...ids(board.relationships, 'line'), ...ids(board.components, 'card'), ...ids(board.components, 'part')])
     for (const scenario of board.scenarios ?? []) {
       await page.keyboard.press('Escape')
       const bar = await play(page, scenario.title)

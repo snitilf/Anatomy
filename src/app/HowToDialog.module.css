@@ -97,20 +97,46 @@
   font-size: var(--text-sm);
 }
 
-.prompt {
-  display: block;
-  width: 100%;
-  resize: vertical;
+/*
+ * The field is never smaller than its text. The same text is laid out unseen in the same cell, and that is the least height
+ * of the field, so a drag only makes it taller. Neither grows past what the dialog can show, and the field then scrolls.
+ */
+.sizer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* All that decides where a line breaks and how tall the text is. */
+.prompt,
+.sizer::after {
+  grid-area: 1 / 1;
+  box-sizing: border-box;
+  max-height: calc(100dvh - var(--space-12) - var(--space-6));
   padding: var(--space-3);
+  border: 1px solid transparent;
+  font-family: var(--font-mono);
+  letter-spacing: 0;
+  font-size: var(--text-sm);
+  line-height: 18px;
+}
+
+.sizer::after {
+  content: attr(data-text);
+  visibility: hidden;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+.prompt {
+  width: 100%;
+  min-height: 100%;
+  resize: vertical;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   /* A well: the ground of the map, a step down from the dialog, inside a hairline. */
   background: var(--bg);
   color: var(--fg);
-  font-family: var(--font-mono);
-  letter-spacing: 0;
-  font-size: var(--text-sm);
-  line-height: 18px;
 }
 
 .prompt:focus-visible {

@@ -11,7 +11,7 @@ import { newId } from '../layer/edits'
 import type { Layer } from '../layer/model'
 import { dropDraft, writeDraft, type Draft, isNewDraft, useDrafts } from '../app/drafts'
 import { selectionOfTarget } from '../notes/review'
-import { noteWhere, targetName } from '../notes/targets'
+import { hasPage, noteWhere, targetName } from '../notes/targets'
 import { StatusGlyph } from '../status/StatusGlyph'
 import { notesGroup } from './hooks'
 import { MARK_ICONS } from './markIcons'
@@ -34,7 +34,7 @@ export function DraftItem({ board, layer, draft }: { board: Board; layer: Layer;
   const note = fresh ? undefined : layer.notes.find((n) => n.id === draft.edit?.id)
   const mark = fresh ? undefined : layer.marks.find((m) => m.id === draft.edit?.id)
   const target = note?.target ?? draft.target
-  const lost = !mark && target.type !== 'board' && fingerprintTarget(board, target) === undefined
+  const lost = !mark && target.type !== 'board' && (fingerprintTarget(board, target) === undefined || !hasPage(board, target))
   // Only a new one can have nowhere to go: a saved note whose target left has its field on this page (`draftsOf`).
   const gone = fresh && lost
   const where = mark ? markName(mark, board, was) : noteWhere(board, target)

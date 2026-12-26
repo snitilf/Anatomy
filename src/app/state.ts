@@ -11,7 +11,10 @@ import { emptyHistory, type History } from './history'
  * What is selected. A bundle is the set of connections between two blocks of the far view. It is keyed by its two ends
  * (`id` is the key of the pair), never by an index, so it holds across layouts and reimports.
  */
-export type Selection = { type: 'board' } | { type: 'component' | 'relationship' | 'mark'; id: string } | { type: 'bundle'; id: string; a: string; b: string }
+export type Selection =
+  | { type: 'board' }
+  | { type: 'component' | 'group' | 'relationship' | 'mark'; id: string }
+  | { type: 'bundle'; id: string; a: string; b: string }
 
 /** The problems of a file that is not a valid board. `omitted` is how many the list leaves out, when the check knows. */
 interface OpenErrors {
