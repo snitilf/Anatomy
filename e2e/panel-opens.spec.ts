@@ -5,7 +5,7 @@
  */
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { dragLine, dragMap, drawCircle, drawerRested, openStandInFolder, settleMap, viewport, walkStart } from './helpers.ts'
+import { dragLine, dragMap, drawCircle, drawerRested, expectShifted, openStandInFolder, places, settleMap, viewport, walkStart } from './helpers.ts'
 
 const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
@@ -40,24 +40,6 @@ async function openClosed(page: Page, board: string, size = SIZES[0]!) {
 async function rested(page: Page) {
   await drawerRested(page)
   await settleMap(page, 300)
-}
-
-/** Where every card, bundle and drawing stands on the screen. */
-const places = (page: Page) =>
-  page.evaluate(() =>
-    [...document.querySelectorAll('.react-flow__node-card, [data-unit] button, [data-mark]')].map((el) => {
-      const r = el.getBoundingClientRect()
-      return [r.x, r.y, r.width, r.height]
-    }),
-  )
-
-type Places = Awaited<ReturnType<typeof places>>
-
-/** Every box moved by the same step: by `x` sideways, and not up, down or larger. */
-function expectShifted(from: Places, to: Places, x: number, what: string) {
-  expect(to.length, what).toBe(from.length)
-  const off = to.map((box, i) => Math.max(...box.map((v, side) => Math.abs(v - from[i]![side]! - (side === 0 ? x : 0)))))
-  expect(Math.max(...off), what).toBeLessThanOrEqual(1)
 }
 
 /** Moves the map so that the thing ends a little left of the right edge of the map, where the panel comes. */
@@ -209,6 +191,31 @@ test('each drawing opens the panel on release, the focus stays on the map, and t
   expect(end).toBeLessThan(start - 100)
   expect(xs.every((x, i) => i === 0 || x <= xs[i - 1]! + 0.5)).toBe(true)
   expect(new Set(xs.filter((x) => x < start - 1 && x > end + 1).map(Math.round)).size).toBeGreaterThan(3)
+})
+
+// The map left of the docked panel is narrow enough here that the tool bar has to stand above the zoom bar.
+test('at 1211 wide the tool bar glides up over the zoom bar and back, and does not jump there', async ({ page }) => {
+  await openClosed(page, SHORTENER, { width: 1211, height: 800 })
+  const card = page.locator('.react-flow__node-card').first()
+  const topWhile = async (act: () => Promise<unknown>) => {
+    await filmToolBar(page)
+    const start = (await boxOf(toolBar(page))).y
+    await act()
+    await rested(page)
+    await toolBarRested(page)
+    const end = (await boxOf(toolBar(page))).y
+    const tops = (await toolBarFilm(page)).map(({ y }) => y)
+    const between = tops.filter((y) => y > Math.min(start, end) + 1 && y < Math.max(start, end) - 1)
+    return { moved: end - start, steps: new Set(between.map(Math.round)).size }
+  }
+  const at = await middleOf(card)
+  const up = await topWhile(() => page.mouse.click(at.x, at.y))
+  expect(up.moved).toBeLessThan(-30)
+  expect(up.steps).toBeGreaterThan(3)
+  const down = await topWhile(() => page.keyboard.press('Escape'))
+  expect(down.moved).toBeGreaterThan(30)
+  // A key moves nothing by itself: what it starts is there on the next frame.
+  expect(down.steps).toBe(0)
 })
 
 test('a press or a drag opens nothing, and a click on what is chosen already opens the panel again', async ({ page }) => {

@@ -6,7 +6,7 @@
 import { readFile } from 'node:fs/promises'
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { MAP_BOARDS, open, openStandInFolder, settleMap, storedLayer, viewport, writeStandInFile } from './helpers.ts'
+import { MAP_BOARDS, expectMiddle, open, openStandInFolder, settleMap, storedLayer, viewport, writeStandInFile } from './helpers.ts'
 
 // The last is narrow enough that the sidebar is a drawer over the map, and the tool bar is lifted.
 const SIZES = [
@@ -14,47 +14,6 @@ const SIZES = [
   { width: 1440, height: 900 },
   { width: 1024, height: 768 },
 ]
-
-/** The room around the board on each side of the free part of the map, and how far the highest tool bar reaches up. */
-const gaps = (page: Page) =>
-  page.evaluate(() => {
-    const map = document.querySelector('.react-flow')!.getBoundingClientRect()
-    const drawer = document.querySelector('aside[data-drawer][data-open]')?.getBoundingClientRect()
-    const notice = document.querySelector('[data-notices] > *')?.getBoundingClientRect()
-    const far = document.querySelector('[data-hover-scope][data-far]') !== null
-    // In the far view the lines run around the outside of the blocks, and are part of the board.
-    const boxes = [...document.querySelectorAll(far ? '.react-flow__node, [data-unit] path[data-hit]' : '.react-flow__node')].map((el) =>
-      el.getBoundingClientRect(),
-    )
-    const bars = [...document.querySelectorAll('.react-flow [role="toolbar"]')].filter((b) => !b.closest('.react-flow__viewport'))
-    const top = notice && notice.height > 0 && notice.bottom > map.top ? notice.bottom + 8 : map.top
-    return {
-      left: Math.min(...boxes.map((b) => b.left)) - map.left,
-      right: (drawer?.left ?? map.right) - Math.max(...boxes.map((b) => b.right)),
-      top: Math.min(...boxes.map((b) => b.top)) - top,
-      bottom: map.bottom - Math.max(...boxes.map((b) => b.bottom)),
-      tools: map.bottom - Math.min(...bars.map((b) => b.getBoundingClientRect().top)),
-    }
-  })
-
-/** A tool bar keeps 8px, and 18px more so that a toast covers 20px of the board at most. */
-const TOOLS_CLEAR = 8 + 18
-
-async function expectMiddle(page: Page, when: string) {
-  await settleMap(page)
-  await expect
-    .poll(
-      async () => {
-        const g = await gaps(page)
-        const sides = Math.abs(g.left - g.right) <= 2
-        // Equal above and below, or as low as the lifted tool bar lets it come.
-        const ends = Math.abs(g.top - g.bottom) <= 2 || (g.top < g.bottom && Math.abs(g.bottom - g.tools - TOOLS_CLEAR) <= 2)
-        return sides && ends && g.bottom >= g.tools + 8 ? 'in the middle' : JSON.stringify(g)
-      },
-      { message: when },
-    )
-    .toBe('in the middle')
-}
 
 /**
  * Fit board, by the key that does what a short press of Space does. A Space counts as short only when it is let go in time,
@@ -68,7 +27,6 @@ test.use({ reducedMotion: 'reduce', viewport: SIZES[0]! })
 
 for (const file of MAP_BOARDS) {
   test(`${file.split('/').pop()} stands in the middle`, async ({ page }) => {
-    // The far view's lines can lie unevenly around the blocks, so the sides of a board in it are not the same.
     const uneven = /sixty|forty/.test(file)
     await hintSeen(page)
     await open(page, file)
@@ -81,13 +39,7 @@ for (const file of MAP_BOARDS) {
         // From a view that is not the fitted one, so the key has to bring the board there.
         await page.keyboard.press('+')
         await page.keyboard.press(FIT)
-        if (!uneven) await expectMiddle(page, `${when}, after plus and fit`)
-        else {
-          await settleMap(page)
-          const g = await gaps(page)
-          expect(Math.abs(g.top - g.bottom) <= 2 || g.top < g.bottom, `${when}: ${JSON.stringify(g)}`).toBe(true)
-          expect(g.bottom, when).toBeGreaterThanOrEqual(g.tools + 8)
-        }
+        await expectMiddle(page, `${when}, after plus and fit`, uneven)
       }
       await toggle.click()
     }

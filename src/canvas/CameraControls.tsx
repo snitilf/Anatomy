@@ -33,7 +33,7 @@ import { EASE_OUT } from '../app/curves'
 import { LitContext } from './litLabels'
 import { choosePlace, coverOf, PLACES, underStep, type Cover, type Place } from './walkPlace'
 import { uncoveredArea, type Limits, type MapArea } from './framing'
-import { detailFor, FAR_ENTER, labelScale, labelStep, nextDetail, type DetailLevel } from './far'
+import { detailFor, detailOnTheWay, FAR_ENTER, labelScale, labelStep, type DetailLevel } from './far'
 
 /** No limit for React Flow's own gesture. */
 const ANYWHERE: CoordinateExtent = [
@@ -206,12 +206,15 @@ export function KeepSelectionInView({
   return null
 }
 
-/** The tool bar stands in the middle of the map that the panel leaves, and glides there in step with the panel, from where it was. */
+/**
+ * The tool bar stands in the middle of the map that the panel leaves, and glides there in step with the panel, from where it
+ * was. A map left too narrow for it beside the zoom bar lifts it, on the same glide.
+ */
 function useToolsGlide(map: Element | null) {
   const ui = useUiApi()
   const mid = useMid()
   const shown = useUi((u) => sidebarShown(u, mid))
-  const from = useRef<number>(undefined)
+  const from = useRef<DOMRect>(undefined)
   const slide = useRef<Animation>(undefined)
   const bar = useCallback(() => map?.querySelector<HTMLElement>('[role="toolbar"][aria-label="Whiteboard tools"]'), [map])
   // Where the bar stands, read as the store changes, before the page does.
@@ -219,7 +222,7 @@ function useToolsGlide(map: Element | null) {
     () =>
       ui.store.subscribe((now, before) => {
         const moves = now.view === 'map' && before.view === 'map' && !now.drawerInstant && sidebarShown(now, onMid()) !== sidebarShown(before, onMid())
-        if (moves) from.current = bar()?.getBoundingClientRect().left
+        if (moves) from.current = bar()?.getBoundingClientRect()
       }),
     [ui, bar],
   )
@@ -230,8 +233,11 @@ function useToolsGlide(map: Element | null) {
     if (!el || was === undefined) return
     slide.current?.cancel()
     if (lastInputWasKeyboard() || prefersStillness() || typeof el.animate !== 'function') return
-    const by = was - el.getBoundingClientRect().left
-    slide.current = el.animate([{ translate: `${by}px 0` }, { translate: '0 0' }], { duration: shown ? DUR.long : DUR.base, easing: EASE_OUT })
+    const now = el.getBoundingClientRect()
+    slide.current = el.animate([{ translate: `${was.left - now.left}px ${was.top - now.top}px` }, { translate: '0 0' }], {
+      duration: shown ? DUR.long : DUR.base,
+      easing: EASE_OUT,
+    })
   }, [shown, bar])
 }
 
@@ -958,10 +964,9 @@ export function DetailMode({ onChange }: { onChange: (detail: DetailLevel) => vo
     onChange(detail)
     return viewportStore.subscribe((state, prev) => {
       if (state.transform === prev.transform) return
-      const next = nextDetail(detail, state.transform[2])
-      const going = camera.heading()
-      // A glide can dip into another level on its way. The map takes only a level that still holds where the camera is going.
-      if (next === detail || (going && nextDetail(next, going.zoom) !== next)) return
+      // A glide can dip into another level on its way.
+      const next = detailOnTheWay(detail, state.transform[2], camera.heading()?.zoom)
+      if (next === detail) return
       detail = next
       onChange(detail)
     })
