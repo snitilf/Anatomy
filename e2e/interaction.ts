@@ -908,8 +908,9 @@ export const STATES: readonly State[] = [
     name: 'narrow: note field with words, on a selected part',
     words: 'Half a note',
     does: {
-      Escape: ['focus: on map web-form', 'selected: -; drawer: drawer shut; panel: -; focus: the map'],
-      Beside: ['selected: -; drawer: drawer shut; panel: -; focus: the map'],
+      // The words are not saved, and C asked for the panel, so it stays. The next Escape closes the drawer.
+      Escape: ['focus: on map web-form', 'selected: -; focus: the map', 'drawer: drawer shut; panel: -'],
+      Beside: ['selected: -; focus: the map'],
       ArrowRight: [],
       Tab: ['focus: radio Note'],
     },

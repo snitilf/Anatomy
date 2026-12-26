@@ -20,7 +20,7 @@ import { currentStep, mainCommand } from '../scenarios/step'
 import { deletedToast } from '../notes/undoToast'
 import { useShallow } from 'zustand/react/shallow'
 import { lastInputWasKeyboard, ringsShow } from '../app/inputMode'
-import { playingOf } from '../app/state'
+import { isThing, playingOf } from '../app/state'
 import { useAppDispatch, useAppStore, useAppStoreApi } from '../app/store'
 import { useUi, useUiApi } from '../app/ui'
 import { clearSelection } from '../app/stepBack'
@@ -876,6 +876,14 @@ export function Canvas() {
       },
       zoom,
       rectOf,
+      stay: (floor = 0) => {
+        last.fitted = undefined
+        if (floor <= 0) return
+        // The new size is read first, so the floor is not taken for the room of the old one.
+        measureMap()
+        rightFloor.current = floor
+        measureMap()
+      },
       boxOf: (s) => {
         const { board: shown, layer } = store.getState()
         if (!shown || s.type === 'board') return undefined
@@ -1119,9 +1127,10 @@ export function Canvas() {
       const only = b.count === 1 ? board.relationships.find((c) => c.id === b.connectionIds[0]) : undefined
       const selection = only ? ({ type: 'relationship', id: only.id } as const) : bundleSelection(b.a, b.b)
       dispatch({ type: 'select', selection })
+      uiApi.openByItself()
       if (only) requestAnimationFrame(() => frameConnection(camera, camera.rectOf(only.from), camera.rectOf(only.to)))
     },
-    [board, dispatch, camera],
+    [board, dispatch, camera, uiApi],
   )
   const lineCount = board?.relationships.length ?? 0
   const crowded = lineCount > CROWDED_LINES || (board !== undefined && lineCount > board.components.length * CROWDED_RATIO)
@@ -1273,8 +1282,8 @@ export function Canvas() {
           // While a step shows, picking up a card must not change what the panel shows. A click still does, and so does Enter.
           if (playing.current && !lastInputWasKeyboard()) continue
           pickedOnMap.current = change.id
-          // Picking a card up to drag it must not slide the drawer over it. A click opens the drawer (`onNodeClick`).
-          selectQuietly('component', change.id)
+          // Picking a card up to drag it must not open the panel. A click opens it (`onNodeClick`), and Enter at once.
+          if (!lastInputWasKeyboard()) selectQuietly('component', change.id)
           dispatch({ type: 'select', selection: { type: 'component', id: change.id } })
         }
       }
@@ -1286,14 +1295,14 @@ export function Canvas() {
 
   /**
    * A press that moved a little is a click to the reader, but React Flow already took it for a drag and drops the click.
-   * At mid width, a press that stayed within 5 px opens the drawer, as a click does (`onNodeClick`).
+   * A press that stayed within 5 px opens the panel, as a click does (`onNodeClick`).
    */
   const openIfClicked = useCallback(
     (event: unknown) => {
       const e = event as MouseEvent
-      if (playing.current || !onMid() || typeof e.clientX !== 'number') return
+      if (playing.current || typeof e.clientX !== 'number') return
       if (Math.hypot(e.clientX - pressedAt.current.x, e.clientY - pressedAt.current.y) >= 5) return
-      uiApi.setSidebarOpen(true)
+      uiApi.openByItself()
     },
     [uiApi],
   )
@@ -1422,8 +1431,8 @@ export function Canvas() {
         if (farRef.current && Math.hypot(e.clientX - pressedAt.current.x, e.clientY - pressedAt.current.y) < 5) pickGroup(node.id.slice('group:'.length))
         return
       }
-      // A click on a part opens the drawer, including the one that is selected already, whose selection does not change.
-      if (onMid()) uiApi.setSidebarOpen(true)
+      // A click on a part opens the panel, including the one that is selected already, whose selection does not change.
+      uiApi.openByItself()
       if (!playing.current) return
       pickedOnMap.current = node.id
       dispatch({ type: 'select', selection: { type: 'component', id: node.id } })
@@ -1505,6 +1514,9 @@ export function Canvas() {
     [dispatch],
   )
 
+  // A click on a line that is chosen already changes nothing, and opens the panel all the same.
+  const onEdgeClick = useCallback(() => uiApi.openByItself(), [uiApi])
+
   const nameOfMark = useCallback((mark: Mark) => (board ? spokenMark(mark, board) : ''), [board])
   const [tidied, setTidied] = useState<Tidied | undefined>(undefined)
   const boxesNow = useRef(boxes)
@@ -1535,18 +1547,34 @@ export function Canvas() {
       dispatch({ type: 'select', selection: { type: 'mark', id } })
       // The surface takes no focus, so it goes to the map, and the keys go on working.
       focusByHand(mapItself())
+      uiApi.openByItself()
+    },
+    [dispatch, store, uiApi],
+  )
+
+  // A press chooses a drawing at once and opens nothing. Letting go of a click opens the panel (`onInkOpen`).
+  const onInkSelect = useCallback(
+    (id: string) => {
+      const picked = store.getState().selection
+      if (picked?.type === 'mark' && picked.id === id) return
+      selectQuietly('mark', id)
+      dispatch({ type: 'select', selection: { type: 'mark', id } })
     },
     [dispatch, store],
   )
-
-  const onInkSelect = useCallback((id: string) => dispatch({ type: 'select', selection: { type: 'mark', id } }), [dispatch])
+  const onInkOpen = useCallback(
+    (id: string) => {
+      onInkSelect(id)
+      uiApi.openByItself()
+    },
+    [onInkSelect, uiApi],
+  )
   const onInkMoved = useCallback((id: string, mark: Mark) => dispatch({ type: 'markChanged', id, mark }), [dispatch])
 
-  // A click beside a part does what Escape does to the selection and the drawer.
+  // A click beside a part does what Escape does to the selection and the panel.
   const onPaneClick = useCallback(() => {
-    const picked = store.getState().selection
-    if (uiApi.store.getState().tool !== 'select') dispatch({ type: 'select', selection: { type: 'board' } })
-    else if (picked && picked.type !== 'board') clearSelection(dispatch, uiApi)
+    if (isThing(store.getState().selection)) clearSelection(dispatch, uiApi)
+    else if (uiApi.store.getState().byItself) uiApi.closeByItself()
     // With nothing to clear, a click on the empty map puts the drawer away.
     else if (onMid()) uiApi.setSidebarOpen(false)
   }, [dispatch, store, uiApi])
@@ -1590,6 +1618,9 @@ export function Canvas() {
       onPointerDownCapture={(e) => {
         pressedAt.current = { x: e.clientX, y: e.clientY }
         pointing.press()
+        // A line starts on a map that stands: a glide in flight, such as one that uncovers the last drawing, stops where it is.
+        const view = flowRef.current?.getViewport()
+        if (view && e.button === 0 && isDrawing(activeTool) && camera.heading()) camera.move(view)
         // A click ends move mode as well.
         if (moving.current) endMove('putBack')
       }}
@@ -1617,6 +1648,7 @@ export function Canvas() {
             onNodeDragStart={onDragStart}
             onNodeDragStop={onDragStop}
             onNodeClick={onNodeClick}
+            onEdgeClick={onEdgeClick}
             autoPanOnNodeDrag={false}
             panOnScroll={false}
             zoomOnScroll
@@ -1684,6 +1716,7 @@ export function Canvas() {
               interactive={activeTool === 'select' || activeTool === 'hand'}
               movable={activeTool === 'select'}
               onSelect={onInkSelect}
+              onOpen={onInkOpen}
               onMoved={onInkMoved}
             />
             {isDrawing(activeTool) && <DrawSurface tool={activeTool} boxes={boxes} onDrawn={onDrawn} />}

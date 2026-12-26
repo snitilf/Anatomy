@@ -177,7 +177,7 @@ function ShellBody() {
   useLayoutEffect(() => {
     if (!mid) return
     loadedBoardCode()?.boardFocus.leaveDrawer()
-    uiApi.store.setState({ drawer: false, drawerInstant: true })
+    uiApi.store.setState({ drawer: false, drawerInstant: true, byItself: false })
   }, [mid, uiApi])
 
   // A walkthrough frames its steps in the whole map, so the drawer is out of the way when one starts or goes on. It closes in the

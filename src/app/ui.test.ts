@@ -204,3 +204,123 @@ describe('the sidebar on the Overview', () => {
     expect(ui.store.getState().overviewSidebar).toBe(false)
   })
 })
+
+describe('a panel that opens by itself', () => {
+  const real = window.matchMedia
+  const layout = (mid: boolean) => {
+    window.matchMedia = stubMatchMedia((query) => mid && query === MID).matchMedia
+  }
+  const stored = () => window.localStorage.getItem('anatomy:sidebar')
+  /** A browser where the user has closed the panel. */
+  const closed = (mid: boolean) => {
+    window.localStorage.setItem('anatomy:sidebar', JSON.stringify({ open: false, groups: {} }))
+    layout(mid)
+    const ui = createUi()
+    ui.setViewState('map')
+    return ui
+  }
+  beforeEach(() => window.localStorage.clear())
+  afterEach(() => {
+    window.matchMedia = real
+    document.body.innerHTML = ''
+  })
+
+  for (const mid of [false, true]) {
+    const at = mid ? 'at mid width' : 'when wide'
+
+    it(`shows on the details and saves nothing, ${at}`, () => {
+      const ui = closed(mid)
+      ui.setTab('notes')
+      const saved = stored()
+      ui.openByItself()
+      expect(sidebarShown(ui.store.getState(), mid)).toBe(true)
+      expect(ui.store.getState()).toMatchObject({ byItself: true, tab: 'details' })
+      expect(stored()).toBe(saved)
+      expect(createUi().store.getState().sidebar.open).toBe(false)
+    })
+
+    it(`closes by itself, ${at}`, () => {
+      const ui = closed(mid)
+      ui.openByItself()
+      ui.closeByItself()
+      expect(sidebarShown(ui.store.getState(), mid)).toBe(false)
+      expect(ui.store.getState().byItself).toBe(false)
+    })
+
+    it(`is the user's once the user opens it, and then does not close by itself, ${at}`, () => {
+      const ui = closed(mid)
+      ui.openByItself()
+      ui.setSidebarOpen(true)
+      expect(ui.store.getState().byItself).toBe(false)
+      ui.closeByItself()
+      expect(sidebarShown(ui.store.getState(), mid)).toBe(true)
+    })
+
+    it(`is hidden by the toggle, ${at}`, () => {
+      const ui = closed(mid)
+      ui.openByItself()
+      ui.toggleSidebar()
+      expect(sidebarShown(ui.store.getState(), mid)).toBe(false)
+      expect(ui.store.getState()).toMatchObject({ byItself: false, sidebar: { open: false } })
+    })
+
+    it(`is the user's once its edge is moved, ${at}`, () => {
+      for (const move of [(ui: ReturnType<typeof createUi>) => ui.setSidebarWidth(400), (ui: ReturnType<typeof createUi>) => ui.resetSidebarWidth()]) {
+        window.localStorage.clear()
+        const ui = closed(mid)
+        ui.openByItself()
+        move(ui)
+        ui.closeByItself()
+        expect(ui.store.getState().byItself).toBe(false)
+        expect(sidebarShown(ui.store.getState(), mid)).toBe(true)
+        if (mid) expect(ui.store.getState().drawerByUser).toBe(true)
+        else expect(ui.store.getState().sidebar.open).toBe(true)
+      }
+    })
+
+    it(`counts each time it is asked for, and leaves a panel of the user as it is, ${at}`, () => {
+      const ui = closed(mid)
+      ui.setSidebarOpen(true)
+      ui.setTab('notes')
+      ui.openByItself()
+      ui.openByItself()
+      expect(ui.store.getState()).toMatchObject({ byItself: false, asked: 2, tab: 'notes' })
+    })
+
+    it(`stays for words that are not saved, ${at}`, () => {
+      const ui = closed(mid)
+      ui.openByItself()
+      document.body.innerHTML = '<aside id="sidebar"><form data-draft-field="words"></form></aside>'
+      ui.closeByItself()
+      expect(sidebarShown(ui.store.getState(), mid)).toBe(true)
+      document.body.innerHTML = '<aside id="sidebar"><form data-draft-field=""></form></aside>'
+      ui.closeByItself()
+      expect(sidebarShown(ui.store.getState(), mid)).toBe(false)
+    })
+  }
+
+  it('opens over the map only', () => {
+    const ui = closed(false)
+    ui.setViewState('overview')
+    ui.openByItself()
+    expect(ui.store.getState()).toMatchObject({ byItself: false, asked: 0, overviewSidebar: false })
+  })
+
+  it('stays with the map behind the Overview when wide, and not at mid width', () => {
+    for (const mid of [false, true]) {
+      const ui = closed(mid)
+      ui.openByItself()
+      ui.setViewState('overview')
+      expect(sidebarShown(ui.store.getState(), mid)).toBe(false)
+      ui.setViewState('map')
+      expect(sidebarShown(ui.store.getState(), mid)).toBe(!mid)
+    }
+  })
+
+  it('does not come along to another board', () => {
+    const ui = closed(false)
+    ui.openByItself()
+    ui.resetOverview()
+    expect(sidebarShown(ui.store.getState(), false)).toBe(false)
+  })
+})

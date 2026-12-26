@@ -8,8 +8,12 @@ import type { Frame, Limits, MapArea } from './framing'
 
 /** Sent by the docked sidebar on `main` as it starts to open or close, with the time it takes in milliseconds. */
 export const SIDEBAR_MOVES = 'sidebar-moves'
-/** What `SIDEBAR_MOVES` carries: how long the move takes, and the panel's own animation, which the glide of the map takes along. */
+/**
+ * What `SIDEBAR_MOVES` carries: how long the move takes, the panel's own animation, which the glide of the map takes along,
+ * and whether the map keeps still instead, as it does for a panel that opened by itself.
+ */
 export interface SidebarMove {
+  still: boolean
   duration: number
   slide?: Animation | undefined
 }
@@ -53,6 +57,11 @@ export interface Camera {
    * is not fitted.
    */
   refit(opening?: boolean): 'framed' | 'kept' | undefined
+  /**
+   * The view stays where it is although the room for it changes: it no longer counts as fitted. `floor` is the width the map
+   * has just got back, which the zoom limits keep as room until the next fit, so the lowest zoom does not jump above the view.
+   */
+  stay(floor?: number): void
   /** Frames the whole board once the map has drawn its next layout, such as after Tidy layout. */
   fitAfterLayout(): void
   /** Steps the zoom in or out, resets it to 100%, or fits the whole board. It glides when `animate` and motion is allowed. */

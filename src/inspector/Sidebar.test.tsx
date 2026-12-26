@@ -83,6 +83,38 @@ describe('the sidebar at mid width', () => {
     expect(document.querySelector('aside[data-drawer]')).toHaveAttribute('data-open')
   })
 
+  it('opens by itself for a chosen part when wide too, and saves nothing', () => {
+    window.localStorage.setItem('anatomy:sidebar', JSON.stringify({ open: false, groups: {} }))
+    layout(false)
+    const store = mount()
+    expect(screen.queryByRole('complementary', { name: 'Sidebar' })).toBeNull()
+    act(() => {
+      store.dispatch({ type: 'select', selection: { type: 'component', id: refundBoard().components[0]!.id } })
+    })
+    expect(screen.getByRole('complementary', { name: 'Sidebar' })).toBeInTheDocument()
+    expect(ui.store.getState()).toMatchObject({ byItself: true, sidebar: { open: false } })
+  })
+
+  it('does not open for a drawing that Undo brings back', () => {
+    window.localStorage.setItem('anatomy:sidebar', JSON.stringify({ open: false, groups: {} }))
+    layout(false)
+    const store = mount()
+    act(() => {
+      store.dispatch({
+        type: 'markAdded',
+        mark: { id: 'mark-undone', kind: 'ellipse', createdAt: '2026-11-28T10:00:00.000Z', x: 0, y: 0, width: 90, height: 60 },
+      })
+    })
+    act(() => {
+      store.dispatch({ type: 'markDeleted', id: 'mark-undone' })
+    })
+    act(() => {
+      store.dispatch({ type: 'undo' })
+    })
+    expect(store.store.getState().selection).toEqual({ type: 'mark', id: 'mark-undone' })
+    expect(screen.queryByRole('complementary', { name: 'Sidebar' })).toBeNull()
+  })
+
   it('is the docked sidebar when wide: nothing while closed, and no drawer marks when open', () => {
     layout(false)
     mount()

@@ -65,6 +65,7 @@
  "e2e/overview-rhythm.spec.ts": 4.33,
  "e2e/overview.spec.ts": 4.17,
  "e2e/pages.spec.ts": 1.21,
+ "e2e/panel-opens.spec.ts": 7.4,
  "e2e/panel.spec.ts": 3.0,
  "e2e/pen-shapes.spec.ts": 9.5,
  "e2e/press.spec.ts": 8.19,
