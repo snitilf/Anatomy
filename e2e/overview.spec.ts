@@ -483,7 +483,7 @@ test('a notice never covers the heading of the Overview', async ({ page }) => {
     const notice = page.locator('[data-notices] [data-notice]').first()
     await expect(notice).toBeVisible()
     await tab(page, 'Overview').click()
-    for (const name of ['Goal', 'Scope', 'Walkthroughs', 'Open items', 'References']) {
+    for (const name of ['Goal', 'Walkthroughs', 'Open items', 'References', 'Scope']) {
       await view(page, name).click()
       const heading = (await page.getByTestId('overview').locator('h1, h2').first().boundingBox())!
       const n = (await notice.boundingBox())!

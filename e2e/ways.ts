@@ -476,7 +476,7 @@ export const WAYS: readonly Way[] = [
     leaves: 'step',
     go: onOverview('1', (page) => click(page, '[data-testid="overview"] button', 'Start the first')),
   },
-  { name: 'Start on the Overview', leaves: 'step', go: onOverview('3', (page) => click(page, '[data-walk]:nth-child(2) button')) },
+  { name: 'Start on the Overview', leaves: 'step', go: onOverview('2', (page) => click(page, '[data-walk]:nth-child(2) button')) },
   {
     name: 'an answer to a note on a step in the notes',
     leaves: 'step',
@@ -511,7 +511,7 @@ export const WAYS: readonly Way[] = [
   { name: 'the arrow keys of a walkthrough', leaves: 'look', go: onMap((page) => key(page, 'ArrowRight')) },
   // From the Overview.
   { name: 'a part on the Overview', leaves: 'away', go: onOverview('1', (page, s) => click(page, `[data-about-link="${s.a}"]`)) },
-  { name: 'an open item on the Overview', leaves: 'away', go: onOverview('4', (page) => click(page, '[data-testid="overview"] [data-about-link]')) },
+  { name: 'an open item on the Overview', leaves: 'away', go: onOverview('3', (page) => click(page, '[data-testid="overview"] [data-about-link]')) },
   {
     name: 'a part in the panel beside the Overview',
     leaves: 'away',
