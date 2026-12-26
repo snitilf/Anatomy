@@ -5,6 +5,7 @@
  * other lit label. Where there is none it stays hidden: the line is lit, and the sidebar has its words.
  */
 import { createContext } from 'react'
+import { SETTLE } from './emphasis'
 import { inflate, overlaps, type Point, type Rect } from '../layout/geometry'
 import { LABEL_GAP, MAX_WIDTH, paintedRect, wraps, type LabelSpot, type RunIndex } from './labelPlacement'
 import { labelTint } from './labelTint'
@@ -145,6 +146,8 @@ export interface Pointed {
 export interface Lit {
   spot: LabelSpot | null
   tint: string
+  /** No longer lit, and fading: it keeps its place until it has, so it never fades out over a card. */
+  out?: boolean
 }
 
 /**
@@ -157,6 +160,8 @@ export class LitStore {
   private pointed: Pointed = {}
   private lit = new Map<string, Lit & { runs: readonly Run[] }>()
   private readonly listeners = new Set<() => void>()
+  /** Lets go of the labels that are fading out. */
+  private fade = 0
 
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener)
@@ -175,10 +180,11 @@ export class LitStore {
     const changed = (Object.keys(patch) as (keyof Pointed)[]).some((k) => this.pointed[k] !== patch[k])
     if (!changed) return
     this.pointed = { ...this.pointed, ...patch }
-    this.place()
+    this.place(true)
   }
 
-  private place(): void {
+  /** `leaving` when what is pointed at changed. A change of the map itself, such as a zoom, lets go of a label at once. */
+  private place(leaving = false): void {
     const world = this.world
     if (!world) return
     const { line, card, focusLine, focusCard } = this.pointed
@@ -197,11 +203,18 @@ export class LitStore {
       const spot = spots.get(l.id) ?? null
       const tint = spot ? labelTint(world.areas, spot.x, spot.y, spot.width, spot.lines, false, world.far) : ''
       const was = this.lit.get(l.id)
-      const same = was && was.tint === tint && was.runs === l.runs && sameSpot(was.spot, spot)
+      const same = was && !was.out && was.tint === tint && was.runs === l.runs && sameSpot(was.spot, spot)
       next.set(l.id, same ? was : { spot, tint, runs: l.runs })
       if (!same) changed = true
     }
-    if (!changed) return
+    const gone = leaving ? [...this.lit].filter(([id, was]) => was.spot && !was.out && !next.has(id)) : []
+    for (const [id, was] of gone) next.set(id, { ...was, out: true })
+    // Past the fade, which takes less, they are let go of. The wait starts again for the labels that left last.
+    if (gone.length > 0) {
+      window.clearTimeout(this.fade)
+      this.fade = window.setTimeout(() => this.place(), 2 * SETTLE)
+    }
+    if (!changed && gone.length === 0) return
     this.lit = next
     for (const listener of this.listeners) listener()
   }

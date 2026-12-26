@@ -164,7 +164,7 @@ export const FarLayer = memo(function FarLayer({
       const map = layer.current?.closest('.react-flow')?.getBoundingClientRect()
       if (map) clampTip(el, map, viewportStore.getState().transform[2])
       const ends = [bundle.a, bundle.b]
-      spotlight({ groups: ends.filter((e) => e.startsWith('group:')), parts: ends.filter((e) => !e.startsWith('group:')) })
+      spotlight({ groups: ends.filter((e) => e.startsWith('group:')), parts: ends.filter((e) => !e.startsWith('group:')) }, true)
     },
     [byId, said, viewportStore],
   )
@@ -174,7 +174,7 @@ export const FarLayer = memo(function FarLayer({
     if (shown.current === undefined) return
     shown.current = undefined
     if (tip.current) delete tip.current.dataset.show
-    spotlight(undefined)
+    spotlight(undefined, true)
   }, [])
 
   // A bundle that goes while its tag is up (a link added, a layout that changed) takes the tag and the lift with it.

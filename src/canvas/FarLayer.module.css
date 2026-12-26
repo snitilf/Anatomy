@@ -208,10 +208,21 @@
   overflow: hidden;
   text-overflow: ellipsis;
   pointer-events: none;
+  /* It leaves as the lift of its two ends does, and stays on the page until it has. */
+  opacity: 0;
+  transition:
+    opacity var(--dur-quick) var(--ease-out),
+    display var(--dur-quick) allow-discrete;
 }
 
 .tip[data-show] {
   display: block;
+  opacity: 1;
+  transition-duration: var(--dur-base);
+
+  @starting-style {
+    opacity: 0;
+  }
 }
 
 /* Flipped below the pointer when the top would be cut off by the map's edge. */
