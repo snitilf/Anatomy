@@ -2,7 +2,7 @@
   "format": "anatomy-board",
   "schemaVersion": 1,
   "id": "anatomy-app",
-  "revision": 5,
+  "revision": 6,
   "title": "How a board becomes a map",
   "goal": "Understand how Anatomy turns a board file from your coding agent into a map you can read and mark up, how your notes go back to the agent, and how the agent answers in a new revision.",
   "scope": {
@@ -377,8 +377,8 @@
     {
       "id": "overview",
       "label": "Overview",
-      "summary": "The board as pages of words, next to the map: its goal, its scope, its walkthroughs, its open items, and its references.",
-      "explanation": "**Goal** has the goal, a button that starts the first walkthrough, and each group with its parts. Under the goal, **Waiting for you** appears only when something does: new answers, changes, notes to check, or notes that are not sent.\n\n**Scope** says what the board covers and leaves out. **Walkthroughs** lists each one with its own **Start**. **Open items** puts each assumption and question beside the part it is about, and a click on the part shows it on the map. **References** lists the files that the parts cite.",
+      "summary": "The board as pages of words, next to the map: its goal, its walkthroughs, its open items, its references, and its scope.",
+      "explanation": "**Goal** has the goal, a button that starts the first walkthrough, and each group with its parts. Under the goal, **Waiting for you** appears only when something does: new answers, changes, notes to check, or notes that are not sent.\n\n**Walkthroughs** lists each one with its own **Start**. **Open items** puts each assumption and question beside the part it is about, and a click on the part shows it on the map. **References** lists the files that the parts cite. **Scope** says what the board covers and leaves out.",
       "group": "reading",
       "inputs": [
         "The board",
@@ -743,7 +743,7 @@
       "summary": "Ways into a board: the Overview, a walkthrough, the lines, and the sidebar.",
       "steps": [
         {
-          "caption": "The Overview has the goal, the scope, the walkthroughs, the open items, and the references. What waits for you stands under the goal.",
+          "caption": "The Overview has the goal, the walkthroughs, the open items, the references, and the scope. What waits for you stands under the goal.",
           "highlight": [
             "overview"
           ]

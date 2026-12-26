@@ -19,6 +19,8 @@ export const SETTLE = 100
  * off on a clock: that restyles the whole map once more for each change, and a large map drops a frame for it.
  */
 export function easeLight(to?: 'in' | 'out'): void {
+  // The timers below may outlive the page.
+  if (typeof document === 'undefined') return
   const map = document.querySelector<HTMLElement>('[data-hover-scope]')
   if (!map) return
   if (!to) {
