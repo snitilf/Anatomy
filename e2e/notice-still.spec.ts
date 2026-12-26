@@ -130,6 +130,27 @@ test('a banner over thirteen parts at their fit lies above the board, and moves 
   expect(await viewport(page)).toBe(before)
 })
 
+test('a banner tall enough to cover the fitted board frames it once below itself, with no key, and Dismiss moves nothing', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 })
+  const board = await openStandInFolder(page, BOARDS['refund-approval'])
+  // A banner of one line covers nothing at a fit, so this one is made tall, as a long one would be.
+  await page.addStyleTag({ content: '[role="status"][aria-label="Revision update"] { min-height: 160px }' })
+  const before = await viewport(page)
+  await reviseSummary(page, board)
+  const framed = await viewport(page)
+  expect(framed).not.toBe(before)
+  const shown = await page.evaluate(() => {
+    const bottom = document.querySelector('[role="status"][aria-label="Revision update"]')!.getBoundingClientRect().bottom
+    const tops = [...document.querySelectorAll('.react-flow__node-card, [data-group-name], [data-label]')].map((n) => n.getBoundingClientRect().top)
+    return { bottom, top: Math.min(...tops) }
+  })
+  expect(shown.top).toBeGreaterThanOrEqual(shown.bottom)
+  await banner(page).getByRole('button', { name: 'Dismiss' }).click()
+  await expect(banner(page)).toBeHidden()
+  await settleMap(page, 400, 4000)
+  expect(await viewport(page)).toBe(framed)
+})
+
 test('a revision with a new part outside the fitted frame frames the whole board again, clear of the banner', async ({ page }) => {
   const board = await openStandInFolder(page, BOARDS['refund-approval'])
   const before = await zoomOf(page)
