@@ -349,7 +349,7 @@ export function Camera({
       const covers = {} as Record<Place, Cover>
       for (const place of PLACES) {
         bar.dataset.place = place
-        const view = camera.preview(stepFrame(rects, camera.size()) ?? { readable: true, fromNear: true })
+        const view = camera.preview(stepFrame(rects, camera.size()) ?? { fromNear: true })
         const box = { x: bar.offsetLeft, y: bar.offsetTop, width: bar.offsetWidth, height: bar.offsetHeight }
         covers[place] = coverOf(box, view, under)
       }
@@ -369,7 +369,7 @@ export function Camera({
       if (moved) placeBar(rects)
       const bar = moved ? glideBar(duration) : undefined
       // A step that names no parts is the whole board: the overview, in the far view if need be.
-      const framing = stepFrame(rects, camera.size()) ?? { readable: true, fromNear: step }
+      const framing = stepFrame(rects, camera.size()) ?? { fromNear: step }
       // A frame the camera is at already, or already heading for, is no move at all.
       const going = camera.heading()
       const next = camera.preview(framing)
@@ -438,6 +438,9 @@ export function Camera({
     shown.current = latest.current.playing
     if (shown.current) fit(false, true, true)
     else if (thing) frameThing(thing)
+    // The first frame shows what was chosen or played away from the map. A map that is in front by now has seen it.
+    seen.current = { playing: latest.current.playing, thing }
+    behind.current = !latest.current.inFront
     // In a very small window, a board opened for the first time whose whole is in the far view opens on the Overview, which
     // lists everything grouped. A view the reader has chosen before wins, and the Map tab still shows the far view.
     const overview = onSmall() && boardId !== undefined && !shown.current && !hasRememberedView(boardId) && flow.getViewport().zoom < FAR_ENTER

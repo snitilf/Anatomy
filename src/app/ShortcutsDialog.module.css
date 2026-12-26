@@ -151,6 +151,11 @@
   margin-bottom: var(--space-8);
 }
 
+/* Under the last section only the padding of the list is left, as at its sides. */
+.section:last-child {
+  margin-bottom: 0;
+}
+
 /* The pointer hints are whole sentences: across both columns they stay on one line. */
 .wide {
   column-span: all;

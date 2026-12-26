@@ -393,10 +393,10 @@ describe('the key review', () => {
     const map = makeContext({ hasBoard: true, view: 'map' }).ctx
     const views = [
       ['overview.view.goal', '1', 'Goal'],
-      ['overview.view.scope', '2', 'Scope'],
-      ['overview.view.walks', '3', 'Walkthroughs'],
-      ['overview.view.open', '4', 'Open items'],
-      ['overview.view.refs', '5', 'References'],
+      ['overview.view.walks', '2', 'Walkthroughs'],
+      ['overview.view.open', '3', 'Open items'],
+      ['overview.view.refs', '4', 'References'],
+      ['overview.view.scope', '5', 'Scope'],
     ] as const
     for (const [id, k, label] of views) {
       expect(commandById(id).label).toBe(label)
