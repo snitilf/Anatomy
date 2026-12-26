@@ -12,7 +12,7 @@ npx @snitilf/anatomy
 ```
 
 `npx` downloads the command the first time and keeps it in the cache of npm.
-It can keep using the version that it has: run `npx @snitilf/anatomy@latest` to get the newest one.
+It looks for a newer version each time.
 Write the whole name, because the package `anatomy` on npm is another project.
 
 ## Install
