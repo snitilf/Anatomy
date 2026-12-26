@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createServer, request, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -21,6 +21,14 @@ const CANNOT_START = 'Anatomy could not start here. Run anatomy in your own term
 const BLOCKED = 'Port 1 was blocked by the system, so Anatomy could not start. Run anatomy in your own terminal, or allow local ports in your sandbox.'
 /** A command that is a shell script can stand in for the opener only here. */
 const posixOnly = process.platform !== 'win32'
+/** A folder for the PATH with one program that runs a script. */
+function program(name: string, script: string) {
+  const bin = fresh('bin')
+  mkdirSync(bin)
+  writeFileSync(join(bin, name), `#!/bin/sh\n${script}\n`)
+  chmodSync(join(bin, name), 0o755)
+  return bin
+}
 
 describe('the Node version', () => {
   it('is checked against 24', () => {
@@ -49,6 +57,7 @@ describe('the words after anatomy', () => {
 
   it('are one of the other commands', () => {
     for (const action of ['stop', 'status']) expect(read(action)).toEqual({ action })
+    expect(read('kill')).toEqual({ action: 'stop' })
     expect(read('--help')).toEqual({ action: 'help' })
     expect(read('--version')).toEqual({ action: 'version' })
     expect(read('--here', '--help')).toEqual({ action: 'help' })
@@ -90,6 +99,8 @@ describe('the words after anatomy', () => {
       [''],
       ['stop', 'now'],
       ['stop', '--here'],
+      ['kill', 'now'],
+      ['kill', 'stop'],
       ['status', 'stop'],
       ['--Here'],
       ['constructor'],
@@ -324,7 +335,10 @@ async function start(where: Setup, cwd: string, words: string[] = []) {
   return { ...run, ticket }
 }
 
-const printed = (port: number, ticket: string) => `Anatomy is running. Open this address within 5 minutes:\nhttp://127.0.0.1:${port}/#open=${ticket}\n`
+const STOPS = 'It stops about 5 minutes after you close its tabs, or run anatomy stop.\n'
+const address = (port: number, ticket: string) => `Anatomy is running. Open this address within 5 minutes:\nhttp://127.0.0.1:${port}/#open=${ticket}\n`
+/** All that a start prints for a project with a board and a server in the background. */
+const printed = (port: number, ticket: string) => `${address(port, ticket)}${STOPS}`
 
 function instanceAt(port: number) {
   return new Promise<unknown>((resolve) => {
@@ -362,6 +376,13 @@ describe('anatomy', () => {
     expect(readdirSync(join(folder, '.anatomy'))).toEqual(['board.json'])
   })
 
+  it('stops with kill as with stop', async () => {
+    const where = await setup()
+    await start(where, project())
+    expect(await anatomy(where, scratch, ['kill'])).toEqual({ code: 0, out: 'Anatomy stopped.\n', err: '' })
+    for (const word of ['status', 'kill']) expect(await anatomy(where, scratch, [word])).toEqual({ code: 0, out: 'Anatomy is not running.\n', err: '' })
+  })
+
   it('uses the server that runs, for another project too', async () => {
     const where = await setup()
     const [one, two] = [project('one'), project('two')]
@@ -382,7 +403,9 @@ describe('anatomy', () => {
     expect(above.out).toBe(`Using the project folder ${folder}.\n${printed(where.port, above.ticket)}`)
     expect(await ticketStore(where.home).claim(above.ticket)).toBe(folder)
     const exact = await start(where, below, ['--here'])
-    expect(exact.out).toBe(`${printed(where.port, exact.ticket)}api has no board yet. In the browser, click Copy prompt and give the prompt to your agent.\n`)
+    expect(exact.out).toBe(
+      `${address(where.port, exact.ticket)}api has no board yet. In the browser, click Copy prompt and give the prompt to your agent.\n${STOPS}`,
+    )
     expect(await ticketStore(where.home).claim(exact.ticket)).toBe(below)
     await anatomy(where, folder, ['stop'])
   })
@@ -405,7 +428,8 @@ describe('anatomy', () => {
     expect(run.out).toMatch(/^Anatomy is running\./)
     expect(run.out).toMatch(/\nsrc has no board yet\./)
     const own = await anatomy(where, folder, ['--no-open'], {}, ['--import', asAnotherUser])
-    expect(own.out).toMatch(/^Anatomy is running\.[^]*[0-9a-f]{32}\n$/)
+    // The board of the current folder is seen, so no line says that there is none.
+    expect(own.out).toMatch(new RegExp(`^Anatomy is running\\.[^]*[0-9a-f]{32}\\n${STOPS}$`))
     await anatomy(where, folder, ['stop'])
   })
 
@@ -424,7 +448,9 @@ describe('anatomy', () => {
     const where = await setup()
     const folder = project('empty', false)
     const run = await start(where, folder)
-    expect(run.out).toBe(`${printed(where.port, run.ticket)}empty has no board yet. In the browser, click Copy prompt and give the prompt to your agent.\n`)
+    expect(run.out).toBe(
+      `${address(where.port, run.ticket)}empty has no board yet. In the browser, click Copy prompt and give the prompt to your agent.\n${STOPS}`,
+    )
     expect(run.code).toBe(0)
     expect(readdirSync(folder)).toEqual([])
     await anatomy(where, folder, ['stop'])
@@ -434,7 +460,9 @@ describe('anatomy', () => {
     const where = await setup()
     const run = await anatomy(where, project(), [], { SSH_CONNECTION: '10.0.0.2 5000 10.0.0.1 22' })
     expect(run.out).toMatch(/^Anatomy is running\. Open this address within 5 minutes:\nhttp:\/\/127\.0\.0\.1:\d+\/#open=[0-9a-f]{32}\n/)
-    expect(run.out).toMatch(new RegExp(`\\nOn your own computer, forward the port first: ssh -L ${where.port}:127\\.0\\.0\\.1:${where.port} <this host>\\n$`))
+    expect(run.out).toMatch(
+      new RegExp(`\\nOn your own computer, forward the port first: ssh -L ${where.port}:127\\.0\\.0\\.1:${where.port} <this host>\\n${STOPS}$`),
+    )
     await anatomy(where, scratch, ['stop'])
   })
 
@@ -481,7 +509,9 @@ describe('anatomy', () => {
   it('prints its version, and its help', async () => {
     const where = await setup('1.2.3')
     expect(await anatomy(where, scratch, ['--version'])).toEqual({ code: 0, out: '1.2.3\n', err: '' })
-    expect(await anatomy(where, scratch, ['--help'])).toEqual({ code: 0, out: expect.stringMatching(/^Usage: anatomy/), err: '' })
+    const help = await anatomy(where, scratch, ['--help'])
+    expect(help).toEqual({ code: 0, out: expect.stringMatching(/^Usage: anatomy/), err: '' })
+    expect(help.out).toContain('\n  stop, kill  Stop Anatomy.\n')
     expect(await anatomy(where, scratch, ['begin'])).toEqual({ code: 2, out: '', err: expect.stringMatching(/^Usage: anatomy/) })
     expect(existsSync(where.home)).toBe(false)
   })
@@ -579,27 +609,20 @@ describe.runIf(posixOnly)('anatomy status', () => {
 
 describe.runIf(posixOnly)('anatomy with a browser', { concurrent: true }, () => {
   /** A folder for the PATH whose opener runs a script. */
-  function opener(script: string) {
-    const bin = fresh('bin')
-    mkdirSync(bin)
-    const name = process.platform === 'darwin' ? 'open' : 'xdg-open'
-    writeFileSync(join(bin, name), `#!/bin/sh\n${script}\n`)
-    chmodSync(join(bin, name), 0o755)
-    return bin
-  }
+  const opener = (script: string) => program(process.platform === 'darwin' ? 'open' : 'xdg-open', script)
 
   it('opens the address as one argument, and says so', async () => {
     const where = await setup()
     const seen = fresh('seen')
     const folder = project()
     const PATH = opener(`for word in "$@"; do printf '%s\\n' "$word"; done > '${seen}'`)
-    expect(await anatomy(where, folder, [], { PATH })).toEqual({ code: 0, out: 'Anatomy opened shop in your browser.\n', err: '' })
+    expect(await anatomy(where, folder, [], { PATH })).toEqual({ code: 0, out: `Anatomy opened shop in your browser.\n${STOPS}`, err: '' })
     const ticket = new RegExp(`^http://127\\.0\\.0\\.1:${where.port}/#open=([0-9a-f]{32})\\n$`).exec(readFileSync(seen, 'utf8'))?.[1] ?? ''
     expect(await ticketStore(where.home).claim(ticket)).toBe(folder)
 
     expect(await anatomy(where, project('empty', false), [], { PATH })).toEqual({
       code: 0,
-      out: 'empty has no board yet. In the browser, click Copy prompt and give the prompt to your agent.\n',
+      out: `empty has no board yet. In the browser, click Copy prompt and give the prompt to your agent.\n${STOPS}`,
       err: '',
     })
     await anatomy(where, folder, ['stop'])
@@ -621,7 +644,7 @@ describe.runIf(posixOnly)('anatomy with a browser', { concurrent: true }, () => 
     const PATH = opener(`echo $$ > '${pidFile}'; exec /bin/sleep 60`)
     const run = await anatomy(where, project(), [], { PATH })
     process.kill(Number(readFileSync(pidFile, 'utf8')))
-    expect(run).toEqual({ code: 0, out: 'Anatomy opened shop in your browser.\n', err: '' })
+    expect(run).toEqual({ code: 0, out: `Anatomy opened shop in your browser.\n${STOPS}`, err: '' })
     await anatomy(where, scratch, ['stop'])
   })
 
@@ -675,12 +698,50 @@ describe('another server on the port', { concurrent: true }, () => {
     expect(await anatomy(where, project(), [])).toEqual({ code: 1, out: '', err: `${anotherAnatomy(where.port)}\n` })
   })
 
+  const inUse = (port: number, by = 'another program') => `Port ${port} is in use by ${by}. Stop that program, then run anatomy again.\n`
+  /** A PATH with no `lsof`, so the system cannot tell. */
+  const cannotTell = () => ({ PATH: fresh('no-bin') })
+  const hello = (_: IncomingMessage, res: ServerResponse) => void res.end('hello')
+
   it('is another program', async () => {
     const where = await setup()
-    await hold(where.port, (_, res) => res.end('hello'))
-    const message = `Port ${where.port} is in use by another program. Stop that program, then run anatomy again.\n`
-    expect(await anatomy(where, project(), [])).toEqual({ code: 1, out: '', err: message })
+    await hold(where.port, hello)
+    expect(await anatomy(where, project(), [], cannotTell())).toEqual({ code: 1, out: '', err: inUse(where.port) })
     for (const word of ['stop', 'status']) expect((await anatomy(where, scratch, [word])).out).toBe('Anatomy is not running.\n')
+  })
+
+  it.runIf(posixOnly)('is named where the system can tell, and is never stopped', async () => {
+    const where = await setup()
+    const { seen } = await hold(where.port, hello)
+    /** An `lsof` that prints these lines of its field output. */
+    const listing = (...lines: string[]) => ({ PATH: program('lsof', `printf '%s\\n' ${lines.map((line) => `'${line}'`).join(' ')}`) })
+    // The program on the address of Anatomy is the one in the way, and not one on every address.
+    const both = listing('p7', 'cother', 'f3', `n*:${where.port}`, 'p4242', 'cnode', 'f9', `n127.0.0.1:${where.port}`)
+    expect(await anatomy(where, project(), [], both)).toEqual({ code: 1, out: '', err: inUse(where.port, 'node (process 4242)') })
+    const every = listing('p7', 'cPython', 'f3', `n*:${where.port}`)
+    expect((await anatomy(where, project(), [], every)).err).toBe(inUse(where.port, 'Python (process 7)'))
+    const elsewhere = listing('p7', 'cother', 'f3', `n[::1]:${where.port}`)
+    expect((await anatomy(where, project(), [], elsewhere)).err).toBe(inUse(where.port))
+    expect(seen.filter((req) => req.method !== 'GET')).toEqual([])
+    expect(await (await fetch(`http://127.0.0.1:${where.port}/`)).text()).toBe('hello')
+  })
+
+  it('is asked for by its real name and process number', async () => {
+    const where = await setup()
+    await hold(where.port, hello)
+    const canTell = spawnSync('lsof', ['-v']).error === undefined
+    const named = expect.stringMatching(new RegExp(`is in use by .+ \\(process ${process.pid}\\)\\. Stop that program`))
+    expect((await anatomy(where, project(), [])).err).toEqual(canTell ? named : inUse(where.port))
+  })
+
+  it.runIf(posixOnly)('is never named by a program of the project folder', async () => {
+    const where = await setup()
+    await hold(where.port, hello)
+    const folder = project()
+    writeFileSync(join(folder, 'lsof'), `#!/bin/sh\n/usr/bin/touch '${folder}/ran'\n`)
+    chmodSync(join(folder, 'lsof'), 0o755)
+    expect((await anatomy(where, folder, [], { PATH: '.' })).err).toBe(inUse(where.port))
+    expect(existsSync(join(folder, 'ran'))).toBe(false)
   })
 
   it('is an older Anatomy when it serves the page and names no instance', async () => {
@@ -727,7 +788,8 @@ describe('another server on the port', { concurrent: true }, () => {
     await writeState(where.home, state(where.port, { background: false }))
     const { seen } = await hold(where.port, (_, res) => res.setHeader('x-anatomy-instance', 'a'.repeat(32)).end(PAGE))
     const run = await start(where, project())
-    expect(run).toMatchObject({ code: 0, out: printed(where.port, run.ticket) })
+    // It does not stop by itself, so no line says that it does.
+    expect(run).toMatchObject({ code: 0, out: address(where.port, run.ticket) })
     expect(await anatomy(where, scratch, ['stop'])).toEqual({ code: 1, out: '', err: 'Anatomy is running in a terminal. Stop it there with Ctrl+C.\n' })
     expect((await anatomy(where, scratch, ['status'])).out).toMatch(/^Anatomy is running at /)
 
@@ -847,14 +909,14 @@ describe('another server on the port', { concurrent: true }, () => {
   it('that cuts every connection off is another program', async () => {
     const where = await setup()
     await hold(where.port, (req) => void req.socket.destroy())
-    const run = await anatomy(where, project(), [])
+    const run = await anatomy(where, project(), [], cannotTell())
     expect(run).toMatchObject({ code: 1, err: expect.stringMatching(/is in use by another program/) })
   })
 
   it('that does not answer is another program', async () => {
     const where = await setup()
     await hold(where.port, () => undefined)
-    const run = await anatomy(where, project(), [])
+    const run = await anatomy(where, project(), [], cannotTell())
     expect(run).toMatchObject({ code: 1, err: expect.stringMatching(/is in use by another program/) })
   })
 })

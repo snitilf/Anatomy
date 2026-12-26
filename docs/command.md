@@ -26,7 +26,7 @@ anatomy
 
 - `anatomy` opens the project in your browser and gives the terminal back.
 - `anatomy status` says if Anatomy is running, and where its files are.
-- `anatomy stop` stops Anatomy.
+- `anatomy stop` stops Anatomy, and `anatomy kill` does the same.
 - `anatomy --here` opens the current folder, and not a project folder above it.
 - `anatomy --no-open` prints the address and opens no browser.
 - `anatomy --version` prints the version, and `anatomy --help` the commands.
@@ -68,6 +68,8 @@ Each tab keeps its own folder, so you can have two projects open in two tabs.
 If the command cannot use what it finds on the port, it says why and stops:
 
 - Another program uses the port: stop that program.
+  The command gives its name and process number where the system can tell, on macOS and on Linux with `lsof`.
+  It never stops another program.
 - An Anatomy from before 0.3.0, or one of another version that you started with `node serve.mjs`, runs there: stop it with Ctrl+C in its terminal.
 - An Anatomy that the command does not know, for example one of another user, runs there: close its tabs, wait 5 minutes, and run `anatomy` again.
 
