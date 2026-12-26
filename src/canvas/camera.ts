@@ -384,14 +384,26 @@ export function coveredRight(): number {
 /** The room a toast takes above the bottom controls: the same as the first-run hint, one line of it and its 8 px gap. */
 export const TOAST_ROOM = 46
 
+/**
+ * The left and top of a control of the window where it is laid out, not where it is drawn while it moves, so the room it takes
+ * is the same during its movement and after it. `drawn` is its box as it is drawn.
+ */
+function laidOut(el: HTMLElement, drawn: DOMRect): [number, number] {
+  const host = el.offsetParent
+  if (!(host instanceof HTMLElement)) return [drawn.left, drawn.top]
+  const box = host.getBoundingClientRect()
+  return [box.left + host.clientLeft + el.offsetLeft, box.top + host.clientTop + el.offsetTop]
+}
+
 /** The room at the bottom of the map that the toolbars cover. A toast sits right above it. */
 function toolbarRoom(map: HTMLElement): number {
   const box = map.getBoundingClientRect()
   let bottom = CORNER_ROOM
-  for (const el of map.querySelectorAll('[role="toolbar"]')) {
+  for (const el of map.querySelectorAll<HTMLElement>('[role="toolbar"]')) {
     if (el.closest('.react-flow__viewport')) continue
     const r = el.getBoundingClientRect()
-    if (r.width > 0 && r.height > 0 && r.top < box.bottom) bottom = Math.max(bottom, box.bottom - r.top + 8)
+    const [, top] = laidOut(el, r)
+    if (r.width > 0 && r.height > 0 && top < box.bottom) bottom = Math.max(bottom, box.bottom - top + 8)
   }
   return bottom
 }
@@ -401,8 +413,7 @@ export const OVERLAY_ROOM = 16
 
 /**
  * Where each overlay from outside the map, such as the walkthrough bar, is laid out, in the pixels of the map, and whether
- * it stands along the top. An overlay says that it is one with `data-covers-map`. This is where it is laid out, not where
- * it is drawn while it moves, so the room it takes is the same during its movement and after it.
+ * it stands along the top. An overlay says that it is one with `data-covers-map`.
  */
 export function overlays(map: Element): (Edges & { atTop: boolean })[] {
   const box = map.getBoundingClientRect()
@@ -410,14 +421,8 @@ export function overlays(map: Element): (Edges & { atTop: boolean })[] {
   return [...(map.parentElement ?? document).querySelectorAll<HTMLElement>('[data-covers-map]')].flatMap((el) => {
     const r = el.getBoundingClientRect()
     if (r.width === 0 || r.height === 0) return []
-    const host = el.offsetParent
-    const [left, top] =
-      host instanceof HTMLElement
-        ? [
-            host.getBoundingClientRect().left + host.clientLeft + el.offsetLeft - box.left,
-            host.getBoundingClientRect().top + host.clientTop + el.offsetTop - box.top,
-          ]
-        : [r.left - box.left, r.top - box.top]
+    const [x, y] = laidOut(el, r)
+    const [left, top] = [x - box.left, y - box.top]
     return [{ left, top, right: left + r.width, bottom: top + r.height, atTop: el.dataset.place?.startsWith('top') === true }]
   })
 }

@@ -206,12 +206,15 @@ export function KeepSelectionInView({
   return null
 }
 
-/** The tool bar stands in the middle of the map that the panel leaves, and glides there in step with the panel, from where it was. */
+/**
+ * The tool bar stands in the middle of the map that the panel leaves, and glides there in step with the panel, from where it
+ * was. A map left too narrow for it beside the zoom bar lifts it, on the same glide.
+ */
 function useToolsGlide(map: Element | null) {
   const ui = useUiApi()
   const mid = useMid()
   const shown = useUi((u) => sidebarShown(u, mid))
-  const from = useRef<number>(undefined)
+  const from = useRef<DOMRect>(undefined)
   const slide = useRef<Animation>(undefined)
   const bar = useCallback(() => map?.querySelector<HTMLElement>('[role="toolbar"][aria-label="Whiteboard tools"]'), [map])
   // Where the bar stands, read as the store changes, before the page does.
@@ -219,7 +222,7 @@ function useToolsGlide(map: Element | null) {
     () =>
       ui.store.subscribe((now, before) => {
         const moves = now.view === 'map' && before.view === 'map' && !now.drawerInstant && sidebarShown(now, onMid()) !== sidebarShown(before, onMid())
-        if (moves) from.current = bar()?.getBoundingClientRect().left
+        if (moves) from.current = bar()?.getBoundingClientRect()
       }),
     [ui, bar],
   )
@@ -230,8 +233,11 @@ function useToolsGlide(map: Element | null) {
     if (!el || was === undefined) return
     slide.current?.cancel()
     if (lastInputWasKeyboard() || prefersStillness() || typeof el.animate !== 'function') return
-    const by = was - el.getBoundingClientRect().left
-    slide.current = el.animate([{ translate: `${by}px 0` }, { translate: '0 0' }], { duration: shown ? DUR.long : DUR.base, easing: EASE_OUT })
+    const now = el.getBoundingClientRect()
+    slide.current = el.animate([{ translate: `${was.left - now.left}px ${was.top - now.top}px` }, { translate: '0 0' }], {
+      duration: shown ? DUR.long : DUR.base,
+      easing: EASE_OUT,
+    })
   }, [shown, bar])
 }
 
