@@ -150,15 +150,17 @@ export function HowToDialog({ open, onClose }: { open: boolean; onClose: () => v
         )}
 
         <div className={styles.field}>
-          <textarea
-            aria-label="Prompt for your agent"
-            name="agent-prompt"
-            ref={prompt}
-            className={styles.prompt}
-            readOnly
-            rows={inFolder ? 2 : 15}
-            value={text}
-          />
+          <div className={styles.sizer} data-text={text}>
+            <textarea
+              aria-label="Prompt for your agent"
+              name="agent-prompt"
+              ref={prompt}
+              className={styles.prompt}
+              readOnly
+              rows={inFolder ? 2 : 15}
+              value={text}
+            />
+          </div>
           <div className={clsx(styles.row, styles.action)}>
             <button type="button" className={clsx(buttons.button, buttons.primary, buttons.large)} onClick={() => void copy()}>
               <Copy size={14} />

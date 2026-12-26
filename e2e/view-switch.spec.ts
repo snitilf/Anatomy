@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { nextFrame, open, showSidebar } from './helpers.ts'
+import { grabbable, nextFrame, open, settleMap, showSidebar } from './helpers.ts'
 
 /*
  * The Overview page loads on its own script. Whatever the timing of that script, no frame may show the map hidden
@@ -127,3 +127,36 @@ test('the sidebar has the same left edge and width on the Map and on the Overvie
   await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' }).click()
   expect(await sidebar.boundingBox()).toEqual(onMap)
 })
+
+/*
+ * The first frame of the map settles what it was opened on. A part that is clicked after that is chosen on the map, so it
+ * is under the pointer already and the view stays where it is, also when the page loaded on the Overview.
+ */
+for (const file of [EXAMPLE, 'e2e/fixtures/refund-approval.board.json', 'e2e/fixtures/url-shortener.board.json', 'e2e/fixtures/sixteen-parts.board.json']) {
+  for (const from of ['Overview', 'Map'] as const) {
+    test(`after a reload on the ${from}, a click on a part leaves the map where it is: ${file}`, async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await open(page, file)
+      const places = page.getByRole('navigation', { name: 'Places' })
+      if (from === 'Overview') {
+        await places.getByRole('button', { name: 'Overview' }).click()
+        await expect(page.getByTestId('overview')).toBeVisible()
+      }
+      await page.reload()
+      if (from === 'Overview') {
+        await expect(page.getByTestId('overview')).toBeVisible()
+        await places.getByRole('button', { name: 'Map' }).click()
+      }
+      await expect(page.locator('.react-flow')).toHaveAttribute('data-opened', /.+/)
+      await settleMap(page, 600, 4000)
+      const spot = await grabbable(page)
+      const card = page.locator(`.react-flow__node-card[data-id="${spot.id}"]`)
+      const view = page.locator('.react-flow__viewport')
+      const before = await view.getAttribute('style')
+      await page.mouse.click(spot.x, spot.y)
+      await expect(card).toHaveClass(/selected/)
+      await settleMap(page, 600, 4000)
+      expect(await view.getAttribute('style')).toBe(before)
+    })
+  }
+}

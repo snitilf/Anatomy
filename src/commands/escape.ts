@@ -5,13 +5,15 @@
 import { ArrowLeft, Chats, Cursor, SidebarSimple, X } from '../icons/icons'
 import { boardCode } from '../app/boardCode'
 import { isThing, playingOf } from '../app/state'
-import { sidebarShown } from '../app/ui'
+import { sidebarShown, unsavedWords } from '../app/ui'
 import { onMid } from '../app/useMid'
 import type { Command, CommandContext } from './types'
 
 const hasBoard = (c: CommandContext) => c.state.board !== undefined
 const playing = (c: CommandContext) => playingOf(c.state) !== undefined
 const shown = (c: CommandContext) => sidebarShown(c.ui, onMid())
+/** Whether a press would close a panel that opened by itself. */
+const closesByItself = (c: CommandContext) => c.ui.byItself && !unsavedWords()
 
 export const ESCAPE: readonly Command[] = [
   {
@@ -37,7 +39,8 @@ export const ESCAPE: readonly Command[] = [
     keys: ['Escape'],
     sheet: false,
     unlisted: true,
-    enabled: (c) => c.ui.tool !== 'select',
+    // The pen and the arrow are left first. The Hand stays while there is a choice or a panel to put away.
+    enabled: (c) => c.ui.tool !== 'select' && (c.ui.tool !== 'hand' || (!isThing(c.state.selection) && !closesByItself(c))),
     run: (c) => {
       c.uiApi.setTool('select')
       boardCode().boardFocus.focusIfNone()
@@ -84,7 +87,7 @@ export const ESCAPE: readonly Command[] = [
     keys: ['Escape'],
     sheet: false,
     unlisted: true,
-    enabled: (c) => hasBoard(c) && onMid() && c.ui.drawer && !playing(c),
+    enabled: (c) => hasBoard(c) && (c.ui.byItself ? c.ui.view === 'map' && !unsavedWords() : onMid() && c.ui.drawer) && !playing(c),
     run: (c) => boardCode().closeDrawer(c.uiApi),
   },
 ]

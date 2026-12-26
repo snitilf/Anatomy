@@ -34,7 +34,16 @@ export function SelectionTrail() {
   const trail = useAppStore(
     useShallow((s) => {
       const t = s.board ? trailOf(s.board, s.selection) : undefined
-      return { groupId: t?.group?.id, groupLabel: t?.group?.label, groupHue: t?.group?.hue, label: t?.last.label, kind: t?.last.kind }
+      const own = t?.last.kind === 'group' ? t.last : undefined
+      return {
+        groupId: t?.group?.id,
+        groupLabel: t?.group?.label,
+        groupHue: t?.group?.hue,
+        label: t?.last.label,
+        kind: t?.last.kind,
+        ownId: own?.id,
+        ownHue: own?.hue,
+      }
     }),
   )
   const onMap = useUi((u) => u.view === 'map')
@@ -64,6 +73,7 @@ export function SelectionTrail() {
           </span>
         </>
       )}
+      {trail.ownId !== undefined && trail.ownHue !== undefined && <GroupDot target={{ form: 'group', id: trail.ownId, hue: trail.ownHue }} />}
       <CrumbButton label={last.label} className={clsx(buttons.button, buttons.quiet, styles.crumb, styles.part)} current onClick={zoom.run} />
     </nav>
   )

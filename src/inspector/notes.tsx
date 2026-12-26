@@ -251,7 +251,7 @@ export function NoteEditor({ note, onClose, focus }: { note: Note; onClose: () =
   }
 
   return (
-    <div className={styles.editor} data-draft-field="">
+    <div className={styles.editor} data-draft-field={isDraft(draft, start) ? 'words' : ''}>
       <textarea
         className={styles.textarea}
         name="note-edit"
@@ -528,7 +528,7 @@ export function Composer({ target }: { target: Target }) {
   return (
     <div className={styles.composerSlot}>
       <form
-        data-draft-field=""
+        data-draft-field={empty ? '' : 'words'}
         ref={form}
         className={styles.composer}
         data-active={active || undefined}

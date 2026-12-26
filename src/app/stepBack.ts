@@ -4,20 +4,20 @@ import { focusByHand, focusIfNone, leaveDrawer, mapItself, panelHeading } from '
 import { lastInputWasKeyboard } from './inputMode'
 import { isThing, type Selection } from './state'
 import type { Dispatch } from './store'
-import { sidebarShown, type UiApi } from './ui'
+import { sidebarShown, unsavedWords, type UiApi } from './ui'
 import { onMid } from './useMid'
 import { showView } from './viewActions'
 
 /**
- * Clears the selection, for Escape and for a click beside a part. A drawer that opened by itself goes with what it opened
- * for, unless Notes is in it. Focus stays in the panel when it was there, and else rests on the map itself.
+ * Clears the selection, for Escape and for a click beside a part. A panel that opened by itself goes with what it opened
+ * for. Focus stays in the panel when it stays, and else rests on the map itself.
  */
 export function clearSelection(dispatch: Dispatch, ui: UiApi) {
-  const { drawerByUser, tab } = ui.store.getState()
   const inPanel = Boolean(document.activeElement?.closest('[aria-label="Sidebar"]'))
   endTrail(ui)
+  // Before the choice goes, while the fields of the panel are still those of the thing.
+  ui.closeByItself()
   dispatch({ type: 'select', selection: { type: 'board' } })
-  if (onMid() && !drawerByUser && tab !== 'notes') ui.setSidebarOpen(false)
   // After React has drawn the click or key, still before the screen shows it: the heading that takes the focus is the one of the new view.
   queueMicrotask(() => {
     const heading = inPanel && sidebarShown(ui.store.getState(), onMid()) ? panelHeading() : null
@@ -41,11 +41,17 @@ export function leaveNotes(ui: UiApi, selection: Selection | undefined) {
   focusByHand(document.querySelector<HTMLElement>('[data-notes-button]') ?? mapItself())
 }
 
-/** Escape with nothing left but a drawer at mid width. */
+/** Escape with nothing left but a panel that opened by itself, or a drawer at mid width. */
 export function closeDrawer(ui: UiApi) {
-  leaveDrawer()
+  if (ui.store.getState().byItself) {
+    // The docked panel leaves the page, so the focus inside it goes to the map first.
+    if (document.activeElement?.closest('#sidebar')) focusByHand(mapItself())
+    ui.closeByItself()
+  } else {
+    leaveDrawer()
+    ui.setSidebarOpen(false)
+  }
   focusIfNone()
-  ui.setSidebarOpen(false)
 }
 
 /**
@@ -55,7 +61,9 @@ export function closeDrawer(ui: UiApi) {
 export function putAllAway({ state, store, ui, uiApi, dispatch, camera }: CommandContext) {
   const left = state.walkthrough && store ? placeNow(state, ui) : undefined
   const glides = !lastInputWasKeyboard()
-  if (onMid() && ui.drawer && !ui.drawerByUser) {
+  if (onMid() && ui.byItself && !unsavedWords()) leaveDrawer()
+  uiApi.closeByItself()
+  if (onMid() && ui.drawer && !ui.drawerByUser && !ui.byItself) {
     leaveDrawer()
     uiApi.setSidebarOpen(false)
   }
@@ -64,7 +72,11 @@ export function putAllAway({ state, store, ui, uiApi, dispatch, camera }: Comman
   endTrail(uiApi, left)
   focusIfNone()
   // The box and the drawer cover the map, so the board is framed once React has drawn it without them, before the screen shows it.
-  queueMicrotask(() => camera?.zoom('fit', glides))
+  queueMicrotask(() => {
+    // A control of the panel may have gone with what was put away, and had the focus.
+    focusIfNone()
+    camera?.zoom('fit', glides)
+  })
 }
 
 /** Brings the map to the front, from a link of the Overview or from the search over it. Back returns to the page it was on. */
@@ -77,6 +89,8 @@ function toMap({ state, store, uiApi }: CommandContext) {
 /** Shows a thing that was chosen away from the map. From the Overview the map comes to the front, with the panel on the thing. */
 export function showOnMap(c: CommandContext, selection: Selection) {
   if (c.ui.view !== 'map') toMap(c)
+  // What the search found is asked for, so the panel is the user's, and it opens before the choice does.
+  else c.uiApi.setSidebarOpen(true)
   c.dispatch({ type: 'select', selection, alone: true })
   c.uiApi.setTab('details')
 }

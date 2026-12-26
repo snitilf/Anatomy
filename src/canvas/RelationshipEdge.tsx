@@ -3,6 +3,7 @@ import { Question } from '../icons/icons'
 import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type CSSProperties } from 'react'
 import { BaseEdge, EdgeLabelRenderer, useReactFlowStoreApi, useViewportStore, type Edge, type EdgeProps } from '@xyflow/react'
 import { useAppDispatch } from '../app/store'
+import { useUiApi } from '../app/ui'
 import type { Point } from '../layout/geometry'
 import { BEAD, beadPlace } from './beadPlace'
 import type { EdgeData } from './buildGraph'
@@ -51,6 +52,7 @@ function beadTransform(at: Point, opensLeft: boolean): string {
 export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<Edge<EdgeData>>) {
   const { id, data, selected, markerEnd, interactionWidth, source, target } = props
   const dispatch = useAppDispatch()
+  const ui = useUiApi()
   const { viewportStore } = useReactFlowStoreApi()
   const store = useContext(LitContext)
   // A lit label has the place that the lit labels share out, at the scale it is drawn at.
@@ -224,7 +226,10 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
           data-cut=""
           data-tip={unknown ? 'Meaning unknown' : undefined}
           aria-hidden="true"
-          onClick={() => dispatch({ type: 'select', selection: { type: 'relationship', id: data.relationshipId } })}
+          onClick={() => {
+            dispatch({ type: 'select', selection: { type: 'relationship', id: data.relationshipId } })
+            ui.openByItself()
+          }}
         >
           <LabelCutout tint={at ? lit.tint : data.tint}>
             {unknown && <Question className={styles.unknown} size={12} />}
