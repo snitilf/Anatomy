@@ -140,21 +140,36 @@ for (const [index, size] of SIZES.entries()) {
   })
 }
 
+/**
+ * Notes where the tool bar stands at every frame, in `window.bar`. Its glide plays five times slower meanwhile, so that a
+ * machine that draws few frames still draws some on the way.
+ */
+const filmToolBar = (page: Page) =>
+  page.evaluate(() => {
+    const w = window as unknown as { bar: { x: number; y: number }[] }
+    const filming = w.bar !== undefined
+    w.bar = []
+    if (filming) return
+    const bar = document.querySelector('[role="toolbar"][aria-label="Whiteboard tools"]')!
+    const look = () => {
+      for (const glide of bar.getAnimations()) glide.playbackRate = 0.2
+      const { x, y } = bar.getBoundingClientRect()
+      w.bar.push({ x, y })
+      requestAnimationFrame(look)
+    }
+    look()
+  })
+const toolBarFilm = (page: Page) => page.evaluate(() => (window as unknown as { bar: { x: number; y: number }[] }).bar)
+/** The glide of the tool bar is over. */
+const toolBarRested = (page: Page) =>
+  page.waitForFunction(() => document.querySelector('[role="toolbar"][aria-label="Whiteboard tools"]')!.getAnimations().length === 0)
+
 test('each drawing opens the panel on release, the focus stays on the map, and the tool bar glides over once', async ({ page }) => {
   await openClosed(page, SHORTENER)
   const map = await mapOf(page)
   const before = await places(page)
   await page.keyboard.press('p')
-  // Where the tool bar stands, at every frame.
-  await page.evaluate(() => {
-    const w = window as unknown as { bar: number[] }
-    w.bar = []
-    const look = () => {
-      w.bar.push(document.querySelector('[role="toolbar"][aria-label="Whiteboard tools"]')!.getBoundingClientRect().x)
-      requestAnimationFrame(look)
-    }
-    look()
-  })
+  await filmToolBar(page)
   const start = (await boxOf(toolBar(page))).x
   for (let i = 0; i < 4; i++) {
     const x = map.x + 60 + i * 130
@@ -168,9 +183,10 @@ test('each drawing opens the panel on release, the focus stays on the map, and t
     await expect(panel(page)).toBeVisible()
     await expect(page.locator('[data-map-focus]')).toBeFocused()
     await rested(page)
+    await toolBarRested(page)
   }
   expectShifted(before, (await places(page)).slice(0, before.length), 0, 'four drawings')
-  const xs = await page.evaluate(() => (window as unknown as { bar: number[] }).bar)
+  const xs = (await toolBarFilm(page)).map(({ x }) => x)
   const end = (await boxOf(toolBar(page))).x
   expect(end).toBeLessThan(start - 100)
   expect(xs.every((x, i) => i === 0 || x <= xs[i - 1]! + 0.5)).toBe(true)
