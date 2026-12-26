@@ -4,7 +4,7 @@ import { groupAreas } from '../layout/cards'
 import { union, type Point, type Rect } from '../layout/geometry'
 import { EASE_OUT } from '../app/curves'
 import type { Mark } from '../layer/model'
-import { markBounds } from '../whiteboard/geometry'
+import { isLoneDot, markBounds } from '../whiteboard/geometry'
 import { FAR_ENTER, FAR_EXIT } from './far'
 import {
   boardFitZoom,
@@ -31,9 +31,9 @@ export const MAX_ZOOM = 2
 /** The zoom steps of the zoom buttons and keys. */
 export const ZOOM_STEPS = [0.1, 0.15, 0.25, 0.33, 0.5, 0.67, 0.8, 1, 1.25, 1.5, 2] as const
 
-/** Everything on the map, as one box: cards, group areas, and drawings. */
+/** Everything on the map, as one box: cards, group areas, and drawings. A lone dot takes no room in it. */
 export function contentBounds(cards: readonly Rect[], groups: readonly Rect[] = [], marks: readonly Mark[] = []): Rect | undefined {
-  return union([...cards, ...groups, ...marks.map(markBounds)])
+  return union([...cards, ...groups, ...marks.filter((m) => !isLoneDot(m, marks)).map(markBounds)])
 }
 
 /**
