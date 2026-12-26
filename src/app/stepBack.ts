@@ -1,7 +1,6 @@
 import type { CommandContext } from '../commands/types'
 import { endTrail, leaveView, placeNow } from '../inspector/trail'
 import { focusByHand, focusIfNone, leaveDrawer, mapItself, panelHeading } from './drawerFocus'
-import { lastInputWasKeyboard } from './inputMode'
 import { isThing, type Selection } from './state'
 import type { Dispatch } from './store'
 import { sidebarShown, unsavedWords, type UiApi } from './ui'
@@ -60,7 +59,6 @@ export function closeDrawer(ui: UiApi) {
  */
 export function putAllAway({ state, store, ui, uiApi, dispatch, camera }: CommandContext) {
   const left = state.walkthrough && store ? placeNow(state, ui) : undefined
-  const glides = !lastInputWasKeyboard()
   if (onMid() && ui.byItself && !unsavedWords()) leaveDrawer()
   uiApi.closeByItself()
   if (onMid() && ui.drawer && !ui.drawerByUser && !ui.byItself) {
@@ -75,7 +73,7 @@ export function putAllAway({ state, store, ui, uiApi, dispatch, camera }: Comman
   queueMicrotask(() => {
     // A control of the panel may have gone with what was put away, and had the focus.
     focusIfNone()
-    camera?.zoom('fit', glides)
+    camera?.zoom('fit', true)
   })
 }
 

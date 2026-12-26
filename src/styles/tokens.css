@@ -228,7 +228,7 @@
 
 /*
  * What a key starts is there on the next frame, since keys repeat. app/inputMode.ts marks the root until the pointer is used again.
- * So is a page of the panel that Back puts back (`data-restoring`).
+ * So is a page of the panel that Back puts back (`data-restoring`). The map is the exception: it moves in script (canvas/ride.ts).
  */
 :root[data-input='key'],
 [data-restoring] {

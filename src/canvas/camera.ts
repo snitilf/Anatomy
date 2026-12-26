@@ -624,7 +624,14 @@ export interface Path {
 }
 
 /** Moves the camera, always inside the limits, on the camera's own curve unless a path is given. Returns where it goes. */
-export function moveCamera(flow: ReactFlowInstance, viewport: Viewport, limits: Limits, map: Size, duration = 0, path?: Path): Viewport {
+export function moveCamera(
+  flow: ReactFlowInstance,
+  viewport: Viewport,
+  limits: Pick<Limits, 'minZoom' | 'maxZoom' | 'board'>,
+  map: Size,
+  duration = 0,
+  path?: Path,
+): Viewport {
   const next = clampViewport(viewport, limits, map)
   // oxlint-disable-next-line no-restricted-properties -- the one place that moves the camera, inside the limits
   void flow.setViewport(next, path ? { duration, ease: path.ease, ...(path.straight ? { interpolate: 'linear' as const } : {}) } : { duration })

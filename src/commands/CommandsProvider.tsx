@@ -167,7 +167,7 @@ export function CommandsProvider({ shell, children }: { shell: ShellActions; chi
         if (event.key === 'Escape') event.preventDefault()
         else take(event)
         pressed.show(command.id)
-        command.run(ctx)
+        command.run(ctx, event.repeat)
         return
       }
     }

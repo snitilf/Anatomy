@@ -99,5 +99,6 @@
  "e2e/walkthrough-camera.spec.ts": 5.51,
  "e2e/walkthrough-framing.spec.ts": 3.19,
  "e2e/walkthrough-glide.spec.ts": 4.93,
- "e2e/whiteboard.spec.ts": 4.73
+ "e2e/whiteboard.spec.ts": 4.73,
+ "e2e/zoom-movement.spec.ts": 11.4
 }
