@@ -198,20 +198,13 @@ test('at 1211 wide the tool bar glides up over the zoom bar and back, and does n
   await openClosed(page, SHORTENER, { width: 1211, height: 800 })
   const card = page.locator('.react-flow__node-card').first()
   const topWhile = async (act: () => Promise<unknown>) => {
-    await page.evaluate(() => {
-      const w = window as unknown as { tops: number[] }
-      w.tops = []
-      const look = () => {
-        w.tops.push(document.querySelector('[role="toolbar"][aria-label="Whiteboard tools"]')!.getBoundingClientRect().y)
-        requestAnimationFrame(look)
-      }
-      look()
-    })
+    await filmToolBar(page)
     const start = (await boxOf(toolBar(page))).y
     await act()
     await rested(page)
+    await toolBarRested(page)
     const end = (await boxOf(toolBar(page))).y
-    const tops = await page.evaluate(() => (window as unknown as { tops: number[] }).tops)
+    const tops = (await toolBarFilm(page)).map(({ y }) => y)
     const between = tops.filter((y) => y > Math.min(start, end) + 1 && y < Math.max(start, end) - 1)
     return { moved: end - start, steps: new Set(between.map(Math.round)).size }
   }
