@@ -570,35 +570,47 @@ test('a panel that the user opens over a moved map takes it along, and back, unl
   expect(await viewport(page), 'as left').toBe(moved)
 })
 
-test('a press on the map during the glide, on a box or beside it, still ends on the fitted board', async ({ page }) => {
-  // The first press puts the first-run hint away, which would move the fit.
-  await page.addInitScript(() => localStorage.setItem('anatomy:map-hint-seen', '1'))
-  await openClosed(page, REFUND, SIZES[1])
-  const card = await lastCard(page)
-  const fit = await viewport(page)
-  const other = page.locator('.react-flow__node-card[data-id="spending-limit"]')
-  const onTheWay = async () => {
-    await clickOn(page, card)
-    const from = await viewport(page)
-    await toggle(page).click()
-    await page.waitForFunction((was) => document.querySelector<HTMLElement>('.react-flow__viewport')!.style.transform !== was, from, { polling: 'raf' })
-  }
-  await onTheWay()
-  await CLOSINGS[3]![1](page)
-  await rested(page)
-  expect(await viewport(page), 'a press beside the boxes').toBe(fit)
-  await onTheWay()
-  await clickOn(page, other)
-  await expect(panel(page)).toBeVisible()
-  await closeBy(page, CLOSINGS[1]![1], 'a press on a box')
-  expect(await viewport(page), 'a press on a box').toBe(fit)
-})
-
 /** As `openClosed`, without the first-run hint, which leaves on the first press and would move the fit. */
 async function openHinted(page: Page, board: string, size = SIZES[0]!) {
   await page.addInitScript(() => localStorage.setItem('anatomy:map-hint-seen', '1'))
   await openClosed(page, board, size)
 }
+
+/**
+ * Stops the page's clock, which `page.clock.install` has taken, so a glide stands where `runFor` leaves it, on any machine.
+ */
+const standStill = async (page: Page) => page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+
+test('a press on the map during the glide, on a box or beside it, still ends on the fitted board', async ({ page }) => {
+  await page.clock.install()
+  await openHinted(page, REFUND, SIZES[1])
+  const card = await lastCard(page)
+  const fit = await viewport(page)
+  // A box that stays in the window all the way, and clear of the drawer.
+  const other = page.locator('.react-flow__node-card[data-id="policy-check"]')
+  const onTheWay = async (press: () => Promise<unknown>) => {
+    await clickOn(page, card)
+    const from = await viewport(page)
+    await standStill(page)
+    await toggle(page).click()
+    await page.clock.runFor(48)
+    const at = await viewport(page)
+    expect(at, 'on the way').not.toBe(from)
+    expect(at, 'on the way').not.toBe(fit)
+    await press()
+    await page.clock.resume()
+    await rested(page)
+  }
+  await onTheWay(() => CLOSINGS[3]![1](page))
+  expect(await viewport(page), 'a press beside the boxes').toBe(fit)
+  await onTheWay(async () => {
+    const at = await middleOf(other)
+    await page.mouse.click(at.x, at.y)
+  })
+  await expect(panel(page)).toBeVisible()
+  await closeBy(page, CLOSINGS[1]![1], 'a press on a box')
+  expect(await viewport(page), 'a press on a box').toBe(fit)
+})
 
 test('a pan that follows the keys to a card is not the user moving the map', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -613,6 +625,7 @@ test('a pan that follows the keys to a card is not the user moving the map', asy
 })
 
 test('a drawer closed while Space still glides beside it takes the map to the free fit in one movement', async ({ page }) => {
+  await page.clock.install()
   await openHinted(page, REFUND, SIZES[1])
   const free = await viewport(page)
   await toggle(page).click()
@@ -621,26 +634,21 @@ test('a drawer closed while Space still glides beside it takes the map to the fr
   await rested(page)
   const beside = await viewport(page)
   await press(page, '+')
-  // Escape comes from inside the page, at the first frame that moved, so a slow machine cannot send it late.
-  await page.evaluate(() => {
-    const at = () => document.querySelector<HTMLElement>('.react-flow__viewport')!.style.transform
-    const seen = ((window as unknown as { seen: string[] }).seen = [at()])
-    let sent = false
-    const look = () => {
-      if (at() !== seen.at(-1)) seen.push(at())
-      if (!sent && seen.length > 1) {
-        sent = true
-        document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
-      }
-      requestAnimationFrame(look)
-    }
-    look()
-  })
+  const zoomed = await viewport(page)
+  await standStill(page)
   await pressSpace(page)
+  await page.clock.runFor(16)
+  const seen = [await viewport(page)]
+  expect(seen[0], 'Space has set off').not.toBe(zoomed)
+  await page.keyboard.press('Escape')
   await expect(panel(page)).toBeHidden()
+  for (let frame = 0; frame < 30; frame++) {
+    await page.clock.runFor(16)
+    seen.push(await viewport(page))
+  }
+  await page.clock.resume()
   await rested(page)
   expect(await viewport(page)).toBe(free)
-  const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen)
   const numbers = (transform: string) => transform.match(/-?[\d.]+/g)!.map(Number)
   const there = numbers(beside)
   const old = seen.filter((frame) => numbers(frame).every((n, i) => Math.abs(n - there[i]!) < (i === 2 ? 0.01 : 5)))

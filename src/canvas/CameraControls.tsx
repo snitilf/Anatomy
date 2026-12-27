@@ -292,8 +292,8 @@ export function Camera({
   /** A panel closed over a fitted view while the map was unsettled, so the fit waits for the drop to be drawn. */
   const owed = useRef(false)
   const unready = useRef(unsettled)
-  /** When the glide to the fit that follows a closing panel is over. */
-  const closingUntil = useRef(0)
+  /** Where the glide to the fit that follows a closing panel leads. */
+  const closingTo = useRef<Viewport>(undefined)
   const latest = useRef({ playing, shownStep, inFront })
   /** The walkthrough step that was framed last. It stays through the time that a chosen thing puts it aside. */
   const shown = useRef<object | undefined>(undefined)
@@ -365,16 +365,24 @@ export function Camera({
       // A glide that another replaces still runs once more, and a time would bring a cancelled animation back to life.
       const put = (time: number) => slides.forEach((slide) => slide.playState !== 'idle' && (slide.currentTime = time))
       const start = performance.now()
+      let asked = false
       camera.glide(
         duration,
         (time) => {
+          asked = true
           put(time * duration)
           return easeOut(time)
         },
         run,
       )
-      // The map takes its last step without asking for the curve, and that can be its first when a frame is that long.
-      const stop = viewportStore.subscribe(() => {
+      // The map takes its last step without asking for the curve, and that can be its first when a frame is that long. The
+      // time alone does not tell the last step: on a slow machine the map sets off long after `start`.
+      const stop = viewportStore.subscribe((state, before) => {
+        if (state.transform === before.transform) return
+        if (asked) {
+          asked = false
+          return
+        }
         if (performance.now() - start < duration) return
         stop()
         put(duration)
@@ -600,8 +608,7 @@ export function Camera({
    */
   const fitClosed = useCallback(
     (others: readonly (Animation | undefined)[], duration: number) => {
-      closingUntil.current = performance.now() + duration
-      const run = () => glideWith(others, duration, () => camera.frame({}, duration))
+      const run = () => glideWith(others, duration, () => (closingTo.current = camera.frame({}, duration)))
       if (duration > 0) run()
       else
         queueMicrotask(() => {
@@ -622,7 +629,9 @@ export function Camera({
     const down = (event: PointerEvent) => {
       // As on the map itself: the left button, and the middle one, which drags it. Not a control on the map.
       if (event.button > 1 || !(event.target as Element).closest('.react-flow__renderer, [data-draw-surface]')) return
-      cut = camera.stopGlide() && performance.now() < closingUntil.current
+      // Told by where the glide leads, not by the time: on a slow machine it sets off late and lands late.
+      const going = camera.heading()
+      cut = camera.stopGlide() && going !== undefined && closingTo.current !== undefined && same(going, closingTo.current)
     }
     const cancel = () => {
       cut = false
