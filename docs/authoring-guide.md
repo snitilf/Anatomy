@@ -213,7 +213,9 @@ Answer every open item by its `id`; `apply` writes this block of the board from 
 
 To adopt a note that asks for a change, such as "add a part here", make the change and list it in `changed`.
 An item comes again when the user changed it, or when no answer to it arrived.
-Anatomy shows each answer next to the mark, and removes the mark once you adopted it and the IDs in `changed` are on the board.
+Any answer takes a drawing or an arrow off the map, and the user reads it under Notes.
+A note or a question stays with its answer, and leaves once you adopted it and the IDs in `changed` are on the board.
+What the user changed after the send stays on the map.
 
 ## 10. Checklist before you hand over the file
 

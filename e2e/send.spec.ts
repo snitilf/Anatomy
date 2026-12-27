@@ -193,9 +193,9 @@ test('send to the agent, get answers in the next revision, dismiss, restore, and
   const answers = review.getByRole('region', { name: 'New answers' })
   await expect(answers.getByText('In the link store.')).toBeVisible()
   await expect(answers.getByText('They are separate on purpose.')).toBeVisible()
-  // What the agent took over is with them, last, with nothing to decide.
+  // What left the map is with them, last, with nothing to decide: what the agent took over, and the circle it declined.
   const adopted = answers.getByRole('listitem').filter({ hasText: 'The call goes there now.' })
-  await expect(answers.getByRole('listitem').last()).toContainText('The call goes there now.')
+  await expect(answers.getByRole('listitem')).toContainText(['In the link store.', 'The call goes there now.', 'They are separate on purpose.'])
   await expect(adopted.getByRole('button', { name: 'Keep' })).toHaveCount(0)
   await expect(adopted.getByText('Done', { exact: true })).toBeVisible()
   // The head of an adopted item is no button, and it is as high as the head of an open answer and starts where its item starts.
@@ -207,19 +207,20 @@ test('send to the agent, get answers in the next revision, dismiss, restore, and
   expect(head!.height).toBe(open!.height)
   expect(head!.y).toBe(item!.y)
 
-  // Dismiss the declined circle: it leaves the map and waits with the older ones.
-  const declined = answers.getByRole('listitem').filter({ hasText: 'They are separate on purpose.' })
-  await declined.getByRole('button', { name: 'Dismiss' }).click()
-  await expect(page.locator('[data-mark]')).toHaveCount(0)
+  // Dismiss the answered question: it waits with the older ones.
+  await answers.getByRole('listitem').filter({ hasText: 'In the link store.' }).getByRole('button', { name: 'Dismiss' }).click()
   await review.getByRole('button', { name: /^Older/ }).click()
-  const archived = review.getByRole('listitem').filter({ hasText: 'They are separate on purpose.' })
+  const archived = review.getByRole('listitem').filter({ hasText: 'In the link store.' })
   // Delete removes it for good, and the toast's Undo brings it back.
   await archived.getByRole('button', { name: 'Delete' }).click()
   await expect(archived).toHaveCount(0)
-  await page.locator('[data-sonner-toast]').filter({ hasText: 'Circle deleted' }).getByRole('button', { name: 'Undo', exact: true }).click()
+  await page.locator('[data-sonner-toast]').filter({ hasText: 'Question deleted' }).getByRole('button', { name: 'Undo', exact: true }).click()
   // The group stays open: the panel remembers it.
   await expect(archived).toHaveCount(1)
-  await archived.getByRole('button', { name: 'Restore circle' }).click()
+
+  // The declined circle left the map with its answer, and comes back from there.
+  await expect(page.locator('[data-mark]')).toHaveCount(0)
+  await answers.getByRole('listitem').filter({ hasText: 'They are separate on purpose.' }).getByRole('button', { name: 'Restore circle' }).click()
   await expect(page.locator('[data-mark]')).toHaveCount(1)
 
   // Undo takes the restore back, and redo brings it again.

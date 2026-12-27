@@ -11,6 +11,7 @@ import { HISTORY_LIMIT } from './history'
 import { bundleGroups } from '../canvas/bundles'
 import { bundleSelection } from './boardState'
 import { initialState, playingOf, reducer, type Action, type AppState } from './state'
+import { previewFeedback } from '../feedback/build'
 
 const opened = (): AppState => reducer(initialState, { type: 'boardOpened', board: refundBoard(), warnings: [] })
 const run = (state: AppState, ...actions: Action[]) => actions.reduce(reducer, state)
@@ -138,6 +139,7 @@ describe('reducer', () => {
       { type: 'noteAdded', kind: 'note', text: 'Rename it.', target: { type: 'component', id: part }, id: 'note-aaaaaa', now },
       { type: 'noteAdded', kind: 'question', text: 'Why?', target: { type: 'board' }, id: 'note-bbbbbb', now },
     )
+    state = run(state, { type: 'feedbackSent', sent: previewFeedback(board, state.layer!).sent })
     const next = clone(board)
     next.revision = 2
     next.components[0]!.label = 'Renamed'

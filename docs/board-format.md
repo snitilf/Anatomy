@@ -90,11 +90,12 @@ Playing a scenario runs nothing.
 The agent answers each item of the user's feedback in `responses`, which `apply` writes.
 Boards without it stay valid.
 [The responses block](authoring-guide.md#the-responses-block) has the fields, the statuses, and an example, and [the feedback file](authoring-guide.md#9-the-feedback-file) has every item type.
-Anatomy treats each answer in one of three ways:
+What Anatomy does with an answered item depends on what it is:
 
-- `adopted`, with every ID in `changed` on the board: the item moves to an archive, the map shows the version of the agent, and the user can restore the item.
-- `adopted` with an empty `changed`, or with an ID that is not on the board: the item stays on the map with the answer next to it.
-- `declined` and `answered`: the item stays with the answer next to it until the user dismisses it.
+- A drawing or an arrow moves to an archive with any answer. The user reads the answer under Notes, and can put the item back.
+- A note or a question moves there when it is `adopted`, with every ID in `changed` on the board.
+- Any other answer to a note or a question stays next to it until the user dismisses it.
+- What the user changed after the send, and what was never sent, stays with the answer next to it.
 
 An item with no answer comes again with the next feedback of the user.
 

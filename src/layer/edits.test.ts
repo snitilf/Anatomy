@@ -12,13 +12,14 @@ import {
   moveCards,
   newId,
   receiveAnswers,
+  recordSent,
   relinkNote,
   resizeCard,
   restoreArchived,
   simplifyStroke,
   updateMark,
 } from './edits'
-import { fingerprintBoard } from './fingerprint'
+import { fingerprintBoard, fingerprintItem } from './fingerprint'
 import { emptyLayer, LAYER_LIMITS, type Layer, type Mark } from './model'
 import { layerSchema } from './schema'
 import { parseBoard } from '../board/validate'
@@ -180,6 +181,15 @@ describe('archive', () => {
 })
 
 describe('answers from a revision', () => {
+  /** The layer after a send that held its notes as they are now. Only what was sent leaves the map. */
+  const sent = (layer: Layer) =>
+    recordSent(layer, {
+      feedbackId: 'feedback-aaaaaa',
+      baseRevision: 1,
+      at: iso,
+      items: layer.notes.map((n) => ({ id: n.id, fingerprint: fingerprintItem(n) })),
+    })
+
   /** The next revision of a board, answering the user's items. */
   function answering(
     board: ReturnType<typeof refundBoard>,
@@ -208,7 +218,7 @@ describe('answers from a revision', () => {
       ])
       next.relationships[0] = { ...rel, to: other.id }
       expect(parseBoard(JSON.stringify(next)).ok).toBe(true)
-      const after = receiveAnswers(layer, next, t1)
+      const after = receiveAnswers(sent(layer), next, t1)
       expect(after.archive.map((e) => [e.item.id, e.response.status, e.archivedAt])).toEqual([['edit-aaaaaa', 'adopted', t1.toISOString()]])
       expect(after.notes.map((n) => n.id)).toEqual(['note-aaaaaa', 'note-bbbbbb'])
       expect(after.answers.map((a) => [a.id, a.response.status, a.response.respondsTo])).toEqual([
@@ -237,7 +247,7 @@ describe('answers from a revision', () => {
     const part = board.components[0]!
     const layer = addNote(emptyLayer(board.id), board, { kind: 'note', text: 'Rename it.', target: { type: 'component', id: part.id } }, t0, 'note-aaaaaa')
     const next = answering(board, [{ feedbackId: 'note-aaaaaa', status: 'adopted', text: 'Renamed.', changed: [part.id] }])
-    const archived = receiveAnswers(layer, next, t1)
+    const archived = receiveAnswers(sent(layer), next, t1)
     expect(archived.notes).toEqual([])
     const restored = restoreArchived(archived, 'note-aaaaaa')
     expect(restored.notes.map((n) => n.id)).toEqual(['note-aaaaaa'])

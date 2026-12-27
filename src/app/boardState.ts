@@ -23,7 +23,7 @@ import {
   tidyMarks,
   updateMark,
 } from '../layer/edits'
-import { hasChanges, roundApproved, roundCounts } from '../layer/round'
+import { adoptedNow, hasChanges, roundApproved, roundCounts } from '../layer/round'
 import { layoutStamp } from '../layer/fingerprint'
 import { KEPT_DIR } from '../workspace/folder'
 import { dropRemovedPlaces, holdPlaces, placeRevision, settleArrows, tidyLayout, type PlacedRevision } from '../layer/places'
@@ -187,7 +187,7 @@ export function reduceBoard(state: AppState, action: BoardAction): AppState {
       const old = action.previous ?? state.board
       const sameBoard = old !== undefined && old.id === board.id
       const keptLayer = sameBoard && state.layer?.boardId === board.id ? state.layer : undefined
-      // The agent's answers in this revision go next to the user's items, and adopted items that landed are archived.
+      // The agent's answers in this revision go next to the user's items, and the items they resolve are archived.
       const source = action.layer ?? keptLayer ?? emptyLayer(board.id)
       const received = receiveAnswers(source, board, action.now ?? new Date())
       // The changes are measured from the board the reader last marked seen, which the layer keeps across reloads and restarts.
@@ -210,8 +210,10 @@ export function reduceBoard(state: AppState, action: BoardAction): AppState {
             ? { layer: received }
             : // Otherwise no ghost is drawn, so the places of removed parts go.
               { layer: dropRemovedPlaces(received, board) }
-      // Until the reader approves the round, the layer keeps the board they are measured from.
-      const baseline = moves || changes?.boardChanged ? was : board
+      // Until the reader approves the round, the layer keeps the board they are measured from. A drawing that left the map is
+      // part of the round, also when the revision changed nothing.
+      const drawingLeft = adoptedNow(board, received).some((e) => e.type === 'mark')
+      const baseline = moves || changes?.boardChanged || drawingLeft ? was : board
       const still = settleArrows(placed.layer, board)
       const layer = still.reviewed === baseline && still.laidOut === stamp ? still : { ...still, reviewed: baseline, laidOut: stamp }
       // A new revision is a barrier: undo never reaches back into the version before it. When the layout was tidied to make

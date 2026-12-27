@@ -3,6 +3,7 @@ import type { Point, Size } from '../layout/geometry'
 import { currentTargetOf } from './steps'
 import { fingerprintBoard, fingerprintTarget } from './fingerprint'
 import { archiveEntry, mark as markSchema } from './schema'
+import { wasSent } from './status'
 import {
   LAYER_LIMITS,
   type ArchiveEntry,
@@ -244,38 +245,56 @@ export function keepAnswer(layer: Layer, id: string): Layer {
 }
 
 /**
- * Takes in the answers of a revision. Each answer is kept next to its item, and an adopted item that landed on the board
- * moves to the archive. An answer already taken in is skipped, so an item the user restored stays restored when the same
- * revision opens again. Answers to items the user no longer has are dropped, and so is the mark of a kept answer whose
- * item or answer is gone. A new answer to a kept item waits again. Nothing is ever deleted.
+ * Takes in the answers of a revision. An item leaves for the archive when it went to the agent and has not changed since: a
+ * drawing with any answer to that send, and a note once it is adopted and the board shows it. Every other answer is kept next to
+ * its item, which includes a full archive. An answer already taken in is skipped, so an item the user restored stays restored
+ * when the same revision opens again. Answers to items the user no longer has are dropped, and so is the mark of a kept answer
+ * whose item or answer is gone. A new answer to a kept item waits again. Nothing is ever deleted.
+ *
+ * A drawing that left this way keeps its answer in `answers` while the board answers the same send: that is how it is told from
+ * one the user dismissed, and newer words to it replace those in the archive.
  */
 export function receiveAnswers(layer: Layer, board: Board, now: Date): Layer {
+  const respondsTo = board.responses?.respondsTo ?? ''
+  const items = board.responses?.items ?? []
   const live = new Set(itemsOfLayer(layer).map((x) => x.id))
-  let answers = layer.answers.filter((a) => live.has(a.id))
+  const gone = new Set(layer.archive.flatMap((e) => (e.type === 'mark' ? [e.item.id] : [])))
+  const named = new Set(items.map((r) => r.feedbackId))
+  let answers = layer.answers.filter((a) => live.has(a.id) || (gone.has(a.id) && (a.response.respondsTo === respondsTo || named.has(a.id))))
+  const left = new Set(answers.filter((a) => !live.has(a.id)).map((a) => a.id))
   let held = layer.kept.filter((id) => live.has(id))
   const toArchive: { id: string; response: Response }[] = []
-  for (const r of board.responses?.items ?? []) {
-    if (!live.has(r.feedbackId)) continue
-    const response: Response = { respondsTo: board.responses?.respondsTo ?? '', status: r.status, text: r.text, changed: r.changed }
+  for (const r of items) {
+    const found = findItem(layer, r.feedbackId)
+    if (!found && !left.has(r.feedbackId)) continue
+    const response: Response = { respondsTo, status: r.status, text: r.text, changed: r.changed }
     const known = answers.find((a) => a.id === r.feedbackId)
     if (known && sameResponse(known.response, response)) continue
     // The new answer asks for its own decision, so the old one's mark goes.
     held = held.filter((k) => k !== r.feedbackId)
-    if (adoptionLanded(board, response)) {
-      toArchive.push({ id: r.feedbackId, response })
-      continue
-    }
     answers = [...answers.filter((a) => a.id !== r.feedbackId), { id: r.feedbackId, response }]
+    if (!found || !wasSent(layer, found.item)) continue
+    // A drawing that the user put back does not leave again for other words to the same send.
+    if (found.type === 'mark' ? known?.response.respondsTo !== respondsTo : adoptionLanded(board, response)) toArchive.push({ id: r.feedbackId, response })
   }
   // The oldest answers make room for new ones, and a kept mark goes with its answer, so the list stays inside its limit.
   answers = answers.slice(-LAYER_LIMITS.answers)
   held = held.filter((id) => answers.some((a) => a.id === id))
+  const newer = new Map(answers.filter((a) => left.has(a.id)).map((a) => [a.id, a.response]))
+  const archive = layer.archive.map((e) => {
+    const response = newer.get(e.item.id)
+    return response && !sameResponse(response, e.response) ? { ...e, response } : e
+  })
+  const sameArchive = archive.every((e, i) => e === layer.archive[i])
   const sameKept = held.length === layer.kept.length && held.every((k, i) => k === layer.kept[i])
   const heldLayer =
-    answers.length === layer.answers.length && answers.every((a, i) => a === layer.answers[i]) && sameKept
+    answers.length === layer.answers.length && answers.every((a, i) => a === layer.answers[i]) && sameKept && sameArchive
       ? layer
-      : { ...layer, answers, ...(sameKept ? {} : { kept: held }) }
-  return toArchive.length === 0 ? heldLayer : archiveItems(heldLayer, toArchive, now)
+      : { ...layer, answers, ...(sameKept ? {} : { kept: held }), ...(sameArchive ? {} : { archive }) }
+  if (toArchive.length === 0) return heldLayer
+  const next = archiveItems(heldLayer, toArchive, now)
+  const drawings = next.archive.slice(heldLayer.archive.length).filter((e) => e.type === 'mark')
+  return drawings.length === 0 ? next : { ...next, answers: [...next.answers, ...drawings.map((e) => ({ id: e.item.id, response: e.response }))] }
 }
 
 function itemsOfLayer(layer: Layer): Entry[] {
