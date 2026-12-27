@@ -11,7 +11,7 @@ If `.anatomy/README.md` exists, read it and skip to the next section.
 Otherwise tell the user to run `anatomy` in the project folder and click **Copy prompt**.
 Anatomy then writes `README.md` (the rules you must keep), `guide/` (topics to read when you need them), `board.schema.json`, and `anatomy.mjs` into `.anatomy/`.
 
-## Then
+## Work on the board
 
 Follow `.anatomy/README.md`.
 Check with `node .anatomy/anatomy.mjs validate`, repair IDs with `fmt --fix`, and change an existing board with `apply`.
