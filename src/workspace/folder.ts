@@ -200,6 +200,8 @@ export interface SafetyCopies {
   list(boardId: string): Promise<readonly SafetyCopy[]>
   /** The text of one copy, or undefined when it is gone or too large. */
   read(boardId: string, id: string): Promise<string | undefined>
+  /** The version of the last layer that the server saved for the board in this folder, also an empty one. */
+  last?(boardId: string): Promise<string | undefined>
 }
 
 /** What is left of a remembered folder that is not there any more. */

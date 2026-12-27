@@ -19,7 +19,6 @@ import { downloadText } from './download'
 import { wayFromLocalhost } from './localhost'
 import { useRecentFolders } from './recentFolders'
 import { loadForBoard } from './onDemand'
-import type { TabStore } from './safetyCopies'
 import { startSource } from './startup'
 import { useAppDispatch, useAppStore, useAppStoreApi } from './store'
 import { isExampleBoard } from './examples'
@@ -41,15 +40,6 @@ type LayerFileCode = BoardCode['layerFile']
 
 /** Said when the board code cannot load, for example because the local server stopped. The next try loads it again. */
 const CODE_FAILED = 'Could not open the board. Try again.'
-
-/** The store of this tab, or one that keeps nothing where the browser blocks it. */
-function tabStore(): TabStore {
-  try {
-    return window.sessionStorage
-  } catch {
-    return { getItem: () => null, setItem: () => {} }
-  }
-}
 
 /** What was last confirmed as written. The toolbar says "saved" when it matches the state. */
 interface Persisted {
@@ -240,6 +230,16 @@ export function WorkspaceProvider({
     setSavedListed(true)
   }, [])
 
+  /** Reads or changes the record of what this browser saw. It is a help, so a store that is not there or fails changes nothing. */
+  const onRecord = useCallback(
+    async <T,>(run: (store: BoardStore, lostWork: BoardCode['lostWork']) => Promise<T>): Promise<T | undefined> => {
+      await storage.settled
+      const store = storeRef.current
+      return store ? run(store, boardCode().lostWork).catch(() => undefined) : undefined
+    },
+    [storage],
+  )
+
   const queueRef = useRef<SaveQueue<Job> | undefined>(undefined)
   const saving = useRef(false)
   /**
@@ -320,6 +320,8 @@ export function WorkspaceProvider({
         await store.saveLayer(boardCode().storedLayer(layer))
       }
       // The write is confirmed. Only now does the toolbar say "saved".
+      const { sink } = job
+      if (sink.kind === 'folder') void onRecord((store, lostWork) => lostWork.remember(store, sink.folder, job.board, layer))
       const written = { sink: job.sink, board: job.board, json: JSON.stringify(layer) }
       const waiting = scheduledRef.current
       if (waiting?.sink === job.sink && waiting.board === job.board && waiting.json === written.json) scheduledRef.current = undefined
@@ -331,7 +333,7 @@ export function WorkspaceProvider({
       }
       if (job.sink.kind === 'browser') void refreshList()
     },
-    [alsoNotice, appStore, dispatch, refreshList, saveLog, takeIn],
+    [alsoNotice, appStore, dispatch, onRecord, refreshList, saveLog, takeIn],
   )
   const statusRef = useRef<SaveStatus>('idle')
   useEffect(() => {
@@ -596,54 +598,24 @@ export function WorkspaceProvider({
     [dispatch, leaveFolder, leaveOpen, leaveTab, markPersisted, notice, sayUnread],
   )
 
-  /**
-   * Offers the notes of a safety copy once, for a board that opened in a folder of the bridge with no work of the user (ADR 0013).
-   * The offer goes when anything else opens, and when the user starts work first: a board with notes never shows one.
-   * Its action merges the copy into the open layer, which the next save writes, so nothing that is there is replaced. The base of
-   * the merge is the layer the board opened with, so what the user did not change since comes from the copy, places included.
-   */
-  const offerCopies = useCallback(
-    (target: Folder, opened: Board, sink: Sink, gen: number) => {
-      const { copies } = target
-      const base = appStore.getState().layer
-      if (!copies || !base) return
-      const where = target.key ?? target.path
-      const tab = tabStore()
-      const current = () => gen === generation.current && sinkRef.current === sink && appStore.getState().board?.id === opened.id
-      const empty = () => {
-        const { layer } = appStore.getState()
-        return layer !== undefined && !hasUserWork(layer)
-      }
-      if (!empty()) return
-      const { layerFile: code, safetyCopies: offers } = boardCode()
-      void (async () => {
-        if (!current() || offers.wasDismissed(tab, opened.id, where)) return
-        const found = await offers.findOffer(copies, opened)
-        if (!found || !current() || !empty()) return
-        const { message, label } = offers.offerNotice(found.copy)
-        dispatch({
-          type: 'noticeShown',
-          message,
-          also: true,
-          action: {
-            label,
-            run: () => {
-              dispatch({ type: 'dismissWarnings', message })
-              const { board, toKeep: waiting = [] } = appStore.getState()
-              if (sinkRef.current !== sink || board?.id !== opened.id) return
-              dispatch({ type: 'copyRestored', base, copy: found.layer, merge: code.mergeLayers, now: new Date() })
-              // A copy that could not be merged is kept as a file by the next save, which a layer with no change would not start.
-              const after = appStore.getState()
-              for (const kept of after.toKeep ?? []) if (!waiting.includes(kept)) restoredCopies.current.set(kept, offers.keptRestore)
-              if (after.board && after.layer && after.toKeep?.length) {
-                scheduledRef.current = { sink, board: after.board, json: JSON.stringify(after.layer) }
-                queueRef.current?.schedule({ sink, board: after.board, layer: after.layer, toKeep: after.toKeep })
-              }
-            },
-            dismissed: () => offers.rememberDismissed(tab, opened.id, where),
-          },
-        })
-      })()
+  /** Offers the work that the folder keeps elsewhere, or that `layer.json` lost, for the board that has just opened there. */
+  const offerWork = useCallback(
+    (target: Folder, opened: Board, lost: Promise<Layer | undefined> | undefined) => {
+      const sink = sinkRef.current
+      const gen = generation.current
+      const { offers } = boardCode()
+      const here = () => sinkRef.current === sink && appStore.getState().board?.id === opened.id
+      void offers.offerWork(target, opened, lost, {
+        store: appStore,
+        dispatch,
+        here,
+        current: () => gen === generation.current && here(),
+        keep: (copies, board, layer) => {
+          for (const copy of copies) restoredCopies.current.set(copy, offers.keptRestore)
+          scheduledRef.current = { sink, board, json: JSON.stringify(layer) }
+          queueRef.current?.schedule({ sink, board, layer, toKeep: appStore.getState().toKeep ?? [] })
+        },
+      })
     },
     [appStore, dispatch],
   )
@@ -759,6 +731,7 @@ export function WorkspaceProvider({
             else next.line = line
             layerFiles.current.set(sink, next)
             const held = takeIn(sink, base, theirs, code)
+            if (held) void onRecord((store, lostWork) => lostWork.remember(store, target, board, held))
             if (held && waits) queueRef.current?.schedule({ sink, board, layer: held, toKeep: [] })
             else if (held) {
               scheduledRef.current = undefined
@@ -867,10 +840,12 @@ export function WorkspaceProvider({
       }
       let found
       let held
+      let lost: Promise<Layer | undefined> | undefined
       // What the user adds meanwhile belongs to the board that is open. When that is saved in this folder, the file is another one.
       do {
         if (!(await free())) return
         held = persistedRef.current
+        const past = await onRecord((store, code) => code.snapshot(store, target, parsed.board))
         try {
           found = await code.openLayerFile(target, parsed.board, saveLog)
         } catch {
@@ -881,6 +856,11 @@ export function WorkspaceProvider({
           notice(`Could not read ${FILES.layer} in ${plain(target.name)}, so the board was not opened.`)
           return
         }
+        // Before the board is on the page, so no save of it comes first. A file that cannot be read says nothing.
+        const { layer, state } = found
+        const noted = state.blocked ? undefined : await onRecord((store, code) => code.findLost(store, target, parsed.board, layer, state.version, past))
+        lost = noted?.lost
+        if (gen !== generation.current) return
       } while (!clear() || persistedRef.current !== held)
       settle()
       layerFiles.current.set(sinkRef.current, found.state)
@@ -893,9 +873,25 @@ export function WorkspaceProvider({
       watch(file.stamp)
       refreshAgentFiles(target, code)
       // A layer.json that cannot be read is not replaced, so notes brought back could not be saved.
-      if (!found.state.blocked) offerCopies(target, parsed.board, sinkRef.current, gen)
+      if (!found.state.blocked) offerWork(target, parsed.board, lost)
     },
-    [access, alsoNotice, appStore, dispatch, leaveFolder, leaveOpen, markPersisted, notice, offerCopies, refreshRecent, saveLog, stopWatch, switchSink, takeIn],
+    [
+      access,
+      alsoNotice,
+      appStore,
+      dispatch,
+      leaveFolder,
+      leaveOpen,
+      markPersisted,
+      notice,
+      offerWork,
+      onRecord,
+      refreshRecent,
+      saveLog,
+      stopWatch,
+      switchSink,
+      takeIn,
+    ],
   )
 
   // A board that arrives while an open of the user saves what is open, or asks, waits for it, so the click and the answer still count.
