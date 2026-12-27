@@ -128,7 +128,7 @@ To use a new item later in the same patch, give it an `id`.
 
 `respond` takes a `status`: `adopted` (the change is on the board now), `declined` (you did not make it, and `text` says why), or `answered` (a question or note, answered in `text`).
 Its `text` has at most 600 characters.
-Put `for` on each edit made for an item: `apply` lists what you changed in `changed`, and Anatomy removes the mark once an adopted change is there.
+Put `for` on each edit made for an item: `apply` lists what you changed in `changed`, and Anatomy takes the adopted item off the map.
 `apply` raises `revision`, writes only a valid board, and keeps the old one as `.anatomy/board.prev.json`.
 `--base N` (the revision you read) stops a stale patch, `--dry-run` writes nothing, and `--cascade` drops what refers to a removed part.
 
