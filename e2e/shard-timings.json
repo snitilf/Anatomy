@@ -43,6 +43,7 @@
  "e2e/drafts.spec.ts": 4.91,
  "e2e/drag.spec.ts": 6.59,
  "e2e/easing.spec.ts": 3.88,
+ "e2e/edge-drag.spec.ts": 5,
  "e2e/edges.spec.ts": 4.03,
  "e2e/empty-screen.spec.ts": 2.38,
  "e2e/escape.spec.ts": 4.71,

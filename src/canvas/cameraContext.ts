@@ -1,6 +1,7 @@
 import { DUR } from '../app/motion'
 import type { Viewport } from '@xyflow/react'
 import type { Selection } from '../app/state'
+import type { StartEdgePan } from '../app/inHand'
 import { createContext, useContext } from 'react'
 import type { Rect } from '../layout/geometry'
 import type { Scene } from '../whiteboard/geometry'
@@ -95,6 +96,8 @@ export interface Camera {
    * `held` says that the key is still down, for a zoom at an even speed.
    */
   zoom(command: ZoomCommand, animate?: boolean, held?: boolean): void
+  /** The map moves along with a drag (`StartEdgePan`). */
+  edgePan: StartEdgePan
   /** Where a card is on the map now. */
   rectOf(id: string): Rect | undefined
   /**

@@ -71,6 +71,9 @@ import {
   MAX_ZOOM,
   type Frame,
   moveCamera,
+  dragLimits,
+  dragStep,
+  freeEdges,
   stepZoom,
   uncoveredMiddle,
   toastPlace,
@@ -82,12 +85,13 @@ import {
   type MapArea,
 } from './camera'
 import { CameraContext, CameraSlotContext, prefersStillness, type Camera as CameraApi } from './cameraContext'
+import { followEdge } from './edgePan'
 import { createRide, NO_LIMITS } from './ride'
 import { DIRECTIONS } from './focusOrder'
 import { Camera, DetailMode, KeepInLimits, KeepSelectionInView, LabelMode, LabelScale, MapDrag, StepFocus, WheelZoom, StepOffScreen } from './CameraControls'
 import { FAR_ENTER, FAR_EXIT, hiddenDetailText, labelStep, type DetailLevel } from './far'
 import { focusByHand, mapItself, selectQuietly } from '../app/drawerFocus'
-import { somethingInHand, takeInHand } from '../app/inHand'
+import { somethingInHand, takeInHand, type EdgePan } from '../app/inHand'
 import { bundleSelection } from '../app/boardState'
 import { onMid } from '../app/useMid'
 import { blockRect, boundsOf, frameConnection } from './bundleFrame'
@@ -285,10 +289,18 @@ interface Hold {
   cancelled: boolean
   /** Ends the hold that Escape has on the cards. */
   release: () => void
+  /** The map that moves along at its edges, for a drag by the pointer. */
+  pan?: EdgePan
   /** The edges and middles of the other cards in view, for the alignment guides. */
   targets: SnapTargets
   /** Snapping reach in board pixels at the zoom of the moment. */
   reach: number
+}
+
+/** What a card in hand lines up with: the other cards in view. */
+function targetsIn(rects: Readonly<Record<string, Rect>>, ids: readonly string[], viewport: Viewport, map: ReturnType<CameraApi['size']>): SnapTargets {
+  const others = Object.entries(rects).flatMap(([other, r]) => (ids.includes(other) ? [] : [r]))
+  return new SnapTargets(inView(others, viewport, map))
 }
 
 /**
@@ -640,12 +652,14 @@ export function Canvas() {
   const { box: routes, resolveNow } = useRouteBox(routesBox, far, mayReachFar(baseBounds, mapSize, below), board)
   const bounds = useMemo(() => fitBounds(baseBounds, () => routes, mapSize, below), [baseBounds, routes, mapSize, below])
   const limits = useMemo(() => zoomLimits(bounds, mapSize, below, reachBounds), [bounds, mapSize, below, reachBounds])
+  const holdingRef = useRef(holding)
   const boundsRef = useRef(bounds)
   const baseBoundsRef = useRef(baseBounds)
   const reachBoundsRef = useRef(reachBounds)
   const resolveNowRef = useRef(resolveNow)
   useLayoutEffect(() => {
     solvedRef.current = solved
+    holdingRef.current = holding
     boundsRef.current = bounds
     baseBoundsRef.current = baseBounds
     reachBoundsRef.current = reachBounds
@@ -934,6 +948,48 @@ export function Canvas() {
       zoom,
       rectOf,
       unmoved,
+      edgePan: (press, at, follow) => {
+        const flow = flowRef.current
+        const el = mapBox.current
+        if (!flow || !el) return { moved: () => false, end: () => {} }
+        const was = { view: flow.getViewport(), fitted: last.fitted }
+        const parts = holdingRef.current
+        const area = size()
+        let moved = false
+        let limits: { zoom: number; limit: ReturnType<typeof dragLimits> } | undefined
+        // As the reader's own drag of the map does, it stops where `dragLimits` says and asks no other limit.
+        const put = (view: Viewport) => {
+          lead.stop()
+          heading.current = undefined
+          moveCamera(flow, view, NO_LIMITS, area)
+        }
+        const stop = followEdge({
+          press,
+          at,
+          follow,
+          box: ({ x }) => freeEdges(el, x),
+          pan: (by) => {
+            const view = flow.getViewport()
+            if (limits?.zoom !== view.zoom) limits = { zoom: view.zoom, limit: dragLimits(parts, view.zoom, area) }
+            const to = dragStep(view, { x: view.x + by.x, y: view.y + by.y }, Infinity, limits.limit)
+            if (Math.hypot(to.x - view.x, to.y - view.y) < 1e-3) return false
+            moved = true
+            // A map that the reader pushed along is not framed again behind their back.
+            last.fitted = undefined
+            put(to)
+            return true
+          },
+        })
+        return {
+          moved: () => moved,
+          end: (putBack) => {
+            stop()
+            if (!putBack || !moved) return
+            put(was.view)
+            last.fitted = was.fitted
+          },
+        }
+      },
       carry: () => {
         const { fitted } = last
         const kept = unmoved()
@@ -1280,6 +1336,7 @@ export function Canvas() {
     const held = hold.current
     if (!held || held.cancelled) return
     held.cancelled = true
+    held.pan?.end(true)
     guides.current?.hide()
     setView((v) => (v && isHolding(v.interaction) ? putBack(v, held) : v))
   }, [])
@@ -1290,9 +1347,15 @@ export function Canvas() {
   }, [walkthrough, chosenTool, uiApi])
 
   // A map that goes away with cards in hand holds nothing any more.
-  useEffect(() => () => hold.current?.release(), [])
+  useEffect(
+    () => () => {
+      hold.current?.release()
+      hold.current?.pan?.end()
+    },
+    [],
+  )
 
-  /** Picks cards up: remembers the map for Escape, and the other cards in view for the guides. */
+  /** Picks cards up: remembers the map for Escape, and the other cards in view for the guides. Returns the hold. */
   const pickUp = useCallback(
     (ids: readonly string[], kind: Hold['kind'], group?: string, cancel: () => void = cancelHold) => {
       const before = viewRef.current
@@ -1300,19 +1363,20 @@ export function Canvas() {
       const flow = flowRef.current
       const viewport = flow?.getViewport() ?? { x: 0, y: 0, zoom: 1 }
       const size = camera.size()
-      const others = Object.entries(before.rects).flatMap(([other, r]) => (ids.includes(other) ? [] : [r]))
-      hold.current = {
+      const held: Hold = {
         ids,
         kind,
         before,
         cancelled: false,
         release: takeInHand(cancel),
-        targets: new SnapTargets(inView(others, viewport, size)),
+        targets: targetsIn(before.rects, ids, viewport, size),
         reach: SNAP_PX / viewport.zoom,
         ...(group ? { group } : {}),
       }
+      hold.current = held
       pointing.clear(true)
       setView((v) => (v ? { ...v, interaction: next(v.interaction, { type: 'pickUp', ids, kind }), dropped: undefined } : v))
+      return held
     },
     [camera, cancelHold, pointing],
   )
@@ -1322,6 +1386,7 @@ export function Canvas() {
     const held = hold.current
     hold.current = undefined
     held?.release()
+    held?.pan?.end()
     guides.current?.hide()
     const dropped = held && !held.cancelled ? held : undefined
     setView((v) => (v ? { ...v, interaction: next(v.interaction, { type: 'release' }), dropped } : v))
@@ -1336,6 +1401,16 @@ export function Canvas() {
   /** A card just dropped, whose view must show it once the pan limits include it. */
   const dropShown = useRef<{ id: string; at: Point } | undefined>(undefined)
 
+  /** Takes the card in hand to a place. It lines up with its neighbors on the way. */
+  const dragTo = useCallback((id: string, position: Point) => {
+    const held = hold.current
+    const rect = viewRef.current?.rects[id]
+    if (!held || held.cancelled || !rect) return
+    const lined = held.targets.move({ ...rect, ...position }, held.reach)
+    guides.current?.show(lined.vertical, lined.horizontal)
+    setView((v) => (v ? changed(v, id, { ...rect, x: Math.round(lined.x), y: Math.round(lined.y) }, { type: 'move' }, held) : v))
+  }, [])
+
   const onNodesChange = useCallback(
     (changes: NodeChangeset) => {
       for (const change of changes) {
@@ -1344,15 +1419,9 @@ export function Canvas() {
           const { id, position } = change
           const held = hold.current
           if (held?.kind === 'resize') continue
-          if (held) {
-            // A drag saves once, when the card is dropped. The card lines up with its neighbors on the way.
-            if (held.cancelled) continue
-            const rect = viewRef.current?.rects[id]
-            if (!rect) continue
-            const lined = held.targets.move({ ...rect, ...position }, held.reach)
-            guides.current?.show(lined.vertical, lined.horizontal)
-            setView((v) => (v ? changed(v, id, { ...rect, x: Math.round(lined.x), y: Math.round(lined.y) }, { type: 'move' }, held) : v))
-          }
+          // A drag saves once, when the card is dropped. The change that React Flow sends as it ends a drag only repeats its
+          // last place, from before the map moved along.
+          if (change.dragging !== false) dragTo(id, position)
         } else if (change.type === 'dimensions' && change.resizing !== undefined && change.dimensions) {
           const { id } = change
           if (change.resizing) {
@@ -1392,10 +1461,27 @@ export function Canvas() {
         }
       }
     },
-    [dispatch, pickUp, letGo, showPushed],
+    [dispatch, pickUp, letGo, showPushed, dragTo],
   )
 
-  const onDragStart = useCallback((_: unknown, node: { id: string }) => pickUp([node.id], 'drag'), [pickUp])
+  const onDragStart = useCallback(
+    (event: unknown, node: { id: string }) => {
+      const held = pickUp([node.id], 'drag')
+      const flow = flowRef.current
+      const rect = viewRef.current?.rects[node.id]
+      const { clientX: x, clientY: y } = event as MouseEvent
+      if (!held || !flow || !rect || typeof x !== 'number') return
+      // React Flow counts the drag from this event too, so both put the card at the same place.
+      const from = flow.screenToFlowPosition({ x, y })
+      held.pan = camera.edgePan(pressedAt.current, { x, y }, (pointer) => {
+        const to = flow.screenToFlowPosition(pointer)
+        // Other cards came into view.
+        held.targets = targetsIn(held.before.rects, held.ids, flow.getViewport(), camera.size())
+        dragTo(node.id, { x: rect.x + to.x - from.x, y: rect.y + to.y - from.y })
+      })
+    },
+    [pickUp, camera, dragTo],
+  )
 
   /**
    * A press that moved a little is a click to the reader, but React Flow already took it for a drag and drops the click.
@@ -1414,8 +1500,9 @@ export function Canvas() {
   const onDragStop = useCallback(
     (event: unknown, node: { id: string }) => {
       const held = letGo()
-      // After the card is let go, so the view moves a card that sits under the drawer only once nothing is held.
-      openIfClicked(event)
+      // After the card is let go, so the view moves a card that sits under the drawer only once nothing is held. A drag that
+      // took the map along is no click, also where it ends at its press.
+      if (!held?.pan?.moved()) openIfClicked(event)
       const current = viewRef.current
       // React Flow's own position has no snapping, so the drop is read from the map.
       const rect = current?.rects[node.id]
@@ -1552,13 +1639,14 @@ export function Canvas() {
   useGroupDrag(mapBox, {
     enabled: groupMovable,
     far: () => farRef.current,
-    zoom: () => flowRef.current?.getViewport().zoom ?? 1,
-    begin: (group) => {
+    toBoard: (at) => flowRef.current?.screenToFlowPosition(at) ?? at,
+    begin: (group, press, at, follow) => {
       const current = viewRef.current
       if (!current || hold.current) return false
       const ids = current.board.components.filter((c) => c.group === group && current.rects[c.id]).map((c) => c.id)
       if (ids.length === 0) return false
-      pickUp(ids, 'drag', group)
+      const held = pickUp(ids, 'drag', group)
+      if (held) held.pan = camera.edgePan(press, at, follow)
       return true
     },
     live: () => hold.current?.group !== undefined && !hold.current.cancelled,
@@ -1839,8 +1927,9 @@ export function Canvas() {
               onSelect={onInkSelect}
               onOpen={onInkOpen}
               onMoved={onInkMoved}
+              edgePan={camera.edgePan}
             />
-            {isDrawing(activeTool) && <DrawSurface tool={activeTool} boxes={boxes} onDrawn={onDrawn} />}
+            {isDrawing(activeTool) && <DrawSurface tool={activeTool} boxes={boxes} onDrawn={onDrawn} edgePan={camera.edgePan} />}
             {/* Tab goes from left to right: the zoom bar, then the tools. */}
             <ZoomBar />
             {!walkthrough && <Toolbar />}

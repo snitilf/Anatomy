@@ -1,6 +1,6 @@
 import { useReactFlow, ViewportPortal } from '@xyflow/react'
 import { useEffect, useRef, type PointerEvent, type RefObject } from 'react'
-import { takeInHand } from '../app/inHand'
+import { takeInHand, type EdgePan, type StartEdgePan } from '../app/inHand'
 import type { Point } from '../layout/geometry'
 import { arrowAt, pick, REACH, ringOf, type Boxes, type Ends } from '../layer/arrow'
 import { simplifyStroke } from '../layer/edits'
@@ -21,6 +21,8 @@ interface Gesture {
   points: Point[]
   /** The arrow as it would be let go now. Its ends stick with `now` in the next frame, so they do not jump about. */
   arrow?: Ends
+  /** The map that moves along at its edges, while an arrow is drawn. */
+  pan?: EdgePan | undefined
   frame: number
   /** Escape dropped it. The pointer may still be down, and its moves and its release then do nothing. */
   dropped?: boolean
@@ -33,7 +35,18 @@ interface Gesture {
  * The arrow lights what it would stick to, before the press and until the release, and is drawn as it will be saved.
  * The wheel and a pinch zoom, as on the map itself. The wheel never reaches the surface: the map takes it first.
  */
-export function DrawSurface({ tool, boxes, onDrawn }: { tool: Tool; boxes: Boxes; onDrawn: (drawn: Drawn) => void }) {
+export function DrawSurface({
+  tool,
+  boxes,
+  onDrawn,
+  edgePan,
+}: {
+  tool: Tool
+  boxes: Boxes
+  onDrawn: (drawn: Drawn) => void
+  /** The map moves along with the end of the arrow that is drawn. */
+  edgePan?: StartEdgePan
+}) {
   const flow = useReactFlow()
   const gesture = useRef<Gesture | undefined>(undefined)
   const ink = useRef<SVGSVGElement>(null)
@@ -47,6 +60,7 @@ export function DrawSurface({ tool, boxes, onDrawn }: { tool: Tool; boxes: Boxes
       if (!gesture.current) return
       cancelAnimationFrame(gesture.current.frame)
       gesture.current.release?.()
+      gesture.current.pan?.end()
     },
     [],
   )
@@ -92,6 +106,7 @@ export function DrawSurface({ tool, boxes, onDrawn }: { tool: Tool; boxes: Boxes
     gesture.current = g
     g.release = takeInHand(() => {
       g.dropped = true
+      g.pan?.end(true)
       cancelAnimationFrame(g.frame)
       clear()
     })
@@ -119,7 +134,15 @@ export function DrawSurface({ tool, boxes, onDrawn }: { tool: Tool; boxes: Boxes
       // A pen or a fast mouse sends several points per frame. All of them make the line.
       const events = typeof event.nativeEvent.getCoalescedEvents === 'function' ? event.nativeEvent.getCoalescedEvents() : []
       for (const e of events.length > 0 ? events : [event.nativeEvent]) g.points.push(toBoard(e))
-    } else aim(g, event)
+    } else {
+      aim(g, event)
+      // The end of the arrow is in hand, so the map moves along with it. The pen draws on the map as it lies.
+      if (g.arrow && !g.pan)
+        g.pan = edgePan?.(g.startScreen, { x: event.clientX, y: event.clientY }, ({ x, y }) => {
+          aim(g, { clientX: x, clientY: y })
+          draw()
+        })
+    }
     schedule()
   }
 
@@ -128,6 +151,7 @@ export function DrawSurface({ tool, boxes, onDrawn }: { tool: Tool; boxes: Boxes
     if (!g || event.pointerId !== g.pointer) return
     gesture.current = undefined
     g.release?.()
+    g.pan?.end()
     if (g.frame) cancelAnimationFrame(g.frame)
     clear()
     if (!commit || g.dropped) return
@@ -137,7 +161,7 @@ export function DrawSurface({ tool, boxes, onDrawn }: { tool: Tool; boxes: Boxes
     }
     aim(g, event)
     // A click points at nothing, and an arrow that came back to where it began does not either.
-    if (g.arrow && travelled(g, event)) onDrawn({ kind: 'arrow', ...g.arrow })
+    if (g.arrow && (g.pan?.moved() || travelled(g, event))) onDrawn({ kind: 'arrow', ...g.arrow })
   }
 
   return (

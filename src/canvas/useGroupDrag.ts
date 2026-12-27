@@ -1,16 +1,21 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
+import type { Point } from '../layout/geometry'
 
 /** A press that moves less than this, in screen pixels, is a click. */
 const CLICK_SLOP = 5
 
-/** What the map does with a drag of a group. Distances are in board units. */
+/** What the map does with a drag of a group. Distances are in board units, places of the pointer in screen pixels. */
 export interface GroupDrag {
   /** A group may be dragged: the Select tool, and no walkthrough playing. */
   enabled: boolean
   far: () => boolean
-  zoom: () => number
-  /** Picks the group up. False when it cannot be. */
-  begin: (group: string) => boolean
+  /** The point of the board under a place on the screen. */
+  toBoard: (at: Point) => Point
+  /**
+   * Picks the group up, pressed at `press` with the pointer at `at`. False when it cannot be. `follow` puts it under the
+   * pointer again after the map has moved along.
+   */
+  begin: (group: string, press: Point, at: Point, follow: () => void) => boolean
   /** Still in hand: not put back by Escape, and not gone. */
   live: () => boolean
   move: (dx: number, dy: number) => void
@@ -30,8 +35,8 @@ function handleOf(target: EventTarget | null, far: boolean): string | undefined 
 
 /**
  * Drags a group by its handle with our own pointer handling, not the map library's node drag: a press that moves under
- * `CLICK_SLOP` stays a click, and moves are coalesced to one for each frame. The pointer is captured, the view never moves
- * under the hand, and the click that ends a drag is not a click on what lies under it.
+ * `CLICK_SLOP` stays a click, and moves are coalesced to one for each frame. The pointer is captured, the view moves only
+ * along the edges of the map (`Camera.edgePan`), and the click that ends a drag is not a click on what lies under it.
  */
 export function useGroupDrag(box: RefObject<HTMLElement | null>, drag: GroupDrag) {
   const latest = useRef(drag)
@@ -51,13 +56,18 @@ export function useGroupDrag(box: RefObject<HTMLElement | null>, drag: GroupDrag
       let at = { x: clientX, y: clientY }
       let started = false
       let frame = 0
+      /** The point of the board that was taken. The pointer keeps it, also while the map moves. */
+      let from = { x: 0, y: 0 }
       const delta = () => {
-        const zoom = latest.current.zoom()
-        return { dx: Math.round((at.x - clientX) / zoom), dy: Math.round((at.y - clientY) / zoom) }
+        const now = latest.current.toBoard(at)
+        return { dx: Math.round(now.x - from.x), dy: Math.round(now.y - from.y) }
+      }
+      const put = () => {
+        if (latest.current.live()) latest.current.move(delta().dx, delta().dy)
       }
       const flush = () => {
         frame = 0
-        if (latest.current.live()) latest.current.move(delta().dx, delta().dy)
+        put()
       }
       const finish = (event: PointerEvent, dropped: boolean) => {
         if (event.pointerId !== pointerId) return
@@ -83,7 +93,9 @@ export function useGroupDrag(box: RefObject<HTMLElement | null>, drag: GroupDrag
         at = { x: move.clientX, y: move.clientY }
         if (!started) {
           if (Math.hypot(at.x - clientX, at.y - clientY) < CLICK_SLOP) return
-          if (!latest.current.begin(group)) return finish(move, false)
+          const press = { x: clientX, y: clientY }
+          from = latest.current.toBoard(press)
+          if (!latest.current.begin(group, press, at, put)) return finish(move, false)
           started = true
           root.dataset.carrying = ''
           target.setPointerCapture?.(pointerId)
