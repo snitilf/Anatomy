@@ -321,7 +321,12 @@ describe('feedback', () => {
         { feedbackId: 'mark-9z8y7x6w5v4u', status: 'declined', text: 'Not needed.', changed: [] },
       ],
     })
-    expect(r.stdout).toContain('+ responses/note-a1b2c3d4e5f6')
+    // The text counts the answers in one line, and does not repeat what the patch said.
+    expect(r.stdout).toContain('\nresponses: 3 answers\n')
+    expect(r.stdout).not.toMatch(/responses[./](?!items)/)
+    const report = JSON.parse(apply(patch, ['--json'], files).stdout) as { diff: string[] }
+    expect(report.diff).toContain('+ responses/note-a1b2c3d4e5f6')
+    expect(report.diff).toContain('~ responses.respondsTo')
     // Everything is answered, so the validator has nothing to say.
     expect(runAnatomy(['validate', '--strict'], r.io).code).toBe(0)
   })
@@ -385,6 +390,8 @@ describe('feedback', () => {
     }
     const r = apply([{ op: 'respond', for: 'note-a1b2c3d4e5f6', status: 'answered', text: 'New.' }], [], { ...files, [BOARD]: pretty(board) })
     expect(r.board().responses.items.map((x: { feedbackId: string }) => x.feedbackId)).toEqual(['note-a1b2c3d4e5f6'])
+    // The patch did not write the line that drops an old answer, so it is still listed.
+    expect(r.stdout).toContain('- responses/note-x1\nresponses: 1 answer\n')
   })
 
   it('leaves out of changed what is not a part or a connection on the board', () => {

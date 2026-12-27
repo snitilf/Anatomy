@@ -11,6 +11,7 @@ import { parseBoard } from '../board/validate'
 import type { FeedbackItem } from '../feedback/types'
 import { usage } from './anatomy'
 import { applyPatch, OP_KEYS } from './apply'
+import { splitGuide } from './topics'
 
 // Every place that tells an agent how to change a board must say the same thing, and name only what the tool has.
 // These are text checks over the files, with no framework.
@@ -31,6 +32,7 @@ const docs: Record<string, string> = {
   'docs/board-format.md': read('docs/board-format.md'),
   'skills/anatomy/SKILL.md': read('skills/anatomy/SKILL.md'),
   'the .anatomy/README.md that the app writes': agentReadme(),
+  'the ask topic that the app writes': splitGuide(read('docs/authoring-guide.md')).find((topic) => topic.name === 'ask')!.text,
   'the Send prompt': SEND_PROMPT,
   'anatomy help': help,
   'src/examples/anatomy.board.json': read('src/examples/anatomy.board.json'),
@@ -171,8 +173,8 @@ describe('the setup section of the agent instructions', () => {
 })
 
 describe('the .gitignore lines of the user documents', () => {
-  // The README core that the app writes is left out on purpose: `layer.backup.json` is no longer written, and no new project has one.
-  it.each(['README.md', 'CLAUDE.md', 'skills/anatomy/SKILL.md'])('%s also names the old layer backup, and says that kept/ ignores itself', (name) => {
+  // The agent texts say these lines once, in the ask topic, which a first board reads. SKILL.md and the README core leave them out.
+  it.each(['README.md', 'CLAUDE.md', 'the ask topic that the app writes'])('%s also names the old layer backup, and says that kept/ ignores itself', (name) => {
     const paragraph = docs[name]!.split(/\n\s*\n/).find((p) => p.includes('.gitignore'))!
     expect(paragraph, name).toContain('.anatomy/layer.backup.json')
     expect(docs[name], name).toContain('The folder `.anatomy/kept/` ignores itself')
@@ -182,14 +184,11 @@ describe('the .gitignore lines of the user documents', () => {
 describe('the .gitignore lines', () => {
   const ignored = ['layer.json', 'feedback.json', 'anatomy.mjs', 'patch.json', 'board.prev.json']
 
-  it.each(['README.md', 'CLAUDE.md', 'the .anatomy/README.md that the app writes', 'skills/anatomy/SKILL.md'])(
-    '%s lists every file of .anatomy that stays out of git',
-    (name) => {
-      const paragraph = docs[name]!.split(/\n\s*\n/).find((p) => p.includes('.gitignore'))
-      expect(paragraph, name).toBeDefined()
-      expect(ignored.filter((file) => !paragraph!.includes(file))).toEqual([])
-    },
-  )
+  it.each(['README.md', 'CLAUDE.md', 'the ask topic that the app writes'])('%s lists every file of .anatomy that stays out of git', (name) => {
+    const paragraph = docs[name]!.split(/\n\s*\n/).find((p) => p.includes('.gitignore'))
+    expect(paragraph, name).toBeDefined()
+    expect(ignored.filter((file) => !paragraph!.includes(file))).toEqual([])
+  })
 })
 
 // docs/board-format.md and the authoring guide repeat the schema for the people and agents who read them. These checks keep each
