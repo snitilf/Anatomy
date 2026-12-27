@@ -195,6 +195,7 @@ export function WalkthroughBar() {
             onClick={aside ? undefined : main.run}
             aria-keyshortcuts={ariaShortcut(main.command.keys?.[0])}
             data-command={main.command.id}
+            data-walk-main=""
           >
             {word}
             {word === 'Next' && <CaretRight size={14} />}

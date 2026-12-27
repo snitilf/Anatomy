@@ -76,6 +76,8 @@ const PLACES: Record<string, readonly (readonly [code: string, ...ways: string[]
   'overview/actions.ts': [
     ['showOnMap(', 'a part on the Overview'],
     ['playWalkthrough(', 'Start on the Overview', 'the first walkthrough on the Overview'],
+    ["type: 'select'", 'Continue on the Overview'],
+    ['playWalkthrough(', 'Continue on the Overview'],
     ['showNotes(', 'the link to the notes on the Overview'],
   ],
   'scenarios/WalkthroughBar.tsx': [['playWalkthrough(', 'the next walkthrough, from the last step']],

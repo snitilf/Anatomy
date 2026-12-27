@@ -283,6 +283,26 @@ test('the first view says what the board is made of, starts the first walkthroug
   await expect(page.getByTestId('inspector').getByRole('heading', { level: 2 })).toHaveText(name)
 })
 
+test('Continue on the Overview goes back to the paused step, framed again after a part was chosen and the view moved', async ({ page }) => {
+  await open(page, REFUND)
+  await page.keyboard.press('ControlOrMeta+k')
+  await page.getByRole('combobox').fill('Play')
+  await page.getByRole('option').first().click()
+  const bar = page.getByRole('region', { name: /^Walkthrough: / })
+  await bar.getByRole('button', { name: 'Next' }).click()
+  await settleMap(page, 300)
+  const framed = await viewport(page)
+  await page.locator('.react-flow__node-card').first().click()
+  await zoomOut(page)
+  await tab(page, 'Overview').click()
+  await page.getByTestId('overview').getByRole('button', { name: 'Continue, step 2 of 5' }).press('Enter')
+  await expect(bar.getByRole('button', { name: 'Next' })).toBeFocused()
+  await expect(bar).toContainText('Step 2 of 5')
+  await expect(page.locator('.react-flow__node-card.selected')).toHaveCount(0)
+  await settleMap(page, 300)
+  expect(await viewport(page)).toBe(framed)
+})
+
 test('a board with no walkthrough has no button, a group with no description no empty line, and parts in no group a block of their own', async ({
   page,
 }, testInfo) => {
