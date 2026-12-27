@@ -1262,6 +1262,11 @@ export function WorkspaceProvider({
     return persisted?.sink === sink && persisted.gone ? { kind: 'unsaved' } : { kind: 'saving' }
   }, [board, sink, phase, unavailable, queueStatus, persisted, layerJson])
 
+  // An error that said the work is not saved goes once it is.
+  useEffect(() => {
+    if (save.kind === 'saved') toast.clearError('saved')
+  }, [save.kind])
+
   // Ask before the page closes or reloads with work that is not saved yet, and start writing it.
   const unsaved = unsavedWork(save, layer)
   useEffect(() => {

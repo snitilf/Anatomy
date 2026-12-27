@@ -9,6 +9,7 @@ import { focusByHand } from './drawerFocus'
 import { downloadText } from './download'
 import { useAppDispatch, useAppStoreApi } from './store'
 import { useUi, useUiApi } from './ui'
+import { useCopied } from './useCopied'
 import { useWorkspace } from './workspaceContext'
 import { CameraSlotContext } from '../canvas/cameraContext'
 import { buildFeedback, serializeFeedback, unsentCount } from '../feedback/build'
@@ -43,6 +44,7 @@ export function SendFoot() {
   /** Whether the browser took the last copy. Without it the prompt is shown, to be selected by hand. */
   const [copied, setCopied] = useState<boolean>()
   const [busy, setBusy] = useState(false)
+  const mark = useCopied()
   const sendRef = useRef<HTMLButtonElement>(null)
   const sentRef = useRef<HTMLDivElement>(null)
 
@@ -195,9 +197,20 @@ export function SendFoot() {
       </div>
       {well}
       <div className={styles.actions}>
-        <button type="button" className={buttons.button} onClick={() => void copyText(prompt).then(setCopied)}>
+        <button
+          type="button"
+          className={buttons.button}
+          onClick={() =>
+            void copyText(prompt).then((ok) => {
+              setCopied(ok)
+              if (ok) mark.copied()
+            })
+          }
+        >
+          {mark.icon}
           Copy prompt
         </button>
+        {mark.said}
         {again > 0 && !sent && (
           <button type="button" className={clsx(buttons.button, buttons.quiet)} disabled={busy} onClick={() => void send()}>
             {inFolder ? 'Send again' : 'Download again'}

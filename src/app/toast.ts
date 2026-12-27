@@ -20,6 +20,8 @@ let api: Sonner | undefined
 const mounted = new Set<string | undefined>()
 let waiting: Waiting[] = []
 let counter = 0
+/** The IDs that now say an error. */
+const errors = new Set<string | number>()
 const listeners = new Set<() => void>()
 
 /** Whether a toast waits for a Toaster, which is what asks for its script to load. */
@@ -32,8 +34,9 @@ const changed = () => {
   for (const listener of listeners) listener()
 }
 
-function send(options: Options | undefined, show: (api: Sonner, id: string | number) => void): string | number {
-  const id = options?.id ?? `toast-${++counter}`
+function send(message: string, options: Options | undefined, show: (api: Sonner, id: string | number) => void): string | number {
+  // The same words twice are one message. Each button, such as Undo, acts on its own thing, so those stay apart.
+  const id = options?.id ?? (options?.action ? `toast-${++counter}` : message)
   if (api && mounted.has(options?.toasterId)) show(api, id)
   else {
     // A toast that is sent again with the same ID takes the place of the one that waits, as it does in Sonner.
@@ -57,10 +60,18 @@ export function toasterMounted(sonner: Sonner, toasterId: string | undefined): (
 }
 
 export function toast(message: string, options?: Options): string | number {
-  return send(options, (sonner, id) => void sonner(message, { ...options, id }))
+  errors.delete(options?.id ?? message)
+  // The button of an earlier message with this ID goes.
+  return send(message, options, (sonner, id) => void sonner(message, { action: undefined, ...options, id }))
 }
 
-toast.error = (message: string, options?: Options): string | number => send(options, (sonner, id) => void sonner.error(message, { ...options, id }))
+/** An error stays until the user closes it, so it has a button for that. */
+toast.error = (message: string, options?: Options): string | number => {
+  const action = { label: 'Dismiss', onClick: () => {} }
+  const id = send(message, options, (sonner, id) => void sonner.error(message, { action, ...options, id }))
+  errors.add(id)
+  return id
+}
 
 /** Closes the toast with this ID, or takes it back if it still waits. */
 toast.dismiss = (id: string | number): void => {
@@ -69,4 +80,9 @@ toast.dismiss = (id: string | number): void => {
     changed()
   }
   api?.dismiss(id)
+}
+
+/** Closes the error with this ID once it is no longer true. */
+toast.clearError = (id: string | number): void => {
+  if (errors.delete(id)) toast.dismiss(id)
 }

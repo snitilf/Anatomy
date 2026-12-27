@@ -40,16 +40,15 @@ export async function writeAgentFiles(write: WorkspaceApi['writeFolderFile']): P
 
 /**
  * Copy prompt, on the start screen and in the how-to dialog: the prompt goes to the clipboard while the agent files go
- * into the folder, and one toast says what happened once both are done. It starts `copy` first, so the clipboard still
+ * into the folder, and one message says what happened once both are done. It starts `copy` first, so the clipboard still
  * counts the click. Resolves to whether the prompt was copied, which the caller answers when it was not.
  */
 export async function copyPromptAndFiles(copy: Promise<boolean>, write: WorkspaceApi['writeFolderFile'], options: ExternalToast = {}): Promise<boolean> {
   const [copied, written] = await Promise.all([copy, writeAgentFiles(write)])
   if (copied) {
-    toast(written ? 'Prompt copied. Agent files added to .anatomy/.' : 'Prompt copied. Could not add the agent files to .anatomy/.', {
-      id: 'copy-prompt',
-      ...options,
-    })
+    const same = { id: 'copy-prompt', ...options }
+    if (written) toast('Prompt copied. Agent files added to .anatomy/.', same)
+    else toast.error('Prompt copied. Could not add the agent files to .anatomy/.', same)
   }
   return copied
 }

@@ -103,6 +103,7 @@ import { NO_MARKS, revisionMarkers } from './revisionMarkers'
 import styles from './Canvas.module.css'
 import { GroupNode } from './GroupNode'
 import { MapHint } from './MapHint'
+import { useToasting } from './useToasting'
 import { RelationshipEdge } from './RelationshipEdge'
 import { inView, SNAP_PX, SnapTargets } from './snap'
 import { SnapGuides, type GuideLines } from './SnapGuides'
@@ -491,21 +492,15 @@ export function Canvas() {
   /** A frame of the next layout that is wanted (`fitAfterLayout`): the layout solved when it was asked, and until when. */
   const fitPending = useRef<{ after: unknown; until: number } | undefined>(undefined)
   const solvedRef = useRef<unknown>(undefined)
-  // Toasts sit in the slot above the bottom controls, centered on the map. The toaster reads these two values. The map stays
-  // mounted, hidden, under the Overview, where a toast goes in the middle of the window, so they are only set on the map.
+  // Messages sit at the bottom right of the map, over a bar that reaches there. The toaster reads this height. The map stays
+  // mounted, hidden, under the Overview, where a message sits in the corner of the window, so it is only set on the map.
   const screen = useUi((u) => u.view)
   const screenRef = useRef(screen)
   const publishToast = useCallback(() => {
     const el = mapBox.current
     const root = document.documentElement
-    if (!el || screenRef.current !== 'map') {
-      root.style.removeProperty('--toast-base')
-      root.style.removeProperty('--toast-x')
-      return
-    }
-    const place = toastPlace(el)
-    root.style.setProperty('--toast-base', `${Math.ceil(place.bottom)}px`)
-    root.style.setProperty('--toast-x', `${Math.round(place.center)}px`)
+    if (!el || screenRef.current !== 'map') return void root.style.removeProperty('--toast-bottom')
+    root.style.setProperty('--toast-bottom', `${Math.ceil(toastPlace(el))}px`)
   }, [])
   useLayoutEffect(() => {
     screenRef.current = screen
@@ -565,10 +560,7 @@ export function Canvas() {
     if (!el) return
     measureMap()
     const root = document.documentElement
-    const leave = () => {
-      root.style.removeProperty('--toast-base')
-      root.style.removeProperty('--toast-x')
-    }
+    const leave = () => void root.style.removeProperty('--toast-bottom')
     if (typeof ResizeObserver === 'undefined') return leave
     const observer = new ResizeObserver(measureMap)
     observer.observe(el)
@@ -607,7 +599,7 @@ export function Canvas() {
     }
   }, [board, measureMap])
 
-  // The drawer opening or closing moves the toolbars and the middle of the free area, which toasts follow.
+  // The drawer opening or closing moves the toolbars and the middle of the free area, which messages follow.
   const drawerOpen = useUi((u) => u.drawer)
   useLayoutEffect(() => {
     if (mapBox.current) measureMap()
@@ -1830,12 +1822,13 @@ export function Canvas() {
  */
 function HiddenDetail({ detail, quiet, heldBack, noRoomAt }: { detail: DetailLevel; quiet: boolean; heldBack: number; noRoomAt: ReadonlyMap<number, number> }) {
   const step = useViewportStore((s) => labelStep(s.transform[2]))
+  const toasting = useToasting()
   const text = hiddenDetailText(detail, quiet, heldBack + (noRoomAt.get(step) ?? 0))
   if (!text) return null
   // What is hidden, then how to read it, which a narrow map leaves off.
   const end = text.indexOf('. ') + 1
   return (
-    <div className={styles.hiddenDetail} data-testid="hidden-detail" role="status" aria-live="polite">
+    <div className={styles.hiddenDetail} data-testid="hidden-detail" data-yielding={toasting || undefined} role="status" aria-live="polite">
       {text.slice(0, end)} <span className={styles.how}>{text.slice(end + 1)}</span>
     </div>
   )

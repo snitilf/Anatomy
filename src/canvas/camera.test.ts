@@ -22,6 +22,7 @@ import {
   SELECT_ROOM,
   stepFrame,
   stepZoom,
+  toastPlace,
   uncoveredMiddle,
   shiftBesideDrawer,
   zoomAround,
@@ -640,6 +641,31 @@ describe('an overlay over the bottom of the map, such as the walkthrough bar', (
     expect(boxInView({ x: 0, y: 0, zoom: 1 }, area, card)).toBe(false)
     const framed = frameViewport(zoomLimits(card, area), area, { box: card, padding: 0.25, maxZoom: 1 })
     expect(boxInView(framed, area, card)).toBe(true)
+  })
+})
+
+describe('where a message sits on the map', () => {
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  /** A map that ends at 600 in a window that ends there too, with a tool bar at these places. */
+  function scene(mapWidth: number, bar: { left: number; top: number; width: number }) {
+    window.innerHeight = 600
+    document.body.innerHTML = '<div id="map"><div role="toolbar"></div></div>'
+    const el = document.getElementById('map')!
+    el.getBoundingClientRect = () => rect(0, 0, mapWidth, 600)
+    el.firstElementChild!.getBoundingClientRect = () => rect(bar.left, bar.top, bar.width, 38)
+    return el
+  }
+
+  it('is the bottom right corner while the tool bar does not reach into it', () => {
+    expect(toastPlace(scene(1000, { left: 430, top: 550, width: 140 }))).toBe(12)
+  })
+
+  it('is above a tool bar that reaches into the corner, also one a row up, which a tall message would cover', () => {
+    expect(toastPlace(scene(660, { left: 260, top: 550, width: 140 }))).toBe(600 - 550 + 8)
+    expect(toastPlace(scene(660, { left: 260, top: 506, width: 140 }))).toBe(600 - 506 + 8)
   })
 })
 
