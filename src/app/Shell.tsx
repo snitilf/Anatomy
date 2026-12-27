@@ -23,6 +23,7 @@ import { copyText } from './clipboard'
 import { Dialogs } from './Dialogs'
 import { EmptyState } from './EmptyState'
 import { ringsShow } from './inputMode'
+import { LazyToaster } from './LazyToaster'
 import { ChunkBoundary } from './ChunkBoundary'
 import { boardCode, loadedBoardCode } from './boardCode'
 import { canvasScript, commandMenuScript, shortcutsScript, useOnDemand, type OnDemand } from './onDemand'
@@ -290,12 +291,12 @@ function ShellBody() {
         playOrigin.current = null
       },
       keepFocus: (target) => requestAnimationFrame(() => focusIfLost(target() ?? null)),
-      copyPrompt: () => {
-        // The copy runs first, inside the click, where the browser still allows it.
-        void copyPromptAndFiles(copyText(FIRST_BOARD_PROMPT), writeFolderFile).then((copied) => {
-          if (!copied) toast('Could not copy. Copy it under How to make a board.')
-        })
-      },
+      // The copy runs first, inside the click, where the browser still allows it.
+      copyPrompt: () =>
+        copyPromptAndFiles(copyText(FIRST_BOARD_PROMPT), writeFolderFile).then((copied) => {
+          if (!copied) toast.error('Could not copy. Copy it under How to make a board.')
+          return copied
+        }),
     }),
     [dispatch, store, uiApi, writeFolderFile, focusIfLost],
   )
@@ -359,6 +360,8 @@ function ShellBody() {
               <EmptyState />
             )}
           </div>
+          {/* Inside the page, so the messages see how much of it the panel takes. */}
+          <LazyToaster />
         </main>
         <Dialogs />
         {howToSeen && (

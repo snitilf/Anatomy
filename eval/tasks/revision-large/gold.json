@@ -1,0 +1,133 @@
+{
+  "id": "revision-large",
+  "kind": "revision",
+  "components": [
+    {
+      "name": "Ticket form",
+      "aliases": []
+    },
+    {
+      "name": "Triage rules",
+      "aliases": []
+    },
+    {
+      "name": "Ticket store",
+      "aliases": []
+    },
+    {
+      "name": "Queue manager",
+      "aliases": []
+    },
+    {
+      "name": "Agent desk",
+      "aliases": []
+    },
+    {
+      "name": "Escalation",
+      "aliases": []
+    },
+    {
+      "name": "Assignment",
+      "aliases": []
+    },
+    {
+      "name": "Daily digest",
+      "aliases": []
+    },
+    {
+      "name": "Dashboard",
+      "aliases": []
+    },
+    {
+      "name": "Customer",
+      "aliases": []
+    },
+    {
+      "name": "Email inbox",
+      "aliases": []
+    },
+    {
+      "name": "Billing system",
+      "aliases": []
+    },
+    {
+      "name": "Chat widget",
+      "aliases": []
+    },
+    {
+      "name": "Knowledge base",
+      "aliases": ["Answer library", "Help articles"]
+    }
+  ],
+  "edges": [
+    {
+      "from": "Billing system",
+      "to": "Email inbox"
+    },
+    {
+      "from": "Customer",
+      "to": "Dashboard"
+    },
+    {
+      "from": "Daily digest",
+      "to": "Email inbox"
+    },
+    {
+      "from": "Triage rules",
+      "to": "Dashboard"
+    },
+    {
+      "from": "Chat widget",
+      "to": "Assignment"
+    },
+    {
+      "from": "Dashboard",
+      "to": "Billing system"
+    },
+    {
+      "from": "Triage rules",
+      "to": "Escalation"
+    },
+    {
+      "from": "Chat widget",
+      "to": "Ticket form"
+    },
+    {
+      "from": "Ticket form",
+      "to": "Ticket store"
+    },
+    {
+      "from": "Customer",
+      "to": "Ticket store"
+    },
+    {
+      "from": "Escalation",
+      "to": "Ticket store"
+    },
+    {
+      "from": "Triage rules",
+      "to": "Agent desk"
+    },
+    {
+      "from": "Assignment",
+      "to": "Billing system"
+    },
+    {
+      "from": "Triage rules",
+      "to": "Daily digest"
+    },
+    {
+      "from": "Ticket store",
+      "to": "Queue manager"
+    },
+    {
+      "from": "Agent desk",
+      "to": "Knowledge base"
+    }
+  ],
+  "minUnknowns": 0,
+  "needsDocumentedIntent": false,
+  "startRevision": 1,
+  "feedbackId": "feedback-large0000001",
+  "notes": "An update of a map of 13 parts. The drawing asks for a new group of three parts. The arrow has no note, and the board does not show a line from Escalation to Dashboard: add it, or say why not or ask. The question is answered from Triage rules. The note adds a part and a line."
+}

@@ -119,6 +119,8 @@ export type ApplyResult =
       to: number
       /** One line per change, by ID: `~ components/payment.summary`, `+ relationships/api-to-queue`, `- components/old`. */
       diff: string[]
+      /** The IDs of the feedback items that a `respond` operation of this patch answers. */
+      responded: string[]
       /** Warnings of `parseBoard` for the new board. */
       warnings: BoardProblem[]
       board: Board
@@ -753,7 +755,7 @@ export function applyPatch(input: ApplyInput): ApplyResult {
       const because = notes.find((n) => line.slice(2) === n.path)
       return because === undefined ? line : `${line} (cascade, with ${because.because})`
     })
-    return { ok: true, text, from, to: from + 1, diff: lines, warnings: parsed.warnings, board: parsed.board, assigned }
+    return { ok: true, text, from, to: from + 1, diff: lines, responded: [...answers.keys()], warnings: parsed.warnings, board: parsed.board, assigned }
   }
   if (!parsed.ok && !input.cascade) {
     for (const [id, where] of removed) {

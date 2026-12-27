@@ -31,7 +31,7 @@
   color: var(--fg-3);
 }
 
-/* A toast shows in the same place, and the walkthrough bar over it, so the hint steps aside while either shows, and while the
+/* The hint steps aside while a message or the walkthrough bar shows, and while the
  * drawer is open. It keeps its room, so the fit does not change. */
 .hint[data-yielding],
 :global([data-drawer-open]) .hint {

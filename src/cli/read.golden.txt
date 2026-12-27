@@ -10,11 +10,11 @@ payment  "Payment"  backend
 database  "Database"  backend
 warehouse  "Warehouse queue"  backend
 connections 5
-cart-to-checkout  cart > checkout  sends-data-to  "items"
-checkout-to-api  checkout > api  calls  "place order"
-api-to-payment  api > payment  calls  "charge"
-api-to-database  api > database  stores-in  "order"
-api-to-warehouse  api > warehouse  triggers  "paid order"
+cart-to-checkout  sends-data-to  "items"
+checkout-to-api  calls  "place order"
+api-to-payment  calls  "charge"
+api-to-database  stores-in  "order"
+api-to-warehouse  triggers  "paid order"
 items 1
 question 1: q-timeout
 scenarios 1
@@ -32,11 +32,11 @@ payment  "Payment"  backend
 database  "Database"  backend
 warehouse  "Warehouse queue"  backend
 connections 5
-cart-to-checkout  cart > checkout  sends-data-to  "items"
-checkout-to-api  checkout > api  calls  "place order"
-api-to-payment  api > payment  calls  "charge"
-api-to-database  api > database  stores-in  "order"
-api-to-warehouse  api > warehouse  triggers  "paid order"
+cart-to-checkout  sends-data-to  "items"
+checkout-to-api  calls  "place order"
+api-to-payment  calls  "charge"
+api-to-database  stores-in  "order"
+api-to-warehouse  triggers  "paid order"
 items 1
 question 1: q-timeout
 scenarios 1
@@ -54,11 +54,11 @@ payment  "Payment"  backend
 database  "Database"  backend
 warehouse  "Warehouse queue"  backend
 connections 5
-cart-to-checkout  cart > checkout  sends-data-to  "items"
-checkout-to-api  checkout > api  calls  "place order"
-api-to-payment  api > payment  calls  "charge"
-api-to-database  api > database  stores-in  "order"
-api-to-warehouse  api > warehouse  triggers  "paid order"
+cart-to-checkout  sends-data-to  "items"
+checkout-to-api  calls  "place order"
+api-to-payment  calls  "charge"
+api-to-database  stores-in  "order"
+api-to-warehouse  triggers  "paid order"
 items 1
 question 1: q-timeout
 scenarios 1
@@ -77,11 +77,11 @@ database  "Database"  backend
 warehouse  "Warehouse queue"  backend
 mailer  "Mailer"
 connections 5
-cart-to-checkout  cart > checkout  sends-data-to  "items"
-checkout-to-api  checkout > api  calls  "place order"
-api-to-payment  api > payment  calls  "charge"
-api-to-database  api > database  stores-in  "order"
-api-to-warehouse  api > warehouse  triggers  "paid order"
+cart-to-checkout  sends-data-to  "items"
+checkout-to-api  calls  "place order"
+api-to-payment  calls  "charge"
+api-to-database  stores-in  "order"
+api-to-warehouse  triggers  "paid order"
 items 1
 question 1: q-timeout
 scenarios 1
@@ -99,11 +99,11 @@ payment  "Payment"  backend
 database  "Database"  backend
 warehouse  "Warehouse queue"  backend
 connections 5
-cart-to-checkout  cart > checkout  sends-data-to  "items"
-checkout-to-api  checkout > api  calls  "place order"
-api-to-payment  api > payment  calls  "charge"
-api-to-database  api > database  stores-in  "order"
-api-to-warehouse  api > warehouse  triggers  "paid order"
+cart-to-checkout  sends-data-to  "items"
+checkout-to-api  calls  "place order"
+api-to-payment  calls  "charge"
+api-to-database  stores-in  "order"
+api-to-warehouse  triggers  "paid order"
 items 1
 question 1: q-timeout
 scenarios 1
@@ -121,11 +121,11 @@ payment  "Payment"  backend
 database  "Database"  backend
 warehouse  "Warehouse queue"  backend
 connections 5
-cart-to-checkout  cart > checkout  sends-data-to  "items"
-checkout-to-api  checkout > api  calls  "place order"
-api-to-payment  api > payment  calls  "charge"
-api-to-database  api > database  stores-in  "order"
-api-to-warehouse  api > warehouse  triggers  "paid order"
+cart-to-checkout  sends-data-to  "items"
+checkout-to-api  calls  "place order"
+api-to-payment  calls  "charge"
+api-to-database  stores-in  "order"
+api-to-warehouse  triggers  "paid order"
 items 1
 question 1: q-timeout
 scenarios 1
@@ -143,11 +143,11 @@ payment  "Payment"  backend
 database  "Database"  backend
 warehouse  "Warehouse queue"  backend
 connections 5
-cart-to-checkout  cart > checkout  sends-data-to  "items"
-checkout-to-api  checkout > api  calls  "place order"
-api-to-payment  api > payment  calls  "charge"
-api-to-database  api > database  stores-in  "order"
-api-to-warehouse  api > warehouse  triggers  "paid order"
+cart-to-checkout  sends-data-to  "items"
+checkout-to-api  calls  "place order"
+api-to-payment  calls  "charge"
+api-to-database  stores-in  "order"
+api-to-warehouse  triggers  "paid order"
 items 1
 question 1: q-timeout
 scenarios 1
@@ -165,11 +165,11 @@ payment  "Payment"  backend
 database  "Database"  backend
 warehouse  "Warehouse queue"  backend
 connections 5
-cart-to-checkout  cart > checkout  sends-data-to  "items"
-checkout-to-api  checkout > api  calls  "place order"
-api-to-payment  api > payment  calls  "charge"
-api-to-database  api > database  stores-in  "order"
-api-to-warehouse  api > warehouse  triggers  "paid order"
+cart-to-checkout  sends-data-to  "items"
+checkout-to-api  calls  "place order"
+api-to-payment  calls  "charge"
+api-to-database  stores-in  "order"
+api-to-warehouse  triggers  "paid order"
 items 1
 question 1: q-timeout
 scenarios 1
@@ -191,11 +191,11 @@ payment  "Payment"  backend
 database  "Database"  backend
 warehouse  "Warehouse queue"  backend
 connections 5
-cart-to-checkout  cart > checkout  sends-data-to  "items"
-checkout-to-api  checkout > api  calls  "place order"
-api-to-payment  api > payment  calls  "charge"
-api-to-database  api > database  stores-in  "order"
-api-to-warehouse  api > warehouse  triggers  "paid order"
+cart-to-checkout  sends-data-to  "items"
+checkout-to-api  calls  "place order"
+api-to-payment  calls  "charge"
+api-to-database  stores-in  "order"
+api-to-warehouse  triggers  "paid order"
 items 1
 question 1: q-timeout
 scenarios 1
@@ -207,7 +207,7 @@ feedback-k2m9x0q4z7ab  board shop  base rev 3  3 items, 1 withdrawn not shown
 note-a1b2c3d4e5f6  question  on ?  "What happens when the payment call times out?"
 edit-0p9o8i7u6y5t  note  on ?  "Use Ledger."
 mark-9z8y7x6w5v4u  drawing  "Fraud check"
-Answer each item with an apply operation: {"op": "respond", "for": "<id>", "status": "adopted|declined|answered", "text": "..."}.
+Answer each: {"op": "respond", "for": "<id>", "status": "adopted|declined|answered", "text": "..."}
 
 ## feedback forgotten in the next revision: outline
 (exit 0)
@@ -221,11 +221,11 @@ payment  "Payment"  backend
 database  "Database"  backend
 warehouse  "Warehouse queue"  backend
 connections 5
-cart-to-checkout  cart > checkout  sends-data-to  "items"
-checkout-to-api  checkout > api  calls  "place order"
-api-to-payment  api > payment  calls  "charge"
-api-to-database  api > database  stores-in  "order"
-api-to-warehouse  api > warehouse  triggers  "paid order"
+cart-to-checkout  sends-data-to  "items"
+checkout-to-api  calls  "place order"
+api-to-payment  calls  "charge"
+api-to-database  stores-in  "order"
+api-to-warehouse  triggers  "paid order"
 items 1
 question 1: q-timeout
 scenarios 1
@@ -237,7 +237,7 @@ feedback-k2m9x0q4z7ab  board shop  base rev 3 (board now rev 4)  3 items, 1 with
 note-a1b2c3d4e5f6  question  on ?  "What happens when the payment call times out?"
 edit-0p9o8i7u6y5t  note  on ?  "Use Ledger."
 mark-9z8y7x6w5v4u  drawing  "Fraud check"
-Answer each item with an apply operation: {"op": "respond", "for": "<id>", "status": "adopted|declined|answered", "text": "..."}.
+Answer each: {"op": "respond", "for": "<id>", "status": "adopted|declined|answered", "text": "..."}
 
 ## feedback with old respondsTo: outline
 (exit 0)
@@ -251,11 +251,11 @@ payment  "Payment"  backend
 database  "Database"  backend
 warehouse  "Warehouse queue"  backend
 connections 5
-cart-to-checkout  cart > checkout  sends-data-to  "items"
-checkout-to-api  checkout > api  calls  "place order"
-api-to-payment  api > payment  calls  "charge"
-api-to-database  api > database  stores-in  "order"
-api-to-warehouse  api > warehouse  triggers  "paid order"
+cart-to-checkout  sends-data-to  "items"
+checkout-to-api  calls  "place order"
+api-to-payment  calls  "charge"
+api-to-database  stores-in  "order"
+api-to-warehouse  triggers  "paid order"
 items 1
 question 1: q-timeout
 scenarios 1
@@ -267,7 +267,7 @@ feedback-k2m9x0q4z7ab  board shop  base rev 3 (board now rev 4)  3 items, 1 with
 note-a1b2c3d4e5f6  question  on ?  "What happens when the payment call times out?"
 edit-0p9o8i7u6y5t  note  on ?  "Use Ledger."
 mark-9z8y7x6w5v4u  drawing  "Fraud check"
-Answer each item with an apply operation: {"op": "respond", "for": "<id>", "status": "adopted|declined|answered", "text": "..."}.
+Answer each: {"op": "respond", "for": "<id>", "status": "adopted|declined|answered", "text": "..."}
 
 ## feedback partly answered, revision not raised: outline
 (exit 0)
@@ -281,11 +281,11 @@ payment  "Payment"  backend
 database  "Database"  backend
 warehouse  "Warehouse queue"  backend
 connections 5
-cart-to-checkout  cart > checkout  sends-data-to  "items"
-checkout-to-api  checkout > api  calls  "place order"
-api-to-payment  api > payment  calls  "charge"
-api-to-database  api > database  stores-in  "order"
-api-to-warehouse  api > warehouse  triggers  "paid order"
+cart-to-checkout  sends-data-to  "items"
+checkout-to-api  calls  "place order"
+api-to-payment  calls  "charge"
+api-to-database  stores-in  "order"
+api-to-warehouse  triggers  "paid order"
 items 1
 question 1: q-timeout
 scenarios 1
@@ -296,7 +296,7 @@ place-order  "Place an order"  3 steps
 feedback-k2m9x0q4z7ab  board shop  base rev 3  2 items, 1 already answered, 1 withdrawn not shown
 edit-0p9o8i7u6y5t  note  on ?  "Use Ledger."
 mark-9z8y7x6w5v4u  drawing  "Fraud check"
-Answer each item with an apply operation: {"op": "respond", "for": "<id>", "status": "adopted|declined|answered", "text": "..."}.
+Answer each: {"op": "respond", "for": "<id>", "status": "adopted|declined|answered", "text": "..."}
 
 ## connections with no explanation: outline
 (exit 0)
@@ -310,11 +310,11 @@ payment  "Payment"  backend
 database  "Database"  backend
 warehouse  "Warehouse queue"  backend
 connections 5
-cart-to-checkout  cart > checkout  sends-data-to  "items"
-checkout-to-api  checkout > api  calls  "place order"
-api-to-payment  api > payment  calls  "charge"
-api-to-database  api > database  stores-in  "order"
-api-to-warehouse  api > warehouse  triggers  "paid order"
+cart-to-checkout  sends-data-to  "items"
+checkout-to-api  calls  "place order"
+api-to-payment  calls  "charge"
+api-to-database  stores-in  "order"
+api-to-warehouse  triggers  "paid order"
 items 1
 question 1: q-timeout
 scenarios 1
@@ -332,11 +332,11 @@ payment  "Payment"  backend
 database  "Database"  backend
 warehouse  "Warehouse queue"  backend
 connections 5
-cart-to-checkout  cart > checkout  sends-data-to  "items"
-checkout-to-api  checkout > api  calls  "place order"
-api-to-payment  api > payment  calls  "charge"
-api-to-database  api > database  stores-in  "order"
-api-to-warehouse  api > warehouse  triggers  "paid order"
+cart-to-checkout  sends-data-to  "items"
+checkout-to-api  calls  "place order"
+api-to-payment  calls  "charge"
+api-to-database  stores-in  "order"
+api-to-warehouse  triggers  "paid order"
 items 1
 question 1: q-timeout
 scenarios 1
@@ -354,11 +354,11 @@ payment  "Payment"  backend
 database  "Database"  backend
 warehouse  "Warehouse queue"  backend
 connections 5
-cart-to-checkout  cart > checkout  sends-data-to  "items"
-checkout-to-api  checkout > api  calls  "place order"
-api-to-payment  api > payment  calls  "charge"
-api-to-database  api > database  stores-in  "order"
-api-to-warehouse  api > warehouse  triggers  "paid order"
+cart-to-checkout  sends-data-to  "items"
+checkout-to-api  calls  "place order"
+api-to-payment  calls  "charge"
+api-to-database  stores-in  "order"
+api-to-warehouse  triggers  "paid order"
 items 1
 question 1: q-timeout
 scenarios 1
@@ -370,7 +370,7 @@ feedback-k2m9x0q4z7ab  board shop  base rev 3 (board now rev 4)  3 items, 1 with
 note-a1b2c3d4e5f6  question  on ?  "What happens when the payment call times out?"
 edit-0p9o8i7u6y5t  note  on ?  "Use Ledger."
 mark-9z8y7x6w5v4u  drawing  "Fraud check"
-Answer each item with an apply operation: {"op": "respond", "for": "<id>", "status": "adopted|declined|answered", "text": "..."}.
+Answer each: {"op": "respond", "for": "<id>", "status": "adopted|declined|answered", "text": "..."}
 
 ## huge feedback item IDs: outline
 (exit 0)
@@ -384,11 +384,11 @@ payment  "Payment"  backend
 database  "Database"  backend
 warehouse  "Warehouse queue"  backend
 connections 5
-cart-to-checkout  cart > checkout  sends-data-to  "items"
-checkout-to-api  checkout > api  calls  "place order"
-api-to-payment  api > payment  calls  "charge"
-api-to-database  api > database  stores-in  "order"
-api-to-warehouse  api > warehouse  triggers  "paid order"
+cart-to-checkout  sends-data-to  "items"
+checkout-to-api  calls  "place order"
+api-to-payment  calls  "charge"
+api-to-database  stores-in  "order"
+api-to-warehouse  triggers  "paid order"
 items 1
 question 1: q-timeout
 scenarios 1
@@ -398,7 +398,7 @@ place-order  "Place an order"  3 steps
 (exit 0)
 feedback-k2m9x0q4z7ab  board shop  base rev 3 (board now rev 4)  1 item, 1 withdrawn not shown
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… (300,000 characters)  note  on ?
-Answer each item with an apply operation: {"op": "respond", "for": "<id>", "status": "adopted|declined|answered", "text": "..."}.
+Answer each: {"op": "respond", "for": "<id>", "status": "adopted|declined|answered", "text": "..."}
 
 ## feedback for another board: outline
 (exit 0)
@@ -412,11 +412,11 @@ payment  "Payment"  backend
 database  "Database"  backend
 warehouse  "Warehouse queue"  backend
 connections 5
-cart-to-checkout  cart > checkout  sends-data-to  "items"
-checkout-to-api  checkout > api  calls  "place order"
-api-to-payment  api > payment  calls  "charge"
-api-to-database  api > database  stores-in  "order"
-api-to-warehouse  api > warehouse  triggers  "paid order"
+cart-to-checkout  sends-data-to  "items"
+checkout-to-api  calls  "place order"
+api-to-payment  calls  "charge"
+api-to-database  stores-in  "order"
+api-to-warehouse  triggers  "paid order"
 items 1
 question 1: q-timeout
 scenarios 1
@@ -428,7 +428,7 @@ feedback-k2m9x0q4z7ab  board other-board  base rev 3 (board is "shop")  3 items,
 note-a1b2c3d4e5f6  question  on ?  "What happens when the payment call times out?"
 edit-0p9o8i7u6y5t  note  on ?  "Use Ledger."
 mark-9z8y7x6w5v4u  drawing  "Fraud check"
-Answer each item with an apply operation: {"op": "respond", "for": "<id>", "status": "adopted|declined|answered", "text": "..."}.
+Answer each: {"op": "respond", "for": "<id>", "status": "adopted|declined|answered", "text": "..."}
 
 ## feedback file that is not feedback: outline
 (exit 0)
@@ -442,11 +442,11 @@ payment  "Payment"  backend
 database  "Database"  backend
 warehouse  "Warehouse queue"  backend
 connections 5
-cart-to-checkout  cart > checkout  sends-data-to  "items"
-checkout-to-api  checkout > api  calls  "place order"
-api-to-payment  api > payment  calls  "charge"
-api-to-database  api > database  stores-in  "order"
-api-to-warehouse  api > warehouse  triggers  "paid order"
+cart-to-checkout  sends-data-to  "items"
+checkout-to-api  calls  "place order"
+api-to-payment  calls  "charge"
+api-to-database  stores-in  "order"
+api-to-warehouse  triggers  "paid order"
 items 1
 question 1: q-timeout
 scenarios 1
@@ -731,9 +731,9 @@ kit-writes-board  agent-kit > board-file  stores-in  "writes"
 workspace-writes-kit  workspace > agent-kit  stores-in  "writes the kit"
 board-to-workspace  board-file > workspace  sends-data-to  "each revision"
 file-to-validator  workspace > validator  sends-data-to  "file text"
-validator-to-canvas  validator > canvas  sends-data-to  "checked board"
-validator-to-overview  validator > overview  sends-data-to  "checked board"
-canvas-to-inspector  canvas > inspector  sends-data-to  "selection"
+validator-to-canvas  sends-data-to  "checked board"
+validator-to-overview  sends-data-to  "checked board"
+canvas-to-inspector  sends-data-to  "selection"
 canvas-marks-layer  canvas > human-overlay  sends-data-to  "marks"
 inspector-writes-notes  inspector > human-overlay  sends-data-to  "notes"
 send-reads-layer  send-to-agent > human-overlay  reads-from  "your items"
@@ -763,7 +763,7 @@ mark-1b2c3d4e5f6a  drawing  "These three are one idea."  encloses board-file "Bo
 mark-2c3d4e5f6a1b  shape  ellipse  encloses canvas "Map"
 mark-3d4e5f6a1b2c  arrow  from component canvas "Map"  to component feedback-file "Feedback file"
 mark-4e5f6a1b2c3d  arrow  from an empty place  to component board-file "Board file"  "A cache goes here."
-Answer each item with an apply operation: {"op": "respond", "for": "<id>", "status": "adopted|declined|answered", "text": "..."}.
+Answer each: {"op": "respond", "for": "<id>", "status": "adopted|declined|answered", "text": "..."}
 
 ## example board: feedback --json
 (exit 0)

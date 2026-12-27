@@ -9,6 +9,7 @@ import { draftScope, readDrafts } from '../workspace/drafts'
 import { Shellless } from '../test/Shellless'
 import { NotesButton } from './NotesButton'
 import { Sidebar } from './Sidebar'
+import { previewFeedback } from '../feedback/build'
 
 const now = new Date('2026-01-01T00:00:00.000Z')
 const part = refundBoard().components[0]!.id
@@ -278,6 +279,7 @@ describe('a change to a note that is not saved', () => {
   it('stays as a draft when a new revision adopts the note', () => {
     const t = editing()
     const board = refundBoard()
+    act(() => t.dispatch({ type: 'feedbackSent', sent: { ...previewFeedback(board, t.state().layer!).sent, feedbackId: 'feedback-1' } }))
     act(() =>
       t.dispatch({
         type: 'boardOpened',

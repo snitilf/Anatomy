@@ -1,6 +1,6 @@
 # Evaluation set
 
-Six small tasks check how well an agent writes a board.
+Seven small tasks check how well an agent writes a board.
 Run them by hand before a release and when a change touches the README or the authoring guide.
 The runner calls no AI: you drive the agent, and it prints prompts and scores the result.
 
@@ -10,15 +10,17 @@ The runner calls no AI: you drive the agent, and it prints prompts and scores th
 | `plan-only` | A first board from a written spec with no code. It must label what is decided and what is open. |
 | `revision-clear` | A revision with feedback of mixed types. |
 | `revision-unclear` | A revision where most feedback is unclear. The agent must ask, not guess. |
+| `revision-large` | An update of a map of 13 parts, with a drawing and an arrow in the feedback. |
 
 A task folder holds `task.md` (the prompt), `gold.json` (the facts of a good board), and `fixture/` (the material to read).
-A revision task holds `board.json` and `feedback.json` instead, and uses the code in `web-app/fixture`.
+A revision task holds `board.json` and `feedback.json` instead.
+`revision-clear` and `revision-unclear` use the code in `web-app/fixture`, and `revision-large` has no code.
 
 ## Run a task
 
 1. Print the prompt with `npm run eval -- web-app`. `npm run eval` alone prints every prompt.
 2. Copy the `fixture/` folder of the task to a folder outside this repository.
-   For a revision task, copy `web-app/fixture`.
+   For `revision-clear` and `revision-unclear`, copy `web-app/fixture`. For `revision-large`, make an empty folder.
 3. Run `npm run agent-files -- <folder>`, so that the folder gets the agent files of the app.
 4. For a revision task, copy its `board.json` and `feedback.json` into `<folder>/.anatomy/`.
 5. Give your agent the prompt, and let it write or revise `.anatomy/board.json`.
@@ -47,5 +49,5 @@ Add an alias to `gold.json` when a good board names a part differently.
 ## Token sizes
 
 `npm run tokens` prints the size of the generated README, each guide section, each example board, and the output of the `anatomy` tool.
-A test fails when the README or a measured output of the tool moves more than 5 percent from `tokens.baseline.json`, or passes its hard cap.
+A test fails when SKILL.md, the README, a topic, or a measured output of the tool moves more than 5 percent from `tokens.baseline.json`, or passes its hard cap.
 To change a size on purpose, change the baseline in the same commit.

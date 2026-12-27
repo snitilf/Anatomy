@@ -116,9 +116,10 @@ export const RESPONSE_STATUSES = ['adopted', 'declined', 'answered'] as const
 
 /**
  * The agent's answer to one item of the user's feedback.
- * - adopted: the change is now part of the board. The user's item leaves their layer.
+ * - adopted: the change is now part of the board. A note or a question then leaves the user's map.
  * - declined: the agent did not make the change, and says why.
  * - answered: a question or note, answered in `text`.
+ * A drawing or an arrow leaves the map with any of the three (`receiveAnswers`).
  */
 export const response = z.strictObject({
   /** The `id` of the item in the feedback file. */

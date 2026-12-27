@@ -11,7 +11,7 @@ const SHELL: ShellActions = {
   closeWalkthrough: nothing,
   playWalkthrough: nothing,
   playFirstWalkthroughOf: nothing,
-  copyPrompt: nothing,
+  copyPrompt: () => Promise.resolve(false),
   keepFocus: nothing,
 }
 

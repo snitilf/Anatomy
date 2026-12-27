@@ -36,7 +36,8 @@ function value(node: Node): string | undefined {
   return undefined
 }
 
-function fields(node: Node, depth: number, out: string[]): void {
+/** `seen` holds each object field already listed, by its name and shape, with the list it was in. */
+function fields(node: Node, depth: number, out: string[], seen: Map<string, string>, within: string): void {
   const pad = '  '.repeat(depth)
   for (const [name, child] of Object.entries(node.properties ?? {})) {
     const key = `${pad}${name}${node.required?.includes(name) ? '*' : ''}`
@@ -45,10 +46,18 @@ function fields(node: Node, depth: number, out: string[]): void {
       out.push(`${key}: ${line}`)
     } else if (child.type === 'array' && child.items) {
       out.push(`${key}: ${list(child)} of`)
-      fields(child.items, depth + 1, out)
+      fields(child.items, depth + 1, out, seen, name)
     } else {
+      // A block that is the same as an earlier one, such as the source of a connection, is named and not repeated.
+      const shape = `${name} ${JSON.stringify(child)}`
+      const first = seen.get(shape)
+      if (first !== undefined) {
+        out.push(`${key}: as in ${first}`)
+        continue
+      }
+      seen.set(shape, within)
       out.push(`${key}:`)
-      fields(child, depth + 1, out)
+      fields(child, depth + 1, out, seen, name)
     }
   }
 }
@@ -60,14 +69,11 @@ export function fieldSheet(schema: object): string {
     'Text is never empty, and its limit is in characters. An id uses lowercase letters, digits, and single hyphens, at most 64.',
     '',
   ]
-  fields(schema as Node, 0, out)
+  fields(schema as Node, 0, out, new Map(), '')
   out.push(
     '',
     'Anatomy also checks what the schema cannot:',
-    '- Every id is unique across the whole board.',
     '- Every from and to names a component, every group names a group, and every about and highlight names a component or relationship.',
-    '- A documented-intent source has at least one reference.',
-    'Run validate to check all of it.',
   )
   return `${out.join('\n')}\n`
 }

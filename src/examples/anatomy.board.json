@@ -98,7 +98,7 @@
       "id": "human-overlay",
       "label": "Your layer",
       "summary": "Everything you add on top of the board: moved cards, notes, questions, drawings, and arrows.",
-      "explanation": "It is saved to `.anatomy/layer.json` a moment after each change, and stays in this browser when no folder is open. It is kept apart from the board, so a new revision never overwrites your work. A layer file that Anatomy cannot read is copied into `.anatomy/kept/` before a new one starts. Keep it out of version control.\n\nEverything you make is blue, so it stays apart from the agent's content.\n\nEach item has a state: not sent, sent, answered, kept, done, declined, maybe outdated, or detached. An item the agent adopted leaves the map, because the board shows the change now. Declined and answered items keep their answer until you settle them. Anatomy deletes nothing on its own, and you can restore what left the map from **Done** and **Older**, at the end of your notes.\n\nEvery change is one step of undo, up to 100 steps. Opening a revision and sending are barriers that undo does not cross.",
+      "explanation": "It is saved to `.anatomy/layer.json` a moment after each change, and stays in this browser when no folder is open. It is kept apart from the board, so a new revision never overwrites your work. A layer file that Anatomy cannot read is copied into `.anatomy/kept/` before a new one starts. Keep it out of version control.\n\nEverything you make is blue, so it stays apart from the agent's content.\n\nEach item has a state: not sent, sent, answered, kept, done, declined, maybe outdated, or detached. A drawing leaves the map once the agent has answered it, and so does a note the agent adopted. Other notes keep their answer until you settle them. Anatomy deletes nothing on its own, and you can restore what left the map from **Done** and **Older**, at the end of your notes.\n\nEvery change is one step of undo, up to 100 steps. Opening a revision and sending are barriers that undo does not cross.",
       "group": "marking",
       "inputs": [
         "Your marks and notes",
@@ -644,7 +644,7 @@
       "to": "human-overlay",
       "kind": "sends-data-to",
       "label": "answers",
-      "explanation": "The agent's answers are placed next to the items they answer. Items that the agent adopted or that you dismiss leave the map, and the page still lists them.",
+      "explanation": "The agent's answers are placed next to the items they answer. A drawing leaves the map with its answer, and so does an item that the agent adopted or that you dismiss. The page still lists them.",
       "source": {
         "kind": "agent-explanation"
       }

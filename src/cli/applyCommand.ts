@@ -25,6 +25,21 @@ export function feedbackBeside(io: CliIo, file: string) {
   return found.ok ? (readFeedback(found.text) ?? 'unreadable') : 'unreadable'
 }
 
+/**
+ * The diff for the text output. The lines that only repeat the `respond` operations of the patch give way to one line
+ * that counts the answers, because the agent wrote them a moment ago.
+ */
+function withoutEchoes(diff: readonly string[], responded: readonly string[]): string[] {
+  const echoes = new Map(responded.flatMap((id) => ['+ responses/', '~ responses/'].map((start) => [`${start}${id}`, id] as const)))
+  const answered = new Set<string>()
+  const kept = diff.filter((entry) => {
+    const id = echoes.get(entry.replace(/\.(?:status|text|changed)$/, ''))
+    if (id !== undefined) answered.add(id)
+    return id === undefined && !(responded.length > 0 && entry === '~ responses.respondsTo')
+  })
+  return answered.size === 0 ? kept : [...kept, `responses: ${count(answered.size, 'answer')}`]
+}
+
 function opLine(problem: OpProblem): string {
   const where = problem.op === undefined ? '(patch)' : `ops[${problem.op}]`
   const path = problem.path === '' ? '' : ` ${problem.path}`
@@ -127,10 +142,11 @@ export function runApply(options: ApplyOptions, io: CliIo): CliResult {
   const head = options.dryRun
     ? `${shown}: dry run, nothing written, would raise revision ${result.from} to ${result.to}`
     : `${shown}: applied, revision ${result.from} to ${result.to}`
+  const changes = withoutEchoes(result.diff, result.responded)
   const lines = [
     `${head}${all.length > 0 ? `, ${count(all.length, 'warning')}` : ''}`,
-    ...shownDiff.map(clip),
-    ...(omittedDiff > 0 ? [`${omittedDiff} more changes are not shown.`] : []),
+    ...changes.slice(0, MAX_DIFF).map(clip),
+    ...(changes.length > MAX_DIFF ? [`${changes.length - MAX_DIFF} more changes are not shown.`] : []),
     ...shownIds.map((a) => `ops[${a.op}] ID: ${a.id}`),
     ...(omittedIds > 0 ? [`${omittedIds} more IDs are not shown.`] : []),
     ...warnings.map(line),
