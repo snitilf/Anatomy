@@ -95,7 +95,7 @@ What Anatomy does with an answered item depends on what it is:
 - A drawing or an arrow moves to an archive with any answer. The user reads the answer under Notes, and can put the item back.
 - A note or a question moves there when it is `adopted`, with every ID in `changed` on the board.
 - Any other answer to a note or a question stays next to it until the user dismisses it.
-- What the user changed after the send, and what was never sent, stays with the answer next to it.
+- What the user changed after the send, what was never sent, and what an answer to an older send names stays with the answer next to it.
 
 An item with no answer comes again with the next feedback of the user.
 

@@ -3,7 +3,26 @@ import { groupAreas, laidRects, placeCards, placeKept } from '../layout/cards'
 import { overlaps, type Point, type Rect } from '../layout/geometry'
 import { pushApart } from '../layout/push'
 import { boxesOf, roundPoint, settled } from './arrow'
+import { fingerprintItem } from './fingerprint'
 import type { Layer, Mark } from './model'
+import { wasSent } from './status'
+
+/**
+ * The layer with its drawings where the app moved them, in the same order. That changes what a mark holds and not what it says,
+ * so one that was sent as it was is still sent as it is.
+ */
+function withMoved(layer: Layer, marks: Mark[]): Layer {
+  const next = { ...layer, marks }
+  if (!layer.sent) return next
+  const moved = new Map<string, string>()
+  layer.marks.forEach((was, i) => {
+    const mark = marks[i]
+    if (mark && mark !== was && wasSent(layer, was)) moved.set(was.id, fingerprintItem(mark))
+  })
+  if (moved.size === 0) return next
+  const items = layer.sent.items.map((s) => ({ id: s.id, fingerprint: moved.get(s.id) ?? s.fingerprint }))
+  return { ...next, sent: { ...layer.sent, items } }
+}
 
 /**
  * The layer with every card held where it is drawn now. The first mark calls it, since marks are stored in
@@ -37,12 +56,8 @@ export function placeRevision(layer: Layer, previous: Board, board: Board): Plac
   const now = placeKept(board, { positions, sizes: layer.sizes, placed: held })
   const kept = new Set(board.components.map((c) => c.id))
   const removed = Object.fromEntries(Object.entries(was).filter(([id]) => !kept.has(id)))
-  const still: Layer = {
-    ...layer,
-    positions: regrouped.size > 0 ? positions : layer.positions,
-    placed: { ...now.rects, ...removed },
-    marks: layer.marks.map((m) => follow(m, was, now.rects)),
-  }
+  const marks = layer.marks.map((m) => follow(m, was, now.rects))
+  const still = withMoved({ ...layer, positions: regrouped.size > 0 ? positions : layer.positions, placed: { ...now.rects, ...removed } }, marks)
   if (now.crowded.length === 0) return { layer: still }
   const tidied = tidyLayout(still, board)
   return tidied === still ? { layer: still } : { layer: tidied, untidied: still }
@@ -102,7 +117,7 @@ export function settleArrows(layer: Layer, board: Board): Layer {
   if (!layer.marks.some((m) => m.kind === 'arrow' && (m.from.on ?? m.to.on))) return layer
   const boxes = boxesOf(board, placeCards(board, layer))
   const marks = layer.marks.map((m) => (m.kind === 'arrow' ? settled(m, boxes) : m))
-  return marks.every((m, i) => m === layer.marks[i]) ? layer : { ...layer, marks }
+  return marks.every((m, i) => m === layer.marks[i]) ? layer : withMoved(layer, marks)
 }
 
 /** A mark over a card goes with that card. A mark that covers no card stays where it is, and an arrow that sticks to something is settled after it. */
@@ -144,10 +159,6 @@ export function tidyLayout(layer: Layer, board: Board): Layer {
     return a && b && a.x === b.x && a.y === b.y
   })
   if (same && !ghosts && Object.keys(layer.positions).length === 0) return layer
-  return {
-    ...layer,
-    positions: {},
-    placed: after,
-    marks: layer.marks.map((m) => follow(m, before, after)),
-  }
+  const marks = layer.marks.map((m) => follow(m, before, after))
+  return withMoved({ ...layer, positions: {}, placed: after }, marks)
 }

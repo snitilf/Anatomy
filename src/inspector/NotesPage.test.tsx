@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppStoreContext, createAppStore } from '../app/store'
 import { buildFeedback } from '../feedback/build'
@@ -12,6 +12,7 @@ import { PanelContext } from './panelContext'
 import { PartView } from './PartView'
 import { NotesButton } from './NotesButton'
 import { NotesPage } from './NotesPage'
+import { Sidebar } from './Sidebar'
 
 const now = new Date('2026-11-28T10:00:00.000Z')
 const panel = { choose: () => {}, headingRef: { current: null } }
@@ -293,5 +294,58 @@ describe('an arrow on the page of the notes', () => {
     const unfinished = within(section('Not finished')!)
     expect(unfinished.getByRole('button', { name: `Arrow from ${a.label}` })).toBeInTheDocument()
     expect(unfinished.getByText('Point it at a part')).toBeInTheDocument()
+  })
+})
+
+/** A sent circle that the agent answered with a question, in the sidebar. `edit` changes it after the send, so it stays on the map. */
+function askedBack(edit = false) {
+  const board = refundBoard()
+  const store = createAppStore()
+  store.dispatch({ type: 'boardOpened', board, warnings: [], now })
+  const circle: Mark = { id: 'mark-circle1', createdAt: now.toISOString(), kind: 'ellipse', x: 0, y: 0, width: 4000, height: 4000, note: 'Two jobs?' }
+  store.dispatch({ type: 'markAdded', mark: circle })
+  store.dispatch({ type: 'feedbackSent', sent: buildFeedback(board, store.store.getState().layer!, { id: 'feedback-aaaaaa', now }).sent })
+  if (edit) store.dispatch({ type: 'markChanged', id: circle.id, mark: { ...circle, note: 'Three jobs?' } })
+  const next = clone(board)
+  next.revision += 1
+  next.responses = { respondsTo: 'feedback-aaaaaa', items: [{ feedbackId: circle.id, status: 'answered', text: 'Which two?', changed: [] }] }
+  store.dispatch({ type: 'boardOpened', board: next, warnings: [], previous: board, now })
+  render(
+    <AppStoreContext.Provider value={store}>
+      <Shellless>
+        <NotesButton />
+        <Sidebar />
+      </Shellless>
+    </AppStoreContext.Provider>,
+  )
+  fireEvent.click(screen.getByRole('button', { name: /^Notes/ }))
+  return { store, next, marks: () => store.store.getState().layer!.marks.map((m) => m.id) }
+}
+
+describe('a drawing that the agent answered with a question', () => {
+  it('is replied to from the notes, among the new answers and under Older', async () => {
+    for (const older of [false, true]) {
+      const { store, next, marks } = askedBack()
+      if (older) {
+        act(() => store.dispatch({ type: 'boardOpened', board: { ...next, revision: next.revision + 1, responses: undefined }, warnings: [], now }))
+        fireEvent.click(await screen.findByRole('button', { name: /^Older/ }))
+      }
+      expect(marks()).toEqual([])
+      fireEvent.click(await screen.findByRole('button', { name: 'Reply' }))
+      expect(marks()).toEqual(['mark-circle1'])
+      await waitFor(() => expect(screen.getByRole('textbox', { name: 'Note' })).toHaveFocus())
+      cleanup()
+      window.localStorage.clear()
+    }
+  })
+
+  it('stays when it changed after the send, and can be dismissed and then deleted', async () => {
+    const { store, marks } = askedBack(true)
+    expect(marks()).toEqual(['mark-circle1'])
+    fireEvent.click(await screen.findByRole('button', { name: 'Dismiss' }))
+    expect(marks()).toEqual([])
+    fireEvent.click(await screen.findByRole('button', { name: /^Older/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
+    expect(store.store.getState().layer!.archive).toEqual([])
   })
 })

@@ -99,7 +99,7 @@ function adoptedWithoutChanges(board: Board): BoardProblem[] {
           {
             path: `responses.items[${i}].changed`,
             code: 'adopted-without-changes' as const,
-            message: `The answer to "${r.feedbackId}" is adopted but lists no changed IDs, so Anatomy keeps the user's mark on the map.`,
+            message: `The answer to "${r.feedbackId}" is adopted but lists no changed IDs, so a note or a question stays on the map.`,
             hint: 'List the components and relationships you changed.',
           },
         ]

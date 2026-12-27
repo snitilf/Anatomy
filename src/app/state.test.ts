@@ -139,7 +139,7 @@ describe('reducer', () => {
       { type: 'noteAdded', kind: 'note', text: 'Rename it.', target: { type: 'component', id: part }, id: 'note-aaaaaa', now },
       { type: 'noteAdded', kind: 'question', text: 'Why?', target: { type: 'board' }, id: 'note-bbbbbb', now },
     )
-    state = run(state, { type: 'feedbackSent', sent: previewFeedback(board, state.layer!).sent })
+    state = run(state, { type: 'feedbackSent', sent: { ...previewFeedback(board, state.layer!).sent, feedbackId: 'feedback-aaaaaa' } })
     const next = clone(board)
     next.revision = 2
     next.components[0]!.label = 'Renamed'

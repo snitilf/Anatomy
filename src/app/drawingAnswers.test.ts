@@ -4,8 +4,10 @@ import { previewFeedback } from '../feedback/build'
 import { noteSections, toActOn } from '../feedback/sections'
 import { LAYER_LIMITS, type Layer, type Mark, type Response } from '../layer/model'
 import { roundApproved } from '../layer/round'
+import { mergeLayers } from '../layer/merge'
 import { serializeLayer } from '../layer/stored'
 import { readLayer } from '../layer/upgrade'
+import { placeCards } from '../layout/cards'
 import { allBoards, clone, refundBoard } from '../test/testBoards'
 import { loadBoardCode } from './boardCode'
 import { initialState, reducer, type Action, type AppState } from './state'
@@ -161,6 +163,109 @@ describe('a sent drawing that the agent answers', () => {
     const state = arrives({ ...sent, layer: full }, answering(board, { 'mark-circle1': 'declined' }))
     expect(ids(state.layer!.marks)).toEqual(['mark-circle1'])
     expect(ids(sections(state).answers)).toEqual(['mark-circle1'])
+  })
+})
+
+describe('an answer to an older send', () => {
+  it('leaves what changed since where it is, with the answer next to it', () => {
+    const board = refundBoard()
+    let state = draw(open(board), circle(1, 'Old words.'))
+    state = run(state, { type: 'noteAdded', kind: 'question', text: 'Old words?', target: { type: 'board' }, id: 'note-aaaaaa', now })
+    state = send(state)
+    state = run(state, { type: 'markChanged', id: 'mark-circle1', mark: circle(1, 'New words.') })
+    state = run(state, { type: 'noteEdited', id: 'note-aaaaaa', text: 'New words?', now: new Date('2026-11-29T10:00:00.000Z') })
+    state = send(state, 'feedback-bbbbbb')
+    const next = answering(board, { 'mark-circle1': 'declined' })
+    next.responses!.items.push({ feedbackId: 'note-aaaaaa', status: 'adopted', text: 'Done.', changed: [board.components[0]!.id] })
+    state = arrives(state, next)
+    expect(state.layer!.archive).toEqual([])
+    expect(ids(sections(state).answers)).toEqual(['note-aaaaaa', 'mark-circle1'])
+    // The answer to the newer send takes the drawing.
+    state = arrives(state, answering(next, { 'mark-circle1': 'declined' }, 'feedback-bbbbbb'))
+    expect(ids(state.layer!.archive)).toEqual(['mark-circle1'])
+  })
+})
+
+/** A circle and an arrow with free ends over the first part, where it is drawn now. */
+function overFirstPart(state: AppState): [Extract<Mark, { kind: 'ellipse' }>, Mark] {
+  const at = placeCards(state.board!, state.layer!)[state.board!.components[0]!.id]!
+  return [
+    { ...(circle(1) as Extract<Mark, { kind: 'ellipse' }>), x: at.x, y: at.y, width: at.width, height: at.height },
+    { ...arrow, from: { x: at.x + 1.3, y: at.y + 1.3 }, to: { x: at.x + at.width - 1.3, y: at.y + 1.3 } } as Mark,
+  ]
+}
+/** The next revision with the first part in another group, which moves its card and what is drawn over it. */
+function regrouped(board: Board): Board {
+  const next = clone(board)
+  next.revision += 1
+  const part = next.components[0]!
+  part.group = next.groups.find((g) => g.id !== part.group)!.id
+  return next
+}
+const away = (state: AppState): Action => {
+  const id = state.board!.components[0]!.id
+  const at = placeCards(state.board!, state.layer!)[id]!
+  return { type: 'cardsMoved', positions: { [id]: { x: at.x + 900, y: at.y + 900 } } }
+}
+const both = { 'mark-circle1': 'adopted', 'mark-arrow00': 'declined' } as const
+const at = (s: AppState) => JSON.stringify(s.layer!.marks)
+
+describe('a sent drawing that the app moves', () => {
+  it('is still sent as it is, and leaves with the answer', () => {
+    for (const board of allBoards().filter((b) => b.groups.length > 1)) {
+      // A revision moves the part to another group, and a later one answers.
+      let state = draw(open(board), ...overFirstPart(open(board)))
+      state = send(state)
+      const drawn = at(state)
+      const next = regrouped(board)
+      state = arrives(state, next)
+      expect(at(state), board.title).not.toBe(drawn)
+      expect(sections(state).unsent).toEqual([])
+      expect(arrives(reload(state), answering(next, both)).layer!.marks).toEqual([])
+
+      // The same for Tidy layout, and for undo of it.
+      state = run(open(board), away(open(board)))
+      state = send(draw(state, ...overFirstPart(state)))
+      const before = at(state)
+      state = run(state, { type: 'layoutTidied' })
+      expect(at(state), board.title).not.toBe(before)
+      expect(sections(state).unsent).toEqual([])
+      expect(arrives(state, answering(board, both)).layer!.marks).toEqual([])
+      expect(arrives(run(state, { type: 'undo' }), answering(board, both)).layer!.marks).toEqual([])
+    }
+  })
+
+  it('counts as changed when the user moved or changed it', () => {
+    const board = refundBoard()
+    let state = send(draw(open(board), ...overFirstPart(open(board))))
+    const [ellipse, line] = state.layer!.marks as [Extract<Mark, { kind: 'ellipse' }>, Extract<Mark, { kind: 'arrow' }>]
+    state = run(state, { type: 'markChanged', id: ellipse.id, mark: { ...ellipse, x: ellipse.x + 10 } })
+    state = run(state, { type: 'markChanged', id: line.id, mark: { ...line, note: 'Other words.' } })
+    // The app moves them after that, and they stay changed.
+    const next = regrouped(board)
+    state = arrives(state, next)
+    state = arrives(state, answering(next, both))
+    expect(state.layer!.archive).toEqual([])
+  })
+
+  it('is sent as it is in another window too, and a send there is not lost', () => {
+    const board = refundBoard()
+    let one = run(open(board), away(open(board)))
+    one = send(draw(one, ...overFirstPart(one)))
+    const shared = one.layer!
+    const two = run(initialState, { type: 'boardOpened', board, layer: shared, warnings: [], now })
+    const tidied = run(one, { type: 'layoutTidied' }).layer!
+    const merged = run(two, { type: 'layerMerged', base: shared, theirs: tidied, merge: mergeLayers })
+    expect(arrives(merged, answering(board, both)).layer!.marks).toEqual([])
+    // The other window sends again before it sees the tidied layout.
+    const sent = send(two, 'feedback-bbbbbb').layer!
+    for (const [mine, theirs] of [
+      [tidied, sent],
+      [sent, tidied],
+    ] as const) {
+      const result = mergeLayers(shared, mine, theirs)
+      expect(result.ok && [result.layer.sent?.feedbackId, result.keepsTheirs]).toEqual(['feedback-bbbbbb', true])
+    }
   })
 })
 

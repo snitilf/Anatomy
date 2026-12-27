@@ -245,8 +245,8 @@ export function keepAnswer(layer: Layer, id: string): Layer {
 }
 
 /**
- * Takes in the answers of a revision. An item leaves for the archive when it went to the agent and has not changed since: a
- * drawing with any answer to that send, and a note once it is adopted and the board shows it. Every other answer is kept next to
+ * Takes in the answers of a revision. An item leaves for the archive when the answers are to the last send and it has not
+ * changed since: a drawing with any answer, and a note once it is adopted and the board shows it. Every other answer is kept next to
  * its item, which includes a full archive. An answer already taken in is skipped, so an item the user restored stays restored
  * when the same revision opens again. Answers to items the user no longer has are dropped, and so is the mark of a kept answer
  * whose item or answer is gone. A new answer to a kept item waits again. Nothing is ever deleted.
@@ -273,7 +273,8 @@ export function receiveAnswers(layer: Layer, board: Board, now: Date): Layer {
     // The new answer asks for its own decision, so the old one's mark goes.
     held = held.filter((k) => k !== r.feedbackId)
     answers = [...answers.filter((a) => a.id !== r.feedbackId), { id: r.feedbackId, response }]
-    if (!found || !wasSent(layer, found.item)) continue
+    // The layer knows what the last send held, so an answer to an older one cannot tell what the item said then.
+    if (!found || layer.sent?.feedbackId !== respondsTo || !wasSent(layer, found.item)) continue
     // A drawing that the user put back does not leave again for other words to the same send.
     if (found.type === 'mark' ? known?.response.respondsTo !== respondsTo : adoptionLanded(board, response)) toArchive.push({ id: r.feedbackId, response })
   }

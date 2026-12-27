@@ -279,7 +279,7 @@ describe('a change to a note that is not saved', () => {
   it('stays as a draft when a new revision adopts the note', () => {
     const t = editing()
     const board = refundBoard()
-    act(() => t.dispatch({ type: 'feedbackSent', sent: previewFeedback(board, t.state().layer!).sent }))
+    act(() => t.dispatch({ type: 'feedbackSent', sent: { ...previewFeedback(board, t.state().layer!).sent, feedbackId: 'feedback-1' } }))
     act(() =>
       t.dispatch({
         type: 'boardOpened',
