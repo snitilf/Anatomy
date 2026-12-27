@@ -100,6 +100,8 @@ export interface State {
   inHand?: string
   /** A key here moves the camera and says nothing else: Escape out of a walkthrough, and Space, which frames the board beside an open drawer. */
   glides?: true
+  /** The drawer closes over a map that is still fitted, so Escape ends on the fit of the whole map as it is then. */
+  fits?: true
   /** What each key does, and a click beside the thing. Each entry is one press, and says what changed: `selected: -; focus: the map`. */
   does: { [action in Action]?: readonly string[] }
 }
@@ -876,6 +878,7 @@ export const STATES: readonly State[] = [
   },
   {
     name: 'narrow: part, by click',
+    fits: true,
     does: {
       Escape: ['selected: -; drawer: drawer shut; panel: -; focus: the map'],
       Beside: ['selected: -; drawer: drawer shut; panel: -; focus: the map'],
@@ -907,6 +910,7 @@ export const STATES: readonly State[] = [
   {
     name: 'narrow: note field with words, on a selected part',
     words: 'Half a note',
+    fits: true,
     does: {
       // The words are not saved, and C asked for the panel, so it stays. The next Escape closes the drawer.
       Escape: ['focus: on map web-form', 'selected: -; focus: the map', 'drawer: drawer shut; panel: -'],

@@ -10,7 +10,7 @@ const HELD_GAP_MS = 300
 /** A movement from rest has a frame behind it already, so the next one shows it move. */
 const FRAME_MS = 16
 /** Where a frame on the way may be: anywhere. Only the goal is inside the limits, so a view dragged past them sets off from where it is. */
-const NO_LIMITS = { minZoom: 0, maxZoom: Infinity, board: { x: -1e9, y: -1e9, width: 2e9, height: 2e9 } }
+export const NO_LIMITS = { minZoom: 0, maxZoom: Infinity, board: { x: -1e9, y: -1e9, width: 2e9, height: 2e9 } }
 
 /** The doublings of the zoom, then where the point of the board that the movement turns around is on the screen. */
 type State = [number, number, number]

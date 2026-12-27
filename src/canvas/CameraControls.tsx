@@ -1,7 +1,7 @@
 import { useOnViewportChange, useOptionsStore, useReactFlow, useReactFlowStoreApi, useViewportStore, type CoordinateExtent, type Viewport } from '@xyflow/react'
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { isThing, type Selection } from '../app/state'
+import { isThing, playingOf, type Selection } from '../app/state'
 import { useAppStore, useAppStoreApi } from '../app/store'
 import { sidebarShown, useUi, useUiApi } from '../app/ui'
 import { onMid, onSmall, useMid } from '../app/useMid'
@@ -150,16 +150,16 @@ export function KeepSelectionInView({
         if (!narrow) {
           // At mid width the open drawer may lie over the line or its label: pan, never zoom, just clear of it.
           const next = area.right ? viewBeside(camera, flow, selection) : undefined
-          if (next) camera.move(next, prefersStillness() || lastInputWasKeyboard() ? 0 : DRAWER_MS)
+          if (next) camera.pull(next, prefersStillness() || lastInputWasKeyboard() ? 0 : DRAWER_MS)
           return
         }
-        camera.frame({ box: ends, padding: 0.25, maxZoom: 0.9 })
+        camera.pull(camera.preview({ box: ends, padding: 0.25, maxZoom: 0.9 }))
         return
       }
       // A bundle and a box are framed only on a narrow map.
       if (selection.type === 'bundle' || selection.type === 'group') {
         const box = camera.boxOf(selection)
-        if (box && narrow) camera.frame({ box, padding: 0.12, maxZoom: 1 })
+        if (box && narrow) camera.pull(camera.preview({ box, padding: 0.12, maxZoom: 1 }))
         return
       }
       const node = rectOf(selection.id)
@@ -172,7 +172,7 @@ export function KeepSelectionInView({
       if (selection.type === 'component' && picked && (node.x + node.width) * zoom + x <= freeWidth(area)) return
       const next = viewportFor(view, area, node, narrow)
       // The card glides left as the drawer slides in, one motion for the two.
-      if (next) camera.move(next, !area.right || prefersStillness() || lastInputWasKeyboard() ? 0 : DRAWER_MS)
+      if (next) camera.pull(next, !area.right || prefersStillness() || lastInputWasKeyboard() ? 0 : DRAWER_MS)
     },
     [selection, board, camera, flow, width, rectOf, ui],
   )
@@ -194,7 +194,7 @@ export function KeepSelectionInView({
     if (!ui.store.getState().byItself || !selection || selection.type === 'board' || holding.current) return
     const next = viewBeside(camera, flow, selection)
     const duration = prefersStillness() || lastInputWasKeyboard() ? 0 : DRAWER_MS
-    if (next) camera.glide(duration, easeOut, () => camera.move(next, duration))
+    if (next) camera.glide(duration, easeOut, () => camera.pull(next, duration))
   }, [asked, selection, camera, flow, ui])
 
   // The sidebar drawer opening over a part that is already selected.
@@ -284,8 +284,10 @@ export function Camera({
   const height = useViewportStore((s) => s.height)
   const drawer = useUi((u) => u.drawer)
   const byItself = useUi((u) => u.byItself)
-  /** Whether the panel had opened by itself at the last look, for the drawer, which says nothing as it moves. */
-  const stood = useRef(byItself)
+  /** The view as the docked panel last came or went, and whether that took it along. The way back does the same. */
+  const beside = useRef<{ at: Viewport; along: boolean }>(undefined)
+  /** When the glide to the fit that follows a closing panel is over. */
+  const closingUntil = useRef(0)
   const latest = useRef({ playing, shownStep, inFront })
   /** The walkthrough step that was framed last. It stays through the time that a chosen thing puts it aside. */
   const shown = useRef<object | undefined>(undefined)
@@ -535,7 +537,7 @@ export function Camera({
   // A new size of the map, such as the sidebar opening, closing, or changing width, keeps what is in the middle of the
   // view where it was. The zoom stays unless the new limits ask for another one. A view still fitted is fitted again.
   const keepMiddle = useCallback(
-    (animate = true) => {
+    (animate = true, along = false) => {
       // Behind the Overview the map has another width, which nobody sees.
       if (!map || !latest.current.inFront) return
       const now = landedSize(map)
@@ -545,7 +547,9 @@ export function Camera({
       // A view the reader has not moved since it was fitted is fitted again, or already was.
       if (camera.refit()) return
       const view = camera.heading() ?? flow.getViewport()
-      camera.move({ x: view.x + (now.width - before.width) / 2, y: view.y + (now.height - before.height) / 2, zoom: view.zoom })
+      const taken = along || (beside.current?.along === true && same(view, beside.current.at))
+      const at = camera.pull({ x: view.x + (now.width - before.width) / 2, y: view.y + (now.height - before.height) / 2, zoom: view.zoom })
+      if (taken) beside.current = { at, along: true }
     },
     [camera, flow, map, reframe],
   )
@@ -577,23 +581,86 @@ export function Camera({
     fit(true, true, !again)
   }, [playing, thing, inFront, fit, frameThing, keepMiddle, camera, store])
 
-  // A drawer that opens by itself covers the map and moves nothing, and neither does its closing: the view is not fitted.
+  // A drawer that opens by itself covers the map and moves nothing.
   useEffect(() => {
-    if (stood.current === byItself) return
-    stood.current = byItself
-    if (onMid()) camera.stay()
+    if (byItself && onMid()) camera.stay()
   }, [byItself, camera])
 
+  /**
+   * A panel has closed over a view that the reader has not moved: the whole board is framed in the room there is now. After
+   * a key there is no glide, and what frames the board in the same moment, such as Space, goes first.
+   */
+  const fitClosed = useCallback(
+    (others: readonly (Animation | undefined)[], duration: number) => {
+      closingUntil.current = performance.now() + duration
+      const run = () => glideWith(others, duration, () => camera.frame({}, duration))
+      if (duration > 0) run()
+      else
+        queueMicrotask(() => {
+          if (!camera.riding()) run()
+        })
+    },
+    [camera, glideWith],
+  )
+
+  // A press stops the map, so nothing moves under the pointer. Let go without a drag or a new panel, a glide to the fit
+  // of a closed panel goes on.
+  useEffect(() => {
+    if (!map) return
+    let cut = false
+    let timer: number | undefined
+    const down = (event: PointerEvent) => {
+      const at = event.target as Element
+      if (map.contains(at) && !at.closest('[role="toolbar"]')) cut = camera.stopGlide() && performance.now() < closingUntil.current
+    }
+    const up = () => {
+      if (!cut) return
+      cut = false
+      // After the click, which may open a panel.
+      timer = window.setTimeout(() => {
+        if (!sidebarShown(ui.store.getState(), onMid()) && camera.unmoved()) fitClosed([], prefersStillness() ? 0 : DRAWER_MS)
+      })
+    }
+    // Ahead of the map's own listeners, which end the glide themselves.
+    window.addEventListener('pointerdown', down, true)
+    window.addEventListener('pointerup', up, true)
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('pointerdown', down, true)
+      window.removeEventListener('pointerup', up, true)
+    }
+  }, [map, camera, ui, fitClosed])
+
+  // The drawer closes over the map, which keeps its size. A page or a narrower window that shuts it says so at once.
+  const drawerWas = useRef(drawer)
+  useEffect(() => {
+    const was = drawerWas.current
+    drawerWas.current = drawer
+    const { view, drawerInstant } = ui.store.getState()
+    if (!was || drawer || drawerInstant || view !== 'map' || !onMid()) return
+    if (busy.current || playingOf(store.getState()) || !camera.unmoved()) return
+    fitClosed([], prefersStillness() || lastInputWasKeyboard() ? 0 : DRAWER_MS)
+  }, [drawer, ui, store, camera, fitClosed])
+
   // The docked sidebar opening or closing: the view goes where it would end up, in step with the panel. For a panel that
-  // opened by itself the map keeps its place instead, so every box stays where it is on the screen.
+  // opens by itself the map keeps its place instead, so every box stays where it is on the screen. A panel that closes
+  // gives a view that the reader has not moved the fit of the wider map. A view that they have moved stays, unless the
+  // panel took it along as it opened and it was not moved since: then it goes back.
   useEffect(() => {
     const main = map?.closest('main')
     if (!main) return
     const move = (event: Event) => {
-      const { duration, slide, still } = (event as CustomEvent<SidebarMove>).detail
+      const { closes, byItself, duration, slide } = (event as CustomEvent<SidebarMove>).detail
       if (!started.current || ui.store.getState().view !== 'map') return
+      const walking = playingOf(store.getState()) !== undefined
+      const unmoved = camera.unmoved()
+      const fits = closes && !walking && !busy.current && unmoved
+      const view = camera.heading() ?? flow.getViewport()
+      // A panel that the reader opens takes a moved view along, and one that they close leaves it.
+      const along = beside.current && same(view, beside.current.at) ? beside.current.along : !closes
+      beside.current = { at: view, along: false }
       // Also with a card still in hand, as it is let go: the new size is taken as seen, so nothing moves for it later.
-      if (still) {
+      if (!fits && (byItself || (!walking && !unmoved && !along))) {
         const before = framed.current
         const now = landedSize(map as Element)
         framed.current = now
@@ -605,11 +672,17 @@ export function Camera({
       // The map sets off now and waits for no frame. A fitted view is fitted again as soon as the map reports its new size,
       // and by then the glide must be on its way, or there is nothing left to glide.
       // The middle of the map moves, so the walkthrough bar goes along with the panel.
-      glideWith([slide, glideBar(duration)], duration, () => keepMiddle())
+      const others = [slide, glideBar(duration)]
+      if (fits) {
+        framed.current = landedSize(map as Element)
+        fitClosed(others, duration)
+        return
+      }
+      glideWith(others, duration, () => keepMiddle(true, along))
     }
     main.addEventListener(SIDEBAR_MOVES, move)
     return () => main.removeEventListener(SIDEBAR_MOVES, move)
-  }, [map, ui, camera, keepMiddle, glideBar, glideWith])
+  }, [map, ui, store, camera, flow, keepMiddle, glideBar, glideWith, fitClosed])
 
   useEffect(() => {
     if (!started.current) return

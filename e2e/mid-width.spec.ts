@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 /**
  * Mid width (below 1100 px): the sidebar is a drawer over the right of the map, closed on first view.
- * The map keeps the whole panel, so opening and closing the drawer never moves it.
+ * The map keeps the whole panel, so opening the drawer never moves it, and closing it moves only a view that is still fitted.
  */
 import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
@@ -413,7 +413,7 @@ for (const win of WINDOWS) {
       ['claude code', CLAUDE],
       ['sixty parts', SIXTY],
     ] as const) {
-      test(`with the drawer open, Fit board fits the whole board left of it, and closing the drawer leaves the view (${name})`, async ({ page }) => {
+      test(`with the drawer open, Fit board fits the whole board left of it, and closing the drawer fits the whole map (${name})`, async ({ page }) => {
         await open(page, file)
         await toggle(page).click()
         await expect(drawer(page)).toBeVisible()
@@ -430,12 +430,17 @@ for (const win of WINDOWS) {
         const spread = await cardSpread(page)
         const map = await mapBox(page)
         expect(Math.abs(spread.left - map.left - (edge - spread.right))).toBeLessThan(8)
-        // Closing the drawer never moves the camera (D227).
-        const fitted = await viewport(page)
+        // The view is still fitted, so it is fitted again in the room that the drawer leaves behind.
+        const beside = await viewport(page)
         await toggle(page).click()
         await expect(drawer(page)).toBeHidden()
         await rested(page)
-        expect(await viewport(page)).toBe(fitted)
+        await viewStill(page)
+        const closed = await viewport(page)
+        expect(closed).not.toBe(beside)
+        await page.getByRole('button', { name: 'Fit board' }).click()
+        await viewStill(page)
+        expect(await viewport(page)).toBe(closed)
       })
     }
 
