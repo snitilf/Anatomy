@@ -12,7 +12,7 @@ import {
   type PointerEvent,
   type ReactNode,
 } from 'react'
-import { takeInHand } from '../app/inHand'
+import { takeInHand, type EdgePan, type StartEdgePan } from '../app/inHand'
 import { inflate, type Point } from '../layout/geometry'
 import { aimOf, arrowAt, REACH, reaimed, ringOf, settled, type Boxes, type Ends } from '../layer/arrow'
 import type { Arrow, Mark } from '../layer/model'
@@ -179,13 +179,15 @@ export interface InkLayerProps {
   /** A click or a key asked for this mark. */
   onOpen(id: string): void
   onMoved(id: string, mark: Mark): void
+  /** The map moves along with an end of an arrow. */
+  edgePan?: StartEdgePan
 }
 
 /**
  * The pen lines, circles and arrows, in one SVG in board coordinates above the cards.
  * Only the lines take the pointer, through a wide invisible copy of each, so the cards under a circle stay reachable.
  */
-export function InkLayer({ nameOf, marks, boxes, tidied, selected, interactive, movable, onSelect, onOpen, onMoved }: InkLayerProps) {
+export function InkLayer({ nameOf, marks, boxes, tidied, selected, interactive, movable, onSelect, onOpen, onMoved, edgePan }: InkLayerProps) {
   const flow = useReactFlow()
   const scale = useViewportStore((s) => inkScale(s.transform[2]))
   const [moving, setMoving] = useState<Moving | undefined>(undefined)
@@ -197,25 +199,41 @@ export function InkLayer({ nameOf, marks, boxes, tidied, selected, interactive, 
   const release = useRef<() => void>(undefined)
   useEffect(() => () => release.current?.(), [])
 
-  /** Follows the pointer from a press until it is let go. `at` says what a travel in board units does to the mark. */
+  /**
+   * Follows the pointer from a press until it is let go. `at` says what a travel in board units does to the mark. With
+   * `takesMap` the map moves along at its edges.
+   */
   const carry = useCallback(
-    (event: PointerEvent<SVGGElement>, id: string, at: (dx: number, dy: number, now: Moving | undefined) => Moving) => {
+    (event: PointerEvent<SVGGElement>, id: string, at: (dx: number, dy: number, now: Moving | undefined) => Moving, takesMap = false) => {
       event.stopPropagation()
       const target = event.currentTarget
       target.setPointerCapture(event.pointerId)
       const start = { x: event.clientX, y: event.clientY }
+      const from = flow.screenToFlowPosition(start)
+      let pan: EdgePan | undefined
       let shift: Moving | undefined
       let cancelled = false
       let inHand: (() => void) | undefined
+      const put = (pointer: Point) => {
+        const to = flow.screenToFlowPosition(pointer)
+        shift = at(Math.round((to.x - from.x) * 10) / 10, Math.round((to.y - from.y) * 10) / 10, shift)
+        setMoving(shift)
+      }
       const move = (e: globalThis.PointerEvent) => {
         if (cancelled || (!shift && Math.hypot(e.clientX - start.x, e.clientY - start.y) < MOVE_SLOP)) return
-        inHand ??= release.current = takeInHand(() => {
-          cancelled = true
-          setMoving(undefined)
-        })
-        const { zoom } = flow.getViewport()
-        shift = at(Math.round(((e.clientX - start.x) / zoom) * 10) / 10, Math.round(((e.clientY - start.y) / zoom) * 10) / 10, shift)
-        setMoving(shift)
+        if (!inHand) {
+          const taken = takeInHand(() => {
+            cancelled = true
+            pan?.end(true)
+            setMoving(undefined)
+          })
+          inHand = release.current = () => {
+            taken()
+            pan?.end()
+          }
+          if (takesMap) pan = edgePan?.(start, { x: e.clientX, y: e.clientY }, put)
+        }
+        put({ x: e.clientX, y: e.clientY })
       }
       const done = (e: globalThis.PointerEvent) => {
         target.removeEventListener('pointermove', move)
@@ -237,7 +255,7 @@ export function InkLayer({ nameOf, marks, boxes, tidied, selected, interactive, 
       target.addEventListener('pointerup', done)
       target.addEventListener('pointercancel', done)
     },
-    [flow],
+    [flow, edgePan],
   )
   const reach = useCallback(() => REACH / flow.getViewport().zoom, [flow])
 
@@ -264,10 +282,11 @@ export function InkLayer({ nameOf, marks, boxes, tidied, selected, interactive, 
       if (!latest.current.movable || event.button !== 0) return
       // The end goes to the pointer, so what it would stick to is what the pointer is on.
       const start = flow.screenToFlowPosition({ x: event.clientX, y: event.clientY })
-      carry(event, arrow.id, (dx, dy, now) => {
+      const aim = (dx: number, dy: number, now: Moving | undefined): Moving => {
         const p = { x: start.x + dx, y: start.y + dy }
         return { id: arrow.id, dx, dy, ends: reaimed(arrow, end, p, latest.current.boxes, reach(), (now?.ends ?? arrow)[end].on), held: [end] }
-      })
+      }
+      carry(event, arrow.id, aim, true)
     },
     [carry, flow, reach],
   )
