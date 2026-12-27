@@ -80,7 +80,26 @@ function useShow() {
   return (entry: UserItem) => (entry.type === 'note' && entry.item.target.type === 'step' ? goToStep(entry.item.target, choose) : choose(selectionOf(entry)))
 }
 
-/** The quiet text actions under a card that left the map: Restore and Delete. */
+/** Reply: the page of the item comes up, and then the field where the user writes on it, which for a drawing is the one of its words. */
+function useReply() {
+  const dispatch = useAppDispatch()
+  const ui = useUiApi()
+  const { choose } = usePanel()
+  const goToStep = useGoToStep()
+  return (entry: UserItem) => {
+    if (entry.type === 'note' && entry.item.target.type === 'step') {
+      goToStep(entry.item.target, choose)
+      // At mid width a walkthrough closes the drawer, and the note field is in it.
+      ui.setSidebarOpen(true)
+    } else dispatch({ type: 'select', selection: selectionOf(entry), alone: true })
+    ui.setTab('details')
+    // The view of the item comes up first; then the field on it takes the focus. A note opens empty, as a question when it
+    // follows one up, and a draft that already waits there keeps its words.
+    requestAnimationFrame(() => ui.askComposer(entry.type === 'note' ? { kind: entry.item.kind } : undefined))
+  }
+}
+
+/** The quiet text actions under a card that left the map: Restore, Reply and Delete. */
 const textAction = clsx(buttons.button, buttons.link, buttons.small, notes.textAction)
 
 /** An item that left the map, with the answer it left with, and the way back. */
@@ -88,7 +107,14 @@ function ArchivedItem({ board, entry, deletable = false }: { board: Board; entry
   const dispatch = useAppDispatch()
   const store = useAppStoreApi()
   const item = { type: entry.type, item: entry.item } as UserItem
+  const replyTo = useReply()
   const thing: Deleted = item.type === 'mark' ? { type: 'mark', kind: item.item.kind } : { type: item.item.kind }
+  /** Replies to a drawing that asked back. Its words are on its own page, so it comes back to the map first. */
+  function reply() {
+    dispatch({ type: 'archiveRestored', id: entry.item.id })
+    const mark = store.getState().layer?.marks.find((m) => m.id === entry.item.id)
+    if (mark) replyTo({ type: 'mark', item: mark })
+  }
   return (
     <li className={notes.feedItem}>
       <ThreadHead board={board} entry={item} />
@@ -98,6 +124,11 @@ function ArchivedItem({ board, entry, deletable = false }: { board: Board; entry
         <button type="button" className={textAction} onClick={() => dispatch({ type: 'archiveRestored', id: entry.item.id })}>
           {`Restore ${thingWord(thing).toLowerCase()}`}
         </button>
+        {entry.type === 'mark' && entry.response.status === 'answered' && (
+          <button type="button" className={textAction} onClick={reply}>
+            Reply
+          </button>
+        )}
         {deletable && (
           <button
             type="button"
@@ -148,10 +179,8 @@ const quietAction = clsx(buttons.button, buttons.quiet, buttons.small)
 function PendingItem({ board, layer, entry, fresh }: { board: Board; layer: Layer; entry: UserItem; fresh: boolean }) {
   const dispatch = useAppDispatch()
   const store = useAppStoreApi()
-  const ui = useUiApi()
   const { context } = useCommands()
-  const { choose } = usePanel()
-  const goToStep = useGoToStep()
+  const replyTo = useReply()
   const titleId = useId()
   const showItem = useShow()
   const show = () => showItem(entry)
@@ -208,18 +237,6 @@ function PendingItem({ board, layer, entry, fresh }: { board: Board; layer: Laye
     requestAnimationFrame(() => threadRow(entry.item.id)?.focus())
   }
 
-  function reply() {
-    if (entry.type === 'note' && entry.item.target.type === 'step') {
-      goToStep(entry.item.target, choose)
-      // At mid width a walkthrough closes the drawer, and the note field is in it.
-      ui.setSidebarOpen(true)
-    } else dispatch({ type: 'select', selection: selectionOf(entry), alone: true })
-    ui.setTab('details')
-    // The view of the item comes up first; then the note field on it opens empty, as a question when it follows one up.
-    // A draft that already waits there keeps its words.
-    if (entry.type === 'note') requestAnimationFrame(() => ui.askComposer({ kind: entry.item.kind }))
-  }
-
   return (
     <li className={notes.feedItem}>
       <ThreadHead board={board} entry={entry} id={bare ? titleId : undefined} onShow={show} />
@@ -264,7 +281,7 @@ function PendingItem({ board, layer, entry, fresh }: { board: Board; layer: Laye
           Dismiss
         </button>
         {(entry.type !== 'note' || hasPage(board, entry.item.target)) && (
-          <button type="button" className={quietAction} aria-describedby={describedBy} onClick={reply}>
+          <button type="button" className={quietAction} aria-describedby={describedBy} onClick={() => replyTo(entry)}>
             Reply
           </button>
         )}

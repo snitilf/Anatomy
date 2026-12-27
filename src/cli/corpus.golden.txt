@@ -30,7 +30,7 @@ responses.items[0].changed[0]: The answer to "note-x1" says it changed "api-to-p
 ## adopted with no changed IDs
 $ validate (exit 0)
 .anatomy/board.json: valid, revision 3, 1 warning
-responses.items[0].changed: The answer to "note-x1" is adopted but lists no changed IDs, so Anatomy keeps the user's mark on the map. List the components and relationships you changed.
+responses.items[0].changed: The answer to "note-x1" is adopted but lists no changed IDs, so a note or a question stays on the map. List the components and relationships you changed.
 
 ## feedback answered in full
 $ validate (exit 0)

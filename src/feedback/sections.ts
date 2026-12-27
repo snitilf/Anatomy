@@ -11,9 +11,9 @@ import { noteStatus } from '../layer/status'
 export interface NoteSections {
   /** Answered, and waiting for Keep, Dismiss or Reply. */
   answers: UserItem[]
-  /** Adopted by the open revision, until the user approves it. Nothing to decide. */
+  /** Left the map with an answer of the open revision, until the user approves it. Nothing to decide. */
   adopted: ArchiveEntry[]
-  /** The same once it is approved, which a revision that changed nothing is from the start: in view until the next one. */
+  /** The same once it is approved, which a revision that changed nothing and took no drawing away is from the start: in view until the next one. */
   done: ArchiveEntry[]
   /** Settled before, and about something that changed or left since. */
   check: Note[]
@@ -27,7 +27,7 @@ export interface NoteSections {
   waiting: UserItem[]
   /** Answered and kept. */
   kept: UserItem[]
-  /** Dismissed, or adopted by a revision before the open one. */
+  /** Dismissed, or left the map with a revision before the open one. */
   archive: ArchiveEntry[]
 }
 
