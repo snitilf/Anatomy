@@ -357,6 +357,15 @@ describe('reducer: scenarios', () => {
     expect(reducer(playing(), { type: 'boardOpened', board: refundBoard(), warnings: [] }).walkthrough).toBeUndefined()
   })
 
+  // The Overview offers to go on at the step, by its number, so a number must never come to mean another step.
+  it('keeps no step over a new revision of the board', () => {
+    const next = clone(refundBoard())
+    next.revision = 2
+    next.scenarios[0]!.steps.shift()
+    const at = run(playing(), { type: 'walkthroughNext' })
+    expect(reducer(at, { type: 'boardOpened', board: next, previous: refundBoard(), warnings: [] }).walkthrough).toBeUndefined()
+  })
+
   describe('a selected bundle', () => {
     const pairOf = (board: ReturnType<typeof refundBoard>) => bundleGroups(board)[0]!
 

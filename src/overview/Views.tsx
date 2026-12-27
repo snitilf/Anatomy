@@ -14,6 +14,7 @@ import { useNoteSections } from '../inspector/useNoteSections'
 import { plural, roundCounts, waitsIn } from '../layer/round'
 import { plainText } from '../text/markdown'
 import { StartButton } from '../scenarios/StartButton'
+import { currentStep } from '../scenarios/step'
 import { startEntries } from '../scenarios/startEntries'
 import { useOverviewActions, type OverviewActions } from './actions'
 import styles from './Overview.module.css'
@@ -39,7 +40,7 @@ function About({
   )
 }
 
-/** The board title and goal, what waits for the user, the way into the first walkthrough, and what the board is made of. */
+/** The board title and goal, what waits for the user, the way into a walkthrough, and what the board is made of. */
 export function GoalView({ board }: { board: Board }) {
   const actions = useOverviewActions()
   const layer = useAppStore((s) => s.layer)
@@ -47,6 +48,9 @@ export function GoalView({ board }: { board: Board }) {
   const found = useNoteSections()
   const waiting = waitsIn({ ...roundCounts(board, layer, changes), unsent: found ? toActOn(found.sections).unsent : 0 })
   const first = board.scenarios[0]
+  const walkthrough = useAppStore((s) => s.walkthrough)
+  // None once the walkthrough or its step is not in the board, so the number is never of another step.
+  const paused = currentStep({ board, walkthrough })
   return (
     <>
       <h1 className={styles.title} tabIndex={-1} dir="auto">
@@ -67,11 +71,16 @@ export function GoalView({ board }: { board: Board }) {
       )}
       {first && (
         <div className={styles.start}>
-          <button type="button" className={clsx(buttons.button, buttons.primary)} onClick={() => actions.play(first.id)}>
-            Start the first walkthrough
+          <button
+            type="button"
+            className={clsx(buttons.button, buttons.primary)}
+            onClick={() => (paused ? actions.resume({ id: paused.scenario.id, step: paused.index }) : actions.play(first.id))}
+          >
+            {paused ? `Continue, step ${paused.index + 1} of ${paused.scenario.steps.length}` : 'Start the first walkthrough'}
           </button>
           <p className={styles.quiet}>
-            <bdi>{first.title}</bdi> · {plural(first.steps.length, 'step', 'steps')}
+            <bdi>{(paused?.scenario ?? first).title}</bdi>
+            {!paused && ` · ${plural(first.steps.length, 'step', 'steps')}`}
           </p>
         </div>
       )}

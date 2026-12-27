@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 import { MAP_BOARDS } from './helpers.ts'
 import { SHORTENER } from './states.ts'
 import { expect, test } from './test.ts'
-import { click, openStand, rest, standOf, STATES, WAYS, type Stand } from './ways.ts'
+import { click, lit, openStand, rest, standOf, STATES, WAYS, type Stand } from './ways.ts'
 
 /** The longest that a way from the Overview to the map may move, from the frame that shows the map. */
 const MOVES_MS = 400
@@ -92,6 +92,7 @@ const LAST: Record<string, (page: Page, stand: Stand) => Promise<unknown>> = {
   'an open item on the Overview': (page) => click(page, '[data-testid="overview"] [data-about-link]'),
   'the first walkthrough on the Overview': (page) => click(page, '[data-testid="overview"] button', 'Start the first'),
   'Start on the Overview': (page) => click(page, '[data-walk]:nth-child(2) button'),
+  'Continue on the Overview': (page) => click(page, '[data-testid="overview"] button', /^Continue, step/),
   'the link to the notes on the Overview': (page) => click(page, '[data-waiting-for="answers"]'),
   'a part in the search': (page, s) => click(page, '[role="option"]', s.names[s.a]!),
   'the buttons of the Overview and the Map': (page) => click(page, 'nav[aria-label="Places"] button', 'Map'),
@@ -124,6 +125,8 @@ test.describe('from the Overview to the map is one movement', () => {
           if ((await page.evaluate(() => document.querySelector('main')?.dataset.view)) !== 'map') await click(page, 'nav[aria-label="Places"] button', 'Map')
           await rest(page)
           await STATES.find((s) => s.name === from)!.enter(page, stand)
+          // One button of the first page starts the first walkthrough, or goes back to the one that goes on.
+          if (WAYS.find((w) => w.name === name)!.closed?.(await lit(page))) continue
           await page.keyboard.press(PAGE[name] ?? '1')
           if (name === 'a part in the search') {
             await page.keyboard.press('ControlOrMeta+k')
