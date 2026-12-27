@@ -23,6 +23,7 @@ A copy comes back only by a merge into the open layer, never by replacing a file
 - Two requests of the bridge, with every check of 0008, list the copies and read one.
   Both serve only the board that `board.json` of an opened folder names, which the page cannot write, and no request lists every board.
   The list shows the paths of other folders that had the board, so the user knows whose notes are offered.
+  It also names the hash of the last save of the open folder, so a page can tell a file that Anatomy wrote from one that another program changed.
 
 ## How to delete the copies
 

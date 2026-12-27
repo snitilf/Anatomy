@@ -81,6 +81,8 @@ The tab then says that Anatomy stopped: run `anatomy` again.
 Your notes on a project are in its `.anatomy` folder.
 The browser keeps your notes on the built-in examples and on a board file that an older Anatomy opened, and words that you typed but did not add.
 The home page lists each of those boards under **Kept in this browser**, where you can open, download, or delete it.
+For each board of a folder, the browser also keeps what it saved there last, so that it can tell when something goes missing.
+It goes when you clear the data of the site.
 To move the notes of a download into a project, save its `board` as `.anatomy/board.json` and its `layer` as `.anatomy/layer.json`, in a project that has neither file.
 
 A page at `localhost` moves on to `127.0.0.1`, unless the browser keeps a board at `localhost`.
@@ -89,6 +91,16 @@ A page at `localhost` moves on to `127.0.0.1`, unless the browser keeps a board 
 
 Your notes are in `.anatomy/layer.json`.
 Git ignores that file in a project that is set up for Anatomy, so `git clean -fdx`, a new clone, or a sync service can lose it.
+
+### Take back what went missing
+
+When a board opens with fewer notes, drawings, or card places than this browser last saw there, and you did not delete them, a message counts them.
+**Bring it back** or **Bring them back** adds them and changes nothing that is in the file.
+A drawing returns over the cards it was drawn on, and no card that the file places or that you moved since goes elsewhere.
+The message returns at each open until you bring them back.
+**Dismiss** hides it in that tab only, and the browser keeps what is missing.
+None comes when the file is as Anatomy last saved it on this computer, or holds work that this browser never saw, as a file from another computer can.
+What the offer of a safety copy holds is left to that offer.
 
 ### Take the offer of a safety copy
 

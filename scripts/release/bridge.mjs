@@ -754,7 +754,9 @@ export function createBridge({ tickets, copies } = {}) {
 
   async function listCopies(res, query) {
     const { boardId, realRoot } = await heldBoard(query)
-    sendJson(res, 200, { copies: copies ? await copies.list(realRoot, boardId) : [] })
+    const listed = copies ? await copies.list(realRoot, boardId) : []
+    // The page asks whether the file is the last save, which the list leaves out when that holds no item.
+    sendJson(res, 200, { copies: listed, last: await copies?.last?.(realRoot, boardId).catch(() => undefined) })
   }
 
   async function readCopy(res, query) {
