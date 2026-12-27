@@ -119,7 +119,7 @@ export type ApplyResult =
       to: number
       /** One line per change, by ID: `~ components/payment.summary`, `+ relationships/api-to-queue`, `- components/old`. */
       diff: string[]
-      /** The IDs of the feedback items that a \`respond\` operation of this patch answers. */
+      /** The IDs of the feedback items that a `respond` operation of this patch answers. */
       responded: string[]
       /** Warnings of `parseBoard` for the new board. */
       warnings: BoardProblem[]

@@ -26,7 +26,7 @@ export function feedbackBeside(io: CliIo, file: string) {
 }
 
 /**
- * The diff for the text output. The lines that only repeat the \`respond\` operations of the patch give way to one line
+ * The diff for the text output. The lines that only repeat the `respond` operations of the patch give way to one line
  * that counts the answers, because the agent wrote them a moment ago.
  */
 function withoutEchoes(diff: readonly string[], responded: readonly string[]): string[] {

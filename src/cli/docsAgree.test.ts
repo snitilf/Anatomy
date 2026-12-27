@@ -173,18 +173,21 @@ describe('the setup section of the agent instructions', () => {
 })
 
 describe('the .gitignore lines of the user documents', () => {
-  // The agent texts say these lines once, in the ask topic, which a first board reads. SKILL.md and the README core leave them out.
-  it.each(['README.md', 'CLAUDE.md', 'the ask topic that the app writes'])('%s also names the old layer backup, and says that kept/ ignores itself', (name) => {
-    const paragraph = docs[name]!.split(/\n\s*\n/).find((p) => p.includes('.gitignore'))!
-    expect(paragraph, name).toContain('.anatomy/layer.backup.json')
-    expect(docs[name], name).toContain('The folder `.anatomy/kept/` ignores itself')
-  })
+  // The agent texts say these lines once, in the README core, which every session reads. SKILL.md leaves them out.
+  it.each(['README.md', 'CLAUDE.md', 'the .anatomy/README.md that the app writes'])(
+    '%s also names the old layer backup, and says that kept/ ignores itself',
+    (name) => {
+      const paragraph = docs[name]!.split(/\n\s*\n/).find((p) => p.includes('.gitignore'))!
+      expect(paragraph, name).toContain('.anatomy/layer.backup.json')
+      expect(docs[name], name).toContain('The folder `.anatomy/kept/` ignores itself')
+    },
+  )
 })
 
 describe('the .gitignore lines', () => {
   const ignored = ['layer.json', 'feedback.json', 'anatomy.mjs', 'patch.json', 'board.prev.json']
 
-  it.each(['README.md', 'CLAUDE.md', 'the ask topic that the app writes'])('%s lists every file of .anatomy that stays out of git', (name) => {
+  it.each(['README.md', 'CLAUDE.md', 'the .anatomy/README.md that the app writes'])('%s lists every file of .anatomy that stays out of git', (name) => {
     const paragraph = docs[name]!.split(/\n\s*\n/).find((p) => p.includes('.gitignore'))
     expect(paragraph, name).toBeDefined()
     expect(ignored.filter((file) => !paragraph!.includes(file))).toEqual([])

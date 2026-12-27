@@ -46,9 +46,7 @@ Write `.anatomy/board.json` as one file with `revision` 1, in compact form, one 
 ```
 
 Compact means fewer line breaks, never less text.
-Commit `board.json` with the code that it explains.
-Tell the user before you change their `.gitignore`, and add `.anatomy/layer.json`, `.anatomy/layer.backup.json`, `.anatomy/feedback.json`, `.anatomy/anatomy.mjs`, `.anatomy/patch.json`, and `.anatomy/board.prev.json` to it.
-The folder `.anatomy/kept/` ignores itself.
+Before you commit, run `node .anatomy/anatomy.mjs fmt`, so that a later change shows only its own lines.
 
 ## 4. Honesty rules
 
@@ -87,9 +85,8 @@ If it helps the learner, show a failure path or an edge case.
 
 ## 7. Updating a board and answering feedback
 
-A board lives at `.anatomy/board.json`, and Anatomy opens each new revision as soon as you write it.
+Anatomy opens each new revision of `.anatomy/board.json` as you write it.
 If a connection moves to another part, change its `from` or `to` and keep its ID.
-`node .anatomy/anatomy.mjs id "Payment step"` prints a free ID.
 
 To answer feedback:
 
@@ -99,6 +96,7 @@ To answer feedback:
 2. Run `node .anatomy/anatomy.mjs outline`, then `node .anatomy/anatomy.mjs show <id...>` for what the items name.
    Read the whole board or `feedback.json` only if these do not answer your question.
 3. Ask the user only about an item that is unclear.
+   Record what you cannot confirm as an `unknown` or `question` item on the board, not only in your reply.
 4. Answer every item with `apply`, then run `node .anatomy/anatomy.mjs validate`, which checks that each has an answer.
 
 What an item points at:

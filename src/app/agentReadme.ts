@@ -18,8 +18,7 @@ export function agentReadme(): string {
 # Anatomy
 
 Anatomy, a local browser app, shows \`.anatomy/board.json\` as a map that the user marks up.
-A board explains a plan, feature, or project to a learner: 6 to 12 parts, connections, open items, and walkthroughs.
-Each part has a plain summary, and each connection says what passes between two parts.
+A board explains a plan, feature, or project to a learner: 6 to 12 parts with plain summaries, connections that say what passes between two parts, open items, and walkthroughs.
 In the file, a part is a \`component\`, a connection a \`relationship\`.
 The user sees this board in Anatomy.
 If it is not open, tell the user to run \`anatomy\` in this folder.
@@ -29,7 +28,7 @@ If it is not open, tell the user to run \`anatomy\` in this folder.
 - First board: follow \`.anatomy/guide/ask.md\`, read \`writing\`, run \`node .anatomy/anatomy.mjs schema\`.
 - Change a board or answer \`feedback.json\`: read \`revise\`.
 
-Read no other topic.
+Read no other topic unless you cannot run the script.
 
 ## Rules you must keep
 
@@ -37,13 +36,13 @@ Read no other topic.
    Before a first board, ask the questions of the \`ask\` topic and wait for the answers.
    If the user says to skip them, or the request answers them, list your assumptions in your reply and record each as an item of kind \`assumption\`.
 2. Never guess.
-   Read only the material that the user authorized; do not search for or open other files, even related ones.
+   Read only authorized material; do not search for or open other files, even related ones.
    If an unknown can change the result, ask.
    Record what you cannot confirm as an item of kind \`unknown\` or \`question\`, never as a silent assumption.
 3. Use honest sources.
    Give each part and connection the \`source\` kind of how you know it: \`user-stated\` (the user told you), \`agent-explanation\` (you understood it from material that you read), \`documented-intent\` (a written plan or spec says it; needs a reference), or \`agent-proposal\` (nobody decided it yet).
-   A cited path shows as "cited, not checked": if you only cited a file, do not write that the code does something.
-   If the meaning of a connection is unclear, its relationship kind is \`unknown\`.
+   A cited path shows as "cited, not checked": do not write that code does something unless you read it.
+   A connection of unclear meaning has the kind \`unknown\`.
    Mark what is not built as planned, in \`scope.excludes\` or the text; for a whole plan, one statement in \`scope\` is enough.
    Do not promise a guarantee that the material does not state, such as "never fails" or "is secure".
 4. Keep IDs stable.
@@ -56,13 +55,16 @@ Read no other topic.
    \`explanation\` fields hold only paragraphs, lists, bold, italics, and inline code.
 7. Do not edit \`layer.json\` or \`feedback.json\`.
    They hold the positions, notes, drawings, and arrows of the user.
+   Commit \`board.json\` with the code it explains.
+   Tell the user before you change their \`.gitignore\` to ignore \`.anatomy/layer.backup.json\` and \`layer.json\`, \`feedback.json\`, \`anatomy.mjs\`, \`patch.json\`, \`board.prev.json\`.
+   The folder \`.anatomy/kept/\` ignores itself.
 8. Run \`node .anatomy/anatomy.mjs validate\` until valid, and read the warnings.
-   \`fmt --fix\` repairs a missing or wrong part or connection ID, even when other errors remain.
+   \`fmt --fix\` repairs a missing or wrong ID, even when other errors remain.
 
 ## Commands
 
 Run \`node .anatomy/anatomy.mjs <command>\` with Node.js 24 or later; do not read it.
-If you cannot, read \`board.schema.json\` and follow \`checklist\`.
+If you cannot, read \`board.schema.json\` and \`example\`, follow \`checklist\`, and for feedback read \`feedback-format\`.
 
 | Command | Does |
 | --- | --- |

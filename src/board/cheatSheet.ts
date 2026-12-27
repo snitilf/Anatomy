@@ -36,7 +36,7 @@ function value(node: Node): string | undefined {
   return undefined
 }
 
-/** \`seen\` holds each object field already listed, by its name and shape, with the list it was in. */
+/** `seen` holds each object field already listed, by its name and shape, with the list it was in. */
 function fields(node: Node, depth: number, out: string[], seen: Map<string, string>, within: string): void {
   const pad = '  '.repeat(depth)
   for (const [name, child] of Object.entries(node.properties ?? {})) {

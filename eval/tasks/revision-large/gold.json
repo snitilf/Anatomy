@@ -56,10 +56,7 @@
     },
     {
       "name": "Knowledge base",
-      "aliases": [
-        "Answer library",
-        "Help articles"
-      ]
+      "aliases": ["Answer library", "Help articles"]
     }
   ],
   "edges": [
@@ -104,10 +101,6 @@
       "to": "Ticket store"
     },
     {
-      "from": "Billing system",
-      "to": "Email inbox"
-    },
-    {
       "from": "Escalation",
       "to": "Ticket store"
     },
@@ -126,10 +119,6 @@
     {
       "from": "Ticket store",
       "to": "Queue manager"
-    },
-    {
-      "from": "Escalation",
-      "to": "Dashboard"
     },
     {
       "from": "Agent desk",

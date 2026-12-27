@@ -1,5 +1,5 @@
 {
-  "readme": { "characters": 3855, "tokens": 964 },
+  "readme": { "characters": 4137, "tokens": 1035 },
   "hardCap": { "characters": 4200, "tokens": 1050 },
   "allowedGrowth": 0.05,
   "cli": {
@@ -30,7 +30,7 @@
   "skill": { "characters": 810, "tokens": 203 },
   "skillHardCap": { "characters": 1000, "tokens": 250 },
   "topics": {
-    "ask": { "characters": 2069, "tokens": 518 },
+    "ask": { "characters": 1783, "tokens": 446 },
     "honesty": { "characters": 1391, "tokens": 348 },
     "writing": { "characters": 637, "tokens": 160 },
     "revise": { "characters": 3383, "tokens": 846 },

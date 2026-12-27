@@ -6,13 +6,8 @@
   "title": "Support desk tickets",
   "goal": "Understand how a customer message becomes a ticket, who works on it, and what the team sees about it.",
   "scope": {
-    "includes": [
-      "Ticket intake and routing",
-      "Team reports"
-    ],
-    "excludes": [
-      "Billing disputes"
-    ]
+    "includes": ["Ticket intake and routing", "Team reports"],
+    "excludes": ["Billing disputes"]
   },
   "groups": [
     {

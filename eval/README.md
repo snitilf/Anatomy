@@ -49,5 +49,5 @@ Add an alias to `gold.json` when a good board names a part differently.
 ## Token sizes
 
 `npm run tokens` prints the size of the generated README, each guide section, each example board, and the output of the `anatomy` tool.
-A test fails when the README or a measured output of the tool moves more than 5 percent from `tokens.baseline.json`, or passes its hard cap.
+A test fails when SKILL.md, the README, a topic, or a measured output of the tool moves more than 5 percent from `tokens.baseline.json`, or passes its hard cap.
 To change a size on purpose, change the baseline in the same commit.
