@@ -275,6 +275,11 @@
   pointer-events: none;
 }
 
+/* A message takes the corner for as long as it shows. The line keeps its place, and is not read out again. */
+.hiddenDetail[data-yielding] {
+  opacity: 0;
+}
+
 /* A map with no room for both sentences beside the tool bar says only what is hidden, and so does a map under an open drawer. */
 :global([data-drawer-open]) .how {
   display: none;

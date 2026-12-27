@@ -208,6 +208,7 @@ function RefNames({ refs }: { refs: readonly Ref[] }) {
 /** Something drawn on the whiteboard, and what the agent will be told about it. */
 export function MarkView({ board, mark }: { board: Board; mark: Mark }) {
   const dispatch = useAppDispatch()
+  const store = useAppStoreApi()
   const { close } = usePanel()
   const { layer } = useAppStore(useShallow((s) => ({ layer: s.layer })))
   const camera = useContext(CameraSlotContext)
@@ -230,7 +231,7 @@ export function MarkView({ board, mark }: { board: Board; mark: Mark }) {
   }
   const remove = () => {
     dispatch({ type: 'markDeleted', id: mark.id })
-    deletedToast(deletedMessage({ type: 'mark', kind: mark.kind }), dispatch)
+    deletedToast(deletedMessage({ type: 'mark', kind: mark.kind }), dispatch, store)
   }
   return (
     <div className={styles.view}>

@@ -1,9 +1,10 @@
 import { clsx } from 'clsx'
 import type { ReactNode } from 'react'
-import { useCommand } from '../commands/context'
+import { useCommand, useCommands } from '../commands/context'
 import { GONE_HINT, lostMessage, UNREADABLE_HINT } from '../workspace/recent'
 import buttons from './buttons.module.css'
 import styles from './EmptyState.module.css'
+import { useCopied } from './useCopied'
 import { wayFromLocalhost } from './localhost'
 import { useAppStore } from './store'
 import { WatchBadge } from './WatchBadge'
@@ -22,7 +23,13 @@ interface Lead {
 export function useLead(): Lead | undefined {
   const { folder } = useWorkspace()
   const onward = wayFromLocalhost()
-  const copyPrompt = useCommand('copy.prompt')
+  // The button asks the shell itself, so it knows whether the prompt was copied.
+  const { context } = useCommands()
+  const { icon, copied } = useCopied()
+  const copyPrompt = () =>
+    void context()
+      .shell.copyPrompt()
+      .then((ok) => ok && copied())
   const howTo = useCommand('howto')
   const problems = useAppStore((s) => s.openErrors !== undefined)
   const primary = clsx(buttons.button, buttons.primary, buttons.large)
@@ -36,7 +43,8 @@ export function useLead(): Lead | undefined {
           <p className={styles.hint}>Copy the prompt for your agent. The map opens here when it writes the board.</p>
           <WatchBadge className={styles.watching} />
           <div className={styles.actions}>
-            <button type="button" className={primary} onClick={copyPrompt.run}>
+            <button type="button" className={primary} onClick={copyPrompt}>
+              {icon}
               Copy prompt
             </button>
             <button type="button" className={secondary} onClick={howTo.run}>

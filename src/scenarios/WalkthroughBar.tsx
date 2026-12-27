@@ -100,33 +100,6 @@ export function WalkthroughBar() {
     return () => watch.disconnect()
   }, [running, step?.scenario.id])
 
-  // Toasts sit above the bar while it plays: it tells the toaster how much of the bottom it holds.
-  useEffect(() => {
-    const el = bar.current
-    if (!running || !el) return
-    const root = document.documentElement
-    const place = () => {
-      // Along the top, the bar leaves the bottom of the window to the toasts.
-      if (el.dataset.place?.startsWith('top')) return void root.style.removeProperty('--toast-floor')
-      const edge = el.parentElement?.getBoundingClientRect().bottom ?? window.innerHeight
-      const gap = window.innerHeight - edge + (parseFloat(getComputedStyle(el).bottom) || 0)
-      root.style.setProperty('--toast-floor', `${Math.ceil(gap + el.offsetHeight + 8)}px`)
-    }
-    place()
-    const watch = new ResizeObserver(place)
-    watch.observe(el)
-    // The camera puts the bar in another of its places (`data-place`).
-    const moves = typeof MutationObserver === 'undefined' ? undefined : new MutationObserver(place)
-    moves?.observe(el, { attributeFilter: ['data-place'] })
-    window.addEventListener('resize', place)
-    return () => {
-      watch.disconnect()
-      moves?.disconnect()
-      window.removeEventListener('resize', place)
-      root.style.removeProperty('--toast-floor')
-    }
-  }, [running, step?.index])
-
   if (!step || !board) return null
   const total = step.scenario.steps.length
   const last = step.index === total - 1
