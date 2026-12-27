@@ -939,6 +939,17 @@ export function Canvas() {
       zoom,
       rectOf,
       unmoved,
+      carry: () => {
+        const { fitted } = last
+        const kept = unmoved()
+        const before = flowRef.current?.getViewport()
+        return () => {
+          const at = flowRef.current?.getViewport()
+          if (!kept || !fitted || last.fitted !== fitted || !before || !at || near(before, at)) return
+          heading.current = undefined
+          fitted.at = at
+        }
+      },
       stopGlide: () => {
         const flow = flowRef.current
         if (!flow || !last.fitted || !headingNow() || !unmoved()) return false
@@ -1185,7 +1196,8 @@ export function Canvas() {
       const r = name.getBoundingClientRect()
       const at = { x: (r.left - map.left - x) / zoom, y: (r.top - map.top - y) / zoom, width: r.width / zoom, height: r.height / zoom }
       const next = viewportShowing(camera.heading() ?? flow.getViewport(), camera.size(), at)
-      if (next) camera.move(next, 0)
+      // The app follows the keys here, so a fitted view stays fitted.
+      if (next) camera.pull(next)
     },
     [camera],
   )
@@ -1590,6 +1602,8 @@ export function Canvas() {
     },
   })
 
+  /** Set as focus comes in, for the pan to a card that React Flow makes between the two halves of the event. */
+  const afterFocus = useRef<() => void>(undefined)
   const pointerAt = useRef<Point>(undefined)
   // Only a pointer that moved: the browser also sends a move when the map slides under one that stands still. A finger points at nothing.
   const onPointerMove = useCallback(
@@ -1705,7 +1719,9 @@ export function Canvas() {
       data-detail={detail}
       data-far={far || undefined}
       data-spot={spotlit || undefined}
+      onFocus={() => afterFocus.current?.()}
       onFocusCapture={(e) => {
+        afterFocus.current = camera.carry()
         focusInFar.current = e.target instanceof Element && e.target.closest('[data-unit], [data-far-label]') !== null
         litStore.point(focusedLines(e.target))
         if (lastInputWasKeyboard() && e.target instanceof Element && e.target.matches('[data-group-name]')) showName(e.target)
@@ -1790,7 +1806,14 @@ export function Canvas() {
             <Background variant={BackgroundVariant.Dots} gap={24} size={1} />
             <KeepSelectionInView takePicked={takePicked} rectOf={rectOf} held={held !== undefined} />
             <StepFocus scenario={step?.scenario.id} index={step?.index} card={step?.focusParts[0]} />
-            <Camera playing={step && playingNow} room={mapSize} step={step} dragging={held !== undefined} rectOf={rectOf} />
+            <Camera
+              playing={step && playingNow}
+              room={mapSize}
+              step={step}
+              dragging={held !== undefined}
+              unsettled={interaction !== undefined && (interaction.held !== undefined || interaction.work.mode !== 'idle')}
+              rectOf={rectOf}
+            />
             <StepOffScreen parts={stepRects} room={mapSize} />
             <KeepInLimits limits={limits} opening={stillOpening} />
             <MapDrag parts={holding} />

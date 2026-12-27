@@ -260,6 +260,7 @@ export function Camera({
   room,
   step: shownStep,
   dragging,
+  unsettled,
   rectOf,
 }: {
   /** The walkthrough that shows a step: a new object at every start and step. */
@@ -269,6 +270,8 @@ export function Camera({
   /** The step that shows: its number, the parts the camera frames, and all that the step lights. */
   step: { index: number; focusParts: readonly string[]; lit: ReadonlySet<string> } | undefined
   dragging: boolean
+  /** A card is in hand, or the map has not drawn where it was let go. */
+  unsettled: boolean
   rectOf: (id: string) => Rect | undefined
 }) {
   const camera = useCamera()
@@ -284,8 +287,11 @@ export function Camera({
   const height = useViewportStore((s) => s.height)
   const drawer = useUi((u) => u.drawer)
   const byItself = useUi((u) => u.byItself)
-  /** The view as the docked panel last came or went, and whether that took it along. The way back does the same. */
-  const beside = useRef<{ at: Viewport; along: boolean }>(undefined)
+  /** Where the view was left as the docked panel last came or went, and where it was before: the way back goes there. */
+  const beside = useRef<{ at: Viewport; to: Viewport }>(undefined)
+  /** A panel closed over a fitted view while the map was unsettled, so the fit waits for the drop to be drawn. */
+  const owed = useRef(false)
+  const unready = useRef(unsettled)
   /** When the glide to the fit that follows a closing panel is over. */
   const closingUntil = useRef(0)
   const latest = useRef({ playing, shownStep, inFront })
@@ -537,7 +543,7 @@ export function Camera({
   // A new size of the map, such as the sidebar opening, closing, or changing width, keeps what is in the middle of the
   // view where it was. The zoom stays unless the new limits ask for another one. A view still fitted is fitted again.
   const keepMiddle = useCallback(
-    (animate = true, along = false) => {
+    (animate = true) => {
       // Behind the Overview the map has another width, which nobody sees.
       if (!map || !latest.current.inFront) return
       const now = landedSize(map)
@@ -547,9 +553,11 @@ export function Camera({
       // A view the reader has not moved since it was fitted is fitted again, or already was.
       if (camera.refit()) return
       const view = camera.heading() ?? flow.getViewport()
-      const taken = along || (beside.current?.along === true && same(view, beside.current.at))
+      const was = beside.current
+      const kept = was !== undefined && same(view, was.at)
       const at = camera.pull({ x: view.x + (now.width - before.width) / 2, y: view.y + (now.height - before.height) / 2, zoom: view.zoom })
-      if (taken) beside.current = { at, along: true }
+      // A sidebar that only changes its width leaves the way back as it is.
+      if (kept) beside.current = { at, to: was.to }
     },
     [camera, flow, map, reframe],
   )
@@ -597,7 +605,9 @@ export function Camera({
       if (duration > 0) run()
       else
         queueMicrotask(() => {
-          if (!camera.riding()) run()
+          // A movement on the way, such as one of Space, goes on to the fit of the room there is now.
+          if (camera.riding()) camera.ride('fit')
+          else run()
         })
     },
     [camera, glideWith],
@@ -610,8 +620,12 @@ export function Camera({
     let cut = false
     let timer: number | undefined
     const down = (event: PointerEvent) => {
-      const at = event.target as Element
-      if (map.contains(at) && !at.closest('[role="toolbar"]')) cut = camera.stopGlide() && performance.now() < closingUntil.current
+      // As on the map itself: the left button, and the middle one, which drags it. Not a control on the map.
+      if (event.button > 1 || !(event.target as Element).closest('.react-flow__renderer, [data-draw-surface]')) return
+      cut = camera.stopGlide() && performance.now() < closingUntil.current
+    }
+    const cancel = () => {
+      cut = false
     }
     const up = () => {
       if (!cut) return
@@ -624,10 +638,12 @@ export function Camera({
     // Ahead of the map's own listeners, which end the glide themselves.
     window.addEventListener('pointerdown', down, true)
     window.addEventListener('pointerup', up, true)
+    window.addEventListener('pointercancel', cancel, true)
     return () => {
       window.clearTimeout(timer)
       window.removeEventListener('pointerdown', down, true)
       window.removeEventListener('pointerup', up, true)
+      window.removeEventListener('pointercancel', cancel, true)
     }
   }, [map, camera, ui, fitClosed])
 
@@ -638,14 +654,15 @@ export function Camera({
     drawerWas.current = drawer
     const { view, drawerInstant } = ui.store.getState()
     if (!was || drawer || drawerInstant || view !== 'map' || !onMid()) return
-    if (busy.current || playingOf(store.getState()) || !camera.unmoved()) return
-    fitClosed([], prefersStillness() || lastInputWasKeyboard() ? 0 : DRAWER_MS)
+    if (playingOf(store.getState()) || !camera.unmoved()) return
+    if (unready.current) owed.current = true
+    else fitClosed([], prefersStillness() || lastInputWasKeyboard() ? 0 : DRAWER_MS)
   }, [drawer, ui, store, camera, fitClosed])
 
   // The docked sidebar opening or closing: the view goes where it would end up, in step with the panel. For a panel that
   // opens by itself the map keeps its place instead, so every box stays where it is on the screen. A panel that closes
   // gives a view that the reader has not moved the fit of the wider map. A view that they have moved stays, unless the
-  // panel took it along as it opened and it was not moved since: then it goes back.
+  // panel took it along as it came and it was not moved since: then it goes back to where it was.
   useEffect(() => {
     const main = map?.closest('main')
     if (!main) return
@@ -654,13 +671,15 @@ export function Camera({
       if (!started.current || ui.store.getState().view !== 'map') return
       const walking = playingOf(store.getState()) !== undefined
       const unmoved = camera.unmoved()
-      const fits = closes && !walking && !busy.current && unmoved
+      const fits = closes && !walking && unmoved
       const view = camera.heading() ?? flow.getViewport()
-      // A panel that the reader opens takes a moved view along, and one that they close leaves it.
-      const along = beside.current && same(view, beside.current.at) ? beside.current.along : !closes
-      beside.current = { at: view, along: false }
+      // Where a moved view goes: back to where it was, if it was not moved since. A panel that closes otherwise leaves it,
+      // and one that opens takes it along (`keepMiddle`).
+      const back = beside.current && same(view, beside.current.at) ? beside.current.to : closes ? view : undefined
+      beside.current = { at: view, to: view }
+      owed.current = fits && unready.current
       // Also with a card still in hand, as it is let go: the new size is taken as seen, so nothing moves for it later.
-      if (!fits && (byItself || (!walking && !unmoved && !along))) {
+      if (owed.current || (!fits && (byItself || (!walking && !unmoved && back && same(back, view))))) {
         const before = framed.current
         const now = landedSize(map as Element)
         framed.current = now
@@ -678,7 +697,11 @@ export function Camera({
         fitClosed(others, duration)
         return
       }
-      glideWith(others, duration, () => keepMiddle(true, along))
+      glideWith(others, duration, () => {
+        if (walking || unmoved || !back) return keepMiddle()
+        framed.current = landedSize(map as Element)
+        beside.current = { at: camera.pull(back), to: view }
+      })
     }
     main.addEventListener(SIDEBAR_MOVES, move)
     return () => main.removeEventListener(SIDEBAR_MOVES, move)
@@ -700,6 +723,14 @@ export function Camera({
     waiting.current = false
     keepMiddle()
   }, [dragging, keepMiddle])
+
+  // The fit that waited for the drop, unless the drop moved the view or a panel is back.
+  useEffect(() => {
+    unready.current = unsettled
+    if (unsettled || !owed.current) return
+    owed.current = false
+    if (!sidebarShown(ui.store.getState(), onMid()) && camera.unmoved()) fitClosed([], prefersStillness() || lastInputWasKeyboard() ? 0 : DRAWER_MS)
+  }, [unsettled, ui, camera, fitClosed])
 
   return null
 }

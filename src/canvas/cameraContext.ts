@@ -83,6 +83,11 @@ export interface Camera {
    * there was one.
    */
   stopGlide(): boolean
+  /**
+   * For a move that the app makes past the camera, such as React Flow's pan to a card that takes the focus. Ask before
+   * it, and call what this returns once it has happened: a view that was unmoved still is.
+   */
+  carry(): () => void
   /** Frames the whole board once the map has drawn its next layout, such as after Tidy layout. */
   fitAfterLayout(): void
   /**
