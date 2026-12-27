@@ -338,7 +338,7 @@ function useFollowSelection() {
 let leaving: HTMLElement | undefined
 
 /** What the map is to be told of a panel that closes, said once the panel is off the page. */
-let gone: ((still: boolean) => void) | undefined
+let gone: ((byItself: boolean) => void) | undefined
 
 function dropLeaving() {
   leaving?.remove()
@@ -349,8 +349,7 @@ function dropLeaving() {
 const mayMove = (panel: HTMLElement) => typeof panel.animate === 'function' && !lastInputWasKeyboard() && !prefersStillness()
 
 /** Tells the map that the docked panel starts to move, so the view moves with it. */
-const say = (main: Element | null, still: boolean, duration: number, slide?: Animation) =>
-  main?.dispatchEvent(new CustomEvent<SidebarMove>(SIDEBAR_MOVES, { detail: { still, duration, slide } }))
+const say = (main: Element | null, detail: SidebarMove) => main?.dispatchEvent(new CustomEvent<SidebarMove>(SIDEBAR_MOVES, { detail }))
 
 /** Leaves a picture of the panel where it stood, and slides it out past the right edge. */
 function slideOut(panel: HTMLElement) {
@@ -358,7 +357,7 @@ function slideOut(panel: HTMLElement) {
   const host = panel.parentElement
   const main = panel.closest('main')
   if (!host || !mayMove(panel)) {
-    gone = (still) => say(main, still, 0)
+    gone = (byItself) => say(main, { closes: true, byItself, duration: 0 })
     return
   }
   const ghost = picture(panel)
@@ -384,7 +383,7 @@ function slideOut(panel: HTMLElement) {
   if (scroller) scroller.scrollTop = scrolled
   leaving = ghost
   const slide = ghost.animate([{ translate: from }, { translate: '100% 0' }], { duration: DUR.base, easing: EASE_OUT, fill: 'both' })
-  gone = (still) => say(main, still, DUR.base, slide)
+  gone = (byItself) => say(main, { closes: true, byItself, duration: DUR.base, slide })
   slide.onfinish = () => ghost.remove()
   slide.oncancel = () => ghost.remove()
 }
@@ -421,7 +420,6 @@ function useSlideIn(open: boolean, mid: boolean) {
   useLayoutEffect(() => {
     // A panel that closed in this change is off the page by now, so the map has its new width. The map hears it here, in the
     // change itself: told any later, it may first be measured, and a fitted view then goes to its end with no glide.
-    // The map keeps still for a panel that opened by itself: as it opens, and as it closes, whatever closes it.
     gone?.(stood.current)
     gone = undefined
     const opened = open && !last.current.open && last.current.boardId === boardId && last.current.view === view
@@ -432,9 +430,9 @@ function useSlideIn(open: boolean, mid: boolean) {
     const el = panel.current
     if (!opened || mid || !el) return
     const main = el.closest('main')
-    const still = ui.store.getState().byItself
+    const { byItself } = ui.store.getState()
     if (!main || !mayMove(el)) {
-      say(main, still, 0)
+      say(main, { closes: false, byItself, duration: 0 })
       return
     }
     // The map keeps its width under the panel until the panel has landed (`Shell.module.css`), so no empty strip shows.
@@ -442,7 +440,7 @@ function useSlideIn(open: boolean, mid: boolean) {
     const land = () => delete main.dataset.sidebarComing
     const slide = el.animate([{ translate: from }, { translate: 'none' }], { duration: DUR.long, easing: EASE_OUT, fill: 'backwards' })
     slide.onfinish = land
-    say(main, still, DUR.long, slide)
+    say(main, { closes: false, byItself, duration: DUR.long, slide })
     return () => {
       slide.cancel()
       land()

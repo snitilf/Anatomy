@@ -89,6 +89,8 @@ for (const file of [SHORTENER, REFUND]) {
   const on = file.split('/').at(-1)
 
   test(`a click on the ground or the name of a box shows its page, and Escape, Space or a click outside closes it (${on})`, async ({ page }) => {
+    // The first press puts the first-run hint away, and the fit that follows a close would sit lower without it.
+    await page.addInitScript(() => localStorage.setItem('anatomy:map-hint-seen', '1'))
     const [box] = await openClosed(page, file)
     const before = await places(page)
     await clickGround(page, box!.id)

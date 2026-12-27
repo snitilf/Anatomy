@@ -11,7 +11,19 @@
  */
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { MAP_BOARDS, dragMap, drawerRested, expectMiddle, expectShifted, openStandInFolder, places, settleMap, type FolderFile } from './helpers.ts'
+import {
+  MAP_BOARDS,
+  dragMap,
+  drawerRested,
+  expectMiddle,
+  expectShifted,
+  openStandInFolder,
+  places,
+  pressSpace,
+  settleMap,
+  viewport,
+  type FolderFile,
+} from './helpers.ts'
 
 const LONG = process.env.STRESS === 'long'
 const SEED = Number(process.env.STRESS_SEED ?? 26)
@@ -127,21 +139,14 @@ const scan = (page: Page) =>
     return { free, things }
   })
 
-/** A short press of Space. Both events carry one time, so a loaded runner does not turn the press into the hand. */
-async function pressSpace(page: Page) {
-  const cdp = await page.context().newCDPSession(page)
-  const key = { code: 'Space', key: ' ', windowsVirtualKeyCode: 32, timestamp: Date.now() / 1000 }
-  await cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...key })
-  await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...key })
-  await cdp.detach()
-}
-
 /** One open board with the actions done on it so far, and what has to hold after each of them. */
 class Session {
   readonly log: string[] = []
   readonly errors: string[] = []
   /** The panel is one the user opened, so no key and no click on the map is expected to close it. */
   private userPanel: boolean
+  /** The user has dragged or zoomed the map since it was last fitted, so a panel that closes leaves it there. */
+  private moved = false
   private readonly page: Page
   private readonly board: FolderFile
   private readonly uneven: boolean
@@ -200,7 +205,8 @@ class Session {
     let thing = choose(found.things)
     if (thing && near && found.free.right - NEAR - thing.right > 0) {
       const { kind, id } = thing
-      await dragMap(page, found.free.right - NEAR - thing.right, 0)
+      const by = found.free.right - NEAR - thing.right
+      await this.byHand(() => dragMap(page, by, 0))
       await rested(page)
       found = await scan(page)
       thing = found.things.find((t) => t.kind === kind && t.id === id)
@@ -272,17 +278,30 @@ class Session {
     this.log.push('Space')
     await pressSpace(this.page)
     await rested(this.page)
+    this.moved = false
     if (!this.userPanel) await expect(panel(this.page), 'Space closes the panel').toBeHidden()
     await expectMiddle(this.page, 'after Space', this.uneven)
   }
 
-  /** An action that closes a panel that opened by itself, and moves nothing. */
+  private async byHand(act: () => Promise<unknown>) {
+    const view = await viewport(this.page)
+    await act()
+    await rested(this.page)
+    this.moved ||= (await viewport(this.page)) !== view
+  }
+
+  /**
+   * An action that closes a panel that opened by itself. It moves nothing, unless the panel closes over a map that the user
+   * has not moved: that one is fitted.
+   */
   private async still(what: string, closes: boolean, act: () => Promise<unknown>) {
     this.log.push(what)
     const before = await places(this.page)
+    const open = await panel(this.page).isVisible()
     await act()
     await rested(this.page)
-    expectShifted(before, await places(this.page), 0, what)
+    if (!this.moved && open && !(await panel(this.page).isVisible())) await expectMiddle(this.page, what, this.uneven)
+    else expectShifted(before, await places(this.page), 0, what)
     if (closes && !this.userPanel) await expect(panel(this.page), what).toBeHidden()
   }
 
@@ -321,6 +340,7 @@ class Session {
   async zoom(rnd: () => number) {
     const { page } = this
     const { free } = await scan(page)
+    const view = await viewport(page)
     if (rnd() < 0.6) {
       const key = rnd() < 0.5 ? '+' : '-'
       const times = 1 + Math.floor(rnd() * 3)
@@ -333,13 +353,13 @@ class Session {
       await page.mouse.wheel(0, by)
     }
     await rested(page)
+    this.moved ||= (await viewport(page)) !== view
   }
 
   async drag(rnd: () => number) {
     const [dx, dy] = [Math.round((rnd() - 0.5) * 600), Math.round((rnd() - 0.5) * 400)]
     this.log.push(`drag the map by ${dx},${dy}`)
-    await dragMap(this.page, dx, dy)
-    await rested(this.page)
+    await this.byHand(() => dragMap(this.page, dx, dy))
   }
 
   async toggle() {

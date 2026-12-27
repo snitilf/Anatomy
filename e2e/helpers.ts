@@ -661,6 +661,15 @@ export async function toFar(page: Page): Promise<boolean> {
   return true
 }
 
+/** A short press of Space. Both events carry one time, so a loaded runner does not turn the press into the hand. */
+export async function pressSpace(page: Page) {
+  const cdp = await page.context().newCDPSession(page)
+  const key = { code: 'Space', key: ' ', windowsVirtualKeyCode: 32, timestamp: Date.now() / 1000 }
+  await cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...key })
+  await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...key })
+  await cdp.detach()
+}
+
 /** Where every card, bundle and drawing stands on the screen. `without` leaves out one drawing, such as one just made. */
 export const places = (page: Page, without = '') =>
   page.evaluate(

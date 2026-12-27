@@ -191,7 +191,7 @@ for (const folder of [false, true]) {
   })
 }
 
-test('] hides the sidebar, the map takes the room and keeps its middle, and ] brings it back', async ({ page }) => {
+test('] hides the sidebar, the map takes the room and stays as the user zoomed it, and ] brings it back', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, SIXTEEN)
   const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
@@ -227,16 +227,8 @@ test('] hides the sidebar, the map takes the room and keeps its middle, and ] br
     expect((box.width / 2 - view.x) / view.zoom).toBeCloseTo((before.width / 2 - initial.x) / initial.zoom, 0)
     expect((box.height / 2 - view.y) / view.zoom).toBeCloseTo((before.height / 2 - initial.y) / initial.zoom, 0)
   }
-  await expect
-    .poll(async () => {
-      try {
-        await checkView()
-        return true
-      } catch {
-        return false
-      }
-    })
-    .toBe(true)
+  // The user has zoomed by hand, so the map stays as they left it.
+  await expect.poll(() => viewport(page)).toBe(viewBefore)
   await page.keyboard.press(']')
   await expect(sidebar).toBeVisible()
   await expect

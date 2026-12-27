@@ -82,7 +82,7 @@ import {
   type MapArea,
 } from './camera'
 import { CameraContext, CameraSlotContext, prefersStillness, type Camera as CameraApi } from './cameraContext'
-import { createRide } from './ride'
+import { createRide, NO_LIMITS } from './ride'
 import { DIRECTIONS } from './focusOrder'
 import { Camera, DetailMode, KeepInLimits, KeepSelectionInView, LabelMode, LabelScale, MapDrag, StepFocus, WheelZoom, StepOffScreen } from './CameraControls'
 import { FAR_ENTER, FAR_EXIT, hiddenDetailText, labelStep, type DetailLevel } from './far'
@@ -731,7 +731,9 @@ export function Canvas() {
     // move of the camera ends it. While it holds, the view is fitted, and a new size of the map frames the whole board
     // again. While the board is still opening, so does any change: the hint coming in, or the map built again.
     const last: {
-      fitted?: { options: Frame; at: Viewport; room: ReturnType<typeof size>; board: string | undefined; content: string; banner: number } | undefined
+      fitted?:
+        | { options: Frame; at: Viewport; room: ReturnType<typeof size>; board: string | undefined; content: string; banner: number; held?: boolean }
+        | undefined
     } = {}
     const near = (a: Viewport, b: Viewport) => Math.abs(a.x - b.x) <= 1 && Math.abs(a.y - b.y) <= 1 && Math.abs(a.zoom - b.zoom) <= 1e-3
     // The room that notices cover at the top does not count: a view framed under a notice stays where it is when the notice
@@ -845,7 +847,7 @@ export function Canvas() {
       const flow = flowRef.current
       const fitted = last.fitted
       // A fit of another board is not this one's: the new board makes its own first frame.
-      if (!fitted || !flow || fitted.board !== viewRef.current?.board.id) return undefined
+      if (!fitted || fitted.held || !flow || fitted.board !== viewRef.current?.board.id) return undefined
       // A view somewhere else, set without the camera or still gliding to the fit, is not fitted now. A sidebar that turns
       // round finds the view on its way to the fit.
       if (!near(((gliding.current || lead.goal()) && headingNow()) || flow.getViewport(), fitted.at)) return undefined
@@ -870,12 +872,17 @@ export function Canvas() {
         return 'framed'
       }
       if (onlyNotice(size(), fitted.room) && fitted.content === contentKey()) return 'kept'
-      // The drawer that the reader closes never moves the camera.
+      // A new room for the drawer alone moves nothing here. `Camera` answers a panel that closes.
       if (!opening && sameSize(size(), fitted.room)) return 'kept'
       again()
       return 'framed'
     }
     const now = (): Viewport => headingNow() ?? flowRef.current?.getViewport() ?? { x: 0, y: 0, zoom: 1 }
+    /** Whether the view is where the last fit of this board, and the moves that keep it fitted, left it or lead it. */
+    const unmoved = () => {
+      const { fitted } = last
+      return fitted !== undefined && flowRef.current !== null && fitted.board === viewRef.current?.board.id && near(now(), fitted.at)
+    }
     const zoom: CameraApi['zoom'] = (command, animate = false, held = false) => {
       const glides = animate && !prefersStillness()
       const box = size()
@@ -926,8 +933,30 @@ export function Canvas() {
       },
       zoom,
       rectOf,
+      unmoved,
+      carry: () => {
+        const { fitted } = last
+        const kept = unmoved()
+        const before = flowRef.current?.getViewport()
+        return () => {
+          const at = flowRef.current?.getViewport()
+          if (!kept || !fitted || last.fitted !== fitted || !before || !at || near(before, at)) return
+          heading.current = undefined
+          fitted.at = at
+        }
+      },
+      stopGlide: () => {
+        const flow = flowRef.current
+        if (!flow || !last.fitted || !headingNow() || !unmoved()) return false
+        const at = flow.getViewport()
+        lead.stop()
+        heading.current = undefined
+        moveCamera(flow, at, NO_LIMITS, size())
+        last.fitted.at = at
+        return true
+      },
       stay: (floor = 0) => {
-        last.fitted = undefined
+        if (last.fitted) last.fitted.held = true
         if (floor <= 0) return
         // The new size is read first, so the floor is not taken for the room of the old one.
         measureMap()
@@ -1162,7 +1191,8 @@ export function Canvas() {
       const r = name.getBoundingClientRect()
       const at = { x: (r.left - map.left - x) / zoom, y: (r.top - map.top - y) / zoom, width: r.width / zoom, height: r.height / zoom }
       const next = viewportShowing(camera.heading() ?? flow.getViewport(), camera.size(), at)
-      if (next) camera.move(next, 0)
+      // The app follows the keys here, so a fitted view stays fitted.
+      if (next) camera.pull(next)
     },
     [camera],
   )
@@ -1567,6 +1597,8 @@ export function Canvas() {
     },
   })
 
+  /** Set as focus comes in, for the pan to a card that React Flow makes between the two halves of the event. */
+  const afterFocus = useRef<() => void>(undefined)
   const pointerAt = useRef<Point>(undefined)
   // Only a pointer that moved: the browser also sends a move when the map slides under one that stands still. A finger points at nothing.
   const onPointerMove = useCallback(
@@ -1682,7 +1714,9 @@ export function Canvas() {
       data-detail={detail}
       data-far={far || undefined}
       data-spot={spotlit || undefined}
+      onFocus={() => afterFocus.current?.()}
       onFocusCapture={(e) => {
+        afterFocus.current = camera.carry()
         focusInFar.current = e.target instanceof Element && e.target.closest('[data-unit], [data-far-label]') !== null
         litStore.point(focusedLines(e.target))
         if (lastInputWasKeyboard() && e.target instanceof Element && e.target.matches('[data-group-name]')) showName(e.target)
@@ -1767,7 +1801,14 @@ export function Canvas() {
             <Background variant={BackgroundVariant.Dots} gap={24} size={1} />
             <KeepSelectionInView takePicked={takePicked} rectOf={rectOf} held={held !== undefined} />
             <StepFocus scenario={step?.scenario.id} index={step?.index} card={step?.focusParts[0]} />
-            <Camera playing={step && playingNow} room={mapSize} step={step} dragging={held !== undefined} rectOf={rectOf} />
+            <Camera
+              playing={step && playingNow}
+              room={mapSize}
+              step={step}
+              dragging={held !== undefined}
+              unsettled={interaction !== undefined && (interaction.held !== undefined || interaction.work.mode !== 'idle')}
+              rectOf={rectOf}
+            />
             <StepOffScreen parts={stepRects} room={mapSize} />
             <KeepInLimits limits={limits} opening={stillOpening} />
             <MapDrag parts={holding} />
