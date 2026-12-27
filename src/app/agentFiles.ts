@@ -47,8 +47,10 @@ export async function copyPromptAndFiles(copy: Promise<boolean>, write: Workspac
   const [copied, written] = await Promise.all([copy, writeAgentFiles(write)])
   if (copied) {
     const same = { id: 'copy-prompt', ...options }
-    if (written) toast('Prompt copied. Agent files added to .anatomy/.', same)
-    else toast.error('Prompt copied. Could not add the agent files to .anatomy/.', same)
+    if (written) {
+      toast.clearError(same.id)
+      toast('Prompt copied. Agent files added to .anatomy/.', same)
+    } else toast.error('Prompt copied. Could not add the agent files to .anatomy/.', same)
   }
   return copied
 }

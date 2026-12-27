@@ -480,7 +480,8 @@ const MESSAGE = { width: 320, inset: 12 }
 
 /**
  * How far up from the bottom of the window a message sits on the map. It takes the bottom right corner, left of the open
- * panel. A tool bar or a walkthrough bar that reaches into that corner lifts it above the bar, whatever its height.
+ * panel. A tool bar or a walkthrough bar that reaches into that corner lifts it above the bar, whatever its height: 8px over
+ * a tool bar, and `OVERLAY_ROOM` over a walkthrough bar, whose chip of parts off the screen sits on its top edge.
  */
 export function toastPlace(map: HTMLElement): number {
   const box = map.getBoundingClientRect()
@@ -488,13 +489,13 @@ export function toastPlace(map: HTMLElement): number {
   const toolbars = [...map.querySelectorAll<HTMLElement>('[role="toolbar"]')].flatMap((el) => {
     if (el.closest('.react-flow__viewport')) return []
     const r = el.getBoundingClientRect()
-    return r.width > 0 && r.height > 0 ? [{ left: r.left, right: r.right, top: laidOut(el, r)[1] }] : []
+    return r.width > 0 && r.height > 0 ? [{ left: r.left, right: r.right, floor: laidOut(el, r)[1] - 8 }] : []
   })
   const bars = overlays(map)
     .filter((o) => !o.atTop)
-    .map((o) => ({ left: box.left + o.left, right: box.left + o.right, top: box.top + o.top }))
-  const tops = [...toolbars, ...bars].filter((bar) => bar.right + 8 > right - MESSAGE.width && bar.left < right).map((bar) => bar.top - 8)
-  return Math.max(0, window.innerHeight - Math.min(box.bottom - MESSAGE.inset, ...tops))
+    .map((o) => ({ left: box.left + o.left, right: box.left + o.right, floor: box.top + o.top - OVERLAY_ROOM }))
+  const floors = [...toolbars, ...bars].filter((bar) => bar.right + 8 > right - MESSAGE.width && bar.left < right).map((bar) => bar.floor)
+  return Math.max(0, window.innerHeight - Math.min(box.bottom - MESSAGE.inset, ...floors))
 }
 
 /** The next zoom step up or down from the current zoom, within the limits. */

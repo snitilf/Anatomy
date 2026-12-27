@@ -4,6 +4,7 @@ import { toast as sonnerToast, Toaster, useSonner, type ToastT } from 'sonner'
 import { WarningCircle } from '../icons/icons'
 import styles from './AppToaster.module.css'
 import buttons from './buttons.module.css'
+import { lastInputWasKeyboard, ringsShow } from './inputMode'
 import { toasterMounted } from './toast'
 
 /** How long a message stays, in ms, and longer when it offers Undo. An error stays until it is closed. */
@@ -44,6 +45,36 @@ function useClock(box: RefObject<HTMLElement | null>, toasterId: string | undefi
 }
 
 /**
+ * A message that is closed while the keyboard's focus is on it gives the focus to one that stays, and after the last one
+ * back to where it was before. Else it would drop to the page.
+ */
+function useFocusKept(box: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const host = box.current
+    if (!host) return
+    // The last places outside the messages that had the focus, the newest first. More than one is kept, since the newest
+    // may be gone by then, such as a button of the note field, which closes when the focus leaves it.
+    let before: HTMLElement[] = []
+    const note = ({ target }: FocusEvent) => {
+      if (target instanceof HTMLElement && !host.contains(target)) before = [target, ...before.filter((el) => el !== target && el.isConnected)].slice(0, 4)
+    }
+    // Sonner marks a message that leaves a moment before it takes it off the page, with the focus still on it.
+    const watch = new MutationObserver(() => {
+      const leaving = document.activeElement?.closest('[data-sonner-toast][data-removed="true"]')
+      if (!leaving || !host.contains(leaving) || !lastInputWasKeyboard()) return
+      const next = host.querySelector<HTMLElement>('[data-sonner-toast]:not([data-removed="true"])') ?? before.find((el) => el.isConnected)
+      next?.focus({ preventScroll: true, focusVisible: ringsShow() })
+    })
+    watch.observe(host, { subtree: true, attributeFilter: ['data-removed'] })
+    document.addEventListener('focusin', note)
+    return () => {
+      watch.disconnect()
+      document.removeEventListener('focusin', note)
+    }
+  }, [box])
+}
+
+/**
  * Short confirmations, and errors of something the user asked for. The save status and what is wrong with a file stay on the
  * page. A message looks like the banner at the top of the map. The toaster of the page stands at the bottom right
  * (`AppToaster.module.css`), and the one inside a dialog stays in the middle. Sonner skips its motion when the system asks for less.
@@ -51,6 +82,7 @@ function useClock(box: RefObject<HTMLElement | null>, toasterId: string | undefi
 export function AppToaster({ id }: { id?: string }) {
   const box = useRef<HTMLDivElement>(null)
   useClock(box, id)
+  useFocusKept(box)
   // The toasts that waited for this toaster show now (`toast`), once the clock listens.
   useEffect(() => toasterMounted(sonnerToast, id), [id])
   return (

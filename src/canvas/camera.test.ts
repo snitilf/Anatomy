@@ -667,6 +667,18 @@ describe('where a message sits on the map', () => {
     expect(toastPlace(scene(660, { left: 260, top: 550, width: 140 }))).toBe(600 - 550 + 8)
     expect(toastPlace(scene(660, { left: 260, top: 506, width: 140 }))).toBe(600 - 506 + 8)
   })
+
+  it('keeps more room over a walkthrough bar, which wears a chip on its top edge', () => {
+    const el = scene(800, { left: 330, top: 550, width: 140 })
+    el.insertAdjacentHTML('afterend', '<section data-covers-map></section>')
+    const bar = el.nextElementSibling as HTMLElement
+    bar.getBoundingClientRect = () => rect(100, 420, 560, 114)
+    Object.defineProperty(bar, 'offsetParent', { value: document.body })
+    Object.defineProperty(bar, 'offsetTop', { value: 420 })
+    Object.defineProperty(bar, 'offsetLeft', { value: 100 })
+    document.body.getBoundingClientRect = () => rect(0, 0, 800, 600)
+    expect(toastPlace(el)).toBe(600 - 420 + 16)
+  })
 })
 
 describe('a drawer over the right of the map', () => {

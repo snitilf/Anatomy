@@ -1229,6 +1229,8 @@ export function WorkspaceProvider({
     } finally {
       off()
     }
+    // Before the caller says how it went, so its message is not held back by the error.
+    if (saved) toast.clearError('saved')
     return saved
   }, [])
 

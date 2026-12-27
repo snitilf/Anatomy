@@ -1,6 +1,7 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { toast as sonner } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { copyPromptAndFiles } from './agentFiles'
 import { AppToaster } from './AppToaster'
 import { CommandField } from './CommandField'
 import { toast } from './toast'
@@ -85,6 +86,75 @@ describe('a copy that worked', () => {
   })
 })
 
+describe('a message that is closed from the keyboard', () => {
+  it('gives the focus to the one that stays, and after the last to where it was before', async () => {
+    render(<button type="button">Before</button>)
+    const before = screen.getByRole('button', { name: 'Before' })
+    toast('Draft deleted', { action: undo })
+    toast('Note deleted', { action: undo })
+    await wait(100)
+    act(() => before.focus())
+    const press = async (words: string) => {
+      const button = within(shown(words) as HTMLElement).getByRole('button', { name: 'Undo' })
+      act(() => button.focus())
+      fireEvent.keyDown(button, { key: 'Enter' })
+      fireEvent.click(button)
+      await left()
+    }
+    await press('Note deleted')
+    expect(shown('Draft deleted')!.contains(document.activeElement)).toBe(true)
+    await press('Draft deleted')
+    expect(document.activeElement).toBe(before)
+  })
+
+  it('goes to the place before that, when the last one is gone by then', async () => {
+    const page = (gone: boolean) => (
+      <>
+        <button type="button">Field</button>
+        {!gone && <button type="button">Gone</button>}
+      </>
+    )
+    const { rerender } = render(page(false))
+    toast('Note deleted', { action: undo })
+    await wait(100)
+    act(() => screen.getByRole('button', { name: 'Field' }).focus())
+    act(() => screen.getByRole('button', { name: 'Gone' }).focus())
+    const button = screen.getByRole('button', { name: 'Undo' })
+    act(() => button.focus())
+    rerender(page(true))
+    fireEvent.keyDown(button, { key: 'Enter' })
+    fireEvent.click(button)
+    await left()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Field' }))
+  })
+})
+
+describe('the message of Copy prompt', () => {
+  const copy = (written: boolean, toasterId?: string) =>
+    act(() => copyPromptAndFiles(Promise.resolve(true), () => Promise.resolve(written), toasterId ? { toasterId } : {}))
+  const inDialog = () => document.querySelector('[data-testid="dialog"] [data-sonner-toast]:not([data-removed="true"])')
+
+  it('shows on the page after an error of it that was left open in the dialog, and takes the error away once the files are in', async () => {
+    render(
+      <div data-testid="dialog">
+        <AppToaster id="how-to" />
+      </div>,
+    )
+    await wait(0)
+    await copy(false, 'how-to')
+    await wait(100)
+    expect(inDialog()).not.toBeNull()
+    await copy(false)
+    await left()
+    expect(shown('Prompt copied. Could not add the agent files to .anatomy/.')).not.toBeNull()
+    expect(inDialog()).toBeNull()
+    await copy(true)
+    await left()
+    expect(shown('Prompt copied. Agent files added to .anatomy/.')).not.toBeNull()
+    expect(shown('Prompt copied. Could not add the agent files to .anatomy/.')).toBeNull()
+  })
+})
+
 describe('an error', () => {
   it('stays until it is closed, and a new message leaves it', async () => {
     toast.error('Could not load that example.')
@@ -97,6 +167,20 @@ describe('an error', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
     await wait(500)
     expect(shown('Could not load that example.')).toBeNull()
+  })
+
+  it('is not written over by a new message with its ID, unless the user closed it', async () => {
+    toast.error('Not saved.', { id: 'saved' })
+    await wait(100)
+    toast('Anatomy saves every change.', { id: 'saved' })
+    await wait(100)
+    expect(shown('Not saved.')).not.toBeNull()
+    expect(shown('Anatomy saves every change.')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+    await left()
+    toast('Anatomy saves every change.', { id: 'saved' })
+    await wait(100)
+    expect(shown('Anatomy saves every change.')).not.toBeNull()
   })
 
   it('that is put right goes, and a message that is no error stays', async () => {
