@@ -20,14 +20,24 @@ const inside = (p: Point, box: Edges) => [p.x - box.left, box.right - p.x, p.y -
 
 /**
  * How far the view goes in the frame at `now`, for a drag that was pressed at `press`. Nothing when the pointer is near
- * no edge. The speed goes by the clock, so it is the same at every frame rate.
+ * no edge. The speed goes by the clock, so it is the same at every frame rate. `box` is the free map as it is at the
+ * pointer, and `screen` is the size of the window.
  */
-export function edgeSteps(press: Point, start: Edges): (pointer: Point, box: Edges, now: number) => Point | undefined {
-  /** The edges that the press was near, which do not move the map yet. */
+export function edgeSteps(
+  press: Point,
+  start: Edges,
+  screen: { width: number; height: number },
+): (pointer: Point, box: Edges, now: number) => Point | undefined {
+  let edges = start
+  /** The edges that do not move the map yet: the press, or the edge when it moved, was near them. */
   const waits = inside(press, start).map((from) => (from < EDGE_ZONE ? { from, since: undefined as number | undefined } : undefined))
   let last: number | undefined
   return (pointer, box, now) => {
     const ms = last === undefined ? 0 : Math.min(now - last, LONGEST_MS)
+    const before = inside(pointer, edges)
+    edges = box
+    /** Where the pointer is at the edge of the window, with no further to go: left, right, top, bottom. */
+    const end = [pointer.x <= 0, pointer.x >= screen.width - 1, pointer.y <= 0, pointer.y >= screen.height - 1]
     let near = false
     const [left = 0, right = 0, top = 0, bottom = 0] = inside(pointer, box).map((at, side) => {
       if (at >= EDGE_ZONE) {
@@ -35,10 +45,11 @@ export function edgeSteps(press: Point, start: Edges): (pointer: Point, box: Edg
         return 0
       }
       near = true
+      // An edge that came to the pointer, as under a bar that it goes below from the side, is pushed from here.
+      if (at !== before[side] && (waits[side] || (before[side] ?? 0) >= EDGE_ZONE)) waits[side] = { from: at, since: undefined }
       const wait = waits[side]
       if (wait) {
-        // At the edge of the screen there is no further to go.
-        if (at > Math.max(wait.from - PUSH, Math.min(wait.from, 1))) {
+        if (at > wait.from - PUSH && !(end[side] && at <= wait.from)) {
           wait.since = undefined
           return 0
         }
@@ -67,15 +78,16 @@ export function followEdge({
   press: Point
   /** Where the pointer is now. */
   at: Point
-  box: () => Edges
+  /** The free map as it is at the pointer. */
+  box: (pointer: Point) => Edges
   pan: (by: Point) => boolean
   follow: (pointer: Point) => void
 }): () => void {
-  const step = edgeSteps(press, box())
+  const step = edgeSteps(press, box(press), { width: window.innerWidth, height: window.innerHeight })
   let pointer = at
   let frame = 0
   const tick = (now: number) => {
-    const by = step(pointer, box(), now)
+    const by = step(pointer, box(pointer), now)
     // Away from the edges nothing runs until the pointer moves again.
     frame = by ? window.requestAnimationFrame(tick) : 0
     // React draws the move of the view and of the thing in one go, before the frame is painted.

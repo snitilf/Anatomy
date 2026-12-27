@@ -461,6 +461,25 @@ function noteRoom(map: HTMLElement): number {
   return room
 }
 
+/**
+ * The free map in the pixels of the window, as it is at `x`: left of the open drawer, and clear of a notice or an overlay
+ * only where one lies, unlike the rooms above, which take the whole width.
+ */
+export function freeEdges(map: HTMLElement, x: number): Edges {
+  const box = map.getBoundingClientRect()
+  let { top, bottom } = box
+  for (const el of document.querySelectorAll('[data-notices] > *')) {
+    const r = el.getBoundingClientRect()
+    if (r.height > 0 && x >= r.left && x <= r.right && r.bottom > box.top) top = Math.max(top, r.bottom + 8)
+  }
+  for (const o of overlays(map)) {
+    if (x < box.left + o.left || x > box.left + o.right) continue
+    if (o.atTop) top = Math.max(top, box.top + o.bottom + OVERLAY_ROOM)
+    else if (o.top < box.height) bottom = Math.min(bottom, box.top + o.top - OVERLAY_ROOM)
+  }
+  return { left: box.left, right: box.right - coveredRight(), top, bottom }
+}
+
 /** The room at the bottom of the map that is not free: the controls with their slot, or an overlay such as the walkthrough bar. */
 export function coveredBottom(map: HTMLElement): number {
   return Math.max(controlsBottom(map), overlayBottom(map))

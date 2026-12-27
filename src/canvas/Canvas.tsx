@@ -73,6 +73,7 @@ import {
   moveCamera,
   dragLimits,
   dragStep,
+  freeEdges,
   stepZoom,
   uncoveredMiddle,
   toastPlace,
@@ -966,10 +967,7 @@ export function Canvas() {
           press,
           at,
           follow,
-          box: () => {
-            const r = el.getBoundingClientRect()
-            return { left: r.left, right: r.right - coveredRight(), top: r.top + coveredTop(el), bottom: r.bottom - overlayBottom(el) }
-          },
+          box: ({ x }) => freeEdges(el, x),
           pan: (by) => {
             const view = flow.getViewport()
             if (limits?.zoom !== view.zoom) limits = { zoom: view.zoom, limit: dragLimits(parts, view.zoom, area) }

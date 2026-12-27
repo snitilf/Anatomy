@@ -6,7 +6,7 @@
 import type { Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { expect, test } from './test.ts'
-import { cardCenter, dragLine, nextFrame, open, settleMap, viewport } from './helpers.ts'
+import { cardCenter, dragLine, nextFrame, open, settleMap, viewport, walkStart } from './helpers.ts'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -174,4 +174,35 @@ test('the end of an arrow held at the edge takes the map along, drawn or moved',
   const end = await tip()
   const [map, now] = [await mapOf(page), await view(page)]
   expect((end.x - map.x - now.x) / now.zoom, 'it landed outside the first view').toBeGreaterThan((map.width - first.x) / first.zoom)
+})
+
+test('a part beside the walkthrough bar is dragged at its height, and the map stays', async ({ page }) => {
+  await page.clock.install()
+  await open(page, 'src/examples/how-an-llm-works.board.json')
+  await (await walkStart(page.getByRole('complementary', { name: 'Sidebar' }))).click()
+  const player = page.getByRole('region', { name: /^Walkthrough:/ })
+  await player.getByRole('button', { name: /^Next/ }).click()
+  await expect(player.getByText(/^Step 2 of/)).toBeVisible()
+  await settleMap(page, 400)
+  const bar = (await player.boundingBox())!
+  const press = (await cardCenter(page, 'attention'))!
+  expect(press.x + 40, 'beside the bar').toBeLessThan(bar.x)
+  expect(press.y, 'and level with it').toBeGreaterThan(bar.y)
+  const first = await view(page)
+
+  // The page's clock stands still but where it is run, so the time that the part is held is the same on every machine.
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+  await page.mouse.move(press.x, press.y)
+  await page.mouse.down()
+  await page.mouse.move(press.x + 8, press.y)
+  await page.mouse.move(press.x + 40, press.y)
+  await page.clock.runFor(1500)
+  expect(await view(page)).toEqual(first)
+  // The map still moves along at its own edge below, on the same clock.
+  await page.mouse.move(press.x + 40, page.viewportSize()!.height - 2)
+  await page.clock.runFor(500)
+  expect((await view(page)).y).toBeLessThan(first.y - 100)
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  await page.clock.resume()
 })
