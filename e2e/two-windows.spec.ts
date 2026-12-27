@@ -148,6 +148,8 @@ test('a window that nobody has touched yet keeps its view when the other window 
   // is another case: the view then comes back inside the limits (32 px past the content), as any view does.
   const spot = await grabbable(first, { dx: -60, dy: 60 })
   const was = await cardTransform(second, spot.id)
+  // The window that is dragged in is the one in front, as under a hand. A page behind another draws no frames, and the drag waits for them.
+  await first.bringToFront()
   await drag(first, spot, -60, 60)
   await expect.poll(() => cardTransform(second, spot.id), SEEN).not.toBe(was)
   await settleMap(second)
