@@ -74,7 +74,7 @@ If you cannot, read \`board.schema.json\` and \`example\`, follow \`checklist\`,
 | \`feedback\` | Lists open feedback. |
 | \`outline\` | Lists all IDs. |
 | \`show <id...>\` | Prints JSON. |
-| \`stale\` | Parts citing changed files. |
+| \`stale\` | Takes changed paths on stdin. |
 | \`apply [patch]\` | Changes a board. |
 | \`topic [name]\` | Prints a topic. |
 | \`schema\` | Lists fields and limits. |
