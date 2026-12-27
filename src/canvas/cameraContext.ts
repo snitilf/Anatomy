@@ -10,11 +10,12 @@ import type { RideFrom } from './ride'
 /** Sent by the docked sidebar on `main` as it starts to open or close, with the time it takes in milliseconds. */
 export const SIDEBAR_MOVES = 'sidebar-moves'
 /**
- * What `SIDEBAR_MOVES` carries: how long the move takes, the panel's own animation, which the glide of the map takes along,
- * and whether the map keeps still instead, as it does for a panel that opened by itself.
+ * What `SIDEBAR_MOVES` carries: whether the panel closes or opens, whether it had opened or opens by itself, how long the
+ * move takes, and the panel's own animation, which the glide of the map takes along.
  */
 export interface SidebarMove {
-  still: boolean
+  closes: boolean
+  byItself: boolean
   duration: number
   slide?: Animation | undefined
 }
@@ -68,10 +69,25 @@ export interface Camera {
    */
   refit(opening?: boolean): 'framed' | 'kept' | undefined
   /**
-   * The view stays where it is although the room for it changes: it no longer counts as fitted. `floor` is the width the map
-   * has just got back, which the zoom limits keep as room until the next fit, so the lowest zoom does not jump above the view.
+   * The view stays where it is although the room for it changes: `refit` leaves it until the next fit. `floor` is the width the
+   * map has just got back, which the zoom limits keep as room until then, so the lowest zoom does not jump above the view.
    */
   stay(floor?: number): void
+  /**
+   * Whether the reader has not moved or zoomed the view since it was last fitted. Moves of the app that only uncover a thing
+   * (`pull`), and a panel that keeps the map still (`stay`), do not count.
+   */
+  unmoved(): boolean
+  /**
+   * Stops a glide that leads to such a view, where the map is now, which counts as unmoved from then on. Says whether
+   * there was one.
+   */
+  stopGlide(): boolean
+  /**
+   * For a move that the app makes past the camera, such as React Flow's pan to a card that takes the focus. Ask before
+   * it, and call what this returns once it has happened: a view that was unmoved still is.
+   */
+  carry(): () => void
   /** Frames the whole board once the map has drawn its next layout, such as after Tidy layout. */
   fitAfterLayout(): void
   /**

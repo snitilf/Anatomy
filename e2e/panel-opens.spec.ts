@@ -5,7 +5,20 @@
  */
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { dragLine, dragMap, drawCircle, drawerRested, expectShifted, openStandInFolder, places, settleMap, viewport, walkStart } from './helpers.ts'
+import {
+  dragLine,
+  dragMap,
+  drawCircle,
+  drawerRested,
+  expectShifted,
+  grabbable,
+  openStandInFolder,
+  places,
+  pressSpace,
+  settleMap,
+  viewport,
+  walkStart,
+} from './helpers.ts'
 
 const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
@@ -73,7 +86,17 @@ const CLICKS: readonly (readonly Click[])[] = [
   ],
 ]
 
-/** Clicks the thing. The panel opens, the map moves only if the panel would lie over the thing, and Escape closes it and moves nothing. */
+/** Where Fit puts every box is where they stand. */
+async function expectFitted(page: Page, what: string) {
+  const at = await places(page)
+  await fitted(page)
+  expectShifted(at, await places(page), 0, what)
+}
+
+/**
+ * Clicks the thing. The panel opens, and the map moves only if the panel would lie over the thing. Escape closes it: a view
+ * that was fitted is fitted again, and one that was moved by hand stays.
+ */
 async function clicks(page: Page, ways: readonly Click[], thing: Locator, pointOf: () => Promise<Point> = () => middleOf(thing)) {
   for (const [tool, near] of ways) {
     const what = `${tool === 'v' ? 'Select' : 'Hand'}, ${near ? 'near the right edge' : 'as fitted'}`
@@ -101,7 +124,8 @@ async function clicks(page: Page, ways: readonly Click[], thing: Locator, pointO
     await page.keyboard.press('Escape')
     await expect(panel(page), what).toBeHidden()
     await rested(page)
-    expectShifted(open, await places(page), 0, `${what}, closed`)
+    if (near) expectShifted(open, await places(page), 0, `${what}, closed`)
+    else await expectFitted(page, `${what}, closed`)
   }
 }
 
@@ -365,7 +389,7 @@ test('the empty map and Space close it too, words that are not saved hold it, an
   expect(await zoom()).toBe(was)
 })
 
-test('a panel that the user took stays, and its button moves the map with it again', async ({ page }) => {
+test('a panel that the user took stays, and its button closes it onto the fitted map', async ({ page }) => {
   await openClosed(page, REFUND)
   const card = page.locator('.react-flow__node-card[data-id="refund-request"]')
   const p = await middleOf(card)
@@ -379,10 +403,9 @@ test('a panel that the user took stays, and its button moves the map with it aga
   await expect(card).not.toHaveClass(/selected/)
   await expect(panel(page)).toBeVisible()
   await rested(page)
-  const before = await boxOf(card)
   await page.getByRole('button', { name: 'Hide sidebar' }).click()
   await rested(page)
-  expect((await boxOf(card)).x).toBeGreaterThan(before.x + 50)
+  await expectFitted(page, 'closed')
 })
 
 test('Enter on a card opens it too, and with less motion the map still keeps its place', async ({ page }) => {
@@ -399,7 +422,7 @@ test('Enter on a card opens it too, and with less motion the map still keeps its
   await page.keyboard.press('Escape')
   await expect(panel(page)).toBeHidden()
   await rested(page)
-  expectShifted(before, await places(page), 0, 'closed')
+  await expectFitted(page, 'closed')
 })
 
 test('a press during the glide stops the map where it is, so nothing moves under the pointer', async ({ page }) => {
@@ -439,3 +462,234 @@ test('a walkthrough that comes back leaves the drawer open for words that are no
   await rested(page)
   await expect(panel(page)).toBeVisible()
 })
+
+const toggle = (page: Page) => page.getByRole('button', { name: /^(Show|Hide) sidebar$/ })
+
+/** The card furthest to the right of a fitted board, where the panel comes. */
+async function lastCard(page: Page) {
+  const id = await page.evaluate(() => {
+    const right = (el: Element) => el.getBoundingClientRect().right
+    return [...document.querySelectorAll<HTMLElement>('.react-flow__node-card')].sort((a, b) => right(b) - right(a))[0]!.dataset.id!
+  })
+  return page.locator(`.react-flow__node-card[data-id="${id}"]`)
+}
+
+async function press(page: Page, key: string) {
+  await page.keyboard.press(key)
+  await rested(page)
+}
+
+async function clickOn(page: Page, thing: Locator) {
+  const at = await middleOf(thing)
+  await page.mouse.click(at.x, at.y)
+  await rested(page)
+}
+
+/** Each way that the reader closes the panel. */
+const CLOSINGS: readonly (readonly [string, (page: Page) => Promise<unknown>])[] = [
+  ['Escape', (page) => page.keyboard.press('Escape')],
+  ['the button', (page) => toggle(page).click()],
+  [']', (page) => page.keyboard.press(']')],
+  [
+    'a click on the empty map',
+    async (page) => {
+      const at = await page.evaluate(() => {
+        const map = document.querySelector('.react-flow')!.getBoundingClientRect()
+        for (let x = map.left + 20; x < map.right; x += 20)
+          for (let y = map.top + 60; y < map.bottom - 120; y += 20) if (document.elementFromPoint(x, y)?.classList.contains('react-flow__pane')) return { x, y }
+        throw new Error('no empty spot on the map')
+      })
+      await page.mouse.click(at.x, at.y)
+    },
+  ],
+]
+
+async function closeBy(page: Page, close: (page: Page) => Promise<unknown>, what: string) {
+  await close(page)
+  await expect(panel(page), what).toBeHidden()
+  await rested(page)
+}
+
+for (const board of [SHORTENER, REFUND, 'e2e/fixtures/sixteen-parts.board.json']) {
+  for (const size of SIZES) {
+    test(`every way to close the panel ends where Space does: ${board.split('/').pop()} at ${size.width} wide`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await openClosed(page, board, size)
+      const card = await lastCard(page)
+      await clickOn(page, card)
+      await pressSpace(page)
+      await rested(page)
+      const end = await places(page)
+      for (const [what, close] of CLOSINGS) {
+        await clickOn(page, card)
+        await closeBy(page, close, what)
+        expectShifted(end, await places(page), 0, what)
+      }
+      // A panel that the user opened closes to the same place.
+      await toggle(page).click()
+      await rested(page)
+      await closeBy(page, CLOSINGS[1]![1], 'opened by the user')
+      expectShifted(end, await places(page), 0, 'opened by the user')
+    })
+  }
+}
+
+for (const size of SIZES) {
+  test(`a view that the user moved stays, whichever way the panel closes, at ${size.width} wide`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await openClosed(page, REFUND, size)
+    const card = page.locator('.react-flow__node-card[data-id="refund-request"]')
+    // By turns: a zoom before the panel opens, and a drag while it is open.
+    for (const [i, [what, close]] of CLOSINGS.entries()) {
+      await page.keyboard.press('Shift+1')
+      if (i % 2 === 0) await press(page, '+')
+      await clickOn(page, card)
+      if (i % 2 === 1) await dragMap(page, -30, 20)
+      await settleMap(page)
+      const view = await viewport(page)
+      await closeBy(page, close, what)
+      expect(await viewport(page), what).toBe(view)
+    }
+  })
+}
+
+test('a panel that the user opens over a moved map takes it along, and back, unless the map is moved again', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await openClosed(page, REFUND)
+  await press(page, '+')
+  const left = await viewport(page)
+  await press(page, ']')
+  expect(await viewport(page)).not.toBe(left)
+  await press(page, ']')
+  expect(await viewport(page), 'as before the panel').toBe(left)
+  await press(page, ']')
+  await dragMap(page, -30, 20)
+  await settleMap(page)
+  const moved = await viewport(page)
+  await press(page, ']')
+  expect(await viewport(page), 'as left').toBe(moved)
+})
+
+/** As `openClosed`, without the first-run hint, which leaves on the first press and would move the fit. */
+async function openHinted(page: Page, board: string, size = SIZES[0]!) {
+  await page.addInitScript(() => localStorage.setItem('anatomy:map-hint-seen', '1'))
+  await openClosed(page, board, size)
+}
+
+/**
+ * Stops the page's clock, which `page.clock.install` has taken, so a glide stands where `runFor` leaves it, on any machine.
+ */
+const standStill = async (page: Page) => page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+
+test('a press on the map during the glide, on a box or beside it, still ends on the fitted board', async ({ page }) => {
+  await page.clock.install()
+  await openHinted(page, REFUND, SIZES[1])
+  const card = await lastCard(page)
+  const fit = await viewport(page)
+  // A box that stays in the window all the way, and clear of the drawer.
+  const other = page.locator('.react-flow__node-card[data-id="policy-check"]')
+  const onTheWay = async (press: () => Promise<unknown>) => {
+    await clickOn(page, card)
+    const from = await viewport(page)
+    await standStill(page)
+    await toggle(page).click()
+    await page.clock.runFor(48)
+    const at = await viewport(page)
+    expect(at, 'on the way').not.toBe(from)
+    expect(at, 'on the way').not.toBe(fit)
+    await press()
+    await page.clock.resume()
+    await rested(page)
+  }
+  await onTheWay(() => CLOSINGS[3]![1](page))
+  expect(await viewport(page), 'a press beside the boxes').toBe(fit)
+  await onTheWay(async () => {
+    const at = await middleOf(other)
+    await page.mouse.click(at.x, at.y)
+  })
+  await expect(panel(page)).toBeVisible()
+  await closeBy(page, CLOSINGS[1]![1], 'a press on a box')
+  expect(await viewport(page), 'a press on a box').toBe(fit)
+})
+
+test('a pan that follows the keys to a card is not the user moving the map', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await openHinted(page, REFUND)
+  const fit = await viewport(page)
+  await clickOn(page, page.locator('.react-flow__node-card[data-id="refund-request"]'))
+  for (let i = 0; i < 3; i++) await press(page, 'ArrowRight')
+  expect(await viewport(page), 'the map followed the keys').not.toBe(fit)
+  await press(page, 'Escape')
+  await expect(panel(page)).toBeHidden()
+  expect(await viewport(page)).toBe(fit)
+})
+
+test('a drawer closed while Space still glides beside it takes the map to the free fit in one movement', async ({ page }) => {
+  await page.clock.install()
+  await openHinted(page, REFUND, SIZES[1])
+  const free = await viewport(page)
+  await toggle(page).click()
+  await rested(page)
+  await pressSpace(page)
+  await rested(page)
+  const beside = await viewport(page)
+  await press(page, '+')
+  const zoomed = await viewport(page)
+  await standStill(page)
+  await pressSpace(page)
+  await page.clock.runFor(16)
+  const seen = [await viewport(page)]
+  expect(seen[0], 'Space has set off').not.toBe(zoomed)
+  await page.keyboard.press('Escape')
+  await expect(panel(page)).toBeHidden()
+  for (let frame = 0; frame < 30; frame++) {
+    await page.clock.runFor(16)
+    seen.push(await viewport(page))
+  }
+  await page.clock.resume()
+  await rested(page)
+  expect(await viewport(page)).toBe(free)
+  const numbers = (transform: string) => transform.match(/-?[\d.]+/g)!.map(Number)
+  const there = numbers(beside)
+  const old = seen.filter((frame) => numbers(frame).every((n, i) => Math.abs(n - there[i]!) < (i === 2 ? 0.01 : 5)))
+  expect(old, 'it never goes to the place beside the drawer').toEqual([])
+})
+
+for (const [board, width, way] of [
+  [SHORTENER, 1211, -1],
+  ['e2e/fixtures/sixteen-parts.board.json', 1440, 1],
+] as const) {
+  test(`] twice over a map dragged to its limit returns to the same view: ${board.split('/').pop()}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await openHinted(page, board, { width, height: 800 })
+    for (let i = 0; i < 3; i++) {
+      await dragMap(page, way * (width - 200), 0)
+      await settleMap(page)
+    }
+    const left = await viewport(page)
+    for (const round of ['once', 'again']) {
+      await press(page, ']')
+      await press(page, ']')
+      expect(await viewport(page), round).toBe(left)
+    }
+  })
+}
+
+for (const size of SIZES) {
+  test(`] with a card in hand: the map fits once the card is dropped, at ${size.width} wide`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await openHinted(page, REFUND, size)
+    await clickOn(page, await lastCard(page))
+    const view = await viewport(page)
+    const at = await grabbable(page)
+    await page.mouse.move(at.x, at.y)
+    await page.mouse.down()
+    await page.mouse.move(at.x + 24, at.y + 24, { steps: 4 })
+    await press(page, ']')
+    await expect(panel(page)).toBeHidden()
+    expect(await viewport(page), 'nothing moves while it is held').toBe(view)
+    await page.mouse.up()
+    await rested(page)
+    await expectFitted(page, 'dropped')
+  })
+}

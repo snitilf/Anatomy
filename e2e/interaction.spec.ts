@@ -70,7 +70,10 @@ test.describe('what every key does in every state', () => {
           await step(page, action, now, '')
           expect(now).toMatchObject({ selected: '-', tool: 'select', walk: '-', held: '-' })
           expect(['-', 'toast']).toContain(now.layers)
-          if (!state.glides) expect(now.camera, 'the map stands still').toBe(began.camera)
+          if (state.fits) {
+            await page.keyboard.press('Shift+1')
+            expect((await rested(page)).camera, 'the map is fitted').toBe(now.camera)
+          } else if (!state.glides) expect(now.camera, 'the map stands still').toBe(began.camera)
         }
         expect(problems).toEqual([])
       })
