@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 /**
- * Map quick wins (18.6a): where a toast sits, and what a card with a note keeps.
+ * Map quick wins (18.6a): where a message sits, and what a card with a note keeps.
  */
 import { readFile, writeFile } from 'node:fs/promises'
 import type { Page, TestInfo } from '@playwright/test'
@@ -68,6 +68,17 @@ async function tidyLayout(page: Page) {
   await expect(menu).toBeHidden()
 }
 
+/** How far the message stands from the bottom right: from the open panel, or else from the edge of the window, and from the bottom. */
+const fromCorner = (page: Page) =>
+  page.evaluate(() => {
+    const t = document.querySelector('[data-sonner-toast]')?.getBoundingClientRect()
+    if (!t) return []
+    // A closed drawer is not seen, though it may stand where the open one does.
+    const panel = [...document.querySelectorAll('aside#sidebar')].find((el) => getComputedStyle(el).visibility === 'visible')
+    const edge = panel ? panel.getBoundingClientRect().left : window.innerWidth
+    return [Math.round(edge - t.right), Math.round(window.innerHeight - t.bottom)]
+  })
+
 for (const size of WINDOWS) {
   for (const bar of [false, true]) {
     for (const hint of [true, false]) {
@@ -75,7 +86,7 @@ for (const size of WINDOWS) {
       test.describe(`a toast sits clear of the map: ${name}`, () => {
         test.use({ viewport: size, reducedMotion: 'reduce' })
 
-        test('under the cards, above the bottom controls, centered on the map', async ({ page }, testInfo) => {
+        test('under the cards, at the bottom right of the map, clear of its controls', async ({ page }, testInfo) => {
           if (!hint) await page.addInitScript(() => window.localStorage.setItem('anatomy:map-hint-seen', '1'))
           await openStandInFolder(page, REFUND)
           if (bar) {
@@ -84,11 +95,8 @@ for (const size of WINDOWS) {
             await menu.getByRole('combobox').fill('Play Approve and pay')
             await page.keyboard.press('Enter')
             await expect(page.getByRole('region', { name: 'Walkthrough: Approve and pay' })).toBeVisible()
-            // At the bottom, the bar tells the toaster how much of the bottom it holds.
-            await page.waitForFunction(() => {
-              const place = document.querySelector<HTMLElement>('[data-covers-map]')?.dataset.place
-              return place !== undefined && (place.startsWith('top') || document.documentElement.style.getPropertyValue('--toast-floor') !== '')
-            })
+            // The camera has put the bar in one of its places.
+            await expect(page.locator('[data-covers-map][data-place]')).toBeVisible()
           }
           await revise(page, testInfo, REFUND)
           await tidyLayout(page)
@@ -125,9 +133,10 @@ for (const size of WINDOWS) {
           expect(t.right, 'inside the map on the right').toBeLessThanOrEqual(read.map.right)
           expect(t.top, 'inside the map at the top').toBeGreaterThanOrEqual(read.map.top)
           expect(t.bottom, 'inside the map at the bottom').toBeLessThanOrEqual(read.map.bottom)
-          // Centered on the map, not on the window: the sidebar takes one side of it.
-          // The map is 1001 wide beside the default sidebar, so its middle is a half pixel and a box of an even width rounds to a whole one.
-          expect(Math.abs((t.left + t.right) / 2 - (read.map.left + read.map.right) / 2), 'centered on the map').toBeLessThanOrEqual(0.5)
+          // At the right of the map, not of the window: the sidebar takes one side of it.
+          expect(Math.abs(read.map.right - t.right - 12), 'at the right of the map').toBeLessThanOrEqual(0.5)
+          // At the bottom of the map too, unless a bar reaches into the corner.
+          if (!bar && size.width > 760) expect(Math.abs(read.map.bottom - t.bottom - 12), 'at the bottom of the map').toBeLessThanOrEqual(0.5)
           // Above every control at the bottom of the map, and never on one or on the bar.
           for (const control of read.controls) expect(overlap(t, control), 'not over a toolbar').toBe(false)
           if (read.bar) expect(overlap(t, read.bar), 'not over the walkthrough bar').toBe(false)
@@ -139,7 +148,7 @@ for (const size of WINDOWS) {
             expect(t.top, 'below the last row of cards').toBeGreaterThanOrEqual(lowest)
             expect(read.edge - t.top, 'on no more than the lowest 20px of the board').toBeLessThanOrEqual(20.5)
           }
-          // The first-run hint shows in the same place, so it steps aside while the toast shows and comes back after.
+          // The first-run hint steps aside while the message shows and comes back after.
           if (hint && size.width > 760) {
             const note = page.getByRole('note')
             await expect(note).toBeHidden()
@@ -155,7 +164,7 @@ for (const size of WINDOWS) {
 test.describe('a toast away from the map', () => {
   test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
 
-  test('on the Overview tab it is centered on the window, not on the map under it', async ({ page }) => {
+  test('on the Overview tab it is left of the panel, not placed by the map under it', async ({ page }) => {
     await open(page, SHORTENER)
     await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
     await expect(page.getByTestId('overview')).toBeVisible()
@@ -168,26 +177,80 @@ test.describe('a toast away from the map', () => {
     const toast = page.locator('[data-sonner-toast]')
     await expect(toast).toBeVisible()
     await expect(toast).toHaveAttribute('data-mounted', 'true')
-    const box = await toast.boundingBox()
-    expect(box!.x + box!.width / 2, 'centered on the window').toBeCloseTo(720, 0)
-    // The map keeps its own place for its toasts after the tab changes back.
+    await expect.poll(() => fromCorner(page)).toEqual([12, 12])
+    // The map keeps its own place for its messages after the tab changes back.
     await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' }).click()
-    await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--toast-x'))).not.toBe('')
+    await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--toast-bottom'))).not.toBe('')
   })
 
   test('in the how-to dialog it is centered on the window', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write'])
-    await page.goto('/')
+    // In a folder the dialog still has a message to show: the agent files were written.
+    await openStandInFolder(page, SHORTENER)
     await page.getByRole('button', { name: 'Help' }).click()
     await page.getByRole('menuitem', { name: 'How to make a board' }).click()
     const dialog = page.getByRole('dialog', { name: 'How to make a board' })
     await dialog.getByRole('button', { name: 'Copy prompt' }).click()
-    const toast = page.locator('[data-sonner-toast]', { hasText: 'Copied' })
+    const toast = page.locator('[data-sonner-toast]', { hasText: 'Prompt copied' })
     await expect(toast).toBeVisible()
     await expect(toast).toHaveAttribute('data-mounted', 'true')
     const box = await toast.boundingBox()
     expect(box!.x + box!.width / 2, 'centered on the window').toBeCloseTo(720, 0)
   })
+})
+
+for (const width of [1024, 1440]) {
+  test.describe(`at ${width}px`, () => {
+    test.use({ viewport: { width, height: 800 }, reducedMotion: 'reduce' })
+
+    test('a message takes the bottom right, left of the panel, on the map and the Overview', async ({ page }) => {
+      await open(page, SHORTENER)
+      await moveACard(page)
+      await tidyLayout(page)
+      await expect.poll(() => fromCorner(page)).toEqual([12, 12])
+      // The panel opens or closes, and the message moves with it. Beside the open drawer of a 1024px window, the tool bar
+      // reaches into the corner, so the message is 8px above it.
+      await page.keyboard.press(']')
+      await expect.poll(() => fromCorner(page)).toEqual([12, width === 1024 ? 102 : 12])
+      await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
+      await expect.poll(() => fromCorner(page)).toEqual([12, 12])
+      await page.keyboard.press(']')
+      await expect.poll(() => fromCorner(page)).toEqual([12, 12])
+    })
+
+    test('an error takes the bottom right of the start page', async ({ page }) => {
+      await page.route('**/claude-code-harness.board-*.js', (route) => route.abort())
+      await page.goto('/')
+      await page.getByRole('button', { name: 'How Claude Code works', exact: true }).click()
+      await expect.poll(() => fromCorner(page)).toEqual([12, 12])
+    })
+  })
+}
+
+test('the time of a message stands still under the pointer and under the focus of Tab', async ({ page }) => {
+  await page.clock.install()
+  // At this size the map leaves a label out, and says so in the corner where the message goes.
+  await page.setViewportSize({ width: 1211, height: 800 })
+  await open(page, SHORTENER)
+  await moveACard(page)
+  await tidyLayout(page)
+  const message = page.locator('[data-sonner-toast]')
+  const hidden = page.getByTestId('hidden-detail')
+  await expect(hidden).toHaveCSS('opacity', '0')
+  await message.hover()
+  await page.clock.runFor(8000)
+  await expect(message).toBeVisible()
+  await page.mouse.move(2, 200)
+  // The messages come after the panel, so Tab goes on from its note field into them.
+  await page.getByRole('textbox', { name: 'Add a note' }).focus()
+  for (let i = 0; i < 8 && !(await message.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab')
+  await expect(message).toBeFocused()
+  await page.clock.runFor(8000)
+  await expect(message).toBeVisible()
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  await page.clock.runFor(8000)
+  await expect(message).toHaveCount(0)
+  await expect(hidden).toHaveCSS('opacity', '1')
 })
 
 test.describe('the room the fit keeps', () => {
@@ -213,7 +276,7 @@ test.describe('the room the fit keeps', () => {
   })
 })
 
-test.describe('a toast with a button', () => {
+test.describe('a message with a button', () => {
   test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
 
   test('Alt+T moves to the toasts, Tab reaches Undo, and Enter undoes the tidy', async ({ page }) => {

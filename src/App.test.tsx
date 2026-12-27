@@ -243,7 +243,7 @@ describe('App', () => {
     expect(await screen.findByRole('dialog', { name: 'Keyboard shortcuts', hidden: true })).toBeInTheDocument()
   })
 
-  it('says Copied in a toast after the prompt is copied', async () => {
+  it('says Copied beside the button after the prompt is copied, with no toast', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
     render(<App />)
@@ -252,6 +252,7 @@ describe('App', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Copy prompt', hidden: true }))
     expect(await screen.findByText('Copied')).toBeInTheDocument()
     expect(writeText).toHaveBeenCalled()
+    expect(document.querySelector('[data-sonner-toast]')).toBeNull()
   })
 })
 

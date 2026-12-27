@@ -1,9 +1,9 @@
 import { useViewportStore } from '@xyflow/react'
 import { X } from '../icons/icons'
 import { useEffect, useLayoutEffect, useState } from 'react'
-import { useSonner } from 'sonner'
 import { useAppStore } from '../app/store'
 import styles from './MapHint.module.css'
+import { useToasting } from './useToasting'
 
 const KEY = 'anatomy:map-hint-seen'
 
@@ -34,9 +34,8 @@ export function MapHint({ mapWidth, onChange }: { mapWidth?: number; onChange?: 
   // The hint is for a map with room. On a narrower map it is never shown, so it is not used up either.
   const roomy = width >= ROOMY_MAP
   const shown = open && roomy
-  // A toast takes the hint's place for as long as it shows. The hint keeps its room, so nothing on the map moves.
-  // A toast of the dialog, which has a toaster of its own, is not one.
-  const toasting = useSonner().toasts.some((t) => t.toasterId === undefined)
+  // The hint steps aside while a message shows. It keeps its room, so nothing on the map moves.
+  const toasting = useToasting()
   // A walkthrough holds the bottom of the map with its bar, so the hint waits, unseen and not used up, until it closes.
   const playing = useAppStore((s) => s.walkthrough !== undefined)
   const yielding = toasting || playing

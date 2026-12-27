@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto'
-import { act, screen, waitFor } from '@testing-library/react'
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { toast as sonner } from 'sonner'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { otherBoard } from '../test/otherBoard'
 import type { makeExport } from '../layer/files'
 import { emptyLayer, type Layer } from '../layer/model'
@@ -10,6 +11,7 @@ import {
   addNote,
   answer,
   click,
+  failing,
   gated,
   installDialogStubs,
   leaveAnyway,
@@ -32,6 +34,7 @@ vi.mock(import('../workspace/folder'), async (original) => (await import('../tes
 
 beforeAll(installDialogStubs)
 beforeEach(resetBrowserStorage)
+afterEach(() => void sonner.dismiss())
 
 describe('a layer file that somebody else writes', () => {
   describe('opening something else while the work is not saved', () => {
@@ -126,5 +129,44 @@ describe('a layer file that somebody else writes', () => {
       expect(onPage('Kept in the page')).not.toBeNull()
       expect(there.store.getState().layer?.notes).toHaveLength(1)
     })
+  })
+})
+
+describe('the message of Cmd+S after a save that failed', () => {
+  const message = (words: RegExp) =>
+    [...document.querySelectorAll('[data-sonner-toast]:not([data-removed="true"])')].find((el) => words.test(el.textContent ?? '')) ?? null
+  const pressSave = () => fireEvent.keyDown(document.body, { key: 's', ctrlKey: true })
+  const notSavedMessage = async () => {
+    const there = await failing()
+    await screen.findByRole('button', { name: 'Try again' })
+    pressSave()
+    await waitFor(() => expect(message(/Not saved/)).not.toBeNull())
+    return there
+  }
+
+  it('stands while a new write waits, and goes once the save works', async () => {
+    const { folder, broken, working } = await notSavedMessage()
+    const gate = gated()
+    broken.clear()
+    folder.write = async (name, text, options) => {
+      await gate.promise
+      return working(name, text, options)
+    }
+    await addNote('a second one')
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull())
+    pressSave()
+    await act(() => new Promise((resolve) => setTimeout(resolve, 300)))
+    expect(message(/Not saved/)).not.toBeNull()
+    expect(message(/saves every change/)).toBeNull()
+    gate.resolve()
+    await waitFor(() => expect(message(/Not saved/)).toBeNull())
+  })
+
+  it('gives way to Saved when a second press saves', async () => {
+    const { broken } = await notSavedMessage()
+    broken.clear()
+    pressSave()
+    await waitFor(() => expect(message(/^Saved$/)).not.toBeNull())
+    expect(message(/Not saved/)).toBeNull()
   })
 })

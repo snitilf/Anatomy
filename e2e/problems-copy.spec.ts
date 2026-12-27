@@ -66,7 +66,8 @@ test.describe('copy the problems', () => {
     await expect(panel.locator('code')).toHaveText(['goal', 'relationships[0].to', 'items[0].about'])
 
     await panel.getByRole('button', { name: COPY }).click()
-    await expect(page.getByText('Copied')).toBeVisible()
+    await expect(page.getByText('Copied', { exact: true })).toBeAttached()
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
     const text = await clipboard(page)
     const lines = text.split('\n')
     expect(lines[0]).toBe(`${HEADLINE} It has 3 problems:`)
@@ -88,7 +89,8 @@ test.describe('copy the problems', () => {
     await copy.focus()
     await expect(copy).toBeFocused()
     await page.keyboard.press('Enter')
-    await expect(page.getByText('Copied')).toBeVisible()
+    await expect(page.getByText('Copied', { exact: true })).toBeAttached()
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
     expect((await clipboard(page)).split('\n')[0]).toBe(`${HEADLINE} It has 3 problems:`)
     // The panel stays, so the user can paste, then dismiss it.
     await expect(panel).toBeVisible()

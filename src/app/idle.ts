@@ -6,7 +6,7 @@ export function whenIdle(work: () => void): void {
   const afterPaint = () => {
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
-        if ('requestIdleCallback' in window) window.requestIdleCallback(work)
+        if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(work)
         else setTimeout(work, 1000)
       })
     })
