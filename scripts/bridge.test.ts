@@ -2115,6 +2115,16 @@ describe('safety copies', () => {
     expect(json(reply)).toEqual({ copies: [], last: createHash('sha256').update(empty).digest('hex') })
   })
 
+  it('lists the copies also when the last save cannot be told', async () => {
+    const fails = async (): Promise<never> => {
+      throw new Error('busy')
+    }
+    const s = await withServer({ keep: async () => {}, list: async () => [], read: async () => undefined, last: fails })
+    const reply = await s.ask('GET', `/copies?root=${s.root}&board=shop`)
+    expect(reply.status).toBe(200)
+    expect(json(reply)).toEqual({ copies: [] })
+  })
+
   it('offers a second checkout of the board the copy of the first', async () => {
     const s = await withServer()
     await s.put('layer.json', layerText('shop'))

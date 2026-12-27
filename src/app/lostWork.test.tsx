@@ -1,20 +1,31 @@
 import 'fake-indexeddb/auto'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { emptyLayer, type Layer, type Mark } from '../layer/model'
+import { parseBoard } from '../board/validate'
+import { emptyLayer, LAYER_LIMITS, type Layer, type Mark } from '../layer/model'
 import { serializeLayer } from '../layer/stored'
 import { readLayer } from '../layer/upgrade'
+import { placeCards } from '../layout/cards'
+import { openStore } from '../workspace/db'
 import { FILES, versionOfText, type FileVersion } from '../workspace/folder'
-import { addNote, addThere, installDialogStubs, noteOf, page, panel, put, repo, resetBrowserStorage, saved } from '../test/workspaceKit'
+import { addNote, addThere, installDialogStubs, noteOf, page, panel, put, refund, repo, resetBrowserStorage, saved } from '../test/workspaceKit'
+import { remember } from './lostWork'
 
 vi.mock(import('../workspace/folder'), async (original) => (await import('../test/folderBridge')).withBridge(await original()))
 
 beforeAll(installDialogStubs)
-beforeEach(resetBrowserStorage)
+beforeEach(() => {
+  resetBrowserStorage()
+  sessionStorage.clear()
+})
 
 type Repo = ReturnType<typeof repo>
 
-const drawing = (id: string, x: number): Mark => ({
+const parsed = parseBoard(JSON.stringify(refund))
+if (!parsed.ok) throw new Error('The fixture board is not valid.')
+const refundBoard = parsed.board
+
+const drawing = (id: string, x: number): Extract<Mark, { kind: 'stroke' }> => ({
   id,
   kind: 'stroke',
   points: [
@@ -103,19 +114,56 @@ describe('work that is missing from layer.json when a board opens', () => {
     expect(layerIn(folder).notes).toHaveLength(1)
   })
 
-  it('leaves a board with no work to the safety copy, and says nothing else, also after Dismiss', async () => {
+  /** The server keeps one safety copy, which holds `layer`. */
+  const withCopy = (folder: Repo, layer: Layer) => {
+    const copy = { id: 'a'.repeat(32), folder: '/shop', here: true, savedAt: new Date(), items: 1 }
+    Object.assign(folder, { copies: { list: async () => [copy], read: async () => serializeLayer(layer) } })
+  }
+  const lines = () =>
+    within(offer()!)
+      .getAllByRole('listitem')
+      .map((item) => item.textContent)
+
+  it('leaves to the safety copy what that holds, and says nothing else, also after Dismiss', async () => {
     const folder = await closed()
-    const text = folder.files.get(FILES.layer)!.text
+    withCopy(folder, layerIn(folder))
     folder.files.delete(FILES.layer)
-    const copy = { id: 'a'.repeat(32), folder: '/shop', here: true, savedAt: new Date(), items: 3 }
-    Object.assign(folder, { copies: { list: async () => [copy], read: async () => text } })
     await reopen(folder)
     expect(await offered()).toHaveTextContent('Found notes for this board from')
-    expect(within(offer()!).getAllByRole('listitem')).toHaveLength(1)
+    expect(lines()).toHaveLength(1)
     dismiss()
     cleanup()
     await reopen(folder)
     expect(offer()).toBeNull()
+  })
+
+  it('also says what the safety copy does not hold', async () => {
+    const folder = await closed()
+    withCopy(folder, { ...layerIn(folder), marks: [] })
+    folder.files.delete(FILES.layer)
+    await reopen(folder)
+    await waitFor(() => expect(lines()).toHaveLength(2))
+    expect(lines()[1]).toContain('2 drawings are missing')
+    dismiss()
+    cleanup()
+    await reopen(folder)
+    expect(offer()).toBeNull()
+  })
+
+  it('still says it after the user dismissed a safety copy of other work', async () => {
+    const folder = repo()
+    put(folder, FILES.layer, serializeLayer(emptyLayer('refund-approval')))
+    withCopy(folder, { ...emptyLayer('refund-approval'), notes: [noteOf('From before', 'note-before')] })
+    const { dispatch } = await page(folder)
+    await offered()
+    dismiss()
+    act(() => dispatch({ type: 'markAdded', mark: TWO[0]! }))
+    await waitFor(() => expect(marksIn(folder)).toEqual(['mark-first1']))
+    await settled()
+    cleanup()
+    edit(folder, without('mark-first1'))
+    await reopen(folder)
+    expect(await offered()).toHaveTextContent('1 drawing is missing')
   })
 
   it('offers it again until the user answers, also after the page saved without it', async () => {
@@ -131,7 +179,7 @@ describe('work that is missing from layer.json when a board opens', () => {
     expect(await offered()).toHaveTextContent('1 drawing is missing')
   })
 
-  it('does not ask again after Dismiss', async () => {
+  it('keeps quiet in this tab after Dismiss, and keeps the work for the next one', async () => {
     const folder = await closed()
     edit(folder, without('mark-first1'))
     await reopen(folder)
@@ -139,9 +187,14 @@ describe('work that is missing from layer.json when a board opens', () => {
     dismiss()
     await settled()
     cleanup()
-    sessionStorage.clear()
     await reopen(folder)
     expect(offer()).toBeNull()
+    cleanup()
+    sessionStorage.clear()
+    await reopen(folder)
+    await offered()
+    take()
+    await waitFor(() => expect(marksIn(folder)).toHaveLength(2))
   })
 
   it('says nothing of what the user deleted here', async () => {
@@ -209,6 +262,127 @@ describe('work that is missing from layer.json when a board opens', () => {
     cleanup()
     await reopen(folder)
     expect(offer()).toBeNull()
+  })
+
+  it('opens the board while the server has not answered, and says it when it has', async () => {
+    const folder = await closed()
+    edit(folder, without('mark-first1'))
+    let answer = (_version: string | undefined) => {}
+    const last = () => new Promise<string | undefined>((resolve) => (answer = resolve))
+    Object.assign(folder, { copies: { list: async () => [], read: async () => undefined, last } })
+    await reopen(folder)
+    expect(offer()).toBeNull()
+    await act(async () => answer(undefined))
+    expect(await offered()).toHaveTextContent('1 drawing is missing')
+  })
+
+  it('writes no copy when the work is back by the time of the click', async () => {
+    const folder = await closed((l) => ({ ...l, positions: { 'refund-request': { x: 40, y: 80 } } }))
+    edit(folder, (l) => ({ ...l, positions: {} }))
+    const { store } = await reopen(folder)
+    await offered()
+    // Another tab brought it back, and the card was moved there since.
+    addThere(folder, (l) => ({ ...l, positions: { 'refund-request': { x: 160, y: 240 } } }))
+    fireEvent.focus(window)
+    await waitFor(() => expect(store.getState().layer?.positions['refund-request']).toEqual({ x: 160, y: 240 }), { timeout: 5000 })
+    take()
+    await settled()
+    expect(offer()).toBeNull()
+    expect(layerIn(folder).positions['refund-request']).toEqual({ x: 160, y: 240 })
+    expect([...folder.files.keys()].filter((name) => name.startsWith('kept/copy.'))).toEqual([])
+  })
+
+  it('says nothing when another tab saves between the read of the file and the look at the record', async () => {
+    const folder = await closed()
+    const read = folder.read.bind(folder)
+    let once = true
+    vi.spyOn(folder, 'read').mockImplementation(async (name) => {
+      const found = await read(name)
+      if (name !== FILES.layer || !once) return found
+      once = false
+      const more = { ...layerIn(folder), marks: [...TWO, drawing('mark-third1', 200)] }
+      put(folder, FILES.layer, serializeLayer(more))
+      const store = await openStore()
+      await remember(store, folder, refundBoard, more)
+      store.close()
+      return found
+    })
+    await reopen(folder)
+    expect(offer()).toBeNull()
+  })
+
+  describe('a drawing comes back where its cards were', () => {
+    const auto = placeCards(refundBoard, { positions: {}, sizes: {} })
+    const card = auto['refund-request']!
+    /** Where the card stood when the drawing was made over it, away from where the layout puts it. */
+    const was = { ...card, x: card.x - 640, y: card.y - 320 }
+    const over: Mark = {
+      ...drawing('mark-onacard', was.x + 8),
+      points: [
+        { x: was.x + 8, y: was.y + 8 },
+        { x: was.x + 48, y: was.y + 24 },
+      ],
+    }
+    const onCard = (l: Layer): Layer => ({ ...l, marks: [over], placed: { ...auto, 'refund-request': was } })
+    const back = (folder: Repo) => layerIn(folder).marks.find((m) => m.id === 'mark-onacard')
+
+    it('puts the cards there when nothing places them', async () => {
+      const folder = await closed(onCard)
+      put(folder, FILES.layer, serializeLayer(emptyLayer('refund-approval')))
+      await reopen(folder)
+      await offered()
+      take()
+      await waitFor(() => expect(back(folder)).toEqual(over))
+      expect(layerIn(folder).placed?.['refund-request']).toEqual(was)
+    })
+
+    it('moves with the card that the file places elsewhere, and leaves the card', async () => {
+      const folder = await closed(onCard)
+      edit(folder, (l) => ({ ...l, marks: [], placed: auto }))
+      await reopen(folder)
+      await offered()
+      take()
+      await waitFor(() =>
+        expect(back(folder)).toMatchObject({
+          points: [
+            { x: card.x + 8, y: card.y + 8 },
+            { x: card.x + 48, y: card.y + 24 },
+          ],
+        }),
+      )
+      expect(layerIn(folder).placed?.['refund-request']).toEqual(card)
+    })
+
+    it('moves with a card that the user moved since', async () => {
+      const folder = await closed(onCard)
+      put(folder, FILES.layer, serializeLayer(emptyLayer('refund-approval')))
+      const { dispatch } = await reopen(folder)
+      await offered()
+      act(() => dispatch({ type: 'cardsMoved', positions: { 'refund-request': { x: card.x + 800, y: card.y } } }))
+      take()
+      await waitFor(() =>
+        expect(back(folder)).toMatchObject({
+          points: [
+            { x: card.x + 808, y: card.y + 8 },
+            { x: card.x + 848, y: card.y + 24 },
+          ],
+        }),
+      )
+      expect(layerIn(folder).positions['refund-request']).toEqual({ x: card.x + 800, y: card.y })
+    })
+  })
+
+  it('keeps a copy, not a layer over its limit, when the work does not fit any more', async () => {
+    const many = Array.from({ length: LAYER_LIMITS.marks }, (_, i) => drawing(`mark-many${1000 + i}`, i))
+    const folder = await closed((l) => ({ ...l, marks: many }))
+    edit(folder, without('mark-many1000'))
+    const { dispatch } = await reopen(folder)
+    await offered()
+    act(() => dispatch({ type: 'markAdded', mark: drawing('mark-onemore1', 5) }))
+    await waitFor(() => expect(marksIn(folder)).toContain('mark-onemore1'))
+    take()
+    await waitFor(() => expect(offer()).toHaveTextContent('Could not bring back all notes'))
+    expect(marksIn(folder)).toHaveLength(LAYER_LIMITS.marks)
   })
 
   it('opens the board and says nothing where the browser blocks storage', async () => {

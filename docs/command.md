@@ -96,9 +96,11 @@ Git ignores that file in a project that is set up for Anatomy, so `git clean -fd
 
 When a board opens with fewer notes, drawings, or card places than this browser last saw there, and you did not delete them, a message counts them.
 **Bring it back** or **Bring them back** adds them and changes nothing that is in the file.
-The message returns at each open until you bring them back or dismiss it.
+A drawing returns over the cards it was drawn on, and no card that the file places or that you moved since goes elsewhere.
+The message returns at each open until you bring them back.
+**Dismiss** hides it in that tab only, and the browser keeps what is missing.
 None comes when the file is as Anatomy last saved it on this computer, or holds work that this browser never saw, as a file from another computer can.
-A board with nothing of yours on it gets the offer of a safety copy instead, when there is one.
+What the offer of a safety copy holds is left to that offer.
 
 ### Take the offer of a safety copy
 

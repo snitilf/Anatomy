@@ -1,10 +1,13 @@
 import type { Board } from '../board/schema'
 import { emptyLayer, hasUserWork, LAYER_LIMITS, type Layer, type StoredLayer } from '../layer/model'
+import { follow } from '../layer/places'
 import { storedLayer } from '../layer/stored'
 import { readLayer } from '../layer/upgrade'
 import type { BoardStore } from '../workspace/db'
 import { folderKey } from '../workspace/saveLog'
 import type { Folder } from '../workspace/folder'
+import { placeCards } from '../layout/cards'
+import type { TabStore } from './safetyCopies'
 
 /*
  * The work of the user that `layer.json` lost while no page looked, such as a drawing that another program deleted. This browser
@@ -17,7 +20,10 @@ interface Seen {
   held: StoredLayer
   /** The items of `held`, so that a save need not read it. */
   ids: readonly string[]
-  /** What went missing, and the user has not decided on yet. No save takes anything from it unless the save holds it again. */
+  /**
+   * What went missing and has not come back. No save takes anything from it unless the save holds it again. Its `placed` is
+   * where the cards stood when its drawings were last seen.
+   */
   lost: Layer
   /** The items that the user deleted or gave up. A file that brings one back is not taken for new work. */
   gone: readonly string[]
@@ -25,23 +31,29 @@ interface Seen {
 
 const ids = (layer: Layer): string[] => [...layer.notes, ...layer.marks, ...layer.archive.map((e) => e.item)].map((item) => item.id)
 
-/** What `from` holds that `has` does not: items by ID, and the places and sizes of cards that have none there. */
-function without(from: Layer, has: Layer): Layer {
-  const there = new Set(ids(has))
-  const rest = <T>(record: Record<string, T>, held: Record<string, T>) => Object.fromEntries(Object.entries(record).filter(([id]) => !Object.hasOwn(held, id)))
+/** The name of each piece of work in a layer: its items, and the place and the size of each card. */
+const keys = (layer: Layer): ReadonlySet<string> =>
+  new Set([...ids(layer), ...Object.keys(layer.positions).map((id) => `at ${id}`), ...Object.keys(layer.sizes).map((id) => `size ${id}`)])
+
+/** What `from` holds that is not among `there`. The places its drawings were made on stay while it has a drawing. */
+function without(from: Layer, there: ReadonlySet<string>): Layer {
+  const rest = <T>(record: Record<string, T>, name: string) => Object.fromEntries(Object.entries(record).filter(([id]) => !there.has(`${name} ${id}`)))
+  const marks = from.marks.filter((x) => !there.has(x.id))
+  const archive = from.archive.filter((e) => !there.has(e.item.id))
   return {
     ...emptyLayer(from.boardId),
     notes: from.notes.filter((x) => !there.has(x.id)),
-    marks: from.marks.filter((x) => !there.has(x.id)),
-    archive: from.archive.filter((e) => !there.has(e.item.id)),
-    positions: rest(from.positions, has.positions),
-    sizes: rest(from.sizes, has.sizes),
+    marks,
+    archive,
+    positions: rest(from.positions, 'at'),
+    sizes: rest(from.sizes, 'size'),
+    ...(from.placed && (marks.length > 0 || archive.some((e) => e.type === 'mark')) ? { placed: from.placed } : {}),
   }
 }
 
-/** `layer` with what only `more` holds. Nothing of `layer` changes. */
-export function withLost(layer: Layer, more: Layer): Layer {
-  const added = without(more, layer)
+/** `layer` with what only `more` holds. Nothing of `layer` changes, and a card that it places stays. */
+function withLost(layer: Layer, more: Layer): Layer {
+  const added = without(more, keys(layer))
   return {
     ...layer,
     notes: [...layer.notes, ...added.notes],
@@ -49,7 +61,21 @@ export function withLost(layer: Layer, more: Layer): Layer {
     archive: [...layer.archive, ...added.archive],
     positions: { ...layer.positions, ...added.positions },
     sizes: { ...layer.sizes, ...added.sizes },
+    ...(added.placed || layer.placed ? { placed: { ...added.placed, ...layer.placed } } : {}),
   }
+}
+
+/**
+ * The layer of the page with the lost work. A card that nothing places now goes back to where the lost drawings were made,
+ * and a lost drawing goes with its card when that card stands somewhere else.
+ */
+export function restore(board: Board, current: Layer, lost: Layer): Layer {
+  const layer = withLost(current, lost)
+  const was = lost.placed
+  if (!was) return layer
+  const now = placeCards(board, layer)
+  const back = new Set(lost.marks.map((m) => m.id))
+  return { ...layer, marks: layer.marks.map((m) => (back.has(m.id) ? follow(m, was, now) : m)) }
 }
 
 const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((x): x is string => typeof x === 'string') : [])
@@ -67,7 +93,7 @@ const given = (gone: readonly string[]) => gone.slice(-LAYER_LIMITS.sentItems)
 
 /** The record once this browser saved or saw `now`, as it is stored. `lost` is what is still missing. */
 function saw(before: Seen | undefined, now: Layer, lost: Layer | undefined = before?.lost) {
-  const left = lost ? without(lost, now) : emptyLayer(now.boardId)
+  const left = lost ? without(lost, keys(now)) : emptyLayer(now.boardId)
   const here = new Set([...ids(now), ...ids(left)])
   const gone = before ? given([...before.gone, ...before.ids.filter((id) => !here.has(id))]) : []
   return { held: storedLayer(now), ids: ids(now), lost: storedLayer(left), gone }
@@ -84,45 +110,80 @@ export function remember(store: BoardStore, folder: Folder, board: Board, layer:
   return change(store, folder, board, (before) => saw(before, layer))
 }
 
-/** The user said no to what was offered, so it is not offered again. */
-export function forget(store: BoardStore, folder: Folder, board: Board, offered: Layer): Promise<void> {
-  return change(
-    store,
-    folder,
-    board,
-    (before) => before && { ...before, lost: storedLayer(without(before.lost, offered)), gone: given([...before.gone, ...ids(offered)]) },
-  )
+/** The record as it is now. Taken before the file is read, so a save of another tab meanwhile is not taken for a loss. */
+export function snapshot(store: BoardStore, folder: Folder, board: Board): Promise<unknown> {
+  return store.getSeen(seenKey(folder, board))
 }
 
 /**
- * What is missing from the layer that a board opens with, or undefined when nothing is. `version` is the file that was read.
- * What another Anatomy wrote lacks only what a user deleted there: a file with work that this browser never saw, or one that
- * is the last save that the server of this computer kept.
+ * Notes what is missing from the layer that a board opens with, before the board is on the page. `version` is the file that was
+ * read, and `past` the record from before that read. `lost` comes later, since it asks the server, which the open does not
+ * wait for: what another Anatomy wrote lacks only what a user deleted there. That is a file with work that this browser never
+ * saw, or one that is the last save that the server of this computer kept.
  */
-export async function findLost(store: BoardStore, folder: Folder, board: Board, file: Layer, version: string | null): Promise<Layer | undefined> {
-  const missingFrom = (before: Seen | undefined) => {
-    const held = before && readLayer(before.held, board)
-    return held?.ok ? without(held.layer, file) : undefined
-  }
-  const before = read(await store.getSeen(seenKey(folder, board)), board)
-  const missing = missingFrom(before)
-  let elsewhere = false
-  if (before && missing && hasUserWork(missing)) {
-    const known = new Set([...before.ids, ...ids(before.lost), ...before.gone])
-    elsewhere = ids(file).some((id) => !known.has(id)) || (version !== null && version === (await folder.copies?.last?.(board.id).catch(() => undefined)))
-  }
+export async function findLost(
+  store: BoardStore,
+  folder: Folder,
+  board: Board,
+  file: Layer,
+  version: string | null,
+  past: unknown,
+): Promise<{ lost: Promise<Layer | undefined> }> {
+  const before = read(past, board)
+  const held = before && readLayer(before.held, board)
   const cards = new Set(board.components.map((c) => c.id))
   const onBoard = <T>(record: Record<string, T>) => Object.fromEntries(Object.entries(record).filter(([id]) => cards.has(id)))
-  let found: Layer | undefined
+  let added = emptyLayer(board.id)
+  let pending = emptyLayer(board.id)
   await change(store, folder, board, (now) => {
-    const added = elsewhere ? undefined : missingFrom(now)
-    const all = withLost(now?.lost ?? emptyLayer(board.id), added ?? emptyLayer(board.id))
-    // The place of a card that left the board has nowhere to go back to.
-    const lost = without({ ...all, positions: onBoard(all.positions), sizes: onBoard(all.sizes) }, file)
-    found = hasUserWork(lost) ? lost : undefined
-    return saw(now, file, lost)
+    const known = new Set([...(now?.ids ?? []), ...(now ? ids(now.lost) : []), ...(now?.gone ?? [])])
+    if (held?.ok && !ids(file).some((id) => !known.has(id))) {
+      added = without(held.layer, keys(file))
+      // Where the cards stood under a drawing that went.
+      if (added.marks.length > 0) added.placed = placeCards(board, held.layer)
+    }
+    const all = withLost(now?.lost ?? emptyLayer(board.id), added)
+    // What belongs to a card that left the board has nowhere to go back to.
+    const kept = { ...all, positions: onBoard(all.positions), sizes: onBoard(all.sizes), ...(all.placed ? { placed: onBoard(all.placed) } : {}) }
+    pending = without(kept, keys(file))
+    return saw(now, file, pending)
   })
-  return found
+  // Asked now, so the server answers about the file as it was opened, before any save of this page.
+  const last = hasUserWork(added) ? folder.copies?.last?.(board.id).catch(() => undefined) : undefined
+  const told = async () => {
+    if (version !== null && (await last) === version) {
+      const theirs = keys(added)
+      pending = without(pending, theirs)
+      await change(store, folder, board, (now) => now && { ...now, lost: storedLayer(without(now.lost, theirs)), gone: given([...now.gone, ...ids(added)]) })
+    }
+    return hasUserWork(pending) ? pending : undefined
+  }
+  return { lost: told() }
+}
+
+/** Where the tab keeps the work whose offer the user dismissed. The record of this browser keeps that work all the same. */
+const quiet = (folder: Folder, board: Board) => `anatomy:lost-quiet ${seenKey(folder, board)}`
+
+function hushed(tab: TabStore, folder: Folder, board: Board): string[] {
+  try {
+    return strings(JSON.parse(tab.getItem(quiet(folder, board)) ?? '[]'))
+  } catch {
+    return []
+  }
+}
+
+/** Keeps the work of a dismissed offer quiet for the rest of the life of the tab. */
+export function hush(tab: TabStore, folder: Folder, board: Board, offered: Layer): void {
+  try {
+    tab.setItem(quiet(folder, board), JSON.stringify([...new Set([...hushed(tab, folder, board), ...keys(offered)])]))
+  } catch {
+    // A tab that cannot store it offers again after a reload, which loses nothing.
+  }
+}
+
+/** What of the lost work is still to be said: not on the page, not held by another offer (`held`), and not dismissed here. */
+export function unsaid(tab: TabStore, folder: Folder, board: Board, lost: Layer, page: Layer, held?: Layer): Layer {
+  return without(lost, new Set([...hushed(tab, folder, board), ...keys(page), ...(held ? keys(held) : [])]))
 }
 
 /** The words of the notice and of its action. */

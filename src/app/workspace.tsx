@@ -610,13 +610,13 @@ export function WorkspaceProvider({
 
   /**
    * A notice whose action merges work into the open layer, which the next save writes, so nothing that is there is replaced.
-   * `base` is the layer the board opened with, and `copy` the layer the work comes from: what the user did not change since
-   * comes from it, places included.
+   * `work` is asked at the click: `copy` is the layer the work comes from, and `base` a layer that both started from, so what
+   * the user did not change since comes from the copy, places included. Nothing is done when there is nothing to bring.
    */
   const offerMerge = useCallback(
-    (sink: Sink, opened: Board, offer: { message: string; label: string; base: Layer; copy: Layer; dismissed: () => void }) => {
+    (sink: Sink, opened: Board, offer: { message: string; label: string; work: () => { base: Layer; copy: Layer } | undefined; dismissed: () => void }) => {
       const { layerFile: code, safetyCopies: offers } = boardCode()
-      const { message, label, base, copy, dismissed } = offer
+      const { message, label, work, dismissed } = offer
       dispatch({
         type: 'noticeShown',
         message,
@@ -627,7 +627,9 @@ export function WorkspaceProvider({
             dispatch({ type: 'dismissWarnings', message })
             const { board, toKeep: waiting = [] } = appStore.getState()
             if (sinkRef.current !== sink || board?.id !== opened.id) return
-            dispatch({ type: 'copyRestored', base, copy, merge: code.mergeLayers, now: new Date() })
+            const found = work()
+            if (!found) return
+            dispatch({ type: 'copyRestored', ...found, merge: code.mergeLayers, now: new Date() })
             // A copy that could not be merged is kept as a file by the next save, which a layer with no change would not start.
             const after = appStore.getState()
             for (const kept of after.toKeep ?? []) if (!waiting.includes(kept)) restoredCopies.current.set(kept, offers.keptRestore)
@@ -645,14 +647,14 @@ export function WorkspaceProvider({
 
   /**
    * Offers the notes of a safety copy once, for a board that opened in a folder of the bridge with no work of the user (ADR 0013).
-   * The offer goes when anything else opens, and when the user starts work first: a board with notes never shows one. True when
-   * this is the offer of this open, also one that the user dismissed in this tab, so nothing else speaks of the same notes.
+   * The offer goes when anything else opens, and when the user starts work first: a board with notes never shows one. Gives the
+   * layer that the offer holds when one is shown.
    */
   const offerCopies = useCallback(
-    async (target: Folder, opened: Board, sink: Sink, gen: number): Promise<boolean> => {
+    async (target: Folder, opened: Board, sink: Sink, gen: number): Promise<Layer | undefined> => {
       const { copies } = target
       const base = appStore.getState().layer
-      if (!copies || !base) return false
+      if (!copies || !base) return
       const where = target.key ?? target.path
       const tab = tabStore()
       const current = () => gen === generation.current && sinkRef.current === sink && appStore.getState().board?.id === opened.id
@@ -660,29 +662,40 @@ export function WorkspaceProvider({
         const { layer } = appStore.getState()
         return layer !== undefined && !hasUserWork(layer)
       }
-      if (!empty() || !current()) return false
-      const { safetyCopies: offers } = boardCode()
-      if (offers.wasDismissed(tab, opened.id, where)) return true
+      if (!empty()) return
+      const { safetyCopies: offers, lostWork } = boardCode()
+      if (!current() || offers.wasDismissed(tab, opened.id, where)) return
       const found = await offers.findOffer(copies, opened)
-      if (!found || !current() || !empty()) return false
-      const dismissed = () => offers.rememberDismissed(tab, opened.id, where)
-      offerMerge(sink, opened, { ...offers.offerNotice(found.copy), base, copy: found.layer, dismissed })
-      return true
+      if (!found || !current() || !empty()) return
+      const dismissed = () => {
+        offers.rememberDismissed(tab, opened.id, where)
+        lostWork.hush(tab, target, opened, found.layer)
+      }
+      offerMerge(sink, opened, { ...offers.offerNotice(found.copy), work: () => ({ base, copy: found.layer }), dismissed })
+      return found.layer
     },
     [appStore, offerMerge],
   )
 
-  /**
-   * Offers what `layer.json` lost since this browser last had the board, where no safety copy is offered. It is never added
-   * unasked.
-   */
+  /** Offers what `layer.json` lost since this browser last had the board, less what a safety copy offers. It is never added unasked. */
   const offerLost = useCallback(
-    (target: Folder, opened: Board, sink: Sink, base: Layer, lost: Layer) => {
+    (target: Folder, opened: Board, sink: Sink, lost: Layer, held: Layer | undefined) => {
       const { lostWork } = boardCode()
-      const dismissed = () => void onRecord((store, code) => code.forget(store, target, opened, lost))
-      offerMerge(sink, opened, { ...lostWork.lostNotice(lost), base, copy: lostWork.withLost(base, lost), dismissed })
+      const tab = tabStore()
+      const { layer } = appStore.getState()
+      if (!layer) return
+      const offered = lostWork.unsaid(tab, target, opened, lost, layer, held)
+      if (!hasUserWork(offered)) return
+      const work = () => {
+        const now = appStore.getState().layer
+        // Another tab may have brought it back meanwhile.
+        const still = now && lostWork.unsaid(tab, target, opened, offered, now)
+        // A base of its own, so the merge runs and keeps the limits of a layer.
+        return still && hasUserWork(still) ? { base: { ...now }, copy: lostWork.restore(opened, now, still) } : undefined
+      }
+      offerMerge(sink, opened, { ...lostWork.lostNotice(offered), work, dismissed: () => lostWork.hush(tab, target, opened, offered) })
     },
-    [offerMerge, onRecord],
+    [appStore, offerMerge],
   )
 
   /** Opens the board in a repository folder, reads the layer next to it, and starts watching for new revisions. */
@@ -905,11 +918,12 @@ export function WorkspaceProvider({
       }
       let found
       let held
-      let lost: Layer | undefined
+      let lost: Promise<Layer | undefined> | undefined
       // What the user adds meanwhile belongs to the board that is open. When that is saved in this folder, the file is another one.
       do {
         if (!(await free())) return
         held = persistedRef.current
+        const past = await onRecord((store, code) => code.snapshot(store, target, parsed.board))
         try {
           found = await code.openLayerFile(target, parsed.board, saveLog)
         } catch {
@@ -922,7 +936,8 @@ export function WorkspaceProvider({
         }
         // Before the board is on the page, so no save of it comes first. A file that cannot be read says nothing.
         const { layer, state } = found
-        lost = state.blocked ? undefined : await onRecord((store, code) => code.findLost(store, target, parsed.board, layer, state.version))
+        const noted = state.blocked ? undefined : await onRecord((store, code) => code.findLost(store, target, parsed.board, layer, state.version, past))
+        lost = noted?.lost
         if (gen !== generation.current) return
       } while (!clear() || persistedRef.current !== held)
       settle()
@@ -937,9 +952,10 @@ export function WorkspaceProvider({
       refreshAgentFiles(target, code)
       // A layer.json that cannot be read is not replaced, so notes brought back could not be saved.
       if (found.state.blocked) return
-      const [place, base] = [sinkRef.current, appStore.getState().layer]
-      void offerCopies(target, parsed.board, place, gen).then((offered) => {
-        if (!offered && lost && base && gen === generation.current) offerLost(target, parsed.board, place, base, lost)
+      const place = sinkRef.current
+      void offerCopies(target, parsed.board, place, gen).then(async (held) => {
+        const found = await lost?.catch(() => undefined)
+        if (found && gen === generation.current) offerLost(target, parsed.board, place, found, held)
       })
     },
     [

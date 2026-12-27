@@ -121,7 +121,7 @@ export function settleArrows(layer: Layer, board: Board): Layer {
 }
 
 /** A mark over a card goes with that card. A mark that covers no card stays where it is, and an arrow that sticks to something is settled after it. */
-function follow(mark: Mark, before: Readonly<Record<string, Rect>>, after: Readonly<Record<string, Rect>>): Mark {
+export function follow(mark: Mark, before: Readonly<Record<string, Rect>>, after: Readonly<Record<string, Rect>>): Mark {
   if (mark.kind === 'arrow' && (mark.from.on ?? mark.to.on)) return mark
   const shift = shiftUnder(boxOf(mark), before, after)
   if (!shift || (shift.x === 0 && shift.y === 0)) return mark
