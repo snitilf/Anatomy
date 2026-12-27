@@ -38,12 +38,7 @@ relationships: list max 200 of
   kind*: calls | sends-data-to | stores-in | reads-from | depends-on | triggers | unknown
   label*: text max 60
   explanation: text max 4000
-  source*:
-    kind*: agent-explanation | agent-proposal | documented-intent | user-stated
-    references: list max 10 of
-      label*: text max 60
-      path: text max 600
-      note: text max 280
+  source*: as in components
 items: list max 100 of
   id*: id
   kind*: assumption | unknown | question
@@ -65,7 +60,4 @@ responses:
     changed: list max 20 of id
 
 Anatomy also checks what the schema cannot:
-- Every id is unique across the whole board.
 - Every from and to names a component, every group names a group, and every about and highlight names a component or relationship.
-- A documented-intent source has at least one reference.
-Run validate to check all of it.

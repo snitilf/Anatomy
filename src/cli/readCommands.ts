@@ -260,8 +260,7 @@ function runFeedback(boardFile: string, json: boolean, io: CliIo): CliResult {
   }
   if (omitted > 0) lines.push(`${omitted} more items are not shown.`)
   if (unreadable > 0) lines.push(`${count(unreadable, 'item')} not readable.`)
-  if (listed.length > 0)
-    lines.push('Answer each item with an apply operation: {"op": "respond", "for": "<id>", "status": "adopted|declined|answered", "text": "..."}.')
+  if (listed.length > 0) lines.push('Answer each: {"op": "respond", "for": "<id>", "status": "adopted|declined|answered", "text": "..."}')
   return { code: 0, stdout: `${lines.join('\n')}\n`, stderr: '' }
 }
 
@@ -307,7 +306,11 @@ function runOutline(boardFile: string, json: boolean, io: CliIo): CliResult {
     lines.push(`connections ${board.relationships.length}`)
     lines.push(
       ...part(
-        board.relationships.map((r) => `${shown(r.id, NAME)}  ${shown(r.from, NAME)} > ${shown(r.to, NAME)}  ${r.kind}  ${q(r.label)}`),
+        board.relationships.map((r) => {
+          // An ID such as `cart-to-api` already says both ends, unless an end has "-to-" in it, which could be read two ways.
+          const said = r.id === `${r.from}-to-${r.to}` && !r.from.includes('-to-') && !r.to.includes('-to-')
+          return `${shown(r.id, NAME)}  ${said ? '' : `${shown(r.from, NAME)} > ${shown(r.to, NAME)}  `}${r.kind}  ${q(r.label)}`
+        }),
         'connections',
       ),
     )

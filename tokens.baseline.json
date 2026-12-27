@@ -1,11 +1,11 @@
 {
-  "readme": { "characters": 6408, "tokens": 1602 },
-  "hardCap": { "characters": 8000, "tokens": 2000 },
+  "readme": { "characters": 4137, "tokens": 1035 },
+  "hardCap": { "characters": 4200, "tokens": 1050 },
   "allowedGrowth": 0.05,
   "cli": {
     "anatomy help": { "characters": 2124, "tokens": 531 },
-    "anatomy topic": { "characters": 673, "tokens": 169 },
-    "anatomy schema": { "characters": 2126, "tokens": 532 },
+    "anatomy topic": { "characters": 425, "tokens": 107 },
+    "anatomy schema": { "characters": 1808, "tokens": 452 },
     "anatomy validate, valid example": { "characters": 38, "tokens": 10 },
     "anatomy validate, one broken reference": { "characters": 173, "tokens": 44 },
     "anatomy validate, four faults": { "characters": 377, "tokens": 95 },
@@ -19,12 +19,25 @@
     "anatomy fmt --bump": { "characters": 55, "tokens": 14 },
     "anatomy fmt --fix, one ID of the wrong form and one missing": { "characters": 180, "tokens": 45 },
     "anatomy validate, no explanations and a revision that did not rise": { "characters": 375, "tokens": 94 },
-    "anatomy feedback, three items": { "characters": 385, "tokens": 97 },
+    "anatomy feedback, three items": { "characters": 348, "tokens": 87 },
     "anatomy feedback --json, three items": { "characters": 402, "tokens": 134 },
-    "anatomy outline, corpus board": { "characters": 650, "tokens": 163 },
-    "anatomy outline, example board": { "characters": 2128, "tokens": 532 },
+    "anatomy outline, corpus board": { "characters": 563, "tokens": 141 },
+    "anatomy outline, example board": { "characters": 2030, "tokens": 508 },
     "anatomy stale, one part": { "characters": 97, "tokens": 25 },
     "anatomy show, two parts": { "characters": 451, "tokens": 113 }
   },
-  "cliHardCap": { "characters": 6000, "tokens": 2000 }
+  "cliHardCap": { "characters": 6000, "tokens": 2000 },
+  "skill": { "characters": 810, "tokens": 203 },
+  "skillHardCap": { "characters": 1000, "tokens": 250 },
+  "topics": {
+    "ask": { "characters": 1783, "tokens": 446 },
+    "honesty": { "characters": 1391, "tokens": 348 },
+    "writing": { "characters": 637, "tokens": 160 },
+    "revise": { "characters": 3383, "tokens": 846 },
+    "feedback-format": { "characters": 3803, "tokens": 951 },
+    "checklist": { "characters": 2020, "tokens": 505 },
+    "example": { "characters": 1422, "tokens": 356 }
+  },
+  "topicHardCap": { "characters": 4500, "tokens": 1125 },
+  "readingPathCap": { "firstMap": 2300, "update": 2100 }
 }

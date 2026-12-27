@@ -235,6 +235,7 @@ A patch that changes nothing is refused.
 When a patch cannot be applied, nothing changes on disk, and the output lists each operation that cannot apply.
 With `--json`, each patch error has a `code`, listed as `OpCode` in `src/cli/apply.ts`.
 `--dry-run` prints one line for each ID that would change (`+` added, `-` removed, `~` changed).
+The text output counts the answers that `respond` writes in one line, and `--json` lists each of them.
 
 ### Removing a part
 

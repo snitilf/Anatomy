@@ -18,22 +18,13 @@ export interface Topic {
 }
 
 export const TOPICS: readonly TopicSpec[] = [
-  { name: 'ask', when: 'Before a first board. Read it first and follow it.', sections: ['Ask before you write', 'Before writing'] },
-  { name: 'honesty', when: 'Before a first board: source kinds, planned parts, and claims.', sections: ['Honesty rules'] },
-  { name: 'writing', when: 'Before a first board: parts, connections, groups, IDs, and text.', sections: ['What a board is for', 'Writing rules'] },
-  { name: 'scenarios', when: 'When you write walkthroughs.', sections: ['Scenarios'] },
-  {
-    name: 'revise',
-    when: 'When a board exists and you change it or answer feedback.',
-    sections: ['Updating a board and answering feedback', 'Revise with a patch'],
-  },
-  { name: 'feedback-format', when: 'When you answer feedback: every item type and the responses block.', sections: ['The feedback file'] },
-  {
-    name: 'checklist',
-    when: 'Before you hand over a board, and always when you cannot run the script.',
-    sections: ['Checklist before you hand over the file'],
-  },
-  { name: 'example', when: 'When you want to see a whole valid board.', sections: ['Minimal valid example'] },
+  { name: 'ask', when: 'First board.', sections: ['Ask before you write', 'Write the first board'] },
+  { name: 'honesty', when: 'Only without the README.', sections: ['What a board is for', 'Honesty rules'] },
+  { name: 'writing', when: 'First board: text and walkthroughs.', sections: ['Writing rules', 'Scenarios'] },
+  { name: 'revise', when: 'Change a board or answer feedback.', sections: ['Updating a board and answering feedback', 'Revise with a patch'] },
+  { name: 'feedback-format', when: 'Only without Node: the feedback file.', sections: ['The feedback file'] },
+  { name: 'checklist', when: 'Only without Node: check by hand.', sections: ['Checklist before you hand over the file'] },
+  { name: 'example', when: 'Only without Node: a whole board.', sections: ['Minimal valid example'] },
 ]
 
 /** Guide sections that are for people, not for an agent. */

@@ -1,6 +1,7 @@
 # Authoring an Anatomy board
 
 This guide tells a coding agent how to write a valid Anatomy board file about a plan, feature, or project.
+The tool `.anatomy/anatomy.mjs` needs Node.js 24 or later.
 `node .anatomy/anatomy.mjs schema` prints every field with its limit, as `schema/board.v1.fields.txt` lists them.
 The JSON Schema is `schema/board.v1.schema.json`, or `.anatomy/board.schema.json` in a project, and `docs/board-format.md` explains the fields for people.
 A part is a `component` in the file, and a connection is a `relationship`.
@@ -13,65 +14,46 @@ Open questions show what is unknown, and scenarios show how a journey works.
 
 ## 2. Ask before you write
 
-A board built on guesses teaches the wrong thing, so ask the user before you write, until you both understand the same thing.
+Ask until you and the user agree, because a board built on guesses teaches the wrong thing.
 
 ### The decisions
 
-Only the user can make a decision about the board.
-Ask in this order, because a later one can depend on an earlier one:
+Only the user decides these. Ask in this order, as later ones can depend on earlier ones:
 
-1. Audience and goal. Who will read the board, and what must they understand afterwards? This settles `goal`.
-2. Scope. What is in, what is out, and is it what is built, a plan, or both? This settles `scope.includes` and `scope.excludes`.
-3. Material. Which files and notes can you read?
-4. Depth. How many parts, from 6 to 12, and how much detail? This settles the components and the length of their summaries.
-5. Groups. How do the parts sort, for example Frontend and Backend? This settles `groups`.
-6. Journeys. Which ones deserve a walkthrough? This settles `scenarios`.
-7. Unknowns. What is already uncertain or undecided? This settles the items of kind `unknown` and `question`.
+1. Audience and goal: who reads the board, and what must they understand?
+2. Scope: what is in and out, and is it built, planned, or both?
+3. Material that you may read.
+4. Depth: how many parts, and how much detail.
+5. Groups, for example Frontend and Backend.
+6. Journeys that deserve a walkthrough.
+7. What is uncertain or undecided.
 
-### Rounds
+Ask every question that you can ask now in one message, at most 5, then wait for the answers.
+Give each a number, a short title, one plain question about one idea, and on its own line your recommendation, which starts with "Recommended:" and which "yes" accepts.
 
-A round is one message with every question that you can ask now, at most 5.
-Number the questions Q1, Q2, and so on, each with a short title and one plain question about one idea.
-The user can be a newcomer, so define each technical word, and give choices when they help.
-On its own line, write your recommended answer, which starts with "Recommended:".
-Word the question so that "yes" accepts it.
-Wait for the answers, then send the next round.
+Define technical words and give choices that help.
+Never ask for a fact that the material states: find it yourself or with a helper agent, and ask the rest meanwhile.
+Stop when no question is left and the user says that the understanding is shared; a decision left open becomes a `question` or `unknown` item.
 
-An example round for a made-up shop that sells plants:
+## 3. Write the first board
 
-```text
-Q1. Audience and goal
-Is this board for a new developer who must learn how an order moves through the shop?
-Recommended: Yes, a new developer, with the goal "understand how an order moves through the shop".
+Open questions show what is unknown.
+Record what you cannot confirm as an item of kind `unknown` or `question`, and do not guess.
+Write `.anatomy/board.json` as one file with `revision` 1, in compact form, one line for each part, connection, item, and scenario step:
 
-Q2. Built or planned
-Does the board describe only what is built today?
-Recommended: Yes, only what is built today. I will mark anything else as planned.
-
-Q3. Material
-Can I read only the folder `lib/orders` and the file `notes/shop.md`?
-Recommended: Yes, only those two.
+```json
+{ "id": "cart-to-api", "from": "cart", "to": "api", "kind": "calls", "label": "order", "explanation": "The cart hands over the order.", "source": { "kind": "agent-explanation" } }
 ```
 
-Never ask the user for a fact that the authorized material states: find it yourself, or with a helper agent if you have one.
-Do not wait for a lookup to ask questions that do not depend on it.
+Compact means fewer line breaks, never less text.
+Before you commit, run `node .anatomy/anatomy.mjs fmt`, so that a later change shows only its own lines.
 
-### When to stop or skip
-
-Stop when no question is left and the user says that the understanding is shared.
-Record a decision that the user leaves open as an item of kind `question` or `unknown`, never as a silent assumption.
-If the user says to skip the questions, or the request already settles every decision, do not ask them.
-List your assumptions in your reply, and record each one as an item on the board.
-When you answer `feedback.json`, ask only about the items that are unclear.
-
-## 3. Before writing
+## 4. Honesty rules
 
 Read only the material that the user authorized.
 Do not search for or open other files, even if they seem related.
 If an unknown can change the result, ask the user before you write.
-Record what you cannot confirm as items of kind `unknown` or `question`, and do not guess.
-
-## 4. Honesty rules
+Record what you cannot confirm as an item of kind `unknown` or `question`, and never fill a gap with a silent assumption.
 
 For each claim, choose the source kind that matches how you know it:
 
@@ -91,66 +73,51 @@ Do not promise a guarantee that the material does not state, such as "never fail
 
 Write plain English with short, active sentences.
 Keep the board's `title` to at most 6 words, and put the detail in `goal`.
-Keep each `label` at most 60 characters.
-Keep each `summary` to one or two sentences, and use the schema for every other length.
-In `explanation` fields, use only paragraphs, lists, bold, italics, and inline code.
-Do not use links, HTML, or images anywhere in the board.
-
-Write each ID with lowercase letters, digits, and single hyphens, for example `rule-check`.
-Everything on the board shares one set of IDs, so no two things have the same one.
-Keep IDs stable across revisions, so that the notes of the user stay attached.
-`revision` counts the versions of the file, so increase it when the content changes.
-
-Put each component in at most one group, for example Frontend or Infrastructure.
-Groups have one level only, and each can have a short `description`.
-Give every relationship one `kind`: `calls`, `sends-data-to`, `stores-in`, `reads-from`, `depends-on`, `triggers`, or `unknown`.
+Keep each `summary` to one or two sentences.
+Put each component in at most one group; groups have one level.
 
 ## 6. Scenarios
 
 A scenario teaches one journey, and it does not run anything.
-Write 1 to 4 scenarios of 3 to 6 steps, each with a clear title and, if you like, a one-sentence `summary`.
+Write 1 to 4 scenarios of 3 to 6 steps, each with a clear title and an optional one-sentence `summary`.
 Give each step a one-sentence `caption` and a `highlight` list of component and relationship IDs only, never an item, a group, or a scenario.
-If it helps the learner, show a failure path or an edge case, and label what is not built as planned.
+If it helps the learner, show a failure path or an edge case.
 
 ## 7. Updating a board and answering feedback
 
-A board lives at `.anatomy/board.json`, and Anatomy opens each new revision as soon as you write it.
+Anatomy opens each new revision of `.anatomy/board.json` as you write it.
+If a connection moves to another part, change its `from` or `to` and keep its ID.
 
-- Change a board that exists with `node .anatomy/anatomy.mjs apply`.
-  If you edit the file by hand, run `node .anatomy/anatomy.mjs fmt --bump` after, to raise `revision`.
-- Keep the ID of everything that stays, because the notes of the user are attached by ID.
-- If a connection moves to another part, change its `from` or `to` and keep its ID.
-- Give new things new IDs, never the ID of something that you removed.
-  `node .anatomy/anatomy.mjs id "Payment step"` prints a free one.
+To answer feedback:
 
-When the user sends feedback, Anatomy writes `.anatomy/feedback.json`, and the user asks you to answer it:
+1. Run `node .anatomy/anatomy.mjs feedback` for the open items, one line each.
+   Items that the user withdrew or that the board already answers are not listed, and need no answer.
+   An item comes again if the user changed it or no answer arrived.
+2. Run `node .anatomy/anatomy.mjs outline`, then `node .anatomy/anatomy.mjs show <id...>` for what the items name.
+   Read the whole board or `feedback.json` only if these do not answer your question.
+3. Ask the user only about an item that is unclear.
+   Record what you cannot confirm as an `unknown` or `question` item on the board, not only in your reply.
+4. Answer every item with `apply`, then run `node .anatomy/anatomy.mjs validate`, which checks that each has an answer.
 
-1. Run `node .anatomy/anatomy.mjs feedback`.
-   It prints one line per open item: its `id`, its `type`, what it is about, and the text of the user.
-   It leaves out the items that the user withdrew and the items that the board already answers, and says how many.
-2. Run `node .anatomy/anatomy.mjs outline` for every part and connection with its ID, then `node .anatomy/anatomy.mjs show <id...>` for the ones that the items name.
-   Read the whole board or the raw `feedback.json` only when these do not answer your question.
-3. If an item is unclear, ask the user about that item only.
-4. Make the changes and answer every item with `apply`.
-   The topic `feedback-format` has the rules for the answers.
-5. Run `node .anatomy/anatomy.mjs validate`, which also checks that every item has an answer.
+What an item points at:
 
-Do not edit `.anatomy/layer.json` or `.anatomy/feedback.json`.
+- A note or question on a `group` is about that box of the map and what is in it.
+  One on a walkthrough step is about that step, not the whole board.
+  `missing` means the target left the board, and `was` shows that it changed after they wrote.
+- A `drawing` (pen) or `shape` (circle): its note says what is meant about what it encloses and touches.
+- An `arrow` with no note: its two ends are all that the user says.
+  Read it as "`from` goes to `to`", and answer whether the board shows that, or change it.
 
 ## 8. Revise with a patch
 
-Once a board exists, write only the edits, to `.anatomy/patch.json`, and run `node .anatomy/anatomy.mjs apply`.
-The script needs Node.js 24 or later.
+Write only the edits, to `.anatomy/patch.json`, and run `node .anatomy/anatomy.mjs apply`.
 
 A patch is a JSON array of `test`, `add`, `remove`, `replace`, and `respond` operations.
 Paths name list items by ID: `/components/payment/summary`, `/relationships` to add one, `/relationships/api-to-queue` to remove one.
 Lists without IDs (`inputs`, `steps`) are replaced whole, and `add` takes an optional `before` ID.
-`for` ties an edit to a feedback item, and `respond` answers it: the script writes `responses` and `changed`.
-The script raises `revision` by one, writes only a valid board, and keeps the old one as `.anatomy/board.prev.json`.
-An added item may leave out its `id`: the script makes one from its `label`, `title`, or `text`, and prints it as `ops[0] ID: payment-step`.
+An added item may leave out its `id`: `apply` makes one from its `label`, `title`, or `text`, prints it, and refuses an item with none of these.
 A connection always gets its ID from its ends, such as `cart-to-api`, and still needs its `label`.
-An item with nothing to make an ID from is refused.
-To use an item later in the same patch, give it an `id` yourself.
+To use a new item later in the same patch, give it an `id`.
 
 ```json
 [
@@ -159,17 +126,19 @@ To use an item later in the same patch, give it an `id` yourself.
 ]
 ```
 
+`respond` takes a `status`: `adopted` (the change is on the board now), `declined` (you did not make it, and `text` says why), or `answered` (a question or note, answered in `text`).
+Its `text` has at most 600 characters.
+Put `for` on each edit made for an item: `apply` lists what you changed in `changed`, and Anatomy removes the mark once an adopted change is there.
+`apply` raises `revision`, writes only a valid board, and keeps the old one as `.anatomy/board.prev.json`.
 `--base N` (the revision you read) stops a stale patch, `--dry-run` writes nothing, and `--cascade` drops what refers to a removed part.
-A first board has nothing to patch, so write it as a file, then run `validate`.
-If a part or connection has no ID, or an ID of the wrong form, `node .anatomy/anatomy.mjs fmt --fix` repairs it and every reference to it, even when other errors remain.
 
-To see which parts cite files that changed, pipe the changed paths to `stale`:
+To find parts that may be out of date, put your base branch in place of `main`:
 
 ```text
 git diff --name-only --no-renames -z main | node .anatomy/anatomy.mjs stale
 ```
 
-It lists only the parts that cite those files, not connections, and says nothing about the others.
+It lists only the parts that cite changed files, not connections, so a part that the list leaves out can still be out of date.
 
 ## 9. The feedback file
 
@@ -249,17 +218,24 @@ Anatomy shows each answer next to the mark, and removes the mark once you adopte
 ## 10. Checklist before you hand over the file
 
 If `.anatomy/anatomy.mjs` exists, run `node .anatomy/anatomy.mjs validate`: it checks items 1 to 3, 5, 6, 8, and 10 for you.
+`node .anatomy/anatomy.mjs fmt --fix` repairs a missing or wrong part or connection ID, and every reference to it, even when other errors remain.
 
 1. `format` is `anatomy-board`, `schemaVersion` is `1`, and `revision` is 1 or higher.
-2. Every ID is lowercase and hyphenated, and no ID appears twice.
-3. `from` and `to` name a component, `group` a group, and `about` and `highlight` a component or relationship.
+2. Every ID is lowercase letters, digits, and single hyphens, for example `rule-check`, and no ID appears twice.
+3. `from` and `to` name a component, `group` a group (one level, with an optional short `description`), and `about` and `highlight` a component or relationship.
 4. A real board has 6 to 12 components.
 5. Every component and relationship has a `source`, and every `documented-intent` has a reference.
-6. No text field is empty or over its limit.
+6. No text field is empty or over its limit. Keep each `label` at most 60 characters.
 7. Everything that is not built is marked as planned.
 8. The file parses as JSON and passes `schema/board.v1.schema.json`.
 9. No text promises a guarantee that the material does not state.
 10. If you answer feedback, `revision` is higher than before and every item has a response.
+11. Every relationship has one `kind`: `calls`, `sends-data-to`, `stores-in`, `reads-from`, `depends-on`, `triggers`, or `unknown`.
+12. No field holds a script, URL, link, HTML, or image, and `explanation` fields use only paragraphs, lists, bold, italics, and inline code.
+13. A change keeps the ID of everything that stays, because the notes of the user are attached by ID, and never reuses the ID of something removed.
+    It raises `revision` by one: `apply` does that, and `node .anatomy/anatomy.mjs fmt --bump` after an edit by hand.
+14. You did not edit `.anatomy/layer.json` or `.anatomy/feedback.json`, which hold the positions, notes, drawings, and arrows of the user.
+15. You skipped the questions only if the user said so or the request settled every decision, and then your reply lists your assumptions, and each is an item.
 
 ## 11. Prompt to paste into your agent
 
@@ -289,51 +265,22 @@ This board passes the schema with 2 components; a real board has 6 to 12.
   "revision": 1,
   "title": "Example: checkout request",
   "goal": "Understand how a checkout request reaches the payment step.",
-  "scope": {
-    "includes": ["The path from the cart to the payment step"],
-    "excludes": ["Refund handling, which is planned but not designed"]
-  },
+  "scope": { "includes": ["The path from the cart to the payment step"], "excludes": ["Refund handling, which is planned but not designed"] },
   "components": [
-    {
-      "id": "cart",
-      "label": "Cart",
-      "summary": "Holds the items the customer chose before checkout.",
-      "source": { "kind": "user-stated" }
-    },
-    {
-      "id": "payment-step",
-      "label": "Payment step",
-      "summary": "Sends the total to the payment provider after the customer confirms.",
-      "source": { "kind": "agent-explanation" }
-    }
+    { "id": "cart", "label": "Cart", "summary": "Holds the items the customer chose before checkout.", "source": { "kind": "user-stated" } },
+    { "id": "payment-step", "label": "Payment step", "summary": "Sends the total to the payment provider after the customer confirms.", "source": { "kind": "agent-explanation" } }
   ],
   "relationships": [
-    {
-      "id": "cart-to-payment",
-      "from": "cart",
-      "to": "payment-step",
-      "kind": "sends-data-to",
-      "label": "cart total",
-      "source": { "kind": "agent-explanation" }
-    }
+    { "id": "cart-to-payment", "from": "cart", "to": "payment-step", "kind": "sends-data-to", "label": "cart total", "source": { "kind": "agent-explanation" } }
   ],
   "items": [
-    {
-      "id": "q-timeout",
-      "kind": "question",
-      "text": "What happens when the payment provider times out?",
-      "about": "payment-step"
-    }
+    { "id": "q-timeout", "kind": "question", "text": "What happens when the payment provider times out?", "about": "payment-step" }
   ],
   "scenarios": [
-    {
-      "id": "pay-once",
-      "title": "Pay once",
-      "steps": [
-        { "caption": "The customer confirms the cart.", "highlight": ["cart"] },
-        { "caption": "The payment step sends the total.", "highlight": ["cart-to-payment", "payment-step"] }
-      ]
-    }
+    { "id": "pay-once", "title": "Pay once", "steps": [
+      { "caption": "The customer confirms the cart.", "highlight": ["cart"] },
+      { "caption": "The payment step sends the total.", "highlight": ["cart-to-payment", "payment-step"] }
+    ] }
   ]
 }
 ```
