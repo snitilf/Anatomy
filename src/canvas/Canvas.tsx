@@ -500,6 +500,9 @@ export function Canvas() {
     const el = mapBox.current
     const root = document.documentElement
     if (!el || screenRef.current !== 'map') return void root.style.removeProperty('--toast-bottom')
+    // While the sidebar slides in, the tool bar still stands where it did. A height from that moment would make a message jump up
+    // and back, and each change styles the whole page again in the middle of the slide. The map's new size says where it goes.
+    if (comingSidebar() > 0) return
     root.style.setProperty('--toast-bottom', `${Math.ceil(toastPlace(el))}px`)
   }, [])
   useLayoutEffect(() => {

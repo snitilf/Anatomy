@@ -485,7 +485,7 @@ const MESSAGE = { width: 320, inset: 12 }
  */
 export function toastPlace(map: HTMLElement): number {
   const box = map.getBoundingClientRect()
-  const right = box.right - coveredRight() - comingSidebar() - MESSAGE.inset
+  const right = box.right - coveredRight() - MESSAGE.inset
   const toolbars = [...map.querySelectorAll<HTMLElement>('[role="toolbar"]')].flatMap((el) => {
     if (el.closest('.react-flow__viewport')) return []
     const r = el.getBoundingClientRect()
