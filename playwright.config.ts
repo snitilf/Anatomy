@@ -22,6 +22,8 @@ export default defineConfig({
   },
   use: {
     baseURL: `http://127.0.0.1:${PORT}`,
-    trace: 'retain-on-failure',
+    // Every test is traced and a passed one is thrown away, so the trace holds only what a failure needs. The pictures of the screencast cost
+    // about a tenth of the run; the page copies at each step stay, and they show what happened.
+    trace: { mode: 'retain-on-failure', screenshots: false },
   },
 })
