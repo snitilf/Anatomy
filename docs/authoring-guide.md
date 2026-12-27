@@ -29,20 +29,16 @@ Only the user decides these. Ask in this order, as later ones can depend on earl
 7. What is uncertain or undecided.
 
 Ask every question that you can ask now in one message, at most 5, then wait for the answers.
-Give each a number, a short title, one plain question about one idea, and on its own line your recommendation, which starts with "Recommended:" and which "yes" accepts:
+Give each a number, a short title, one plain question about one idea, and on its own line your recommendation, which starts with "Recommended:" and which "yes" accepts.
 
-```text
-Q1. Audience and goal
-Is this board for a new developer who must learn how an order moves?
-Recommended: Yes, with the goal "understand how an order moves".
-```
-
-Define technical words for a newcomer; give choices that help.
+Define technical words and give choices that help.
 Never ask for a fact that the material states: find it yourself or with a helper agent, and ask the rest meanwhile.
 Stop when no question is left and the user says that the understanding is shared; a decision left open becomes a `question` or `unknown` item.
 
 ## 3. Write the first board
 
+Open questions show what is unknown.
+Record what you cannot confirm as an item of kind `unknown` or `question`, and do not guess.
 Write `.anatomy/board.json` as one file with `revision` 1, in compact form, one line for each part, connection, item, and scenario step:
 
 ```json
@@ -50,7 +46,7 @@ Write `.anatomy/board.json` as one file with `revision` 1, in compact form, one 
 ```
 
 Compact means fewer line breaks, never less text.
-Run `validate`, and commit `board.json` with the code that it explains.
+Commit `board.json` with the code that it explains.
 Tell the user before you change their `.gitignore`, and add `.anatomy/layer.json`, `.anatomy/layer.backup.json`, `.anatomy/feedback.json`, `.anatomy/anatomy.mjs`, `.anatomy/patch.json`, and `.anatomy/board.prev.json` to it.
 The folder `.anatomy/kept/` ignores itself.
 

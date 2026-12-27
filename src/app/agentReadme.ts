@@ -29,6 +29,8 @@ If it is not open, tell the user to run \`anatomy\` in this folder.
 - First board: follow \`.anatomy/guide/ask.md\`, read \`writing\`, run \`node .anatomy/anatomy.mjs schema\`.
 - Change a board or answer \`feedback.json\`: read \`revise\`.
 
+Read no other topic.
+
 ## Rules you must keep
 
 1. Ask before you write.
