@@ -287,6 +287,12 @@ export function bridgeFolder(server: BridgeServer, path: string, first: Opened):
     attempt(() => server.call(`${endpoint}?${new URLSearchParams({ root, ...query }).toString()}`), READ_FAILED)
 
   const copies: SafetyCopies = {
+    async last(board) {
+      if (!isBoardId(board)) return undefined
+      const res = await askCopies('copies', { board })
+      const found: unknown = res.ok ? await res.json().catch(() => undefined) : undefined
+      return typeof found === 'object' && found !== null && 'last' in found && typeof found.last === 'string' ? found.last : undefined
+    },
     async list(board) {
       if (!isBoardId(board)) return []
       const res = await askCopies('copies', { board })

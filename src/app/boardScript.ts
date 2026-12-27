@@ -80,3 +80,5 @@ export * as layerFile from '../workspace/layerFile'
 export * as boardFocus from './drawerFocus'
 /** The offer of a safety copy. */
 export * as safetyCopies from './safetyCopies'
+/** The offer of what the layer file lost. */
+export * as lostWork from './lostWork'

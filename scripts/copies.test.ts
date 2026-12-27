@@ -119,6 +119,16 @@ describe('a copy of a layer', () => {
     expect(s.said).toEqual([])
   })
 
+  it('has a version that the server tells, of the last save of that folder, also when it holds no item', async () => {
+    const s = setup()
+    expect(await s.store.last!(s.root, BOARD)).toBeUndefined()
+    await s.keep(NOTED)
+    expect(await s.store.last!(s.root, BOARD)).toBe(versionOf(NOTED))
+    await s.keep(layer())
+    expect(await s.store.last!(s.root, BOARD)).toBe(versionOf(layer()))
+    expect(await s.store.last!(`${s.root}-other`, BOARD)).toBeUndefined()
+  })
+
   it('is nothing that is in the project folder', async () => {
     const s = setup()
     await s.keep(layer())

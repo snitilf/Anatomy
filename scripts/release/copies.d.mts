@@ -24,6 +24,8 @@ export interface CopyStore {
   list: (rootPath: string, boardId: string) => Promise<SafetyCopy[]>
   /** The text of one copy of this board. */
   read: (boardId: string, id: string) => Promise<string | undefined>
+  /** The SHA-256 of the latest copy of this folder, also when it holds no item. */
+  last?: (rootPath: string, boardId: string) => Promise<string | undefined>
 }
 
 export interface CopyOptions {

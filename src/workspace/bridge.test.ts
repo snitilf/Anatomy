@@ -949,6 +949,14 @@ describe('the safety copies of a bridge folder', () => {
     await expect(copiesServer(() => json(400, { error: 'bad-request' })).copies.list('refund-approval')).rejects.toBeInstanceOf(Error)
   })
 
+  it('reads the version of the last save, and none from an answer without one', async () => {
+    const version = 'e'.repeat(64)
+    expect(await copiesServer(() => json(200, { copies: [], last: version })).copies.last!('refund-approval')).toBe(version)
+    expect(await copiesServer(() => json(200, { copies: [] })).copies.last!('refund-approval')).toBeUndefined()
+    expect(await copiesServer(() => json(404, { error: 'no-board' })).copies.last!('refund-approval')).toBeUndefined()
+    expect(await copiesServer(() => json(200, { last: version })).copies.last!('../etc')).toBeUndefined()
+  })
+
   it('reads one copy by its id', async () => {
     const { calls, copies } = copiesServer(() => new Response('{"format":"anatomy-layer"}', { status: 200 }))
     expect(await copies.read('refund-approval', ID)).toBe('{"format":"anatomy-layer"}')
