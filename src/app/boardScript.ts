@@ -78,7 +78,7 @@ export {
 export * as layerFile from '../workspace/layerFile'
 /** Where the focus goes on a board. */
 export * as boardFocus from './drawerFocus'
-/** The offer of a safety copy. */
-export * as safetyCopies from './safetyCopies'
-/** The offer of what the layer file lost. */
+/** The offers of a safety copy and of what the layer file lost. */
+export * as offers from './offers'
+/** What the layer file lost while no page looked. */
 export * as lostWork from './lostWork'
