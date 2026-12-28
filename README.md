@@ -66,7 +66,7 @@ The first two rows count only Anatomy's instructions, not your project or board;
 
 ## More
 
-- [Live demo](https://snitilf.github.io/Anatomy/): built-in examples, not your project.
+- [Live demo](https://snitilf.github.io/Anatomy/demo/): built-in examples, not your project.
 - [The command](docs/command.md)
 - [Board format](docs/board-format.md) and agent tools
 - [Authoring guide](docs/authoring-guide.md)

@@ -86,6 +86,13 @@ git push origin v<version>
 - [ ] On another computer, unzip the zip, run `node serve.mjs`, and open an example.
   Install the downloaded `anatomy.tgz`: `anatomy --version` prints the tagged version.
 
+## Website
+
+The merge into `main` publishes the website through `.github/workflows/pages.yml`.
+
+- [ ] Open https://snitilf.github.io/Anatomy/ and https://snitilf.github.io/Anatomy/demo/.
+  Click **Copy** by the command on the first one, and paste: it is `npx @snitilf/anatomy`.
+
 ## npm
 
 The release workflow does not publish on npm.

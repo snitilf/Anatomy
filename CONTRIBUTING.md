@@ -7,6 +7,7 @@
 | `npm ci` | Installs the exact versions in `package-lock.json`. |
 | `npm run dev` | Starts the dev server on `http://127.0.0.1:5173`. |
 | `npm run build` | Type-checks and builds the static app into `dist/`. |
+| `npm run build:site` | Type-checks and builds the website into `dist-site/`: the page of `site/`, and the same build of the app in `demo/`. `node scripts/serve-site.ts` serves it under `/Anatomy/`. |
 | `npm run check` | Runs type-check, format check, lint, the unused code check, and unit tests. |
 | `npm run unused` | Lists files, exports, and dependencies that nothing uses, and exports of the product that only tests use (knip, set up in `knip.json` and `knip.production.json`). |
 | `npm run format` | Formats the code with oxfmt. |
@@ -18,9 +19,17 @@
 | `npm run tokens` | Prints the size of the agent README, each guide topic, each example board, and each output of the `anatomy` tool. |
 | `npm run agent-files -- <folder>` | Writes the agent files into `<folder>/.anatomy/`, the way **Copy prompt** does. |
 | `npm run eval` | Prints the evaluation tasks in `eval/` and scores a board file against them. |
-| `npm run shots` | Writes pictures of the main screens into the ignored `shots/` folder. `npm run shots -- --readme` remakes the picture in the README. |
+| `npm run shots` | Writes pictures of the main screens into the ignored `shots/` folder. `npm run shots -- --readme` remakes the picture in the README, and `npm run shots -- --site` the pictures of the website. |
 
 The dev server and the preview server (`npm run preview`) listen on the loopback interface only.
+
+## Website
+
+The page at https://snitilf.github.io/Anatomy/ is in `site/`, and the hosted copy of the app is under it in `demo/`.
+It is a build of its own, which only `.github/workflows/pages.yml` publishes: nothing of it is in the app, the npm package, or the zip.
+Its pictures in `site/pictures/` and the picture of a shared link, `site/public/og.png`, come from the real app through `npm run shots -- --site`.
+Run it after a change to the look of the map, the start screen, or the notes, look at the pictures, and commit them.
+A link into the app at the old address, such as `#overview`, goes on to `demo/` (`site/public/start.js`), so keep that list in step with what the app reads from its address.
 
 ## CI
 
