@@ -11,6 +11,7 @@ import { HISTORY_LIMIT } from './history'
 import { bundleGroups } from '../canvas/bundles'
 import { bundleSelection } from './boardState'
 import { initialState, playingOf, reducer, type Action, type AppState } from './state'
+import { previewFeedback } from '../feedback/build'
 
 const opened = (): AppState => reducer(initialState, { type: 'boardOpened', board: refundBoard(), warnings: [] })
 const run = (state: AppState, ...actions: Action[]) => actions.reduce(reducer, state)
@@ -138,6 +139,7 @@ describe('reducer', () => {
       { type: 'noteAdded', kind: 'note', text: 'Rename it.', target: { type: 'component', id: part }, id: 'note-aaaaaa', now },
       { type: 'noteAdded', kind: 'question', text: 'Why?', target: { type: 'board' }, id: 'note-bbbbbb', now },
     )
+    state = run(state, { type: 'feedbackSent', sent: { ...previewFeedback(board, state.layer!).sent, feedbackId: 'feedback-aaaaaa' } })
     const next = clone(board)
     next.revision = 2
     next.components[0]!.label = 'Renamed'
@@ -353,6 +355,15 @@ describe('reducer: scenarios', () => {
     other.id = 'another-board'
     expect(reducer(playing(), { type: 'boardOpened', board: other, warnings: [] }).walkthrough).toBeUndefined()
     expect(reducer(playing(), { type: 'boardOpened', board: refundBoard(), warnings: [] }).walkthrough).toBeUndefined()
+  })
+
+  // The Overview offers to go on at the step, by its number, so a number must never come to mean another step.
+  it('keeps no step over a new revision of the board', () => {
+    const next = clone(refundBoard())
+    next.revision = 2
+    next.scenarios[0]!.steps.shift()
+    const at = run(playing(), { type: 'walkthroughNext' })
+    expect(reducer(at, { type: 'boardOpened', board: next, previous: refundBoard(), warnings: [] }).walkthrough).toBeUndefined()
   })
 
   describe('a selected bundle', () => {

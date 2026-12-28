@@ -1,0 +1,78 @@
+{
+  "format": "anatomy-feedback",
+  "schemaVersion": 1,
+  "id": "feedback-large0000001",
+  "boardId": "support-desk",
+  "baseRevision": 1,
+  "createdAt": "2026-11-14T10:02:00.000Z",
+  "items": [
+    {
+      "id": "draw-bbbbbbbbbb01",
+      "type": "drawing",
+      "note": "These three hand a ticket to a person. Make them a group of their own, called Handover.",
+      "encloses": [
+        {
+          "type": "component",
+          "id": "queue-manager",
+          "label": "Queue manager"
+        },
+        {
+          "type": "component",
+          "id": "assignment",
+          "label": "Assignment"
+        },
+        {
+          "type": "component",
+          "id": "escalation",
+          "label": "Escalation"
+        }
+      ],
+      "touches": []
+    },
+    {
+      "id": "arrow-bbbbbbbbb02",
+      "type": "arrow",
+      "from": {
+        "type": "component",
+        "id": "escalation",
+        "label": "Escalation"
+      },
+      "to": {
+        "type": "component",
+        "id": "dashboard",
+        "label": "Dashboard"
+      }
+    },
+    {
+      "id": "question-bbbbbb03",
+      "type": "question",
+      "text": "Which part decides how urgent a new ticket is?",
+      "about": {
+        "type": "component",
+        "id": "ticket-store",
+        "label": "Ticket store"
+      },
+      "snapshot": {
+        "type": "component",
+        "label": "Ticket store",
+        "summary": "The database table of all tickets."
+      }
+    },
+    {
+      "id": "note-bbbbbbbbbb04",
+      "type": "note",
+      "text": "Add a Knowledge base part that the agent desk reads answers from.",
+      "about": {
+        "type": "component",
+        "id": "agent-desk",
+        "label": "Agent desk"
+      },
+      "snapshot": {
+        "type": "component",
+        "label": "Agent desk",
+        "summary": "The screen where an agent reads and answers a ticket."
+      }
+    }
+  ],
+  "withdrawn": []
+}

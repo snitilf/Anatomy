@@ -249,7 +249,7 @@ test.describe('notes are never replaced unseen', () => {
     await expect(page.getByRole('alert')).toContainText('Not saved')
     const openOther = async () => {
       await page.locator('[data-board-menu]').click()
-      await page.getByRole('dialog', { name: 'Open' }).getByRole('button', { name: 'Anatomy itself' }).click()
+      await page.getByRole('dialog', { name: 'Open' }).getByRole('button', { name: 'How Anatomy works' }).click()
     }
     await openOther()
     const dialog = page.getByRole('dialog', { name: 'Leave First board without saving?' })
@@ -263,7 +263,7 @@ test.describe('notes are never replaced unseen', () => {
     await dialog.getByRole('button', { name: 'Download' }).click()
     expect((await download).suggestedFilename()).toMatch(/^anatomy-first-board-/)
     await dialog.getByRole('button', { name: 'Leave' }).click()
-    await expect(inspector(page).getByRole('heading', { name: /How a board becomes a map/ })).toBeVisible()
+    await expect(inspector(page).getByRole('heading', { name: /How Anatomy works/ })).toBeVisible()
     expect(await notesIn(page, 'layer.json')).toEqual(['Saved'])
   })
 

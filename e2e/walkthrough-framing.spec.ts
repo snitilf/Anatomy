@@ -4,9 +4,12 @@ import { expect, test } from './test.ts'
 import { dragMap, drawerRested, focusOf, open, openStandInFolder, play, raw, standInFolder, type RawBoard } from './helpers.ts'
 
 const BOARDS = [
-  ['claude code harness', 'src/examples/claude-code-harness.board.json'],
-  ['anatomy', 'src/examples/anatomy.board.json'],
-  ['large language model', 'src/examples/how-an-llm-works.board.json'],
+  ['how claude code works', 'src/examples/how-claude-code-works.board.json'],
+  ['how anatomy works', 'src/examples/how-anatomy-works.board.json'],
+  ['how language models work', 'src/examples/how-language-models-work.board.json'],
+  ['claude code harness', 'e2e/fixtures/claude-code-harness.board.json'],
+  ['anatomy', 'e2e/fixtures/anatomy.board.json'],
+  ['large language model', 'e2e/fixtures/how-an-llm-works.board.json'],
   ['refund approval', 'e2e/fixtures/refund-approval.board.json'],
   ['url shortener', 'e2e/fixtures/url-shortener.board.json'],
   ['sixty parts', 'e2e/fixtures/sixty-parts-walkthrough.board.json'],
@@ -330,7 +333,7 @@ test.describe('the next walkthrough', () => {
 
 test.describe('the first example', () => {
   test.use({ reducedMotion: 'reduce' })
-  const CLAUDE = 'src/examples/claude-code-harness.board.json'
+  const CLAUDE = 'src/examples/how-claude-code-works.board.json'
 
   for (const size of [
     { width: 1440, height: 900 },

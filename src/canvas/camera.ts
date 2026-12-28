@@ -381,7 +381,9 @@ export function coveredRight(): number {
   return document.querySelector<HTMLElement>('main[data-drawer-open] aside[data-drawer][data-open]')?.offsetWidth ?? 0
 }
 
-/** The room a toast takes above the bottom controls: the same as the first-run hint, one line of it and its 8 px gap. */
+/**
+ * The room a fit keeps free above the bottom controls, as high as the first-run hint: one line of it and its 8 px gap.
+ */
 export const TOAST_ROOM = 46
 
 /**
@@ -395,7 +397,7 @@ function laidOut(el: HTMLElement, drawn: DOMRect): [number, number] {
   return [box.left + host.clientLeft + el.offsetLeft, box.top + host.clientTop + el.offsetTop]
 }
 
-/** The room at the bottom of the map that the toolbars cover. A toast sits right above it. */
+/** The room at the bottom of the map that the toolbars cover. */
 function toolbarRoom(map: HTMLElement): number {
   const box = map.getBoundingClientRect()
   let bottom = CORNER_ROOM
@@ -439,9 +441,8 @@ export function overlayTop(map: Element): number {
 }
 
 /**
- * The room at the bottom of the map that floating controls (toolbars, hint, detail notice) cover, and the toast slot above the
- * toolbars. The slot is where the first-run hint sits, so a fit leaves the same room with the hint and without it, and a toast
- * never lands on a card of a fitted view.
+ * The room at the bottom of the map that floating controls (toolbars, hint, detail notice) cover, and the slot above the
+ * toolbars. The slot is where the first-run hint sits, so a fit leaves the same room with the hint and without it.
  */
 export function controlsBottom(map: HTMLElement): number {
   const notes = noteRoom(map)
@@ -460,12 +461,31 @@ function noteRoom(map: HTMLElement): number {
   return room
 }
 
-/** The room at the bottom of the map that is not free: the controls with the toast slot, or an overlay such as the walkthrough bar. */
+/**
+ * The free map in the pixels of the window, as it is at `x`: left of the open drawer, and clear of a notice or an overlay
+ * only where one lies, unlike the rooms above, which take the whole width.
+ */
+export function freeEdges(map: HTMLElement, x: number): Edges {
+  const box = map.getBoundingClientRect()
+  let { top, bottom } = box
+  for (const el of document.querySelectorAll('[data-notices] > *')) {
+    const r = el.getBoundingClientRect()
+    if (r.height > 0 && x >= r.left && x <= r.right && r.bottom > box.top) top = Math.max(top, r.bottom + 8)
+  }
+  for (const o of overlays(map)) {
+    if (x < box.left + o.left || x > box.left + o.right) continue
+    if (o.atTop) top = Math.max(top, box.top + o.bottom + OVERLAY_ROOM)
+    else if (o.top < box.height) bottom = Math.min(bottom, box.top + o.top - OVERLAY_ROOM)
+  }
+  return { left: box.left, right: box.right - coveredRight(), top, bottom }
+}
+
+/** The room at the bottom of the map that is not free: the controls with their slot, or an overlay such as the walkthrough bar. */
 export function coveredBottom(map: HTMLElement): number {
   return Math.max(controlsBottom(map), overlayBottom(map))
 }
 
-/** A toast is 38px high and may cover 20px of the lowest edge of the board while it shows. The first-run hint covers none. */
+/** How much less than the toolbars and the slot above them hold: the board may stand 18px into that slot. The first-run hint covers none. */
 const TOAST_CLEAR = 18
 
 /** The rooms at the bottom of the map: for the zoom of a fit (`bottom`), and for the middle of the board (`under`, `floor`). */
@@ -474,13 +494,27 @@ export function bottomRooms(map: HTMLElement): { bottom: number; under: number; 
   return { bottom: coveredBottom(map), under, floor: Math.max(toolbarRoom(map) + TOAST_CLEAR, noteRoom(map), under) }
 }
 
+/** The widest a message is (`AppToaster.module.css`), and how far in from the edges it stands. */
+const MESSAGE = { width: 320, inset: 12 }
+
 /**
- * Where a toast goes: its bottom edge's distance from the bottom of the window, and the middle of the map across the window.
- * The toast sits in the slot above the toolbars, centered on the map, which the sidebar makes off-center in the window.
+ * How far up from the bottom of the window a message sits on the map. It takes the bottom right corner, left of the open
+ * panel. A tool bar or a walkthrough bar that reaches into that corner lifts it above the bar, whatever its height: 8px over
+ * a tool bar, and `OVERLAY_ROOM` over a walkthrough bar, whose chip of parts off the screen sits on its top edge.
  */
-export function toastPlace(map: HTMLElement): { bottom: number; center: number } {
+export function toastPlace(map: HTMLElement): number {
   const box = map.getBoundingClientRect()
-  return { bottom: Math.max(0, window.innerHeight - box.bottom) + toolbarRoom(map), center: (box.left + box.right - coveredRight()) / 2 }
+  const right = box.right - coveredRight() - MESSAGE.inset
+  const toolbars = [...map.querySelectorAll<HTMLElement>('[role="toolbar"]')].flatMap((el) => {
+    if (el.closest('.react-flow__viewport')) return []
+    const r = el.getBoundingClientRect()
+    return r.width > 0 && r.height > 0 ? [{ left: r.left, right: r.right, floor: laidOut(el, r)[1] - 8 }] : []
+  })
+  const bars = overlays(map)
+    .filter((o) => !o.atTop)
+    .map((o) => ({ left: box.left + o.left, right: box.left + o.right, floor: box.top + o.top - OVERLAY_ROOM }))
+  const floors = [...toolbars, ...bars].filter((bar) => bar.right + 8 > right - MESSAGE.width && bar.left < right).map((bar) => bar.floor)
+  return Math.max(0, window.innerHeight - Math.min(box.bottom - MESSAGE.inset, ...floors))
 }
 
 /** The next zoom step up or down from the current zoom, within the limits. */

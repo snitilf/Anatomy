@@ -133,7 +133,7 @@ const archived = <T extends string, S extends z.ZodType>(type: T, item: S) => z.
 export const archiveEntry = z.discriminatedUnion('type', [archived('note', note), archived('mark', mark)])
 const fileEntry = z.discriminatedUnion('type', [archived('note', fileNote), archived('mark', fileMark)])
 
-/** The agent's latest answer to one of the user's items that is still on the map. */
+/** The agent's latest answer to one of the user's items: one on the map, or a drawing that left the map with it. */
 export const answer = z.strictObject({ id: z.string().max(64), response })
 
 /** Answers the user kept: the item stays on the map with its answer, and the answer no longer waits for a decision. */
@@ -180,7 +180,10 @@ export const layerSchema = z.object({
    */
   groupNotes: z.record(noteId, z.strictObject({ id: boardId, fingerprint })).optional(),
   archive: z.array(fileEntry).max(LAYER_LIMITS.archive),
-  /** Answers the agent gave to items still on the map. Layers written before answers were kept have none. */
+  /**
+   * Answers the agent gave to items on the map, and to drawings that left it with an answer of the open revision. Layers
+   * written before answers were kept have none.
+   */
   answers: z.array(answer).max(LAYER_LIMITS.answers).default([]),
   /** The answers the user kept, by item ID. The answer stays next to its item and leaves New answers. */
   kept: keptIds,

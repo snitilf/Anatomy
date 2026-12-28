@@ -53,7 +53,7 @@ describe('App', () => {
     expect(main.queryByRole('button', { name: /^Open (file|folder)$/ })).not.toBeInTheDocument()
     // Each example is one action.
     expect(main.getByRole('button', { name: /^How Claude Code works$/ })).toBeInTheDocument()
-    expect(main.getByRole('button', { name: /^Anatomy itself$/ })).toBeInTheDocument()
+    expect(main.getByRole('button', { name: /^How Anatomy works$/ })).toBeInTheDocument()
     expect(main.getByRole('button', { name: /^How a language model works$/ })).toBeInTheDocument()
   })
 
@@ -79,14 +79,14 @@ describe('App', () => {
     press(within(screen.getByRole('navigation', { name: 'Places' })).getByRole('button', { name: 'Overview' }))
     const page = within(await screen.findByTestId('overview'))
     const list = within(page.getByRole('navigation', { name: 'Overview' }))
-    expect(list.getAllByRole('button').map((b) => b.textContent)).toEqual(['Goal', 'Walkthroughs4', 'Open items3', 'References11', 'Scope'])
+    expect(list.getAllByRole('button').map((b) => b.textContent)).toEqual(['Goal', 'Walkthroughs4', 'Open items', 'References9', 'Scope'])
     expect(list.getByRole('button', { name: 'Goal' })).toHaveAttribute('aria-current', 'page')
     expect(page.getByRole('heading', { level: 1, name: 'How Claude Code works' })).toBeInTheDocument()
     expect(page.queryByText(/waiting for you/i)).not.toBeInTheDocument()
     // Only one view shows at a time.
-    expect(page.queryByText(/^Revision 1/)).not.toBeInTheDocument()
+    expect(page.queryByText(/^Revision 2/)).not.toBeInTheDocument()
     fireEvent.click(list.getByRole('button', { name: 'Scope' }))
-    expect(page.getByText(/^Revision 1, not sent yet/)).toBeInTheDocument()
+    expect(page.getByText(/^Revision 2, not sent yet/)).toBeInTheDocument()
     expect(page.queryByRole('heading', { level: 1 })).not.toBeInTheDocument()
     expect(list.getByRole('button', { name: 'Scope' })).toHaveAttribute('aria-current', 'page')
   })
@@ -187,9 +187,9 @@ describe('App', () => {
     press(trigger)
     expect(trigger).toHaveAttribute('aria-expanded', 'true')
     const panel = within(await screen.findByRole('dialog', { name: 'Open' }))
-    expect(panel.getByRole('button', { name: /^Anatomy itself$/ })).toBeInTheDocument()
+    expect(panel.getByRole('button', { name: /^How Anatomy works$/ })).toBeInTheDocument()
     expect(panel.queryByRole('button', { name: /^Open (file|folder)$/ })).not.toBeInTheDocument()
-    fireEvent.keyDown(panel.getByRole('button', { name: /^Anatomy itself$/ }), { key: 'Escape' })
+    fireEvent.keyDown(panel.getByRole('button', { name: /^How Anatomy works$/ }), { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Open' })).not.toBeInTheDocument())
     expect(trigger).toHaveFocus()
     // Escape in the popover must not clear what the sidebar shows.
@@ -199,10 +199,10 @@ describe('App', () => {
   it('opens another example from the Open popover', async () => {
     await renderRefund()
     press(boardMenu())
-    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Open' })).getByRole('button', { name: /^Anatomy itself$/ }))
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Open' })).getByRole('button', { name: /^How Anatomy works$/ }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Open' })).not.toBeInTheDocument())
     // The example loads on demand, so the board changes a moment after the popover closes.
-    expect(await within(screen.getByTestId('inspector')).findByRole('heading', { name: 'How a board becomes a map' })).toBeInTheDocument()
+    expect(await within(screen.getByTestId('inspector')).findByRole('heading', { name: 'How Anatomy works' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: refund.title })).not.toBeInTheDocument()
   })
 
@@ -243,7 +243,7 @@ describe('App', () => {
     expect(await screen.findByRole('dialog', { name: 'Keyboard shortcuts', hidden: true })).toBeInTheDocument()
   })
 
-  it('says Copied in a toast after the prompt is copied', async () => {
+  it('says Copied beside the button after the prompt is copied, with no toast', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
     render(<App />)
@@ -252,6 +252,7 @@ describe('App', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Copy prompt', hidden: true }))
     expect(await screen.findByText('Copied')).toBeInTheDocument()
     expect(writeText).toHaveBeenCalled()
+    expect(document.querySelector('[data-sonner-toast]')).toBeNull()
   })
 })
 

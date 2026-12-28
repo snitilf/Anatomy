@@ -1,5 +1,4 @@
 import { AppStoreProvider } from './app/AppStoreProvider'
-import { LazyToaster } from './app/LazyToaster'
 import { Shell } from './app/Shell'
 import { WorkspaceProvider } from './app/workspace'
 import { testFolderAccess } from './workspace/testFolder'
@@ -14,7 +13,6 @@ export default function App() {
       <WorkspaceProvider folderAccess={folderAccess}>
         <Shell />
       </WorkspaceProvider>
-      <LazyToaster />
     </AppStoreProvider>
   )
 }

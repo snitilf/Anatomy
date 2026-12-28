@@ -12,7 +12,7 @@ import { fingerprintPart, fingerprintValue, seedFolder } from './states.ts'
  */
 
 const AT = '2026-11-14T00:00:00.000Z'
-const BOARDS = ['src/examples/claude-code-harness.board.json', 'src/examples/anatomy.board.json', 'e2e/fixtures/agent-loop-hub.board.json']
+const BOARDS = ['e2e/fixtures/claude-code-harness.board.json', 'e2e/fixtures/anatomy.board.json', 'e2e/fixtures/agent-loop-hub.board.json']
 const SIZES = [
   { width: 1024, height: 768 },
   { width: 1211, height: 800 },
@@ -246,7 +246,7 @@ for (const [how, changed] of [
   ['long names', undefined],
 ] as const)
   test(`under Done, ${how} on a line below it`, async ({ page }) => {
-    const { text, layer, adopted } = await seeded('src/examples/anatomy.board.json', changed)
+    const { text, layer, adopted } = await seeded('e2e/fixtures/anatomy.board.json', changed)
     await seedFolder(page, text, layer)
     await page.goto('/')
     await expect(page.locator('[data-detail]')).toBeAttached()

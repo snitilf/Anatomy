@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 /**
  * Mid width (below 1100 px): the sidebar is a drawer over the right of the map, closed on first view.
- * The map keeps the whole panel, so opening and closing the drawer never moves it.
+ * The map keeps the whole panel, so opening the drawer never moves it, and closing it moves only a view that is still fitted.
  */
 import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
@@ -10,7 +10,7 @@ import { dragMap, drawerRested, nextFrame, open, settleMap, viewport, walkStart 
 
 /** The hub board: one part with a line to almost every other part, and a far view at these sizes. */
 const HARNESS = 'e2e/fixtures/agent-loop-hub.board.json'
-const CLAUDE = 'src/examples/claude-code-harness.board.json'
+const CLAUDE = 'e2e/fixtures/claude-code-harness.board.json'
 const ENDS = Object.fromEntries(
   (JSON.parse(readFileSync(HARNESS, 'utf8')) as { relationships: { id: string; from: string; to: string }[] }).relationships.map((r) => [r.id, [r.from, r.to]]),
 ) as Record<string, string[]>
@@ -413,7 +413,7 @@ for (const win of WINDOWS) {
       ['claude code', CLAUDE],
       ['sixty parts', SIXTY],
     ] as const) {
-      test(`with the drawer open, Fit board fits the whole board left of it, and closing the drawer leaves the view (${name})`, async ({ page }) => {
+      test(`with the drawer open, Fit board fits the whole board left of it, and closing the drawer fits the whole map (${name})`, async ({ page }) => {
         await open(page, file)
         await toggle(page).click()
         await expect(drawer(page)).toBeVisible()
@@ -430,12 +430,17 @@ for (const win of WINDOWS) {
         const spread = await cardSpread(page)
         const map = await mapBox(page)
         expect(Math.abs(spread.left - map.left - (edge - spread.right))).toBeLessThan(8)
-        // Closing the drawer never moves the camera (D227).
-        const fitted = await viewport(page)
+        // The view is still fitted, so it is fitted again in the room that the drawer leaves behind.
+        const beside = await viewport(page)
         await toggle(page).click()
         await expect(drawer(page)).toBeHidden()
         await rested(page)
-        expect(await viewport(page)).toBe(fitted)
+        await viewStill(page)
+        const closed = await viewport(page)
+        expect(closed).not.toBe(beside)
+        await page.getByRole('button', { name: 'Fit board' }).click()
+        await viewStill(page)
+        expect(await viewport(page)).toBe(closed)
       })
     }
 

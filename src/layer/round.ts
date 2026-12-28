@@ -3,12 +3,25 @@ import type { BoardDiff } from './diff'
 import { userItemsOf, type ArchiveEntry, type Layer, type Note, type UserItem } from './model'
 import { noteStatus, wasSent } from './status'
 
-/** Items this revision adopted and the app archived. They show with the answers until the next revision. */
+/**
+ * Items that left the map with an answer of this revision: the notes it adopted, and every drawing it answered. They show with
+ * the answers until the next revision. A drawing that the user dismissed has no answer left in `answers`, so it is not one.
+ */
 export function adoptedNow(board: Board, layer: Layer): ArchiveEntry[] {
   const responses = board.responses
   if (!responses) return []
-  const ids = new Set(responses.items.filter((r) => r.status === 'adopted').map((r) => r.feedbackId))
-  return layer.archive.filter((e) => e.response.status === 'adopted' && e.response.respondsTo === responses.respondsTo && ids.has(e.item.id))
+  const answered = new Map(responses.items.map((r) => [r.feedbackId, r]))
+  const left = new Set(layer.answers.map((a) => a.id))
+  // A later revision can carry an answer that the user approved with an earlier one. A drawing is not new again for it.
+  const reviewed = layer.reviewed?.id === board.id && layer.reviewed.revision < board.revision ? layer.reviewed.responses : undefined
+  const approved = new Map(reviewed?.respondsTo === responses.respondsTo ? reviewed.items.map((r) => [r.feedbackId, r]) : [])
+  return layer.archive.filter((e) => {
+    const now = answered.get(e.item.id)
+    if (!now || e.response.respondsTo !== responses.respondsTo) return false
+    if (e.type !== 'mark') return e.response.status === 'adopted' && now.status === 'adopted'
+    const before = approved.get(e.item.id)
+    return left.has(e.item.id) && !(before && before.status === now.status && before.text === now.text)
+  })
 }
 
 /** The items whose answers still wait for a decision: answered, and not kept. */
@@ -34,8 +47,8 @@ export const hasChanges = (changes: BoardDiff | undefined): changes is BoardDiff
 
 /**
  * The counts of one round of review. Every place that counts shows these numbers and nothing else.
- * `answers` waiting (pending, plus this round's adopted ones until it is approved), `changes` since the last approve, and `notes` to check
- * make `total`. `archive` (restorable, without this round's adopted ones) is not in it.
+ * `answers` waiting (pending, plus those that left the map this round until it is approved), `changes` since the last approve, and `notes` to check
+ * make `total`. `archive` (restorable, without those that left this round) is not in it.
  */
 export type RoundCounts = Record<'answers' | 'changes' | 'notes' | 'archive' | 'total', number>
 

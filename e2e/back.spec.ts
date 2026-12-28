@@ -247,7 +247,7 @@ test('a page whose drawing was deleted is passed over', async ({ page }) => {
 
 for (const [section, file] of [
   ['Open items', BOARD],
-  ['References', 'src/examples/claude-code-harness.board.json'],
+  ['References', 'e2e/fixtures/claude-code-harness.board.json'],
 ] as const)
   test(`from ${section} of the Overview, Back returns to the same section at the same place`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 360 })
@@ -331,8 +331,8 @@ test('another board starts with no trail', async ({ page }) => {
   await pick(page, 'web-form')
   await expect(back(page)).toBeVisible()
   await page.getByRole('banner').locator('[aria-haspopup]').first().click()
-  await page.getByRole('button', { name: 'Anatomy itself' }).click()
-  await expect(title(page)).toHaveText('How a board becomes a map')
+  await page.getByRole('button', { name: 'How Anatomy works' }).click()
+  await expect(title(page)).toHaveText('How Anatomy works')
   await expect(back(page)).toHaveCount(0)
 })
 

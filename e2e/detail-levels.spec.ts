@@ -5,7 +5,7 @@ import { open, pickPart, settleMap, showSidebar, viewport, zoomOf } from './help
 
 const FORTY = 'e2e/fixtures/forty-parts.board.json'
 const SIXTEEN = 'e2e/fixtures/sixteen-parts.board.json'
-const CLAUDE = 'src/examples/claude-code-harness.board.json'
+const CLAUDE = 'e2e/fixtures/claude-code-harness.board.json'
 /** The hub board opens in the title level at 1440x900, with two-line titles. The Claude Code example opens with full cards. */
 const HUB = 'e2e/fixtures/agent-loop-hub.board.json'
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
@@ -218,10 +218,10 @@ test.describe('a title-only card with a note', () => {
 
 test.describe('labels at the opening view', () => {
   const boards = [
-    ['anatomy', 'src/examples/anatomy.board.json'],
+    ['anatomy', 'e2e/fixtures/anatomy.board.json'],
     ['claude code harness', CLAUDE],
     ['agent loop hub', HUB],
-    ['large language model', 'src/examples/how-an-llm-works.board.json'],
+    ['large language model', 'e2e/fixtures/how-an-llm-works.board.json'],
     ['refund approval', REFUND],
     ['url shortener', 'e2e/fixtures/url-shortener.board.json'],
   ] as const
@@ -304,7 +304,7 @@ test.describe('the opening view', () => {
   test('after the hint and the sidebar go, zooming out stops at Fit and stays there', async ({ page }) => {
     // On a narrow map the hint stacks over the tool bar and takes the most room.
     await page.setViewportSize({ width: 1024, height: 768 })
-    await open(page, 'src/examples/how-an-llm-works.board.json')
+    await open(page, 'e2e/fixtures/how-an-llm-works.board.json')
     await settled(page)
     await page.getByRole('note').getByRole('button', { name: 'Dismiss' }).click()
     // At this width the sidebar is a drawer that starts closed, so it is already gone.

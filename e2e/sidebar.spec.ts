@@ -33,7 +33,7 @@ test.describe('the Source row', () => {
  * The content edge of the panel is 24px in from each side, and every heading, label, paragraph and row starts on it.
  */
 
-const EXAMPLE = 'src/examples/claude-code-harness.board.json'
+const EXAMPLE = 'e2e/fixtures/claude-code-harness.board.json'
 const WORST = 'e2e/fixtures/worst-text.board.json'
 const WIDTHS = [
   { name: 'wide', width: 1440, height: 900 },

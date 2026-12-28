@@ -187,6 +187,23 @@ function overLimit(layer: Layer): boolean {
   )
 }
 
+/**
+ * The record of what was sent changes with a send, and when the app moves a drawing. A send on one side wins over a record
+ * that only followed a drawing, which loses nothing that the user did.
+ */
+function mergeSent(base: Layer['sent'], mine: Layer['sent'], theirs: Layer['sent']): ReturnType<typeof mergeWhole<Layer['sent']>> {
+  /** A side that has a send that the other side did not see, and the other side has none. */
+  const only = (side: Layer['sent'], other: Layer['sent']) =>
+    base !== undefined &&
+    side !== undefined &&
+    side.feedbackId !== base.feedbackId &&
+    Date.parse(side.at) >= Date.parse(base.at) &&
+    other?.feedbackId === base.feedbackId
+  if (only(theirs, mine)) return { value: theirs, keepsTheirs: true }
+  if (only(mine, theirs)) return { value: mine, keepsTheirs: true }
+  return mergeWhole(base, mine, theirs)
+}
+
 /** Every field of the layer by name, so a new field of the schema does not compile until the merge names it. */
 type EveryField = { [K in keyof Required<Layer>]: Layer[K] }
 
@@ -203,7 +220,7 @@ export function mergeLayers(base: Layer | undefined, mine: Layer, theirs: Layer)
   const where = mergeWhole(places(base), places(mine), places(theirs))
   const positions = mergeLayout(base?.positions ?? {}, mine.positions, theirs.positions)
   const sizes = mergeLayout(base?.sizes ?? {}, mine.sizes, theirs.sizes)
-  const sent = mergeWhole(base?.sent, mine.sent, theirs.sent)
+  const sent = mergeSent(base?.sent, mine.sent, theirs.sent)
   const reviewed = mergeWhole(base?.reviewed, mine.reviewed, theirs.reviewed)
 
   const fields: EveryField = {

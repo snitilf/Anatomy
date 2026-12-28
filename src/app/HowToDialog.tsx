@@ -1,7 +1,6 @@
 import { clsx } from 'clsx'
-import { Copy, DownloadSimple, X } from '../icons/icons'
+import { DownloadSimple, X } from '../icons/icons'
 import { useEffect, useRef, useState } from 'react'
-import { toast } from './toast'
 import { copyPromptAndFiles } from './agentFiles'
 import { AGENT_PROMPT, FIRST_BOARD_PROMPT } from './agentPrompts'
 import { AppToaster } from './AppToaster'
@@ -14,6 +13,7 @@ import { CommandName } from './CommandField'
 import { handBack, keepTab } from './dialogFocus'
 import styles from './HowToDialog.module.css'
 import { Tip } from './Tip'
+import { useCopied } from './useCopied'
 import { useWorkspace } from './workspaceContext'
 
 // The steps of the welcome are below its first screen, so they come with this script and not with the first one.
@@ -32,6 +32,7 @@ export function HowToDialog({ open, onClose }: { open: boolean; onClose: () => v
   const text = inFolder ? FIRST_BOARD_PROMPT : AGENT_PROMPT
   const dialog = useRef<HTMLDialogElement>(null)
   const [failed, setFailed] = useState(false)
+  const { icon, said, copied } = useCopied()
   const prompt = useRef<HTMLTextAreaElement>(null)
 
   useEffect(() => {
@@ -71,7 +72,7 @@ export function HowToDialog({ open, onClose }: { open: boolean; onClose: () => v
     const toasterId = DIALOG_TOASTER
     const ok = inFolder ? await copyPromptAndFiles(copyText(), writeFolderFile, { toasterId }) : await copyText()
     setFailed(!ok)
-    if (ok && !inFolder) toast('Copied', { toasterId })
+    if (ok) copied()
   }
 
   function download(text: string, name: string, type: string) {
@@ -162,9 +163,11 @@ export function HowToDialog({ open, onClose }: { open: boolean; onClose: () => v
           </div>
           <div className={clsx(styles.row, styles.action)}>
             <button type="button" className={clsx(buttons.button, buttons.primary, buttons.large)} onClick={() => void copy()}>
-              <Copy size={14} />
+              {icon}
               Copy prompt
             </button>
+            {/* In a folder a message says what happened, which is read out already. */}
+            {!inFolder && said}
             <span role="status" className={styles.status}>
               {failed && `Could not copy. Press ${formatKeys('Mod+C')}.`}
             </span>

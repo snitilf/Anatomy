@@ -37,6 +37,6 @@ describe('no browser names', () => {
   })
 
   it('appear in the example board that ships with the app', () => {
-    expect(offences(resolve(ROOT, 'examples/anatomy.board.json'))).toEqual([])
+    expect(offences(resolve(ROOT, 'examples/how-anatomy-works.board.json'))).toEqual([])
   })
 })

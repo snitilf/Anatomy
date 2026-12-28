@@ -40,6 +40,8 @@ const FOLDER = 'folder'
 const PREVIEWS = 'mapPreviews'
 const RECENT_FOLDERS = 'recentFolders'
 const OLDER_FOLDERS = 'olderFolders'
+/** Where `META` holds what this browser saved or saw last of the layer of a folder. */
+const seen = (key: string) => `seen:${key}`
 
 /** The most folders the list of recent folders holds. */
 export const MAX_RECENT_FOLDERS = 5
@@ -98,6 +100,10 @@ export interface BoardStore {
   /** The pictures of the maps of the recent folders, as stored. Untrusted: the caller checks what it is. Losing them loses nothing. */
   getPreviews(): Promise<unknown>
   setPreviews(value: unknown): Promise<void>
+  /** What this browser keeps of a folder's layer (`app/lostWork.ts`). Untrusted: the caller checks what it is. */
+  getSeen(key: string): Promise<unknown>
+  /** Reads that record and writes what `change` makes of it, in one transaction. Undefined writes nothing. */
+  updateSeen(key: string, change: (before: unknown) => unknown): Promise<void>
   close(): void
 }
 
@@ -456,6 +462,28 @@ function createStore(db: IDBDatabase): BoardStore {
 
     setPreviews(value) {
       return setMeta(PREVIEWS, value)
+    },
+
+    getSeen(key) {
+      return getMeta(seen(key))
+    },
+
+    updateSeen(key, change) {
+      return transact(
+        db,
+        [META],
+        'readwrite',
+        (tx) => {
+          const meta = tx.objectStore(META)
+          const stored = meta.get(seen(key))
+          stored.onsuccess = () => {
+            const next = change(stored.result)
+            if (next !== undefined) meta.put(next, seen(key))
+          }
+          return stored
+        },
+        () => undefined,
+      )
     },
 
     close() {

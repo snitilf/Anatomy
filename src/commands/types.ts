@@ -19,7 +19,8 @@ export interface ShellActions {
   playWalkthrough(id: string, options?: { next?: boolean; stay?: boolean }): void
   /** Plays the first walkthrough of this board as soon as it opens, on the map. */
   playFirstWalkthroughOf(boardId: string): void
-  copyPrompt(): void
+  /** Whether the prompt was copied. */
+  copyPrompt(): Promise<boolean>
   /** After the place that held focus has gone: focus goes to the target once the panel has changed, or to the panel heading when the target is gone too. */
   keepFocus(target: () => HTMLElement | null | undefined): void
 }

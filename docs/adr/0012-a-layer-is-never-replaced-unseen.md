@@ -16,7 +16,7 @@ A save never replaces a text that Anatomy did not read, and never drops a note t
   When both changed one item, the words of this page stay, and the other version is kept as a copy first.
 - A text that a write would drop goes to `kept/`, and Anatomy never replaces a copy.
   A full folder removes a copy only when newer copies of the same board hold every value in it, and otherwise the save waits and says so.
-- The layer of a board that left the folder is parked in `kept/` and returns with its board.
+- When another board takes the place of a board in the folder, the layer of the earlier one is parked in `kept/` and returns with its board.
 - A file that cannot be read is never replaced, and the changes stay on the page.
 - A board leaves the page only when its layer is saved, or the user agrees.
   A board that the agent writes does not ask, and waits.

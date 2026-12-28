@@ -2107,6 +2107,24 @@ describe('safety copies', () => {
     expect(reply.headers['x-content-type-options']).toBe('nosniff')
   })
 
+  it('names the version of the last save with the list, also when the list is empty', async () => {
+    const s = await withServer()
+    const empty = JSON.stringify({ format: 'anatomy-layer', schemaVersion: 3, boardId: 'shop', notes: [] })
+    await s.put('layer.json', empty)
+    const reply = await s.ask('GET', `/copies?root=${s.root}&board=shop`)
+    expect(json(reply)).toEqual({ copies: [], last: createHash('sha256').update(empty).digest('hex') })
+  })
+
+  it('lists the copies also when the last save cannot be told', async () => {
+    const fails = async (): Promise<never> => {
+      throw new Error('busy')
+    }
+    const s = await withServer({ keep: async () => {}, list: async () => [], read: async () => undefined, last: fails })
+    const reply = await s.ask('GET', `/copies?root=${s.root}&board=shop`)
+    expect(reply.status).toBe(200)
+    expect(json(reply)).toEqual({ copies: [] })
+  })
+
   it('offers a second checkout of the board the copy of the first', async () => {
     const s = await withServer()
     await s.put('layer.json', layerText('shop'))

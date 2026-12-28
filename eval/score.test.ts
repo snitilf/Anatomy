@@ -169,7 +169,7 @@ describe('scoring feedback answers', () => {
 })
 
 describe('the fixture tasks', () => {
-  const ids = ['web-app', 'cli-plugins', 'plan-only', 'monorepo', 'revision-clear', 'revision-unclear']
+  const ids = ['web-app', 'cli-plugins', 'plan-only', 'monorepo', 'revision-clear', 'revision-unclear', 'revision-large']
 
   it('each have a prompt and a gold file whose edges name gold components', () => {
     for (const id of ids) {
@@ -184,7 +184,7 @@ describe('the fixture tasks', () => {
   })
 
   it('give revision tasks a valid starting board and a feedback file for it', () => {
-    for (const id of ['revision-clear', 'revision-unclear']) {
+    for (const id of ['revision-clear', 'revision-unclear', 'revision-large']) {
       const parsed = parseBoard(task(id, 'board.json'))
       expect(parsed.ok, id).toBe(true)
       const feedback = JSON.parse(task(id, 'feedback.json')) as FeedbackFile

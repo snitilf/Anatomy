@@ -296,7 +296,7 @@ export const COMMANDS: readonly Command[] = [
     icon: Copy,
     keywords: ['agent'],
     visible: (c) => c.workspace.folder !== undefined && c.workspace.folder.state !== 'gone',
-    run: (c) => c.shell.copyPrompt(),
+    run: (c) => void c.shell.copyPrompt(),
   },
   {
     id: 'download',
@@ -463,7 +463,7 @@ export const COMMANDS: readonly Command[] = [
       if (!deleted) return
       c.dispatch({ type: 'markDeleted', id: s.id })
       const { deletedToast, deletedMessage } = boardCode()
-      deletedToast(deletedMessage(deleted), c.dispatch)
+      deletedToast(deletedMessage(deleted), c.dispatch, c.store)
     },
   },
   {

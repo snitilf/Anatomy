@@ -13,9 +13,9 @@ The local server keeps safety copies of the layers it writes, in the app data fo
 They are copies only: the layer in the project stays the one place of the work, and nothing needs a copy to open a board.
 A copy comes back only by a merge into the open layer, never by replacing a file.
 
-- After each write through the bridge, the server writes the same bytes, in plain text, to `copies/<board ID>/`, with a name from the real path of the folder.
+- After each write of a layer through the bridge, the server writes the same bytes, in plain text, to `copies/<board ID>/`, with a name from the real path of the folder.
   The board ID comes first, because a clone has the same board and another path.
-- The last copy is also kept as a dated one when it is old, when the new layer drops an item that it holds, or when the file in the project is not the one that it replaced (a checkout, a sync service).
+- The last copy is also kept as a dated one when the newest dated copy is old or there is none, when the new layer drops an item that it holds, or when the file in the project is not the one that it replaced (a checkout, a sync service).
   So the words that a rollback replaced stay on disk.
   When there are too many dated copies, the one that loses the least goes first.
   `scripts/release/copies.mjs` and `scripts/copies.test.ts` hold these rules and their numbers.
@@ -23,6 +23,7 @@ A copy comes back only by a merge into the open layer, never by replacing a file
 - Two requests of the bridge, with every check of 0008, list the copies and read one.
   Both serve only the board that `board.json` of an opened folder names, which the page cannot write, and no request lists every board.
   The list shows the paths of other folders that had the board, so the user knows whose notes are offered.
+  It also names the hash of the last save of the open folder, so a page can tell a file that Anatomy wrote from one that another program changed.
 
 ## How to delete the copies
 

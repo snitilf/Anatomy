@@ -1,136 +1,114 @@
 {
-  "src/examples/anatomy.board.json": {
+  "src/examples/how-anatomy-works.board.json": {
     "solved": {
       "edges": {
-        "agent-writes-file": "63820b9f7fdc",
-        "agent-uses-kit": "d52e960ddfc0",
-        "kit-writes-board": "10f87a254283",
-        "workspace-writes-kit": "11ef53930a04",
-        "board-to-workspace": "c40090aaf952",
-        "file-to-validator": "4095cd3255c8",
-        "validator-to-canvas": "9ccc8e0e21bb",
-        "validator-to-overview": "b1d29a58d7b2",
-        "canvas-to-inspector": "24a33ddb3564",
-        "canvas-marks-layer": "a7126767b4db",
-        "inspector-writes-notes": "d39683d5fdaa",
-        "send-reads-layer": "3debf9145167",
-        "send-writes-feedback": "93892f9b7314",
-        "agent-reads-feedback": "9e8911632eb2",
-        "validator-to-review": "7a915b90f4d4",
-        "review-answers": "e070b59ed803",
-        "overview-opens-canvas": "6d4909257233"
+        "agent-writes": "de1e74406939",
+        "board-opens": "9474d7743ee9",
+        "check-to-map": "5a96b11df05f",
+        "map-to-notes": "e769e663563a",
+        "notes-send": "6438bf3eb6fa",
+        "agent-reads": "6cf5a6e8cf93"
       },
-      "groups": "9bc8b9f6690c",
-      "ends": "782b6535760e",
-      "solved": "38e3b84e5cd4",
-      "noRoom": "7ab06a20855e"
+      "groups": "4caab680a08f",
+      "ends": "ea187ed1af18",
+      "solved": "431e9eff7576",
+      "noRoom": "4f53cda18c2b"
     },
     "movedOnce": {
       "edges": {
-        "agent-uses-kit": "d52e960ddfc0",
-        "kit-writes-board": "10f87a254283",
-        "workspace-writes-kit": "11ef53930a04",
-        "board-to-workspace": "c40090aaf952",
-        "file-to-validator": "4095cd3255c8",
-        "validator-to-canvas": "9ccc8e0e21bb",
-        "validator-to-overview": "b1d29a58d7b2",
-        "canvas-to-inspector": "24a33ddb3564",
-        "canvas-marks-layer": "a7126767b4db",
-        "inspector-writes-notes": "d39683d5fdaa",
-        "send-reads-layer": "3debf9145167",
-        "validator-to-review": "7a915b90f4d4",
-        "review-answers": "e070b59ed803",
-        "overview-opens-canvas": "6d4909257233",
-        "agent-writes-file": "6a25b90694c2",
-        "send-writes-feedback": "f9269ce7aa63",
-        "agent-reads-feedback": "a895d76d71f2"
+        "board-opens": "9474d7743ee9",
+        "check-to-map": "5a96b11df05f",
+        "map-to-notes": "e769e663563a",
+        "notes-send": "6438bf3eb6fa",
+        "agent-writes": "597e4d14afd9",
+        "agent-reads": "e4cd28dfe5bb"
       },
-      "groups": "2f07564b9eee",
-      "ends": "782b6535760e",
-      "solved": "f000dd0344b0",
-      "noRoom": "a9b870b54942"
+      "groups": "4caab680a08f",
+      "ends": "ea187ed1af18",
+      "solved": "5c921e9845aa",
+      "noRoom": "4f53cda18c2b"
     },
-    "checked": "266b056ce243"
+    "checked": "60ec11e7981f"
   },
-  "src/examples/claude-code-harness.board.json": {
+  "src/examples/how-claude-code-works.board.json": {
     "solved": {
       "edges": {
-        "you-to-context": "7863f76be07f",
-        "claude-md-to-context": "ffbe3a31d054",
-        "context-to-model": "de8e146c0565",
-        "model-to-permission": "9685fcfaac0c",
-        "you-decide": "92067116c82d",
-        "permission-to-tools": "ddedbd89cafe",
-        "tools-to-project": "8eacea7bb0d8",
-        "tools-to-context": "6f6fa3c1a049",
-        "skills-to-context": "dfcb16622fd5",
-        "hooks-to-permission": "493275c6bc5e",
-        "tools-to-format-hook": "cf29ca22ad0b",
-        "tools-to-subagents": "cbfcef8c1279",
-        "tools-call-mcp": "026fce9394c2"
+        "prompt": "dc1cb528e7f1",
+        "context-to-model": "094a53a86496",
+        "model-to-check": "0be185805dcd",
+        "reply": "a4d5cf2a29a8",
+        "approval": "348e9ca5b23b",
+        "check-to-tools": "359ab49b1f2c",
+        "tools-to-project": "c86dd8d5fe1b",
+        "results": "76f8326e267f",
+        "claude-md-to-context": "5ed799936530",
+        "skills-to-context": "2d033db07270",
+        "hooks-to-check": "7354dabead74",
+        "tools-to-subagents": "597c6b687b8b",
+        "tools-to-mcp": "167fd4b8eade"
       },
-      "groups": "974ff7515f34",
-      "ends": "1212ffc5756d",
-      "solved": "5e28c07ad60b",
-      "noRoom": "360c7ab3944f"
+      "groups": "601e065d25d6",
+      "ends": "80ec87f8afab",
+      "solved": "40e9bcddf2ed",
+      "noRoom": "ddaa8d6d9c1c"
     },
     "movedOnce": {
       "edges": {
-        "claude-md-to-context": "ffbe3a31d054",
-        "context-to-model": "de8e146c0565",
-        "model-to-permission": "9685fcfaac0c",
-        "permission-to-tools": "ddedbd89cafe",
-        "tools-to-project": "8eacea7bb0d8",
-        "tools-to-context": "6f6fa3c1a049",
-        "hooks-to-permission": "493275c6bc5e",
-        "tools-to-format-hook": "cf29ca22ad0b",
-        "tools-to-subagents": "cbfcef8c1279",
-        "tools-call-mcp": "026fce9394c2",
-        "you-to-context": "72916ab1b85a",
-        "you-decide": "cb4170949fda",
-        "skills-to-context": "a6c149f2474a"
+        "context-to-model": "094a53a86496",
+        "model-to-check": "0be185805dcd",
+        "check-to-tools": "359ab49b1f2c",
+        "tools-to-project": "c86dd8d5fe1b",
+        "results": "76f8326e267f",
+        "claude-md-to-context": "5ed799936530",
+        "skills-to-context": "2d033db07270",
+        "hooks-to-check": "7354dabead74",
+        "tools-to-subagents": "597c6b687b8b",
+        "tools-to-mcp": "167fd4b8eade",
+        "prompt": "fde4fe6ab32b",
+        "reply": "2aa803fd7b9a",
+        "approval": "b735d980cd6f"
       },
-      "groups": "1bfbba49ffb3",
-      "ends": "1212ffc5756d",
-      "solved": "cb66c82ca3ce",
-      "noRoom": "2bd4f7e24306"
+      "groups": "601e065d25d6",
+      "ends": "80ec87f8afab",
+      "solved": "8abef68cf433",
+      "noRoom": "b92519cb3542"
     },
-    "checked": "68fe1cbc477e"
+    "checked": "60ec11e7981f"
   },
-  "src/examples/how-an-llm-works.board.json": {
+  "src/examples/how-language-models-work.board.json": {
     "solved": {
       "edges": {
-        "tokenizer-to-context": "a7637b713f3f",
-        "context-to-embeddings": "3316d89c1f1e",
-        "embeddings-to-attention": "ecba919a27a0",
-        "attention-to-feed-forward": "850a66c81721",
-        "feed-forward-to-next-token": "e95455076abd",
-        "next-token-to-sampling": "ee8f63cba0dc",
-        "sampling-to-loop": "8ccb048c4e85",
-        "loop-calls-tool": "5e1f7515f674",
-        "fine-tuning-after-pretraining": "322d3733e94c"
+        "tokens-in": "274bad315d4f",
+        "window-to-layers": "574c5043be9c",
+        "vectors-to-attention": "03395d48f53e",
+        "attention-to-feed-forward": "749183436d24",
+        "layers-to-scores": "e166373f5265",
+        "scores-to-pick": "df6590a50ccc",
+        "pick-to-window": "da32904cb022",
+        "pretraining-to-fine-tuning": "a78c8e7eda8f",
+        "training-to-layers": "760a440ee9e4"
       },
-      "groups": "c6033761e6f0",
-      "ends": "fb237fc85ece",
-      "solved": "79d1dbbbc49a",
-      "noRoom": "052dc51eced1"
+      "groups": "ec9ff5815502",
+      "ends": "2caf1d4001d0",
+      "solved": "a13997cf2836",
+      "noRoom": "4d8b1cc7aa39"
     },
     "movedOnce": {
       "edges": {
-        "embeddings-to-attention": "ecba919a27a0",
-        "attention-to-feed-forward": "850a66c81721",
-        "feed-forward-to-next-token": "e95455076abd",
-        "next-token-to-sampling": "ee8f63cba0dc",
-        "sampling-to-loop": "8ccb048c4e85",
-        "loop-calls-tool": "5e1f7515f674",
-        "fine-tuning-after-pretraining": "322d3733e94c",
-        "tokenizer-to-context": "b8f674272fdf",
-        "context-to-embeddings": "a9d0dea1dffd"
+        "window-to-layers": "574c5043be9c",
+        "vectors-to-attention": "03395d48f53e",
+        "attention-to-feed-forward": "749183436d24",
+        "layers-to-scores": "e166373f5265",
+        "scores-to-pick": "df6590a50ccc",
+        "pick-to-window": "da32904cb022",
+        "pretraining-to-fine-tuning": "a78c8e7eda8f",
+        "training-to-layers": "760a440ee9e4",
+        "tokens-in": "d87b11275c01"
       },
-      "groups": "ba892e4d96a3",
-      "ends": "fb237fc85ece",
-      "solved": "2eefba3c2c70",
-      "noRoom": "052dc51eced1"
+      "groups": "892ee0fdceb8",
+      "ends": "2caf1d4001d0",
+      "solved": "9674600b9bd1",
+      "noRoom": "4d8b1cc7aa39"
     },
     "checked": "60ec11e7981f"
   },
@@ -178,6 +156,104 @@
       "noRoom": "6c261224902a"
     },
     "checked": "e38144829fd2"
+  },
+  "e2e/fixtures/anatomy.board.json": {
+    "solved": {
+      "edges": {
+        "agent-writes-file": "63820b9f7fdc",
+        "agent-uses-kit": "d52e960ddfc0",
+        "kit-writes-board": "10f87a254283",
+        "workspace-writes-kit": "11ef53930a04",
+        "board-to-workspace": "c40090aaf952",
+        "file-to-validator": "4095cd3255c8",
+        "validator-to-canvas": "9ccc8e0e21bb",
+        "validator-to-overview": "b1d29a58d7b2",
+        "canvas-to-inspector": "24a33ddb3564",
+        "canvas-marks-layer": "a7126767b4db",
+        "inspector-writes-notes": "d39683d5fdaa",
+        "send-reads-layer": "3debf9145167",
+        "send-writes-feedback": "93892f9b7314",
+        "agent-reads-feedback": "9e8911632eb2",
+        "validator-to-review": "7a915b90f4d4",
+        "review-answers": "e070b59ed803",
+        "overview-opens-canvas": "6d4909257233"
+      },
+      "groups": "9bc8b9f6690c",
+      "ends": "f006f03a3730",
+      "solved": "38e3b84e5cd4",
+      "noRoom": "7ab06a20855e"
+    },
+    "movedOnce": {
+      "edges": {
+        "agent-uses-kit": "d52e960ddfc0",
+        "kit-writes-board": "10f87a254283",
+        "workspace-writes-kit": "11ef53930a04",
+        "board-to-workspace": "c40090aaf952",
+        "file-to-validator": "4095cd3255c8",
+        "validator-to-canvas": "9ccc8e0e21bb",
+        "validator-to-overview": "b1d29a58d7b2",
+        "canvas-to-inspector": "24a33ddb3564",
+        "canvas-marks-layer": "a7126767b4db",
+        "inspector-writes-notes": "d39683d5fdaa",
+        "send-reads-layer": "3debf9145167",
+        "validator-to-review": "7a915b90f4d4",
+        "review-answers": "e070b59ed803",
+        "overview-opens-canvas": "6d4909257233",
+        "agent-writes-file": "6a25b90694c2",
+        "send-writes-feedback": "f9269ce7aa63",
+        "agent-reads-feedback": "a895d76d71f2"
+      },
+      "groups": "2f07564b9eee",
+      "ends": "f006f03a3730",
+      "solved": "f000dd0344b0",
+      "noRoom": "a9b870b54942"
+    },
+    "checked": "266b056ce243"
+  },
+  "e2e/fixtures/claude-code-harness.board.json": {
+    "solved": {
+      "edges": {
+        "you-to-context": "7863f76be07f",
+        "claude-md-to-context": "ffbe3a31d054",
+        "context-to-model": "de8e146c0565",
+        "model-to-permission": "9685fcfaac0c",
+        "you-decide": "92067116c82d",
+        "permission-to-tools": "ddedbd89cafe",
+        "tools-to-project": "8eacea7bb0d8",
+        "tools-to-context": "6f6fa3c1a049",
+        "skills-to-context": "dfcb16622fd5",
+        "hooks-to-permission": "493275c6bc5e",
+        "tools-to-format-hook": "cf29ca22ad0b",
+        "tools-to-subagents": "cbfcef8c1279",
+        "tools-call-mcp": "026fce9394c2"
+      },
+      "groups": "974ff7515f34",
+      "ends": "1212ffc5756d",
+      "solved": "5e28c07ad60b",
+      "noRoom": "360c7ab3944f"
+    },
+    "movedOnce": {
+      "edges": {
+        "claude-md-to-context": "ffbe3a31d054",
+        "context-to-model": "de8e146c0565",
+        "model-to-permission": "9685fcfaac0c",
+        "permission-to-tools": "ddedbd89cafe",
+        "tools-to-project": "8eacea7bb0d8",
+        "tools-to-context": "6f6fa3c1a049",
+        "hooks-to-permission": "493275c6bc5e",
+        "tools-to-format-hook": "cf29ca22ad0b",
+        "tools-to-subagents": "cbfcef8c1279",
+        "tools-call-mcp": "026fce9394c2",
+        "you-to-context": "72916ab1b85a",
+        "you-decide": "cb4170949fda",
+        "skills-to-context": "a6c149f2474a"
+      },
+      "groups": "1bfbba49ffb3",
+      "ends": "1212ffc5756d",
+      "solved": "cb66c82ca3ce",
+      "noRoom": "2bd4f7e24306"
+    },
+    "checked": "68fe1cbc477e"
   },
   "e2e/fixtures/forty-parts.board.json": {
     "solved": {
@@ -299,6 +375,43 @@
       "noRoom": "4f53cda18c2b"
     },
     "checked": "250d391d198f"
+  },
+  "e2e/fixtures/how-an-llm-works.board.json": {
+    "solved": {
+      "edges": {
+        "tokenizer-to-context": "a7637b713f3f",
+        "context-to-embeddings": "3316d89c1f1e",
+        "embeddings-to-attention": "ecba919a27a0",
+        "attention-to-feed-forward": "850a66c81721",
+        "feed-forward-to-next-token": "e95455076abd",
+        "next-token-to-sampling": "ee8f63cba0dc",
+        "sampling-to-loop": "8ccb048c4e85",
+        "loop-calls-tool": "5e1f7515f674",
+        "fine-tuning-after-pretraining": "322d3733e94c"
+      },
+      "groups": "c6033761e6f0",
+      "ends": "fb237fc85ece",
+      "solved": "79d1dbbbc49a",
+      "noRoom": "052dc51eced1"
+    },
+    "movedOnce": {
+      "edges": {
+        "embeddings-to-attention": "ecba919a27a0",
+        "attention-to-feed-forward": "850a66c81721",
+        "feed-forward-to-next-token": "e95455076abd",
+        "next-token-to-sampling": "ee8f63cba0dc",
+        "sampling-to-loop": "8ccb048c4e85",
+        "loop-calls-tool": "5e1f7515f674",
+        "fine-tuning-after-pretraining": "322d3733e94c",
+        "tokenizer-to-context": "b8f674272fdf",
+        "context-to-embeddings": "a9d0dea1dffd"
+      },
+      "groups": "ba892e4d96a3",
+      "ends": "fb237fc85ece",
+      "solved": "2eefba3c2c70",
+      "noRoom": "052dc51eced1"
+    },
+    "checked": "60ec11e7981f"
   },
   "e2e/fixtures/one-part.board.json": {
     "solved": {

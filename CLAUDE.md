@@ -41,7 +41,7 @@ The user then gives you this prompt:
 Answer every open item in .anatomy/feedback.json. List them with `node .anatomy/anatomy.mjs feedback`, change the board with `node .anatomy/anatomy.mjs apply`, and check it with `node .anatomy/anatomy.mjs validate`. The rules are in .anatomy/README.md.
 ```
 
-The `revise` and `feedback-format` topics in `.anatomy/guide/` have the format of a patch and of the answers.
+The `revise` topic in `.anatomy/guide/` has the format of a patch and of the answers.
 If you edit `board.json` by hand, run `node .anatomy/anatomy.mjs fmt --bump` to raise `revision`.
 Never edit `.anatomy/layer.json` or `.anatomy/feedback.json`, because they hold the working state of the user.
 
@@ -72,10 +72,10 @@ Users of Anatomy need it only when they cannot run the command.
 - `docs/board-format.md` is the reference for every field, check, and command of the board tool.
 - `npm run schema` rewrites `schema/board.v1.schema.json` and `schema/board.v1.fields.txt` from the Zod schema.
   Run it after every change to the board schema.
-- `bin/anatomy.ts` is the `anatomy` tool, and the app writes it, bundled, as `.anatomy/anatomy.mjs`.
+- `bin/anatomy.ts` is the board tool, and the app writes it, bundled, as `.anatomy/anatomy.mjs`.
   `src/cli/corpus.golden.txt` holds its output on the broken boards in `src/cli/corpus.ts`.
   Update it with `npx vitest run src/cli -u` when the output changes on purpose.
-- A unit test fails when the agent README or an output of the tool grows more than 5 percent over `tokens.baseline.json`.
-  Edit the baseline only when the growth is intended.
+- A unit test holds SKILL.md, the agent README, the topics, and the tool's output to the sizes in `tokens.baseline.json` (see `eval/README.md`).
+  Edit the baseline only when the change is intended.
 - Use a feature branch, write commits as `type(scope): summary`, and run `npm run check` before you push.
 - A pull request has a title of the same form and a body that ends with `Closes #<issue>`, and it needs a green CI.

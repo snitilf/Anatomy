@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import guideText from '../../docs/authoring-guide.md?raw'
 import exampleFeedback from './fixtures/anatomy-example.feedback.json?raw'
-import exampleBoard from '../examples/anatomy.board.json?raw'
+import exampleBoard from '../../e2e/fixtures/anatomy.board.json?raw'
 import { runAnatomy } from './anatomy'
 import { baseBoard, CORPUS, INVALID_CASES, memoryIo, runCase } from './corpus'
 import type { LooseJson } from '../util/json.ts'
@@ -219,11 +219,42 @@ describe('outline', () => {
     const lines = result.stdout.trimEnd().split('\n')
     expect(lines[0]).toBe('shop  rev 3  "How the shop handles an order"')
     expect(result.stdout).toContain('cart  "Cart"  frontend')
-    expect(result.stdout).toContain('api-to-payment  api > payment  calls  "charge"')
+    expect(result.stdout).toContain('api-to-payment  calls  "charge"')
+    expect(result.stdout).not.toContain('api > payment')
     expect(result.stdout).toContain('question 1: q-timeout')
     expect(result.stdout).toContain('place-order  "Place an order"  3 steps')
     // No summaries and no explanations.
     expect(result.stdout).not.toContain('Charges the card')
+  })
+
+  it('gives the ends of a connection when its ID does not say them, or could be read two ways', () => {
+    const part = (id: string) => ({ id, label: id, summary: 'A part.', source: { kind: 'agent-proposal' } })
+    const line = (id: string, from: string, to: string) => ({ id, from, to, kind: 'calls', label: 'x', source: { kind: 'agent-proposal' } })
+    const board = JSON.parse(base()) as Record<string, unknown>
+    Object.assign(board, {
+      groups: [],
+      components: ['api', 'db', 'back-to-top', 'top'].map(part),
+      relationships: [
+        line('api-to-db', 'api', 'db'),
+        line('writes', 'api', 'top'),
+        line('db-to-api-2', 'db', 'api'),
+        line('back-to-top-to-db', 'back-to-top', 'db'),
+        line('api-to-back-to-top', 'api', 'back-to-top'),
+      ],
+      items: [],
+      scenarios: [],
+    })
+    delete board.responses
+    const lines = run(['outline'], { [BOARD]: JSON.stringify(board) }).stdout.split('\n')
+    expect(lines).toEqual(
+      expect.arrayContaining([
+        'api-to-db  calls  "x"',
+        'writes  api > top  calls  "x"',
+        'db-to-api-2  db > api  calls  "x"',
+        'back-to-top-to-db  back-to-top > db  calls  "x"',
+        'api-to-back-to-top  api > back-to-top  calls  "x"',
+      ]),
+    )
   })
 
   it('is far smaller than the board', () => {

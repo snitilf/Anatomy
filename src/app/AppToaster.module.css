@@ -1,0 +1,84 @@
+.host {
+  display: contents;
+}
+
+/*
+ * A message is one family with the banner at the top of the map: the same surface, edge, corner, shadow and words, and the
+ * same quiet button. It is as high as a bar of the map.
+ */
+.message {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(320px, calc(100vw - var(--cover-right, 0px) - 2 * var(--float-inset)));
+  min-height: var(--float-bar);
+  /* In the middle of a dialog in a narrow window, where Sonner gives a toast the whole width. */
+  margin-inline: auto;
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--raised);
+  color: var(--fg);
+  box-shadow: var(--shadow-float);
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+}
+
+.message:not(:has(button)) {
+  padding-right: var(--space-3);
+}
+
+.message.message:focus-visible {
+  box-shadow: var(--ring), var(--shadow-float);
+}
+
+.icon {
+  display: flex;
+  flex: none;
+  color: var(--danger);
+}
+
+.words {
+  min-width: 0;
+}
+
+/*
+ * The messages of the page stand at the bottom right of what the panel leaves free, and move with it. On the map,
+ * --toast-bottom lifts them over a bar that reaches into that corner (`toastPlace`). The toaster has no width of its own,
+ * since its messages are positioned. Sonner's own rules for a narrow window would stretch them, so these outrank them.
+ */
+:global(body [data-sonner-toaster]).page {
+  right: var(--float-inset);
+  bottom: var(--toast-bottom, var(--float-inset));
+  left: auto;
+  width: 0;
+  transform: none;
+  transition:
+    right var(--dur-long) var(--ease-out),
+    bottom var(--dur-long) var(--ease-out);
+}
+
+:global(main[data-sidebar] [data-sonner-toaster]).page {
+  right: calc(var(--sidebar-width) + var(--float-inset));
+}
+
+:global(main[data-drawer-open] [data-sonner-toaster]).page {
+  right: calc(var(--cover-right) + var(--float-inset));
+}
+
+.page .message.message {
+  right: 0;
+  left: auto;
+  width: max-content;
+}
+
+/* A message slides in from the right and leaves the same way. */
+.page .message.message[data-mounted='false'] {
+  --y: translateX(var(--space-8));
+}
+
+.page .message.message[data-removed='true'][data-swipe-out='false'] {
+  --y: translate(var(--space-8), calc(-1 * var(--offset, 0px)));
+}

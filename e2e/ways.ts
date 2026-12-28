@@ -487,9 +487,18 @@ export const WAYS: readonly Way[] = [
   {
     name: 'the first walkthrough on the Overview',
     leaves: 'step',
+    // While a walkthrough goes on, its button goes back to it instead.
+    closed: (now) => now.box !== 'none',
     go: onOverview('1', (page) => click(page, '[data-testid="overview"] button', 'Start the first')),
   },
   { name: 'Start on the Overview', leaves: 'step', go: onOverview('2', (page) => click(page, '[data-walk]:nth-child(2) button')) },
+  {
+    name: 'Continue on the Overview',
+    leaves: 'step',
+    // Only a walkthrough that goes on can be gone back to.
+    closed: (now) => now.box === 'none',
+    go: onOverview('1', (page) => click(page, '[data-testid="overview"] button', /^Continue, step/)),
+  },
   {
     name: 'an answer to a note on a step in the notes',
     leaves: 'step',

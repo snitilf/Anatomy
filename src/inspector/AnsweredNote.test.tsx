@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { openBoardNotes } from '../test/boardNotes'
 import { AppStoreContext, createAppStore } from '../app/store'
+import { previewFeedback } from '../feedback/build'
 import type { Target } from '../layer/model'
 import { clone, refundBoard } from '../test/testBoards'
 import { Shellless } from '../test/Shellless'
@@ -33,10 +34,9 @@ function adopted() {
     id: 'note-live0000',
     now,
   })
-  store.dispatch({
-    type: 'feedbackSent',
-    sent: { feedbackId: 'feedback-aaaaaa', baseRevision: 1, at: now.toISOString(), items: ids.map((id) => ({ id, fingerprint: 'a' })) },
-  })
+  const sent = previewFeedback(board, store.store.getState().layer!).sent
+  // The live note is not sent.
+  store.dispatch({ type: 'feedbackSent', sent: { ...sent, feedbackId: 'feedback-aaaaaa', items: sent.items.filter((s) => ids.includes(s.id)) } })
   const next = clone(board)
   next.revision += 1
   next.responses = {

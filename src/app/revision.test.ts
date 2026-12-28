@@ -8,7 +8,7 @@ import { type Mark } from '../layer/model'
 import { serializeLayer } from '../layer/stored'
 import { readLayer } from '../layer/upgrade'
 import { clone } from '../test/testBoards'
-import { boardSources, fileName, generatedBoard, GENERATED_BOARDS } from '../test/boards'
+import { boardSources, fileName, generatedBoard, GENERATED_BOARDS, unstaged } from '../test/boards'
 import { mergeLayers } from '../layer/merge'
 import { initialState, reducer, type AppState } from './state'
 
@@ -274,13 +274,15 @@ describe('a revision never spreads a group over another group', () => {
       expect(failures).toEqual([])
     })
 
+    // Without the places the board gives: a place the agent writes wins, so a part that keeps one stays there in any group.
     it(`moving a part to another group of ${name}`, () => {
-      const first = open(board)
+      const free = unstaged(board)
+      const first = open(free)
       const failures: string[] = []
-      for (const c of board.components) {
-        const other = board.groups.find((g) => g.id !== c.group)
-        if (!other || board.groups.length < 2) continue
-        const next = clone(board)
+      for (const c of free.components) {
+        const other = free.groups.find((g) => g.id !== c.group)
+        if (!other || free.groups.length < 2) continue
+        const next = clone(free)
         next.revision += 1
         next.components.find((x) => x.id === c.id)!.group = other.id
         const second = open(next, first)

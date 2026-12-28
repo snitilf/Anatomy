@@ -393,6 +393,15 @@ export function copyStore(homeDir, { now = Date.now, log, waitMs = WAIT_MS } = {
     return [...mine, ...others].map((copy) => ({ ...copy, savedAt: new Date(copy.savedAt).toISOString() }))
   }
 
+  /** The version of the latest copy of this folder: the hash of the bytes that were saved last. */
+  async function lastNow(rootPath, boardId) {
+    const { dir, copies } = await copiesOf(boardId)
+    const latest = join(dir, `${keyOf(rootPath)}.latest.json`)
+    if (!copies.get(keyOf(rootPath))?.some((copy) => copy.path === latest)) return undefined
+    const text = await readPrivate(latest, MAX_BYTES + 1, OTHERS_WRITE)
+    return text === undefined ? undefined : sha256(text)
+  }
+
   async function readNow(boardId, id) {
     const { copies } = await copiesOf(boardId)
     const copy = [...copies.values()].flat().find((found) => found.id === id)
@@ -439,5 +448,6 @@ export function copyStore(homeDir, { now = Date.now, log, waitMs = WAIT_MS } = {
     },
     list: (rootPath, boardId) => ask((isLate) => listNow(rootPath, boardId, isLate)),
     read: (boardId, id) => ask(() => readNow(boardId, id)),
+    last: (rootPath, boardId) => ask(() => lastNow(rootPath, boardId)),
   }
 }

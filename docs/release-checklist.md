@@ -16,8 +16,6 @@ The release workflow refuses a tag that is not `v` and the `version` in `package
 
 ## Build
 
-You need Node.js 24 or later.
-
 ```sh
 npm run build && node scripts/package-release.ts
 npm install -g --prefix /tmp/anatomy-prefix ./release/anatomy.tgz
@@ -28,18 +26,19 @@ export PATH=/tmp/anatomy-prefix/bin:$PATH
   Open it in Chrome, and open each built-in example.
   The map shows, and the browser console has no error.
   `README-run.txt` says what you just did.
+  Then stop it with Ctrl+C.
 
 ## Older projects
 
 - [ ] Open a project that 0.2.0 wrote, with `board.json`, `layer.json`, and `layer.backup.json`, in a browser that used 0.2.0 on `127.0.0.1:4173`.
-  The notes are the same, and the saved boards are in the list.
-  No file in the folder changes until you change something.
+  The notes are the same, and the boards that the browser saved are under **Kept in this browser** on the home page.
+  `layer.json` is saved in the new format, `.anatomy/kept/` holds a copy of the old one, and `layer.backup.json` does not change.
 - [ ] In a Chrome profile that opened a project with the folder picker of an earlier version, run `anatomy` in that project.
   Every note, mark, and card place is there.
 
 ## The folder: a real project
 
-Browser tests use a stand-in folder, so check a real one.
+No browser test runs the installed `anatomy` command, so check it on a real folder.
 Do these steps in Chrome, then steps 1 to 4 again in Edge if you have it.
 
 ```sh
@@ -67,7 +66,7 @@ cp e2e/fixtures/refund-approval.board.json /tmp/refund-board.json
   The note is in `layer.json`, with no reload.
 - [ ] 11. Run `anatomy` in a second project folder.
   It opens in its own tab at the same address, `http://127.0.0.1:4173`, and each tab keeps its folder after a reload.
-- [ ] 12. `npm run dev` opens the app on port 5173 and writes no app data folder.
+- [ ] 12. `npm run dev` serves the app on port 5173 and writes no app data folder.
 
 Clean up with `anatomy stop` and `rm -rf /tmp/anatomy-check /tmp/refund-board.json /tmp/anatomy-prefix`.
 
