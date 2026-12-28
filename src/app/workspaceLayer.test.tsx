@@ -682,6 +682,18 @@ describe('a layer file that somebody else writes', () => {
       expect((JSON.parse(parked) as Layer).notes.map((n) => n.text)).toEqual(['Kept in the page'])
     })
 
+    it('names the copy that the save made over the board that was waiting for it', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      const { folder, heal } = await failing()
+      stopLooking(folder)
+      put(folder, FILES.layer, bad)
+      await folder.write(FILES.board, later(otherBoard, 2))
+      await look()
+      await heal()
+      await panel().findByRole('heading', { name: 'Another board' })
+      expect(await notice()).not.toBeNull()
+    })
+
     it('asks nothing when a note that comes while the waiting board opens cannot be saved', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true })
       const { folder, heal, broken } = await failing()

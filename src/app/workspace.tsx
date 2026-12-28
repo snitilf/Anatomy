@@ -454,7 +454,9 @@ export function WorkspaceProvider({
   const leaveOpen = useCallback(
     (gen: number, wait?: () => void) => {
       let givenUp: Layer | undefined
-      const read = appStore.getState().warnings
+      // An open that nobody at this page asked for can take a notice away in the moment it comes up, such as the one of the save
+      // that lets it go on. It counts nothing as read.
+      const read = wait ? [] : appStore.getState().warnings
       const clear = () => {
         if (unsavedJob()) return givenUp !== undefined && appStore.getState().layer === givenUp
         // What was saved after all is not given up any more, and an undo can bring back the same layer.
