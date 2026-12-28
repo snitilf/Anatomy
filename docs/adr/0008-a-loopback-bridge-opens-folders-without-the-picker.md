@@ -1,6 +1,6 @@
 # 0008. A loopback bridge opens folders where the browser has no picker
 
-Status: accepted. Amends 0004 and 0005. Amended by 0016.
+Status: accepted. Amends 0004 and 0005. Amended by 0013 and 0016.
 
 ## Context
 
@@ -13,6 +13,7 @@ The app chooses by feature and never by browser name.
 The bridge answers only the page it served: a token per server run, a check of `Host` and `Origin`, and no cross-origin headers.
 The built page allows no connection at all, and only a server with a bridge lets it connect, and only to that server.
 To read or write a file, the page sends a root id and a name from a fixed list, never a path, so no request reaches a file outside `.anatomy`.
+The guide topics and the files in `kept/` (0012) are not on that list, and their names must match a fixed pattern.
 The app never writes the board through the bridge.
 
 ## Alternatives rejected

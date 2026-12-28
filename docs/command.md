@@ -48,7 +48,7 @@ It writes nothing into the project.
 If the project has no board, the page shows **Copy prompt**, and that button writes the files for your agent.
 
 With no board on the page, the home page shows a card for each folder that you opened lately, up to 30, with a picture of its map.
-The **Open** menu lists the last five.
+The menu under a map's title lists the last five, less the open one and any that are gone.
 
 ## Where no browser can open
 
@@ -80,17 +80,18 @@ The tab then says that Anatomy stopped: run `anatomy` again.
 
 Your notes on a project are in its `.anatomy` folder.
 The browser keeps your notes on the built-in examples and on a board file that an older Anatomy opened, and words that you typed but did not add.
-The home page lists each of those boards under **Kept in this browser**, where you can open, download, or delete it.
+The home page lists each of those board files under **Kept in this browser**, where you can open, download, or delete it.
+An example opens with your notes from its card under **Examples**.
 For each board of a folder, the browser also keeps what it saved there last, so that it can tell when something goes missing.
-It goes when you clear the data of the site.
+All of this is lost when you clear the data of the site.
 To move the notes of a download into a project, save its `board` as `.anatomy/board.json` and its `layer` as `.anatomy/layer.json`, in a project that has neither file.
 
-A page at `localhost` moves on to `127.0.0.1`, unless the browser keeps a board at `localhost`.
+A page at `localhost` moves on to `127.0.0.1`, unless the browser keeps a board file, or notes on an example, at `localhost`.
 
 ## If your notes are gone
 
 Your notes are in `.anatomy/layer.json`.
-Git ignores that file in a project that is set up for Anatomy, so `git clean -fdx`, a new clone, or a sync service can lose it.
+That file is not meant to be committed, so `git clean -fdx`, a new clone, or a sync service can lose it.
 
 ### Take back what went missing
 
@@ -99,8 +100,9 @@ When a board opens with fewer notes, drawings, or card places than this browser 
 A drawing returns over the cards it was drawn on, and no card that the file places or that you moved since goes elsewhere.
 The message returns at each open until you bring them back.
 **Dismiss** hides it in that tab only, and the browser keeps what is missing.
-None comes when the file is as Anatomy last saved it on this computer, or holds work that this browser never saw, as a file from another computer can.
-What the offer of a safety copy holds is left to that offer.
+No message comes when the file is as Anatomy last saved it on this computer.
+None comes either when the file holds work that this browser never saw, for example a file from another computer.
+The message does not count what the offer of a safety copy, below, already holds.
 
 ### Take the offer of a safety copy
 
@@ -151,7 +153,7 @@ It holds `server.json` (the server that runs), `tickets`, `server.log` (errors o
 `copies` holds safety copies of your notes, as plain text: for each project folder and board, the last layer that Anatomy saved and up to 30 older ones.
 On macOS and Linux, only your user can read the folder.
 To delete the safety copies, run `anatomy stop` and delete the `copies` folder.
-If you delete the whole folder while Anatomy runs, the command says that another Anatomy is running: close the tabs, wait 5 minutes, and run `anatomy` again.
+If you delete the whole folder while Anatomy runs, the command no longer knows its server: see [One server](#one-server).
 
 ## Windows
 

@@ -1,6 +1,6 @@
 # 0002. Two layers: the agent owns the board, the user owns the layer
 
-Status: accepted
+Status: accepted. Amended by 0017.
 
 ## Context
 
@@ -12,6 +12,7 @@ The board (`.anatomy/board.json`) belongs to the agent, and the layer (`.anatomy
 What the user sends back goes in `.anatomy/feedback.json`, and the agent answers through `anatomy apply`.
 The app never edits the board, and the agent never edits the layer or the feedback.
 The layer refers to the board only by ID and by a fingerprint of the text.
+Later, the layer also came to hold the board as the user last reviewed it, and the caption of a step that a note is on (0018).
 
 ## Alternatives
 

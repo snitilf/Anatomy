@@ -1,8 +1,9 @@
 # Evaluation set
 
 Seven small tasks check how well an agent writes a board.
-Run them by hand before a release and when a change touches the README or the authoring guide.
-The runner calls no AI: you drive the agent, and it prints prompts and scores the result.
+Run them by hand before a release and when a change touches the agent README or the [authoring guide](../docs/authoring-guide.md).
+The runner calls no AI.
+It prints the prompts and scores the result, and you drive the agent.
 
 | Task | What it tests |
 | --- | --- |
@@ -13,7 +14,7 @@ The runner calls no AI: you drive the agent, and it prints prompts and scores th
 | `revision-large` | An update of a map of 13 parts, with a drawing and an arrow in the feedback. |
 
 A task folder holds `task.md` (the prompt), `gold.json` (the facts of a good board), and `fixture/` (the material to read).
-A revision task holds `board.json` and `feedback.json` instead.
+A revision task holds `board.json` and `feedback.json` instead of `fixture/`.
 `revision-clear` and `revision-unclear` use the code in `web-app/fixture`, and `revision-large` has no code.
 
 ## Run a task
@@ -23,7 +24,7 @@ A revision task holds `board.json` and `feedback.json` instead.
    For `revision-clear` and `revision-unclear`, copy `web-app/fixture`. For `revision-large`, make an empty folder.
 3. Run `npm run agent-files -- <folder>`, so that the folder gets the agent files of the app.
 4. For a revision task, copy its `board.json` and `feedback.json` into `<folder>/.anatomy/`.
-5. Give your agent the prompt, and let it write or revise `.anatomy/board.json`.
+5. Start your agent in `<folder>`, give it the prompt, and let it write or revise `.anatomy/board.json`.
 6. Score it with `npm run eval -- web-app --board <folder>/.anatomy/board.json`.
 
 Keep the first file that the agent wrote and pass it with `--first`, or "valid on first write" only repeats the final result.
@@ -40,7 +41,7 @@ Agent output varies, so run each task three times and compare the spread.
 - Unknown or question items, and clarifying questions: at least the number in `gold.json`.
 - Guarantee words such as "always", and `documented-intent` sources without a reference: the goal is zero.
   A board for a plan needs at least one `documented-intent` source.
-- Feedback answered: every item has a response, the revision went up, an adopted item lists what changed with IDs on the board, and an unclear item is never acted on.
+- Feedback answered: every item has a response, the revision went up, `respondsTo` names the feedback, an adopted item lists what changed with IDs on the board, and an unclear item is never acted on.
 
 These counts are proxies, so a person still reads the board.
 `eval/score.ts` holds how a label matches a gold component.
@@ -48,6 +49,6 @@ Add an alias to `gold.json` when a good board names a part differently.
 
 ## Token sizes
 
-`npm run tokens` prints the size of the generated README, each guide section, each example board, and the output of the `anatomy` tool.
-A test fails when SKILL.md, the README, a topic, or a measured output of the tool moves more than 5 percent from `tokens.baseline.json`, or passes its hard cap.
+`npm run tokens` prints the size of the generated agent README, each guide section and topic, each example board, and the output of the `anatomy` tool.
+A test fails when SKILL.md, the agent README, a topic, or a measured output of the tool moves more than 5 percent from `tokens.baseline.json`, or passes its hard cap.
 To change a size on purpose, change the baseline in the same commit.
