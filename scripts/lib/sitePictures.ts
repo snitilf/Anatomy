@@ -675,7 +675,7 @@ async function sharedPicture(browser: Browser, root: string, map: Buffer, view: 
       img { position: absolute; width: ${view.width * unit}px; left: ${at.left}px; top: ${at.top}px; }
     </style>
     <div class="map"><img src="data:image/webp;base64,${map.toString('base64')}" alt=""></div>
-    <div class="brand"><svg width="28" height="34" viewBox="3.36 1.5 17.28 21"><path fill="currentColor" d="${mark}"/></svg>Anatomy</div>
+    <div class="brand"><svg width="27.5" height="34" viewBox="3.5 1.5 17 21"><path fill="currentColor" d="${mark}"/></svg>Anatomy</div>
     <h1>See the plan before<br>your agent builds it.</h1>`)
   await page.evaluate(() => document.fonts.ready.then(() => undefined))
   await page.locator('img').evaluate((img: HTMLImageElement) => img.decode())

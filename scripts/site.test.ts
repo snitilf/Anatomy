@@ -44,6 +44,11 @@ describe('the website', () => {
     expect([meta('og:image:width'), meta('og:image:height')]).toEqual(['1200', '630'])
   })
 
+  it('wears the same mark as the tab icon', () => {
+    const drawn = [...page.matchAll(/<svg viewBox="3\.5 1\.5 17 21"[^>]*>\s*<path[^>]*?\sd="([^"]+)"/g)].map((m) => m[1])
+    expect(drawn).toEqual([/\sd="([^"]+)"/.exec(text('public/favicon.svg'))![1]])
+  })
+
   it('has pictures of the size that the page says, each under its limit', () => {
     expect(pictures.length).toBeGreaterThanOrEqual(5)
     for (const { file, width, height } of pictures) {

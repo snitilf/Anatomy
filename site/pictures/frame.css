@@ -4,5 +4,5 @@
   --view-width: 1112;
   --view-height: 760;
   /* How far down a picture the top edge of the green group is drawn, as a share of its height. */
-  --green-line: 0.00579;
+  --green-line: 0.00526;
 }
