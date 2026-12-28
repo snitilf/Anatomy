@@ -51,9 +51,14 @@ describe('the command that the messages name', () => {
     expect(commandOf('C:\\Users\\ada\\AppData\\Local\\npm-cache\\_npx\\515228b7c8d004a2\\node_modules\\@snitilf\\anatomy')).toBe('npx @snitilf/anatomy')
   })
 
-  it('is anatomy for an installed copy and for the folder of the zip', () => {
+  it('is anatomy for an installed copy', () => {
     expect(commandOf('/usr/local/lib/node_modules/@snitilf/anatomy')).toBe('anatomy')
-    expect(commandOf('/Users/ada/Downloads/anatomy-0.4.0')).toBe('anatomy')
+  })
+
+  it('is the start file for the folder from the zip, which puts no command on the PATH', () => {
+    expect(commandOf('/Users/ada/Downloads/anatomy-0.4.0', 'darwin')).toBe('node /Users/ada/Downloads/anatomy-0.4.0/launch.mjs')
+    expect(commandOf('/Users/ada/My files/anatomy-0.4.0 2', 'darwin')).toBe("node '/Users/ada/My files/anatomy-0.4.0 2/launch.mjs'")
+    expect(commandOf('C:\\Users\\ada\\My files\\anatomy-0.4.0', 'win32')).toBe('node "C:\\Users\\ada\\My files\\anatomy-0.4.0\\launch.mjs"')
   })
 })
 

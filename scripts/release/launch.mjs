@@ -30,8 +30,12 @@ const PAGE_TITLE = '<title>Anatomy</title>'
 
 const here = nodePath.dirname(fileURLToPath(import.meta.url))
 
-/** What the user types to run this copy. `npx` keeps it in a folder of its cache and puts no `anatomy` on the PATH. */
-export const commandOf = (folder) => (/[\\/]_npx[\\/]/.test(folder) ? 'npx @snitilf/anatomy' : 'anatomy')
+/** What the user types to run this copy. The cache of `npx` and the folder from the zip, `anatomy-<version>`, put no `anatomy` on the PATH. */
+export function commandOf(folder, platform = process.platform) {
+  if (/[\\/]_npx[\\/]/.test(folder)) return 'npx @snitilf/anatomy'
+  const separator = platform === 'win32' ? '\\' : '/'
+  return /[\\/]anatomy-\d[^\\/]*$/.test(folder) ? `node ${shellPath(`${folder}${separator}launch.mjs`, platform)}` : 'anatomy'
+}
 const ME = commandOf(here)
 
 const BOARD_TOOL = ['validate', 'apply', 'fmt', 'feedback', 'outline', 'show', 'stale', 'schema', 'topic', 'id']

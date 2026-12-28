@@ -5,7 +5,7 @@ import type { PlatformPath } from 'node:path'
 export function plain(text: string): string
 
 /** What the user types to run the copy of the command in this folder. */
-export function commandOf(folder: string): string
+export function commandOf(folder: string, platform?: string): string
 
 /** The message for a Node version that is too old. */
 export function nodeProblem(version: string): string | undefined
