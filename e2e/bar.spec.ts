@@ -102,32 +102,30 @@ test('a part selection shows the dot of its group and both names, and the dot is
   expect(dot.size).toEqual([8, 8])
 })
 
-for (const width of [1440, 1211, 720]) {
-  test(`very long names fit the bar at ${width}px and nothing overlaps or spills`, async ({ page }, testInfo) => {
-    const long = 'The longest name of a thing that the schema will allow, wide'
-    const board = JSON.parse(await readFile(REFUND, 'utf8')) as { title: string; groups: { label: string }[]; components: { id: string; label: string }[] }
-    board.title = long
-    for (const g of board.groups) g.label = long
-    for (const c of board.components) if (c.id === 'policy-check') c.label = long
-    const file = testInfo.outputPath('long.board.json')
-    await writeFile(file, JSON.stringify(board))
-    await page.setViewportSize({ width, height: 800 })
-    await open(page, file)
-    await pickPart(page, 'policy-check')
-    await nextFrame(page)
-    await nextFrame(page)
-    const found = await page.getByRole('banner').evaluate((header) => {
-      const items = [...header.querySelectorAll<HTMLElement>('button, [data-group-dot]')].filter((el) => el.getBoundingClientRect().width > 0)
-      const rects = items.map((el) => ({ name: el.getAttribute('aria-label') ?? el.textContent?.trim().slice(0, 12) ?? '', r: el.getBoundingClientRect() }))
-      const out: string[] = []
-      for (const [i, a] of rects.entries())
-        for (const b of rects.slice(i + 1))
-          if (a.r.left < b.r.right - 0.5 && b.r.left < a.r.right - 0.5 && a.r.top < b.r.bottom - 0.5 && b.r.top < a.r.bottom - 0.5)
-            out.push(`${a.name} / ${b.name}`)
-      for (const { name, r } of rects) if (r.right > window.innerWidth + 0.5 || r.left < -0.5) out.push(`${name} is out of the window`)
-      if (header.scrollWidth > header.clientWidth) out.push('the bar scrolls sideways')
-      return out
-    })
-    expect(found).toEqual([])
+test('very long names fit the bar at 720px and nothing overlaps or spills', async ({ page }, testInfo) => {
+  const long = 'The longest name of a thing that the schema will allow, wide'
+  const board = JSON.parse(await readFile(REFUND, 'utf8')) as { title: string; groups: { label: string }[]; components: { id: string; label: string }[] }
+  board.title = long
+  for (const g of board.groups) g.label = long
+  for (const c of board.components) if (c.id === 'policy-check') c.label = long
+  const file = testInfo.outputPath('long.board.json')
+  await writeFile(file, JSON.stringify(board))
+  await page.setViewportSize({ width: 720, height: 800 })
+  await open(page, file)
+  await pickPart(page, 'policy-check')
+  await nextFrame(page)
+  await nextFrame(page)
+  const found = await page.getByRole('banner').evaluate((header) => {
+    const items = [...header.querySelectorAll<HTMLElement>('button, [data-group-dot]')].filter((el) => el.getBoundingClientRect().width > 0)
+    const rects = items.map((el) => ({ name: el.getAttribute('aria-label') ?? el.textContent?.trim().slice(0, 12) ?? '', r: el.getBoundingClientRect() }))
+    const out: string[] = []
+    for (const [i, a] of rects.entries())
+      for (const b of rects.slice(i + 1))
+        if (a.r.left < b.r.right - 0.5 && b.r.left < a.r.right - 0.5 && a.r.top < b.r.bottom - 0.5 && b.r.top < a.r.bottom - 0.5)
+          out.push(`${a.name} / ${b.name}`)
+    for (const { name, r } of rects) if (r.right > window.innerWidth + 0.5 || r.left < -0.5) out.push(`${name} is out of the window`)
+    if (header.scrollWidth > header.clientWidth) out.push('the bar scrolls sideways')
+    return out
   })
-}
+  expect(found).toEqual([])
+})

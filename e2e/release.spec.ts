@@ -47,11 +47,12 @@ test.afterAll(() => {
   rmSync(BUILD, { recursive: true, force: true })
 })
 
-test('the folder holds the build, the server, the command, the instructions, and the license, and nothing else', () => {
+test('the folder holds the build, the server, the command, the instructions, the README, and the license, and nothing else', () => {
   const listing = readdirSync(FOLDER).sort()
   expect(listing).toEqual([
     'LICENSE',
     'README-run.txt',
+    'README.md',
     'bridge.mjs',
     'copies.mjs',
     'dist',

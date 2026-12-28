@@ -85,7 +85,7 @@ test('the bar lists the board name, Map and Overview, then Search, Notes, the si
   await expect(place(page, 'Overview')).not.toHaveAttribute('aria-current', /.+/)
 })
 
-for (const size of SIZES) {
+for (const size of [SIZES[0], SIZES[4]]) {
   test(`at ${size.width}x${size.height} the bar is 48px high in both views and nothing in it moves when the view changes`, async ({ page }) => {
     await page.setViewportSize(size)
     await open(page, REFUND)

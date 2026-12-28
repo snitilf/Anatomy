@@ -220,6 +220,8 @@ describe('a layer file that somebody else writes', () => {
     act(() => dispatch({ type: 'noteAdded', kind: 'note', text: 'v1', target: { type: 'board' }, id: 'note-aaaaaa', now: new Date() }))
     await waitFor(() => expect(mine(folder)).toEqual(['v1']))
     await saved()
+    // Only the save reads what the other window wrote. A page that had shown it would replace words that the user saw, with no copy.
+    stopLooking(folder)
     addThere(folder, (layer) => ({ ...plus('theirs', 'note-theirs')(layer), notes: [noteOf('w', 'note-aaaaaa'), noteOf('theirs', 'note-theirs')] }))
 
     const gate = gated()
@@ -358,6 +360,67 @@ describe('a layer file that somebody else writes', () => {
     gate.resolve()
     await waitFor(() => expect(mine(folder)).toEqual(['Kept in the page']))
     await saved()
+    expect(await notice()).toBeNull()
+  })
+
+  /** This browser holds the other board, so it opens with a saved version of itself. */
+  async function holdOtherBoard() {
+    const { openStore } = await import('../workspace/db')
+    const store = await openStore()
+    await store.saveBoard(JSON.parse(otherBoard) as Parameters<typeof store.saveBoard>[0])
+    store.close()
+  }
+  const openOther = async () => {
+    act(() => openBoardText(otherBoard, 'other.board.json'))
+    await panel().findByRole('heading', { name: 'Another board' })
+  }
+
+  it('takes its notice with it when a board that this browser holds opens', async () => {
+    await holdOtherBoard()
+    await page(repo({ [FILES.board]: refundRaw, [FILES.layer]: bad }))
+    await waitFor(async () => expect(await notice()).not.toBeNull())
+    await openOther()
+    expect(await notice()).toBeNull()
+  })
+
+  it.each([
+    ['holds', holdOtherBoard],
+    ['does not hold', async () => {}],
+  ])('names a copy that the save on the way out made over the next board, which this browser %s', async (_, hold) => {
+    await hold()
+    const { folder, dispatch } = await page()
+    stopLooking(folder)
+    put(folder, FILES.layer, bad)
+    act(() => dispatch({ type: 'noteAdded', kind: 'note', text: 'on the way out', target: { type: 'board' }, id: 'note-aaaaaa', now: new Date() }))
+    await openOther()
+    expect(mine(folder)).toEqual(['on the way out'])
+    expect(await notice()).not.toBeNull()
+    // It could be read over this board, so it goes with it.
+    act(() => openBoardText(refundRaw, 'refund.board.json'))
+    await opened()
+    expect(await notice()).toBeNull()
+  })
+
+  const pickFolder = (access: Awaited<ReturnType<typeof page>>['access'], files: Record<string, string>) => {
+    access.next = createMemoryFolder('second', new Map(Object.entries(files).map(([name, text]) => [name, { text, lastModified: 1 }])))
+    fireEvent.click(screen.getByRole('button', { name: 'Pick again' }))
+  }
+
+  it.each([
+    ['the user goes home', () => fireEvent.click(screen.getByRole('button', { name: 'Start screen' }))],
+    ['a folder with no board opens', (access: Parameters<typeof pickFolder>[0]) => pickFolder(access, {})],
+    ['a folder with a broken board opens', (access: Parameters<typeof pickFolder>[0]) => pickFolder(access, { [FILES.board]: '{' })],
+  ])('names a copy that the save on the way out made once on the start screen, when %s', async (_, leave) => {
+    const { folder, access, dispatch } = await page()
+    stopLooking(folder)
+    put(folder, FILES.layer, bad)
+    act(() => dispatch({ type: 'noteAdded', kind: 'note', text: 'on the way out', target: { type: 'board' }, id: 'note-aaaaaa', now: new Date() }))
+    leave(access)
+    await waitFor(() => expect(document.querySelector('main[data-empty]')).not.toBeNull())
+    expect(mine(folder)).toEqual(['on the way out'])
+    expect(await notice()).not.toBeNull()
+    act(() => openBoardText(refundRaw, 'refund.board.json'))
+    await opened()
     expect(await notice()).toBeNull()
   })
 
@@ -640,6 +703,18 @@ describe('a layer file that somebody else writes', () => {
       await panel().findByRole('heading', { name: 'Another board' })
       const parked = folder.files.get(parkedFile(NOTHING.boardId))?.text ?? '{}'
       expect((JSON.parse(parked) as Layer).notes.map((n) => n.text)).toEqual(['Kept in the page'])
+    })
+
+    it('names the copy that the save made over the board that was waiting for it', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      const { folder, heal } = await failing()
+      stopLooking(folder)
+      put(folder, FILES.layer, bad)
+      await folder.write(FILES.board, later(otherBoard, 2))
+      await look()
+      await heal()
+      await panel().findByRole('heading', { name: 'Another board' })
+      expect(await notice()).not.toBeNull()
     })
 
     it('asks nothing when a note that comes while the waiting board opens cannot be saved', async () => {

@@ -258,14 +258,14 @@ describe('How to make a board matches the start screen', () => {
   it('on a page of the local server, ends with the command that opens the map', async () => {
     const { dialog, steps } = await dialogSteps(true)
     expect(steps).toHaveLength(3)
-    expect(steps[2]).toContain('Run anatomy in your project to open the map.')
+    expect(steps[2]).toContain('Run npx @snitilf/anatomy in your project to open the map.')
     expect(steps.join(' ')).not.toMatch(/install/i)
     expect(within(dialog).getByRole('textbox', { name: 'Prompt for your agent', hidden: true })).toHaveValue(AGENT_PROMPT)
   })
 
-  it('on a page with no token, says to install Anatomy first, as the start screen does', async () => {
+  it('on a page with no token, ends with the same command, which needs no install', async () => {
     const { steps } = await dialogSteps()
-    expect(steps[2]).toContain('Install Anatomy on your computer, then run anatomy in your project to open the map.')
+    expect(steps[2]).toContain('Run npx @snitilf/anatomy in your project to open the map.')
   })
 })
 
@@ -290,13 +290,13 @@ describe('the start screen of a page of the local server', () => {
     expect(run.textContent).not.toMatch(/install/i)
     expect(main.getAllByRole('button', { name: 'Copy command' })).toEqual([within(run).getByRole('button', { name: 'Copy command' })])
     fireEvent.click(within(run).getByRole('button', { name: 'Copy command' }))
-    await waitFor(() => expect(writeText).toHaveBeenCalledWith('anatomy'))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('npx @snitilf/anatomy'))
   })
 
-  it('offers no command to copy on a page with no token, which says to install Anatomy', async () => {
+  it('offers no command to copy on a page with no token, which names it', async () => {
     const main = await startPage()
     const steps = await main.findByTestId('start-steps')
-    expect(within(steps).getAllByRole('listitem')[0]!.textContent).toContain('Install Anatomy on your computer, then run anatomy in the project folder.')
+    expect(within(steps).getAllByRole('listitem')[0]!.textContent).toContain('Run npx @snitilf/anatomy in the project folder.')
     expect(main.queryByRole('button', { name: 'Copy command' })).not.toBeInTheDocument()
   })
 })

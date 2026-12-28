@@ -160,7 +160,8 @@ const coveredWords = (page: Page) =>
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
-for (const file of BOARDS) {
+// That no surviving card moves is held on every board by src/app/revision.test.ts, so two boards are enough here.
+for (const file of BOARDS.slice(1)) {
   test(`a new revision of ${file.split('/').pop()} keeps every card still and marks what changed`, async ({ page }, testInfo) => {
     await openStandInFolder(page, file)
     const before = await places(page)
@@ -258,7 +259,7 @@ test('the bead of a revision opens to its word on hover, keyboard focus and sele
   await expect(word(mark)).toBeVisible()
 })
 
-for (const file of BOARDS) {
+for (const file of [BOARDS[0]!, BOARDS[2]!]) {
   test(`the beads of ${file.split('/').pop()} stay off the words of their cards`, async ({ page }, testInfo) => {
     await openStandInFolder(page, file)
     const { path } = await revise(file, testInfo, 3)
@@ -277,26 +278,25 @@ for (const file of BOARDS) {
   })
 }
 
-// Boards that are large enough to reach the far view.
-for (const file of ['e2e/fixtures/forty-parts.board.json', 'e2e/fixtures/sixty-parts.board.json']) {
-  test(`the beads of ${file.split('/').pop()} stay on the map far out`, async ({ page }, testInfo) => {
-    await openStandInFolder(page, file)
-    const { path, removed } = await revise(file, testInfo)
-    await openRevision(page, path)
-    expect(await toFar(page)).toBe(true)
-    const added = part(page, 'Added in revision')
-    await expectShut(added, 'new')
-    const ghost = page.locator('.react-flow__node-ghost')
-    await expect(ghost).toHaveCount(1)
-    await expectShut(ghost, 'removed')
-    await expect(ghost.getByText(removed.label, { exact: true })).toBeHidden()
-    // The word is in the name tag of the tile, and the bead stays shut under the pointer.
-    await added.hover()
-    await expect(added.locator('[data-name-tag]')).toHaveText('Added in revision, New')
-    await expect(added.locator('[data-name-tag]')).toBeVisible()
-    await expect(word(added)).toBeHidden()
-  })
-}
+// A board that is large enough to reach the far view.
+test('the beads of sixty-parts.board.json stay on the map far out', async ({ page }, testInfo) => {
+  const file = 'e2e/fixtures/sixty-parts.board.json'
+  await openStandInFolder(page, file)
+  const { path, removed } = await revise(file, testInfo)
+  await openRevision(page, path)
+  expect(await toFar(page)).toBe(true)
+  const added = part(page, 'Added in revision')
+  await expectShut(added, 'new')
+  const ghost = page.locator('.react-flow__node-ghost')
+  await expect(ghost).toHaveCount(1)
+  await expectShut(ghost, 'removed')
+  await expect(ghost.getByText(removed.label, { exact: true })).toBeHidden()
+  // The word is in the name tag of the tile, and the bead stays shut under the pointer.
+  await added.hover()
+  await expect(added.locator('[data-name-tag]')).toHaveText('Added in revision, New')
+  await expect(added.locator('[data-name-tag]')).toBeVisible()
+  await expect(word(added)).toBeHidden()
+})
 
 test('Tidy layout lays the board out again from the keyboard, and undo puts every card back', async ({ page }, testInfo) => {
   const file = BOARDS[2]!

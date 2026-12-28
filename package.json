@@ -1,8 +1,8 @@
 {
   "name": "anatomy",
   "private": true,
-  "version": "0.3.0",
-  "description": "A local browser app that turns a plan, feature, or project into a map you can explore, question, and mark up.",
+  "version": "0.4.0",
+  "description": "Agents write the code, and you stay the architect: a local map of any codebase, feature, or plan that you explore, question, and mark up.",
   "author": "Filip Snitil",
   "license": "MIT",
   "homepage": "https://github.com/snitilf/Anatomy#readme",

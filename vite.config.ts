@@ -3,8 +3,8 @@ import { configDefaults, defineConfig } from 'vitest/config'
 import { anatomyBridge } from './scripts/lib/bridge.ts'
 import { anatomyCli } from './scripts/lib/cliBundle.ts'
 import { contentSecurityPolicy } from './scripts/lib/csp.ts'
-import { iconLicense } from './scripts/lib/iconLicense.ts'
 import { hoverGate } from './scripts/lib/hoverGate.ts'
+import { licenseNotices } from './scripts/lib/notices.ts'
 import { ringGate } from './scripts/lib/ringGate.ts'
 
 /** The notices of everything the build ships that someone else wrote. */
@@ -39,7 +39,7 @@ export default defineConfig({
   // The dev server ignores this value and serves from the root.
   base: './',
   // anatomyCli bundles the `anatomy` tool that the app writes into a project as `.anatomy/anatomy.mjs`.
-  plugins: [react(), anatomyCli(), contentSecurityPolicy(), anatomyBridge(), iconLicense(NOTICES)],
+  plugins: [react(), anatomyCli(), contentSecurityPolicy(), anatomyBridge(), licenseNotices(NOTICES)],
   // No rule on `:hover` draws unless the pointer moved, and none on `:focus-visible` unless the user moved the focus with a key.
   css: { postcss: { plugins: [hoverGate, ringGate] } },
   // `cors: false` turns off the CORS middleware of Vite. By default it answers a preflight and sends `Access-Control-Allow-Origin` to any

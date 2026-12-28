@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { z } from 'zod'
 import { SEND_PROMPT } from '../app/agentPrompts'
-import { agentReadme } from '../app/agentReadme'
+import { agentFiles, agentReadme } from '../app/agentReadme'
 import { readFeedback } from '../board/advice'
 import { boardJsonSchema } from '../board/jsonSchema'
 import { LIMITS } from '../board/schema'
@@ -28,6 +28,7 @@ const flags = [...new Set([...help.matchAll(/^ {2}(--[a-z-]+)/gm)].map((m) => m[
 const docs: Record<string, string> = {
   'README.md': read('README.md'),
   'CLAUDE.md': read('CLAUDE.md'),
+  'CONTRIBUTING.md': read('CONTRIBUTING.md'),
   'docs/authoring-guide.md': read('docs/authoring-guide.md'),
   'docs/board-format.md': read('docs/board-format.md'),
   'skills/anatomy/SKILL.md': read('skills/anatomy/SKILL.md'),
@@ -129,14 +130,17 @@ describe('the setup section of the agent instructions', () => {
   const setup = section('Set up Anatomy for the user')
   const own = section('Changing Anatomy itself')
 
-  it('has the user run anatomy in the project folder', () => {
-    expect(setup).toMatch(/run `anatomy` in the project folder/)
+  it('has the user run the command that needs no install in the project folder', () => {
+    expect(setup).toContain('run `npx @snitilf/anatomy` in the project folder')
+    expect(docs['skills/anatomy/SKILL.md']).toContain('run `npx @snitilf/anatomy` in the project folder')
+    // The package `anatomy` on npm is another project.
+    for (const [name, text] of Object.entries(docs)) expect(text, name).not.toMatch(/npx anatomy/)
   })
 
-  it('has the agent check for the command, and install it as docs/command.md says', () => {
-    expect(setup).toContain('run `anatomy --version`')
-    expect(setup).toContain('section "Install" of `docs/command.md`')
-    expect(setup).not.toContain('section "Install" of `README.md`')
+  it('has the agent find in docs/command.md how to install the command', () => {
+    expect(setup).toContain('`docs/command.md` says which folder it opens, how to stop it, how to install it')
+    expect(read('docs/command.md')).toMatch(/^## Install\n[\s\S]*?^npm install -g @snitilf\/anatomy$/m)
+    expect(read('docs/command.md')).toContain('`anatomy stop` stops Anatomy')
   })
 
   it('says that its paths are relative to the Anatomy repository, and never says "this repository"', () => {
@@ -147,9 +151,10 @@ describe('the setup section of the agent instructions', () => {
   it('has README.md send the reader to the command, and to no other way to open a project', () => {
     const readme = docs['README.md']!
     const quick = readme.split(/^## Quick start\n/m)[1]!.split(/^## /m)[0]!
-    expect(quick).toMatch(/^1\. Build and install the `anatomy` command:/m)
-    expect(quick).toContain('npm install -g ./release/anatomy.tgz')
-    expect(quick).toMatch(/^2\. Open a terminal in your project folder and run the command:\n\n {3}```sh\n {3}anatomy\n/m)
+    expect(quick).toMatch(/^1\. Open a terminal in your project folder and run the command:\n\n {3}```sh\n {3}npx @snitilf\/anatomy\n/m)
+    // The first command of the page is this one, and the Node version stands above it.
+    expect(blocks(readme)[0]).toBe('npx @snitilf/anatomy')
+    expect(readme.split('```')[0]).toContain('Requires Node.js 24 or later')
     expect(readme).not.toMatch(/Open folder|folder picker/i)
   })
 
@@ -164,7 +169,7 @@ describe('the setup section of the agent instructions', () => {
   it('keeps the steps for the dev server under the work on Anatomy itself', () => {
     expect(own).toContain('npm run dev')
     expect(own).toContain('http://127.0.0.1:5173')
-    expect(own).toContain('Users of Anatomy need it only when they cannot install the command.')
+    expect(own).toContain('Users of Anatomy need it only when they cannot run the command.')
   })
 
   it('names no word of the command that this test reads as a board tool command', () => {
@@ -173,25 +178,52 @@ describe('the setup section of the agent instructions', () => {
   })
 })
 
-describe('the .gitignore lines of the user documents', () => {
-  // The agent texts say these lines once, in the README core, which every session reads. SKILL.md leaves them out.
-  it.each(['README.md', 'CLAUDE.md', 'the .anatomy/README.md that the app writes'])(
-    '%s also names the old layer backup, and says that kept/ ignores itself',
-    (name) => {
-      const paragraph = docs[name]!.split(/\n\s*\n/).find((p) => p.includes('.gitignore'))!
-      expect(paragraph, name).toContain('.anatomy/layer.backup.json')
-      expect(docs[name], name).toContain('The folder `.anatomy/kept/` ignores itself')
-    },
-  )
-})
-
 describe('the .gitignore lines', () => {
-  const ignored = ['layer.json', 'feedback.json', 'anatomy.mjs', 'patch.json', 'board.prev.json']
+  // The user reads the list in docs/command.md. The agent texts say it once, in the README core, which every session reads. SKILL.md leaves it out.
+  const command = read('docs/command.md')
+    .split(/^## What to commit\n/m)[1]!
+    .split(/^## /m)[0]!
+  const block = /^```gitignore\n([\s\S]*?)\n```$/m.exec(command)![1]!.split('\n')
+  const agentTexts = ['CLAUDE.md', 'the .anatomy/README.md that the app writes']
+  const paragraphOf = (name: string) => docs[name]!.split(/\n\s*\n/).find((p) => p.includes('.gitignore'))!
+  // The old layer backup is here too.
+  const ignored = [
+    'README.md',
+    'guide/',
+    'board.schema.json',
+    'anatomy.mjs',
+    'layer.json',
+    'layer.backup.json',
+    'feedback.json',
+    'patch.json',
+    'board.prev.json',
+  ]
 
-  it.each(['README.md', 'CLAUDE.md', 'the .anatomy/README.md that the app writes'])('%s lists every file of .anatomy that stays out of git', (name) => {
-    const paragraph = docs[name]!.split(/\n\s*\n/).find((p) => p.includes('.gitignore'))
-    expect(paragraph, name).toBeDefined()
-    expect(ignored.filter((file) => !paragraph!.includes(file))).toEqual([])
+  it('are in docs/command.md one for each file of .anatomy that stays out of git, and no other', () => {
+    expect(block.toSorted()).toEqual(ignored.map((file) => `.anatomy/${file}`).toSorted())
+    expect(command).toContain('The folder `.anatomy/kept/` ignores itself')
+    expect(command).toContain('Commit `.anatomy/board.json`')
+  })
+
+  it('cover every text file that the app writes for an agent', () => {
+    const uncovered = agentFiles()
+      .map((file) => `.anatomy/${file.name}`)
+      .filter((path) => !block.some((line) => (line.endsWith('/') ? path.startsWith(line) : path === line)))
+    expect(uncovered).toEqual([])
+  })
+
+  // A project has files and folders of these names of its own, so an ignore line without the folder would hide them too.
+  const prefixed = ['README.md', 'guide/', 'board.schema.json']
+
+  it.each(agentTexts)('%s lists every file of .anatomy that stays out of git, and says that kept/ ignores itself', (name) => {
+    const named = spans(paragraphOf(name))
+    expect(ignored.filter((file) => !named.includes(`.anatomy/${file}`) && (prefixed.includes(file) || !named.includes(file)))).toEqual([])
+    expect(prefixed.filter((file) => named.includes(file))).toEqual([])
+    expect(docs[name], name).toContain('The folder `.anatomy/kept/` ignores itself')
+  })
+
+  it('are one link away from README.md', () => {
+    expect(docs['README.md']).toContain('(docs/command.md#what-to-commit)')
   })
 })
 

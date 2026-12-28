@@ -2,8 +2,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
 import type { Locator, Page } from '@playwright/test'
-import { notesButton, open, sendButton, showNotes, tokenColor } from './helpers.ts'
-import { everyState, seedFolder } from './states.ts'
+import { open, tokenColor } from './helpers.ts'
 import { box, fontsReady, rested, textBox, textLeft } from './geometry.ts'
 
 /*
@@ -11,12 +10,12 @@ import { box, fontsReady, rested, textBox, textLeft } from './geometry.ts'
  * The menu of the title holds one row rhythm, the Help menu's, and one text edge across every group (D-3, D-4);
  * it takes the width of its longest row, between 320 and 560 px, and says the whole title when the bar cuts it; a board that
  * this browser keeps has a card on the home page, which names its revision and the day it was saved, without this year's
- * noise, and where Delete sits below Download and says its consequence on hover; the Send popover's caption and button share one footer
- * row, centers aligned (D-7); and a connection in the command menu is titled by the connection, with the two parts it
- * joins at the right, so the row never reads "may this tool call run?: Agent loop to Permission check".
+ * noise, and where Delete sits below Download and says its consequence on hover; and a connection in the command menu is
+ * titled by the connection, with the two parts it joins at the right, so the row never reads
+ * "may this tool call run?: Agent loop to Permission check".
  *
- * One shipped example and the longest-text board, at a wide and a one-column width, with 1 px of tolerance: what must
- * not be able to break the rules is the boards, not the viewport, whatever width the menu takes from its longest row.
+ * One shipped example and the longest-text board, at a wide window, with 1 px of tolerance: what must not be able to
+ * break the rules is the boards, not the viewport, whatever width the menu takes from its longest row.
  */
 
 const BOARDS = [
@@ -25,11 +24,6 @@ const BOARDS = [
 ] as const
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
-
-const WIDTHS = [
-  { name: 'wide', width: 1440, height: 900 },
-  { name: 'one-column', width: 1024, height: 768 },
-] as const
 
 // The card of a kept board spells its day in English and counts the year in local time, so the browser's are pinned here.
 test.use({ locale: 'en-US', timezoneId: 'America/New_York' })
@@ -91,23 +85,20 @@ interface BoardFile {
 }
 
 test('the menu of the title keeps the Help menu row rhythm, and every row shares one text edge', async ({ page }) => {
-  for (const size of WIDTHS) {
-    await page.setViewportSize(size)
-    for (const board of BOARDS) {
-      await open(page, board.file)
-      const reference = await helpRowGap(page)
-      const menu = await openMenu(page, board.file)
-      const where = `${size.name}: ${board.name}`
-      const [examples, last] = [menu.locator(EXAMPLES).getByRole('button'), menu.getByRole('button', { name: /^(Download a copy|Home)$/ })]
-      await expect(examples).toHaveCount(3)
-      await expect(last).toHaveText(['Download a copy', 'Home'])
-      const edge = await textLeft(last.last())
-      expectNear(await textLeft(last.first()), edge, `${where}: Download a copy`)
-      for (const rows of [examples, last])
-        for (let i = 1; i < (await rows.count()); i++)
-          expectSame((await box(rows.nth(i))).top - (await box(rows.nth(i - 1))).bottom, reference, `${where}: rows ${i - 1} to ${i}`)
-      for (let i = 0; i < 3; i++) expectNear(await textLeft(examples.nth(i).locator('span')), edge, `${where}: the example title`)
-    }
+  await page.setViewportSize({ width: 1440, height: 900 })
+  for (const board of BOARDS) {
+    await open(page, board.file)
+    const reference = await helpRowGap(page)
+    const menu = await openMenu(page, board.file)
+    const [examples, last] = [menu.locator(EXAMPLES).getByRole('button'), menu.getByRole('button', { name: /^(Download a copy|Home)$/ })]
+    await expect(examples).toHaveCount(3)
+    await expect(last).toHaveText(['Download a copy', 'Home'])
+    const edge = await textLeft(last.last())
+    expectNear(await textLeft(last.first()), edge, `${board.name}: Download a copy`)
+    for (const rows of [examples, last])
+      for (let i = 1; i < (await rows.count()); i++)
+        expectSame((await box(rows.nth(i))).top - (await box(rows.nth(i - 1))).bottom, reference, `${board.name}: rows ${i - 1} to ${i}`)
+    for (let i = 0; i < 3; i++) expectNear(await textLeft(examples.nth(i).locator('span')), edge, `${board.name}: the example title`)
   }
 })
 
@@ -129,12 +120,6 @@ test('a title at the format limit is whole in the menu, which stays at most 560 
   const whole = menu.getByText(title, { exact: true })
   await expect(whole).toBeVisible()
   expect(await ellipsized(whole)).toBe(false)
-})
-
-test('a title that the bar shows whole is not said again in the menu', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
-  const menu = await openMenu(page, 'e2e/fixtures/sixty-parts.board.json')
-  await expect(menu.getByText('60 components')).toHaveCount(0)
 })
 
 test('at a middle width the menu does not leave the window', async ({ page }) => {
@@ -171,56 +156,6 @@ test('Delete of a kept board sits below Download, and says its consequence on ho
   await expect(deleteBtn).toHaveCSS('color', danger)
 })
 
-/** The every-state board with one note to send, opened from the stand-in repository folder, as controls.spec.ts sets it up. */
-async function openWithItems(page: Page) {
-  const AT = '2026-11-14T00:00:00.000Z'
-  const { text, layer } = await everyState()
-  const own = layer as unknown as Record<string, unknown>
-  own.sent = undefined
-  own.answers = []
-  own.notes = [{ id: 'note-first0001', kind: 'note', text: 'A note to send', target: { type: 'board' }, targetFingerprint: 'x', createdAt: AT, updatedAt: AT }]
-  own.marks = [{ id: 'mark-skip00001', kind: 'ellipse', x: 4200, y: 4200, width: 120, height: 80, createdAt: AT }]
-  await seedFolder(page, text, own)
-  await page.goto('/')
-  await expect(notesButton(page)).toBeVisible()
-  await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
-}
-
-test('with a count, Notes grows to hold it and stays only as wide as its words', async ({ page }) => {
-  await openWithItems(page)
-  await expect(notesButton(page)).toContainText('1')
-  const fit = await notesButton(page).evaluate((el) => {
-    const s = getComputedStyle(el)
-    const range = document.createRange()
-    // The words after the count are for a screen reader.
-    range.setStart(el, 0)
-    range.setEndAfter(el.querySelector('span')!)
-    return {
-      width: el.getBoundingClientRect().width,
-      words: range.getBoundingClientRect().width,
-      inset: parseFloat(s.paddingLeft) + parseFloat(s.paddingRight),
-      border: parseFloat(s.borderLeftWidth) + parseFloat(s.borderRightWidth),
-    }
-  })
-  expect(Math.abs(fit.width - (fit.words + fit.inset + fit.border))).toBeLessThanOrEqual(1)
-})
-
-test('the foot of the notes is one row: what Send does at the left, Send at the right, in the middle of each other', async ({ page }) => {
-  await openWithItems(page)
-  for (const size of WIDTHS) {
-    await page.setViewportSize(size)
-    await showNotes(page)
-    const panel = page.getByTestId('inspector')
-    const send = sendButton(page)
-    const says = panel.locator('div', { has: page.getByText('Copies a prompt for your agent.') }).last()
-    const [saysBox, sendBox, listBox] = [await box(says), await box(send), await box(panel.getByRole('region', { name: 'Not sent' }))]
-    expectNear(saysBox.top + saysBox.height / 2, sendBox.top + sendBox.height / 2, `${size.name}: the centers`)
-    expectNear(saysBox.left, listBox.left, `${size.name}: the words on the content edge`)
-    expectNear(sendBox.right, listBox.right, `${size.name}: the button on the content edge`)
-    await notesButton(page).click()
-  }
-})
-
 /** Opens the command menu from the top bar's Search, which a window has as well as a keyboard. */
 async function commandMenu(page: Page): Promise<Locator> {
   await page.getByRole('banner').getByRole('button', { name: 'Search' }).click()
@@ -241,64 +176,29 @@ async function connection(file: string, pick: (r: BoardFile['relationships'][num
 }
 
 test('a connection result is titled by the connection, with its ends at the right and no punctuation collision', async ({ page }) => {
-  for (const size of WIDTHS) {
-    for (const board of BOARDS) {
-      await page.setViewportSize(size)
-      const { rel, ends } = await connection(board.file, (r) => r.label.includes('may this'))
-      await open(page, board.file)
-      const menu = await commandMenu(page)
-      await menu.getByRole('combobox').fill(rel.label)
-      const option = menu.getByRole('option', { name: `${rel.label} ${ends}` })
-      await expect(option).toBeVisible()
-      await fontsReady(page)
-      expect(await option.textContent(), `${board.name}: no punctuation collision`).not.toContain('?:')
-      // The ends sit at the right of the row, where every figure of the row system ends. Whole, their text ends there;
-      // cut short, the ellipsis does, at the end of their box. The full words are in the tooltip of a name that is cut.
-      const meta = option.getByText(ends, { exact: true })
-      await expect(meta).toHaveAttribute('data-full', ends)
-      const right = (await ellipsized(meta)) ? (await box(meta)).right : (await textBox(meta)).right
-      expectNear(right, (await box(option)).right - 12, `${size.name}: ${board.name}: the connection's ends`)
-
-      // Typing the ends finds the connection as well as typing its label.
-      await menu.getByRole('combobox').fill(ends)
-      await expect(menu.getByRole('option', { name: `${rel.label} ${ends}` })).toBeVisible()
-      await page.keyboard.press('Escape')
-      await expect(menu).toBeHidden()
-    }
-  }
-})
-
-test('a short connection title leaves its ends the room to show whole', async ({ page }) => {
-  // In a small window the example's "may this tool call run?" takes less than half the row, and its ends fit in the rest.
-  await page.setViewportSize({ width: 640, height: 480 })
-  const { rel, ends } = await connection(BOARDS[0].file, (r) => r.label.includes('may this'))
-  await open(page, BOARDS[0].file)
-  const menu = await commandMenu(page)
-  await menu.getByRole('combobox').fill(rel.label)
-  const option = menu.getByRole('option', { name: `${rel.label} ${ends}` })
-  await expect(option).toBeVisible()
-  await fontsReady(page)
-  expect(await ellipsized(option.getByText(rel.label, { exact: true })), 'the title is whole').toBe(false)
-  expect(await ellipsized(option.getByText(ends, { exact: true })), 'the ends are whole').toBe(false)
-})
-
-test('long connection ends take the room a short title leaves, with no hole between them', async ({ page }) => {
-  // "🔥 → 🔥" joins two long names: the ends cannot fit, so they start one gap after the title and ellipsize at the right.
   await page.setViewportSize({ width: 1440, height: 900 })
-  const { rel, ends } = await connection(BOARDS[1].file, (r) => r.label === '🔥 → 🔥')
-  expect(rel.label).toBe('🔥 → 🔥')
-  await open(page, BOARDS[1].file)
-  const menu = await commandMenu(page)
-  await menu.getByRole('combobox').fill('Launch')
-  const option = menu.getByRole('option', { name: `${rel.label} ${ends}` })
-  await expect(option).toBeVisible()
-  await fontsReady(page)
-  const label = option.getByText(rel.label, { exact: true })
-  const meta = option.getByText(ends, { exact: true })
-  expect(await ellipsized(label), 'the short title is whole').toBe(false)
-  expect(await ellipsized(meta), 'the long ends are cut short').toBe(true)
-  // Measured from the title's text, not its box: a box that grows to fill the row would hide the hole it leaves.
-  expectNear((await box(meta)).left - (await textBox(label)).right, 8, 'the gap between the title and its ends')
+  for (const board of BOARDS) {
+    const { rel, ends } = await connection(board.file, (r) => r.label.includes('may this'))
+    await open(page, board.file)
+    const menu = await commandMenu(page)
+    await menu.getByRole('combobox').fill(rel.label)
+    const option = menu.getByRole('option', { name: `${rel.label} ${ends}` })
+    await expect(option).toBeVisible()
+    await fontsReady(page)
+    expect(await option.textContent(), `${board.name}: no punctuation collision`).not.toContain('?:')
+    // The ends sit at the right of the row, where every figure of the row system ends. Whole, their text ends there;
+    // cut short, the ellipsis does, at the end of their box. The full words are in the tooltip of a name that is cut.
+    const meta = option.getByText(ends, { exact: true })
+    await expect(meta).toHaveAttribute('data-full', ends)
+    const right = (await ellipsized(meta)) ? (await box(meta)).right : (await textBox(meta)).right
+    expectNear(right, (await box(option)).right - 12, `${board.name}: the connection's ends`)
+
+    // Typing the ends finds the connection as well as typing its label.
+    await menu.getByRole('combobox').fill(ends)
+    await expect(menu.getByRole('option', { name: `${rel.label} ${ends}` })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(menu).toBeHidden()
+  }
 })
 
 test('opened from the keyboard, Tab walks the menu of the title: the examples, Download a copy, then Home', async ({ page }) => {

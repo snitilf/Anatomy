@@ -2,6 +2,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { build, type Rolldown } from 'vite'
 import { beforeAll, describe, expect, it } from 'vitest'
+import { OWN_TEXTS } from './lib/notices.ts'
 
 const root = process.cwd()
 
@@ -298,6 +299,20 @@ describe('the license notices of the build', () => {
   it('name every dependency of the app with its version', () => {
     const { dependencies } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { dependencies: Record<string, string> }
     expect(Object.entries(dependencies).filter(([name, version]) => !notices().includes(`## ${name} - ${version} (`))).toEqual([])
+  })
+
+  it('have a license text under every package, also one that publishes none', () => {
+    const sections = notices()
+      .split(/^(?=## \S+ - )/m)
+      .slice(1)
+      .map((section) => section.split('\n'))
+    expect(sections.length).toBeGreaterThan(10)
+    expect(sections.filter(([, ...text]) => !text.join('').trim()).map(([heading]) => heading)).toEqual([])
+  })
+
+  it('keep a license text of their own only for a package that the app ships', () => {
+    const kept = readdirSync(OWN_TEXTS).map((file) => file.replace(/\.txt$/, '').replace('__', '/'))
+    expect(kept.filter((name) => !notices().includes(`## ${name} - `))).toEqual([])
   })
 
   it('hold the text of the icon license, whose paths are copied into the app', () => {

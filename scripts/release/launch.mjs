@@ -30,9 +30,17 @@ const PAGE_TITLE = '<title>Anatomy</title>'
 
 const here = nodePath.dirname(fileURLToPath(import.meta.url))
 
+/** What the user types to run this copy. The cache of `npx` and the folder from the zip, `anatomy-<version>`, put no `anatomy` on the PATH. */
+export function commandOf(folder, platform = process.platform) {
+  if (/[\\/]_npx[\\/]/.test(folder)) return 'npx @snitilf/anatomy'
+  const separator = platform === 'win32' ? '\\' : '/'
+  return /[\\/]anatomy-\d[^\\/]*$/.test(folder) ? `node ${shellPath(`${folder}${separator}launch.mjs`, platform)}` : 'anatomy'
+}
+const ME = commandOf(here)
+
 const BOARD_TOOL = ['validate', 'apply', 'fmt', 'feedback', 'outline', 'show', 'stale', 'schema', 'topic', 'id']
-const GO = 'Go to a project folder first: cd <project>, then run anatomy.'
-const CANNOT_START = 'Anatomy could not start here. Run anatomy in your own terminal.'
+const GO = `Go to a project folder first: cd <project>, then run ${ME}.`
+const CANNOT_START = `Anatomy could not start here. Run ${ME} in your own terminal.`
 const NOT_RUNNING = 'Anatomy is not running.'
 
 const HELP = `Usage: anatomy [--here] [--no-open]
@@ -81,7 +89,7 @@ export function readWords(given, isFolder, platform = process.platform) {
   const unknown = words.find((word) => !known.includes(word))
   if (unknown !== undefined) {
     const isOne = unknown !== '' && isFolder(unknown)
-    return { problem: isOne ? `anatomy takes no folder. Go to the project folder first: cd ${shellPath(plain(unknown), platform)}, then run anatomy.` : HELP }
+    return { problem: isOne ? `anatomy takes no folder. Go to the project folder first: cd ${shellPath(plain(unknown), platform)}, then run ${ME}.` : HELP }
   }
   if (words.includes('--help')) return { action: 'help' }
   if (words.includes('--version')) return { action: 'version' }
@@ -208,10 +216,10 @@ function launch({ port, homeDir, env }) {
 }
 
 const portBlocked = ({ port }) =>
-  `Port ${port} was blocked by the system, so Anatomy could not start. Run anatomy in your own terminal, or allow local ports in your sandbox.`
+  `Port ${port} was blocked by the system, so Anatomy could not start. Run ${ME} in your own terminal, or allow local ports in your sandbox.`
 
 const anotherAnatomy = ({ port }) =>
-  `Another Anatomy is running on port ${port}. Stop it with Ctrl+C in its terminal, or close its tabs and wait 5 minutes. Then run anatomy again.`
+  `Another Anatomy is running on port ${port}. Stop it with Ctrl+C in its terminal, or close its tabs and wait 5 minutes. Then run ${ME} again.`
 
 /** The program in a field listing of `lsof` that listens where Anatomy would, as name and number. */
 function listenerIn(listing, port) {
@@ -246,11 +254,11 @@ function holderOf({ port, homeDir }) {
 async function verdict(run, found, waited) {
   const { port } = run
   if (found.free) return undefined
-  if (found.isOld) return new Stop(`An older Anatomy is running on port ${port}. Stop it with Ctrl+C in its terminal, then run anatomy again.`)
+  if (found.isOld) return new Stop(`An older Anatomy is running on port ${port}. Stop it with Ctrl+C in its terminal, then run ${ME} again.`)
   // A server that ends cuts its connections off.
   if ((found.instance !== undefined || found.wasCutOff) && waited < STATE_LIMIT_MS) return undefined
   if (found.instance !== undefined) return new Stop(anotherAnatomy(run))
-  return new Stop(`Port ${port} is in use by ${(await holderOf(run)) ?? 'another program'}. Stop that program, then run anatomy again.`)
+  return new Stop(`Port ${port} is in use by ${(await holderOf(run)) ?? 'another program'}. Stop that program, then run ${ME} again.`)
 }
 
 /** Makes sure that a server of this version runs on the port, and returns it. Another command may start, stop or replace one at the same time. */
@@ -263,7 +271,7 @@ async function ensureServer(run) {
     if (found.server) {
       if (found.server.version === run.version) return found.server
       if (!found.server.background) {
-        throw new Stop(`Anatomy ${found.server.version} is running in a terminal. Stop it there with Ctrl+C, then run anatomy again.`)
+        throw new Stop(`Anatomy ${found.server.version} is running in a terminal. Stop it there with Ctrl+C, then run ${ME} again.`)
       }
       // Once only, so two commands of two versions do not stop the server of each other for ever.
       if (replaced || Date.now() - since > START_LIMIT_MS) throw new Stop(anotherAnatomy(run))
@@ -369,7 +377,7 @@ async function start(run, { here: exact, open }) {
   if (!hasBoard) console.log(`${name} has no board yet. In the browser, click Copy prompt and give the prompt to your agent.`)
   else if (opened) console.log(`Anatomy opened ${name} in your browser.`)
   // A server in a terminal stays until Ctrl+C.
-  if (server.background) console.log('It stops about 5 minutes after you close its tabs, or run anatomy stop.')
+  if (server.background) console.log(`It stops about 5 minutes after you close its tabs, or run ${ME} stop.`)
 }
 
 const runningAt = ({ port }) => `Anatomy is running at http://${HOST}:${port}.`

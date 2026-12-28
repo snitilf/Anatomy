@@ -2,17 +2,12 @@
 import { expect, test } from './test.ts'
 import { open, pickPart, pointerRules, settleMap, tokenColor } from './helpers.ts'
 
-const BOARDS = [
-  { name: 'anatomy', file: 'e2e/fixtures/anatomy.board.json' },
-  { name: 'claude code harness', file: 'e2e/fixtures/claude-code-harness.board.json' },
-  { name: 'large language model', file: 'e2e/fixtures/how-an-llm-works.board.json' },
-  { name: 'refund approval', file: 'e2e/fixtures/refund-approval.board.json' },
-  { name: 'url shortener', file: 'e2e/fixtures/url-shortener.board.json' },
-  { name: 'sixteen parts', file: 'e2e/fixtures/sixteen-parts.board.json' },
-  { name: 'forty parts', file: 'e2e/fixtures/forty-parts.board.json' },
-]
+const ANATOMY = { name: 'anatomy', file: 'e2e/fixtures/anatomy.board.json' }
+const HARNESS = { name: 'claude code harness', file: 'e2e/fixtures/claude-code-harness.board.json' }
+const SIXTEEN = { name: 'sixteen parts', file: 'e2e/fixtures/sixteen-parts.board.json' }
+const FORTY = { name: 'forty parts', file: 'e2e/fixtures/forty-parts.board.json' }
 
-for (const board of BOARDS) {
+for (const board of [ANATOMY, HARNESS, FORTY]) {
   test(`labels keep every word whole and show in full: ${board.name}`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await open(page, board.file)
@@ -71,7 +66,7 @@ test('a label with no free place shows in full when its line is hovered, and not
   await expect(hidden).toHaveCSS('opacity', '1')
 })
 
-for (const board of BOARDS) {
+for (const board of [ANATOMY, HARNESS, SIXTEEN]) {
   test(`labels grown to stay readable at low zoom cover no card and no other label: ${board.name}`, async ({ page }) => {
     // A small window, so that every board can zoom out to about 0.8.
     await page.setViewportSize({ width: 1100, height: 640 })
@@ -115,8 +110,7 @@ for (const board of BOARDS) {
     for (let i = 0; i < found.labels.length; i++)
       for (let j = i + 1; j < found.labels.length; j++)
         expect(over(found.labels[i]!.box, found.labels[j]!.box), `${found.labels[i]!.id} covers ${found.labels[j]!.id}`).toBe(false)
-    // The crowded boards keep their labels quiet at this zoom, so only the others have any to check.
-    if (board.name !== 'forty parts') expect(found.labels.length).toBeGreaterThan(0)
+    expect(found.labels.length).toBeGreaterThan(0)
   })
 }
 

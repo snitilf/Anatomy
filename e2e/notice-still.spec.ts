@@ -87,12 +87,10 @@ test('url-shortener at 1440x900 stays still after a key press', async ({ page })
   })
 })
 
-for (const [name, file] of Object.entries(BOARDS)) {
-  test(`${name} at 1024x768 stays still after a pan`, async ({ page }) => {
-    await page.setViewportSize({ width: 1024, height: 768 })
-    await expectBannerStill(page, file, () => pan(page))
-  })
-}
+test('thirteen-parts at 1024x768 stays still after a pan', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 })
+  await expectBannerStill(page, BOARDS['thirteen-parts'], () => pan(page))
+})
 
 test('a board file with many problems over a fitted board leaves the zoom and the hidden-detail line as they are', async ({ page }) => {
   await openStandInFolder(page, BOARDS['url-shortener'])

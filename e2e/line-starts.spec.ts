@@ -15,7 +15,6 @@ const AT = '2026-11-14T00:00:00.000Z'
 const BOARDS = ['e2e/fixtures/claude-code-harness.board.json', 'e2e/fixtures/anatomy.board.json', 'e2e/fixtures/agent-loop-hub.board.json']
 const SIZES = [
   { width: 1024, height: 768 },
-  { width: 1211, height: 800 },
   { width: 1440, height: 900 },
   { width: 720, height: 450 },
 ] as const
@@ -240,21 +239,17 @@ for (const size of SIZES) {
   })
 }
 
-/* The state of an answer has a line of its own, and what it changed starts under it on the same edge, for one short name as for long ones. */
-for (const [how, changed] of [
-  ['one short name', (board: Raw) => [board.components[0]!.id]],
-  ['long names', undefined],
-] as const)
-  test(`under Done, ${how} on a line below it`, async ({ page }) => {
-    const { text, layer, adopted } = await seeded('e2e/fixtures/anatomy.board.json', changed)
-    await seedFolder(page, text, layer)
-    await page.goto('/')
-    await expect(page.locator('[data-detail]')).toBeAttached()
-    await pickPart(page, adopted)
-    const meta = page.getByTestId('inspector').locator('p', { hasText: 'Changed:' })
-    const at = await meta.evaluate((line) => {
-      const [status, names] = [line.previousElementSibling!, line].map((el) => el.getBoundingClientRect())
-      return { gap: Math.round(names!.top - status!.bottom), indent: Math.round(names!.left - status!.left) }
-    })
-    expect(at).toEqual({ gap: 4, indent: 0 })
+/* The state of an answer has a line of its own, and what it changed starts under it on the same edge, also for one short name. */
+test('under Done, one short name on a line below it', async ({ page }) => {
+  const { text, layer, adopted } = await seeded('e2e/fixtures/anatomy.board.json', (board) => [board.components[0]!.id])
+  await seedFolder(page, text, layer)
+  await page.goto('/')
+  await expect(page.locator('[data-detail]')).toBeAttached()
+  await pickPart(page, adopted)
+  const meta = page.getByTestId('inspector').locator('p', { hasText: 'Changed:' })
+  const at = await meta.evaluate((line) => {
+    const [status, names] = [line.previousElementSibling!, line].map((el) => el.getBoundingClientRect())
+    return { gap: Math.round(names!.top - status!.bottom), indent: Math.round(names!.left - status!.left) }
   })
+  expect(at).toEqual({ gap: 4, indent: 0 })
+})

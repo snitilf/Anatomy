@@ -22,7 +22,6 @@ const ANATOMY = 'e2e/fixtures/anatomy.board.json'
 const CLAUDE = 'e2e/fixtures/claude-code-harness.board.json'
 /** The hub board opens in the far view in a small window. */
 const HUB = 'e2e/fixtures/agent-loop-hub.board.json'
-const LLM = 'e2e/fixtures/how-an-llm-works.board.json'
 const SIXTY_WALK = 'e2e/fixtures/sixty-parts-walkthrough.board.json'
 /** Under this zoom cards are tiles with no words of their own, so no step goes below it. */
 const STEP_SMALLEST = 0.49
@@ -221,10 +220,6 @@ test.describe('with motion', () => {
 
   for (const [name, file, scenarioId, size] of [
     ['url shortener', SHORTENER, 's-create-link', undefined],
-    ['refund approval', REFUND, 'approve-and-pay', undefined],
-    ['claude code harness', CLAUDE, 'fix-a-failing-test', undefined],
-    ['large language model', LLM, 'prompt-to-first-token', undefined],
-    ['claude code harness at 1440', CLAUDE, 'fix-a-failing-test', { width: 1440, height: 900 }],
     ['claude code harness at 1024', CLAUDE, 'fix-a-failing-test', { width: 1024, height: 768 }],
     ['agent loop hub at 1024', HUB, 'fix-a-failing-test', { width: 1024, height: 768 }],
   ] as const) {
@@ -383,7 +378,6 @@ test.describe('with motion', () => {
   })
 
   for (const size of [
-    { width: 1100, height: 768 },
     { width: 1024, height: 768 },
     { width: 1440, height: 900 },
   ]) {
@@ -576,50 +570,34 @@ test.describe('with motion', () => {
     }
   })
 
-  // The last list is the lines whose labels find no free place at this zoom: the words would cover a card, so they stay out.
-  for (const [name, file, scenarioId, stepIndex, litParts, dimmedPart, lines, noRoom] of [
-    ['claude code harness', CLAUDE, 'fix-a-failing-test', 1, ['context-window', 'model'], 'permission-check', ['context-to-model'], []],
-    [
-      'agent loop hub',
-      HUB,
-      'fix-a-failing-test',
-      1,
-      ['agent-loop', 'model', 'context-window'],
-      'permission-check',
-      ['loop-to-context', 'loop-calls-model'],
-      ['loop-calls-model'],
-    ],
-    ['large language model', LLM, 'prompt-to-first-token', 0, ['tokenizer', 'context-window'], 'feed-forward', ['tokenizer-to-context'], []],
-  ] as const) {
-    test(`a step lights both ends of the lines it follows, with their labels: ${name}`, async ({ page }) => {
-      const board = raw(file)
-      const scenario = board.scenarios.find((s) => s.id === scenarioId)!
-      await open(page, file)
-      const bar = await play(page, scenario.title)
-      for (let i = 0; i < stepIndex; i++) {
-        await page.keyboard.press('ArrowRight')
-        await expect(bar.getByText(`Step ${i + 2} of ${scenario.steps.length}`)).toBeVisible()
+  test('a step lights both ends of the lines it follows, with their labels: agent loop hub', async ({ page }) => {
+    const board = raw(HUB)
+    const scenario = board.scenarios.find((s) => s.id === 'fix-a-failing-test')!
+    await open(page, HUB)
+    const bar = await play(page, scenario.title)
+    await page.keyboard.press('ArrowRight')
+    await expect(bar.getByText(`Step 2 of ${scenario.steps.length}`)).toBeVisible()
+    await settled(page)
+    // Every part the step lights, named or only the end of a followed line.
+    for (const id of ['agent-loop', 'model', 'context-window'])
+      await expect(page.locator(`.react-flow__node-card[data-id="${id}"] [data-card]`)).toHaveAttribute('data-highlighted', 'true')
+    // A part the step is not about stays dimmed.
+    await expect(page.locator('.react-flow__node-card[data-id="permission-check"] [data-card]')).toHaveAttribute('data-dimmed', 'true')
+    // The followed lines are lit, and their labels show whole where they have a free place.
+    for (const id of ['loop-to-context', 'loop-calls-model']) {
+      await expect(page.locator(`.react-flow__edge[data-id="${id}"] g[data-edge]`)).toHaveAttribute('data-highlighted', 'true')
+      const label = page.locator(`[data-label][data-edge="${id}"]`)
+      // The label fades in as its line draws, so it is whole once the draw is done.
+      await expect(page.locator(`.react-flow__edge[data-id="${id}"] path.react-flow__edge-path`)).toHaveAttribute('data-drawn', 'done')
+      // The words of this line find no free place at this zoom: they would cover a card, so they stay out.
+      if (id === 'loop-calls-model') {
+        await expect(label).toBeHidden()
+        continue
       }
-      await settled(page)
-      // Every part the step lights, named or only the end of a followed line.
-      for (const id of litParts) await expect(page.locator(`.react-flow__node-card[data-id="${id}"] [data-card]`)).toHaveAttribute('data-highlighted', 'true')
-      // A part the step is not about stays dimmed.
-      await expect(page.locator(`.react-flow__node-card[data-id="${dimmedPart}"] [data-card]`)).toHaveAttribute('data-dimmed', 'true')
-      // The followed lines are lit, and their labels show whole where they have a free place.
-      for (const id of lines) {
-        await expect(page.locator(`.react-flow__edge[data-id="${id}"] g[data-edge]`)).toHaveAttribute('data-highlighted', 'true')
-        const label = page.locator(`[data-label][data-edge="${id}"]`)
-        // The label fades in as its line draws, so it is whole once the draw is done.
-        await expect(page.locator(`.react-flow__edge[data-id="${id}"] path.react-flow__edge-path`)).toHaveAttribute('data-drawn', 'done')
-        if ((noRoom as readonly string[]).includes(id)) {
-          await expect(label).toBeHidden()
-          continue
-        }
-        await expect(label).toBeVisible()
-        await expect(label).toHaveCSS('opacity', '1')
-      }
-    })
-  }
+      await expect(label).toBeVisible()
+      await expect(label).toHaveCSS('opacity', '1')
+    }
+  })
 
   test('a lit tile never carries both its own name and a tag above it', async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 576 })

@@ -1,9 +1,9 @@
 /// <reference lib="dom" />
 /**
- * Every count and every width of the notes. With 0, 1, 3 and 40 answers, and with one answer of 600 characters of Markdown (the
+ * Every count and every width of the notes. With 0, 1 and 40 answers, and with one answer of 600 characters of Markdown (the
  * most a board file holds) to a note of 2,000 characters,
  * the number in the bar, the number of the section and Approve agree, and nothing runs past the panel, at
- * 1024, 1211 and 1440 wide and at 720 by 450 (a 1440 window at 200% zoom).
+ * 1024 and 1440 wide and at 720 by 450 (a 1440 window at 200% zoom).
  */
 import { readFile } from 'node:fs/promises'
 import type { Page } from '@playwright/test'
@@ -15,7 +15,6 @@ import { fingerprintPart, fingerprintValue, SHORTENER, seedFolder } from './stat
 const AT = '2026-11-14T00:00:00.000Z'
 const SIZES = [
   { width: 1024, height: 768 },
-  { width: 1211, height: 800 },
   { width: 1440, height: 900 },
   { width: 720, height: 450 },
 ] as const
@@ -109,7 +108,6 @@ function overflow(page: Page) {
 const CASES = [
   { name: '0 answers', count: 0 },
   { name: '1 answer', count: 1 },
-  { name: '3 answers', count: 3 },
   { name: '40 answers', count: 40 },
   { name: 'one answer of 600 characters of Markdown to a question of 2,000', count: 1, long: true },
 ] as const

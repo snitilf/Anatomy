@@ -59,7 +59,7 @@ describe('the README core', () => {
     '`agent-explanation`',
     '`documented-intent`',
     '`agent-proposal`',
-    'cited, not checked',
+    'Anatomy never checks a cited path',
     'Keep IDs stable',
     'unique across the whole board',
     'Raise `revision`',

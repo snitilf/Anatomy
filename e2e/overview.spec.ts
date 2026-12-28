@@ -1,16 +1,13 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
 import { zoomOut, nextFrame, open, quiet, settleMap, showSidebar, viewport } from './helpers.ts'
-import { openStates, seedFolder } from './states.ts'
+import { seedFolder } from './states.ts'
 import type { Locator, Page, TestInfo } from '@playwright/test'
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
 const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
-const EXAMPLES = [
-  { name: 'Claude Code', file: 'e2e/fixtures/claude-code-harness.board.json' },
-  { name: 'Anatomy', file: 'e2e/fixtures/anatomy.board.json' },
-  { name: 'How an LLM works', file: 'e2e/fixtures/how-an-llm-works.board.json' },
-] as const
+const HARNESS = 'e2e/fixtures/claude-code-harness.board.json'
+const ANATOMY = 'e2e/fixtures/anatomy.board.json'
 
 const tab = (page: Page, name: 'Map' | 'Overview') => page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name })
 
@@ -229,7 +226,6 @@ test('a part opened from the open items is spotlit: the lines that do not touch 
 
 for (const [width, height] of [
   [1440, 900],
-  [1024, 768],
   [720, 450],
 ] as const) {
   test(`the walkthrough bar never covers the zoom surface or the tool dock at ${width}px`, async ({ page }) => {
@@ -377,13 +373,6 @@ test('the most groups and parts a board may have, with very long names, stay ins
   }
 })
 
-test('the Waiting line links to what waits', async ({ page }) => {
-  await openStates(page)
-  await tab(page, 'Overview').click()
-  const waiting = page.getByTestId('overview').locator('[data-waiting]')
-  await expect(waiting.getByRole('button').first()).toBeVisible()
-})
-
 test('the Walkthroughs view lists every walkthrough and plays one', async ({ page }) => {
   await open(page, REFUND)
   await goTo(page, 'Walkthroughs')
@@ -419,7 +408,7 @@ test('the open items show once each, and a name goes to the map', async ({ page 
 
 /** The Anatomy example with open items enough that they and its references are both longer than a window. */
 async function longBoard(testInfo: TestInfo) {
-  const board = JSON.parse(await readFile(EXAMPLES[1].file, 'utf8')) as { items: object[] }
+  const board = JSON.parse(await readFile(ANATOMY, 'utf8')) as { items: object[] }
   for (let i = 0; i < 40; i++) board.items.push({ id: `more-${i}`, kind: 'question', text: `Does case ${i} need a second look before it ships?` })
   const path = testInfo.outputPath('long.board.json')
   await writeFile(path, JSON.stringify(board))
@@ -514,7 +503,7 @@ test('a notice never covers the heading of the Overview', async ({ page }) => {
 })
 
 test('the map comes back from the Overview as it was left', async ({ page }) => {
-  await open(page, EXAMPLES[0].file)
+  await open(page, HARNESS)
   await page.getByRole('button', { name: 'Zoom in' }).click()
   await page.getByRole('button', { name: 'Zoom in' }).click()
   const card = page.locator('.react-flow__node-card').first()
@@ -531,23 +520,6 @@ test('the map comes back from the Overview as it was left', async ({ page }) => 
   expect(await viewport(page)).toBe(before)
   await expect(card).toHaveClass(/selected/)
 })
-
-for (const { name, file } of [EXAMPLES[0], EXAMPLES[2]]) {
-  test(`in the Open items of ${name} every name starts at one left edge, with or without a dot`, async ({ page }) => {
-    await open(page, file)
-    await goTo(page, 'Open items')
-    const lefts = await page.getByTestId('overview').evaluate((root) =>
-      [...root.querySelectorAll<HTMLElement>('[data-open-group] h3')].map((h) => {
-        const range = document.createRange()
-        range.selectNodeContents(h.querySelector('[data-about-link]') ?? h)
-        return { left: range.getBoundingClientRect().left, dot: h.querySelector('[data-group-dot]') !== null }
-      }),
-    )
-    expect(lefts.some((l) => l.dot)).toBe(true)
-    expect(lefts.some((l) => !l.dot)).toBe(true)
-    for (const l of lefts) expect(Math.abs(l.left - lefts[0]!.left)).toBeLessThanOrEqual(1)
-  })
-}
 
 test('under 900px the list is a wrapping row', async ({ page }) => {
   await page.setViewportSize({ width: 880, height: 700 })

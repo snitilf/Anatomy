@@ -28,7 +28,7 @@ Read only this material: [list the files or notes you allow].
 Rules:
 - Use 6 to 12 parts. Group them as Frontend, Backend, Infrastructure, or similar, one level only.
 - Give every part and connection an honest source: user-stated for what I told you, agent-explanation for what you understood, agent-proposal for what you suggest, documented-intent only with a cited document.
-- Never claim that you checked code or saw it running. Cited paths are shown as "cited, not checked".
+- Never claim that you checked code or saw it running. Anatomy never checks a cited path.
 - Before you write, ask me a few plain questions, with your recommended answer for each. Record what stays unknown as "unknown" or "question" items.
 - Add 1 to 4 walkthroughs. Highlights name parts and connections only.
 - Every ID is unique across the whole board, and every reference must point at something that exists.

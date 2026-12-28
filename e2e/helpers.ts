@@ -18,6 +18,12 @@ export const MAP_BOARDS = [
     .map((f) => `e2e/fixtures/${f}`),
 ]
 
+/** The boards of a long table: the ones that every run takes, or every board with `EVERY_PAIR=1`. */
+export const boardsOfRun = (everyRun: readonly string[]) => (process.env.EVERY_PAIR ? MAP_BOARDS : everyRun)
+
+/** A board in the title of a test: the name of its file. */
+export const boardName = (file: string) => file.replace(/^.*\/|\.board\.json$/g, '')
+
 /** The desktop windows the reading checks run at. */
 export const DESKTOP_SIZES = [
   { width: 1440, height: 900 },

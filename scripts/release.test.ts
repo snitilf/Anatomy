@@ -10,7 +10,7 @@ const root = process.cwd()
 const text = (path: string) => (existsSync(join(root, path)) ? readFileSync(join(root, path), 'utf8') : `MISSING FILE ${path}`)
 const json = (path: string) => JSON.parse(text(path)) as Record<string, unknown>
 
-const pkg = json('package.json') as { version: string; scripts: Record<string, string> }
+const pkg = json('package.json') as { version: string; description: string; private: boolean; scripts: Record<string, string> }
 const lock = json('package-lock.json') as { version: string; packages: Record<string, { version?: string }> }
 const release = text('.github/workflows/release.yml')
 const ci = text('.github/workflows/ci.yml')
@@ -40,10 +40,14 @@ describe('the files of a release', () => {
 })
 
 describe('the version', () => {
-  it('is 0.3.0 in package.json and in the lock file', () => {
-    expect(pkg.version).toBe('0.3.0')
+  it('is 0.4.0 in package.json and in the lock file', () => {
+    expect(pkg.version).toBe('0.4.0')
     expect(lock.version).toBe(pkg.version)
     expect(lock.packages['']?.version).toBe(pkg.version)
+  })
+
+  it('is in a package.json that npm refuses to publish, because only the tarball of the release is the package', () => {
+    expect(pkg.private).toBe(true)
   })
 
   it('has release notes in plain language, with no em dash', () => {
@@ -107,12 +111,13 @@ const TARBALL = 'releases/latest/download/anatomy.tgz'
 
 describe('the documents of the command', () => {
   it('do not name the install line before a release has the tarball', () => {
-    for (const file of ['README.md', 'CLAUDE.md', 'AGENTS.md', 'docs/command.md', 'scripts/release/README-run.txt'])
+    for (const file of ['README.md', 'CONTRIBUTING.md', 'CLAUDE.md', 'AGENTS.md', 'docs/command.md', 'scripts/release/README-run.txt'])
       expect(text(file), file).not.toContain(TARBALL)
   })
 
   it('do not name the settings that only the tests use', () => {
-    for (const file of ['README.md', 'docs/command.md', 'scripts/release/README-run.txt']) expect(text(file), file).not.toMatch(/ANATOMY_(?:PORT|HOME)/)
+    for (const file of ['README.md', 'CONTRIBUTING.md', 'docs/command.md', 'scripts/release/README-run.txt'])
+      expect(text(file), file).not.toMatch(/ANATOMY_(?:PORT|HOME)/)
   })
 })
 
@@ -160,6 +165,7 @@ function fakeBuild(parent: string) {
 const FOLDER = [
   'LICENSE',
   'README-run.txt',
+  'README.md',
   'bridge.mjs',
   'copies.mjs',
   'dist',
@@ -187,7 +193,7 @@ describe('scripts/package-release.ts', () => {
     expect(readFileSync(join(folder, 'README-run.txt'), 'utf8')).toBe(text('scripts/release/README-run.txt'))
   })
 
-  it('adds the command, the files it needs, and a package.json with exactly the fields of an install', () => {
+  it('adds the command, the files it needs, and a package.json with exactly the fields of an install and of a page on npm', () => {
     const base = join(scratch, 'command')
     fakeBuild(base)
     run(join(base, 'dist'), join(base, 'out'))
@@ -198,9 +204,16 @@ describe('scripts/package-release.ts', () => {
     expect(JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8'))).toEqual({
       name: '@snitilf/anatomy',
       version: pkg.version,
+      description: pkg.description,
+      author: 'Filip Snitil',
+      license: 'MIT',
+      homepage: 'https://github.com/snitilf/Anatomy#readme',
+      repository: { type: 'git', url: 'git+https://github.com/snitilf/Anatomy.git' },
+      bugs: { url: 'https://github.com/snitilf/Anatomy/issues' },
       type: 'module',
       bin: { anatomy: 'launch.mjs' },
       engines: { node: '>=24' },
+      publishConfig: { access: 'public' },
     })
     expect(readdirSync(folder).sort()).toEqual(FOLDER)
   })

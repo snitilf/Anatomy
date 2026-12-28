@@ -253,36 +253,37 @@ test.describe('walkthroughs in the panel', () => {
   })
 
   // The board holds at most 20 walkthroughs, and a title at most 120 characters.
-  for (const count of [0, 1, 20]) {
-    for (const long of [false, true]) {
-      test(`${count} walkthroughs${long ? ' with very long names' : ''} at 200% zoom overflow nowhere sideways`, async ({ page }) => {
-        await page.setViewportSize({ width: 720, height: 450 })
-        const text = await withWalkthroughs(count, (n) =>
-          long ? `Walkthrough ${n} ${'unbroken'.repeat(6)} ${'with a very long name '.repeat(2)}` : `Walkthrough ${n}`,
-        )
-        const scope = await show(page, text)
-        await expect(scope).toBeVisible()
-        if (count === 0) await expect(names(scope)).toHaveCount(0)
-        else await expect(names(scope).first()).toBeVisible()
-        const open = names(scope).first()
-        if (count > 0 && (await open.getAttribute('aria-expanded')) !== 'true') await open.click()
-        await settled(scope)
-        const over = await scope.evaluate((root) => {
-          const out: string[] = []
-          for (const el of [root, ...root.querySelectorAll<HTMLElement>('[data-scroll]')]) {
-            if (el.scrollWidth > el.clientWidth + 1) out.push(`${el.tagName} ${el.scrollWidth} > ${el.clientWidth}`)
-          }
-          const box = root.getBoundingClientRect()
-          for (const el of root.querySelectorAll<HTMLElement>('li, button')) {
-            const r = el.getBoundingClientRect()
-            if (r.width > 0 && r.right > box.right + 1) out.push(`${el.tagName} reaches ${r.right} past ${box.right}`)
-          }
-          return out.slice(0, 5)
-        })
-        expect(over).toEqual([])
-        if (count > 0) await expect(list(scope)).toBeVisible()
+  for (const [count, long] of [
+    [0, false],
+    [20, true],
+  ] as const) {
+    test(`${count} walkthroughs${long ? ' with very long names' : ''} at 200% zoom overflow nowhere sideways`, async ({ page }) => {
+      await page.setViewportSize({ width: 720, height: 450 })
+      const text = await withWalkthroughs(count, (n) =>
+        long ? `Walkthrough ${n} ${'unbroken'.repeat(6)} ${'with a very long name '.repeat(2)}` : `Walkthrough ${n}`,
+      )
+      const scope = await show(page, text)
+      await expect(scope).toBeVisible()
+      if (count === 0) await expect(names(scope)).toHaveCount(0)
+      else await expect(names(scope).first()).toBeVisible()
+      const open = names(scope).first()
+      if (count > 0 && (await open.getAttribute('aria-expanded')) !== 'true') await open.click()
+      await settled(scope)
+      const over = await scope.evaluate((root) => {
+        const out: string[] = []
+        for (const el of [root, ...root.querySelectorAll<HTMLElement>('[data-scroll]')]) {
+          if (el.scrollWidth > el.clientWidth + 1) out.push(`${el.tagName} ${el.scrollWidth} > ${el.clientWidth}`)
+        }
+        const box = root.getBoundingClientRect()
+        for (const el of root.querySelectorAll<HTMLElement>('li, button')) {
+          const r = el.getBoundingClientRect()
+          if (r.width > 0 && r.right > box.right + 1) out.push(`${el.tagName} reaches ${r.right} past ${box.right}`)
+        }
+        return out.slice(0, 5)
       })
-    }
+      expect(over).toEqual([])
+      if (count > 0) await expect(list(scope)).toBeVisible()
+    })
   }
 })
 

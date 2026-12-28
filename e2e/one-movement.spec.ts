@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 import type { Page } from '@playwright/test'
-import { MAP_BOARDS } from './helpers.ts'
+import { boardName, boardsOfRun } from './helpers.ts'
 import { SHORTENER } from './states.ts'
 import { expect, test } from './test.ts'
 import { click, lit, openStand, rest, standOf, STATES, WAYS, type Stand } from './ways.ts'
@@ -101,6 +101,9 @@ const LAST: Record<string, (page: Page, stand: Stand) => Promise<unknown>> = {
 /** The page of the Overview that each way starts on. */
 const PAGE: Record<string, string> = { 'an open item on the Overview': '3', 'Start on the Overview': '2' }
 
+/** A board of one part, one of sixty parts, the shortener and one of long words. `EVERY_PAIR=1` runs every board from every state. */
+const BOARDS = ['e2e/fixtures/one-part.board.json', 'e2e/fixtures/sixty-parts-walkthrough.board.json', SHORTENER, 'e2e/fixtures/worst-text.board.json']
+
 /** What the map was on before the Overview. Every board starts from the first, and one board from each. */
 const FROM = ['the Overview, over a part over a step', 'the Overview, over a part', 'the Overview, over a step']
 
@@ -110,9 +113,9 @@ test.describe('from the Overview to the map is one movement', () => {
   test('every way here is a way of the table', () => {
     expect(WAYS.map((w) => w.name)).toEqual(expect.arrayContaining(Object.keys(LAST)))
   })
-  for (const file of MAP_BOARDS)
+  for (const file of boardsOfRun(BOARDS))
     for (const from of process.env.EVERY_PAIR || file === SHORTENER ? FROM : FROM.slice(0, 1))
-      test(`${file.replace(/^.*\/|\.board\.json$/g, '')}, from ${from}`, async ({ page }) => {
+      test(`${boardName(file)}, from ${from}`, async ({ page }) => {
         test.setTimeout(90_000)
         await page.setViewportSize({ width: 1440, height: 900 })
         const stand = await standOf(file)

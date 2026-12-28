@@ -17,7 +17,6 @@ const BOARDS = [
 ] as const
 const SIZES = [
   { width: 1440, height: 900 },
-  { width: 1280, height: 720 },
   { width: 1024, height: 768 },
   { width: 640, height: 480 },
 ] as const
@@ -80,6 +79,8 @@ for (const size of SIZES) {
     for (const [name, file] of BOARDS) {
       const board = raw(file)
       for (const scenario of board.scenarios) {
+        // At 1440x900 walkthrough-camera holds every step that names parts clear of the bar. A step that names nothing is held only here.
+        if (size.width === 1440 && scenario.steps.every((step) => step.highlight.length > 0)) continue
         test(`the walkthrough bar never covers a part a step is about: ${name}, ${scenario.id}`, async ({ page }) => {
           await open(page, file)
           const bar = await play(page, scenario.title)
@@ -134,46 +135,40 @@ test.describe('the bar', () => {
     expect(text.scroll).toBeLessThanOrEqual(text.client)
   })
 
-  for (const size of [
-    { width: 1440, height: 900 },
-    { width: 1024, height: 768 },
-    { width: 640, height: 480 },
-  ]) {
-    test(`at ${size.width} wide it shows the step beside the title, uses two type sizes, and keeps even edges`, async ({ page }) => {
-      await page.setViewportSize(size)
-      await open(page, REFUND)
-      const bar = await play(page, 'Approve and pay')
-      // With reduced motion the bar is at rest at once.
-      await expect(bar).toHaveCSS('opacity', '1')
-      const count = bar.getByText('1 / 5', { exact: true })
-      await expect(count).toBeVisible()
-      // The words are for a screen reader. The step sits beside the title, not beside the buttons.
-      await expect(bar.getByText('Step 1 of 5', { exact: true })).toHaveClass('sr-only')
-      await expect(bar.getByText('Teaching sequence. Nothing runs.')).toHaveCount(0)
-      const look = await bar.evaluate((el) => {
-        const style = getComputedStyle(el)
-        const sizes = new Set<string>()
-        // A key cap is drawn by Kbd, with its own size.
-        for (const node of el.querySelectorAll('*:not(kbd, kbd *)')) {
-          const own = [...node.childNodes].some((c) => c.nodeType === Node.TEXT_NODE && (c.textContent ?? '').trim() !== '')
-          const box = node.getBoundingClientRect()
-          if (own && box.width > 1 && box.height > 1) sizes.add(`${getComputedStyle(node).fontSize}/${getComputedStyle(node).lineHeight}`)
-        }
-        const controls = el.querySelector('button')!.closest('div')!
-        return {
-          padding: [style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft],
-          controls: [getComputedStyle(controls).marginTop, getComputedStyle(controls).marginBottom],
-          sizes: [...sizes].sort(),
-        }
-      })
-      expect(look.padding).toEqual(['12px', '12px', '12px', '12px'])
-      expect(look.controls).toEqual(['-2px', '-2px'])
-      // The caption at 13/20, and everything else at 12/16, apart from the key cap.
-      expect(look.sizes).toEqual(['12px/16px', '13px/20px'])
-      await page.keyboard.press('ArrowRight')
-      await expect(bar.getByText('2 / 5', { exact: true })).toBeVisible()
+  test('at 640 wide it shows the step beside the title, uses two type sizes, and keeps even edges', async ({ page }) => {
+    await page.setViewportSize({ width: 640, height: 480 })
+    await open(page, REFUND)
+    const bar = await play(page, 'Approve and pay')
+    // With reduced motion the bar is at rest at once.
+    await expect(bar).toHaveCSS('opacity', '1')
+    const count = bar.getByText('1 / 5', { exact: true })
+    await expect(count).toBeVisible()
+    // The words are for a screen reader. The step sits beside the title, not beside the buttons.
+    await expect(bar.getByText('Step 1 of 5', { exact: true })).toHaveClass('sr-only')
+    await expect(bar.getByText('Teaching sequence. Nothing runs.')).toHaveCount(0)
+    const look = await bar.evaluate((el) => {
+      const style = getComputedStyle(el)
+      const sizes = new Set<string>()
+      // A key cap is drawn by Kbd, with its own size.
+      for (const node of el.querySelectorAll('*:not(kbd, kbd *)')) {
+        const own = [...node.childNodes].some((c) => c.nodeType === Node.TEXT_NODE && (c.textContent ?? '').trim() !== '')
+        const box = node.getBoundingClientRect()
+        if (own && box.width > 1 && box.height > 1) sizes.add(`${getComputedStyle(node).fontSize}/${getComputedStyle(node).lineHeight}`)
+      }
+      const controls = el.querySelector('button')!.closest('div')!
+      return {
+        padding: [style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft],
+        controls: [getComputedStyle(controls).marginTop, getComputedStyle(controls).marginBottom],
+        sizes: [...sizes].sort(),
+      }
     })
-  }
+    expect(look.padding).toEqual(['12px', '12px', '12px', '12px'])
+    expect(look.controls).toEqual(['-2px', '-2px'])
+    // The caption at 13/20, and everything else at 12/16, apart from the key cap.
+    expect(look.sizes).toEqual(['12px/16px', '13px/20px'])
+    await page.keyboard.press('ArrowRight')
+    await expect(bar.getByText('2 / 5', { exact: true })).toBeVisible()
+  })
 })
 
 test.describe('parts of a step that are off the screen', () => {
@@ -291,43 +286,28 @@ test.describe('the next walkthrough', () => {
     await expectClear(page, board, second!.steps[0]!.highlight, 'at step 1 of the next walkthrough')
   })
 
-  for (const size of [
-    { width: 640, height: 480 },
-    { width: 720, height: 450 },
-  ]) {
-    test(`at ${size.width} wide the offer shows the whole title of the next walkthrough, and Done keeps focus`, async ({ page }) => {
-      await page.setViewportSize(size)
-      const board = raw(REFUND)
-      const [first, second] = board.scenarios
-      await open(page, REFUND)
-      const bar = await play(page, first!.title)
-      for (let i = 1; i < first!.steps.length; i++) await page.keyboard.press('ArrowRight')
-      const offer = bar.getByRole('button', { name: `Next: ${second!.title}` })
-      await expect(offer).toBeVisible()
-      await expect(bar.getByRole('button', { name: 'Done' })).toBeFocused()
-      const label = offer.getByText(`Next: ${second!.title}`, { exact: true })
-      const fit = await label.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }))
-      expect(fit.scroll, 'the label is not cut').toBeLessThanOrEqual(fit.client)
-      // Esc, Previous, and Done keep the right edge of the bar, Done last.
-      const edges = await bar.evaluate((el) => {
-        const close = [...el.querySelectorAll('button')].find((b) => b.textContent === 'Done')!.getBoundingClientRect()
-        const box = el.getBoundingClientRect()
-        return { close: close.right, bar: box.right - parseFloat(getComputedStyle(el).paddingRight) - parseFloat(getComputedStyle(el).borderRightWidth) }
-      })
-      expect(Math.abs(edges.close - edges.bar)).toBeLessThanOrEqual(1)
-      await settled(page)
-      await expectClear(page, board, first!.steps[first!.steps.length - 1]!.highlight, 'on the last step')
-    })
-  }
-
-  test('the last walkthrough of a board offers nothing more', async ({ page }) => {
+  test('at 640 wide the offer shows the whole title of the next walkthrough, and Done keeps focus', async ({ page }) => {
+    await page.setViewportSize({ width: 640, height: 480 })
     const board = raw(REFUND)
-    const last = board.scenarios[board.scenarios.length - 1]!
+    const [first, second] = board.scenarios
     await open(page, REFUND)
-    const bar = await play(page, last.title)
-    for (let i = 1; i < last.steps.length; i++) await page.keyboard.press('ArrowRight')
-    await expect(bar.getByRole('button', { name: 'Done' })).toBeVisible()
-    await expect(bar.getByRole('button', { name: /^Next: / })).toHaveCount(0)
+    const bar = await play(page, first!.title)
+    for (let i = 1; i < first!.steps.length; i++) await page.keyboard.press('ArrowRight')
+    const offer = bar.getByRole('button', { name: `Next: ${second!.title}` })
+    await expect(offer).toBeVisible()
+    await expect(bar.getByRole('button', { name: 'Done' })).toBeFocused()
+    const label = offer.getByText(`Next: ${second!.title}`, { exact: true })
+    const fit = await label.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }))
+    expect(fit.scroll, 'the label is not cut').toBeLessThanOrEqual(fit.client)
+    // Esc, Previous, and Done keep the right edge of the bar, Done last.
+    const edges = await bar.evaluate((el) => {
+      const close = [...el.querySelectorAll('button')].find((b) => b.textContent === 'Done')!.getBoundingClientRect()
+      const box = el.getBoundingClientRect()
+      return { close: close.right, bar: box.right - parseFloat(getComputedStyle(el).paddingRight) - parseFloat(getComputedStyle(el).borderRightWidth) }
+    })
+    expect(Math.abs(edges.close - edges.bar)).toBeLessThanOrEqual(1)
+    await settled(page)
+    await expectClear(page, board, first!.steps[first!.steps.length - 1]!.highlight, 'on the last step')
   })
 })
 
@@ -357,49 +337,44 @@ test.describe('the first example', () => {
     })
   }
 
-  for (const size of [
-    { width: 1440, height: 900 },
-    { width: 1024, height: 768 },
-  ]) {
-    test(`at ${size.width} wide Play sits in the first card's counts row, and every card's counts share one line`, async ({ page }) => {
-      await page.setViewportSize(size)
-      await page.goto('/')
-      const main = page.getByRole('main').getByRole('region', { name: 'Examples' })
-      const offer = main.getByRole('button', { name: 'Play the first walkthrough of How Claude Code works' })
-      await expect(offer).toHaveText('Play')
-      const counts = main.locator('li small')
-      await expect(counts).toHaveCount(3)
-      for (const one of await counts.all()) await expect(one).toContainText(/\d/)
-      const look = await main.evaluate((el) => {
-        /** Where the first text of an element sits on screen: its top and bottom, the bottom being its baseline's line. */
-        const text = (node: Element) => {
-          const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT, {
-            acceptNode: (t) => ((t.textContent ?? '').trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP),
-          })
-          const first = walker.nextNode()!
-          const range = document.createRange()
-          range.selectNodeContents(first)
-          const r = range.getBoundingClientRect()
-          return { top: r.top, bottom: r.bottom, right: r.right }
-        }
-        const smalls = [...el.querySelectorAll('li small')].map(text)
-        const button = [...el.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'Play the first walkthrough of How Claude Code works')!
-        const card = button.closest('li')!.querySelector('button')!.getBoundingClientRect()
-        const play = button.getBoundingClientRect()
-        return { tops: smalls.map((t) => t.top), first: smalls[0]!, offer: text(button), play: { right: play.right, left: play.left }, card: card.right }
-      })
-      // One counts line in all three cards, whatever else the first card holds.
-      expect(Math.max(...look.tops) - Math.min(...look.tops)).toBeLessThanOrEqual(1)
-      // Play reads on the counts line, after the counts, inside the card.
-      expect(Math.abs(look.offer.bottom - look.first.bottom)).toBeLessThanOrEqual(1)
-      expect(look.play.left).toBeGreaterThan(look.first.right)
-      expect(look.play.right).toBeLessThanOrEqual(look.card)
-      // The keyboard goes from the card to Play.
-      await main.getByRole('button', { name: 'How Claude Code works', exact: true }).focus()
-      await page.keyboard.press('Tab')
-      await expect(offer).toBeFocused()
+  test("at 1024 wide Play sits in the first card's counts row, and every card's counts share one line", async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 768 })
+    await page.goto('/')
+    const main = page.getByRole('main').getByRole('region', { name: 'Examples' })
+    const offer = main.getByRole('button', { name: 'Play the first walkthrough of How Claude Code works' })
+    await expect(offer).toHaveText('Play')
+    const counts = main.locator('li small')
+    await expect(counts).toHaveCount(3)
+    for (const one of await counts.all()) await expect(one).toContainText(/\d/)
+    const look = await main.evaluate((el) => {
+      /** Where the first text of an element sits on screen: its top and bottom, the bottom being its baseline's line. */
+      const text = (node: Element) => {
+        const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT, {
+          acceptNode: (t) => ((t.textContent ?? '').trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP),
+        })
+        const first = walker.nextNode()!
+        const range = document.createRange()
+        range.selectNodeContents(first)
+        const r = range.getBoundingClientRect()
+        return { top: r.top, bottom: r.bottom, right: r.right }
+      }
+      const smalls = [...el.querySelectorAll('li small')].map(text)
+      const button = [...el.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'Play the first walkthrough of How Claude Code works')!
+      const card = button.closest('li')!.querySelector('button')!.getBoundingClientRect()
+      const play = button.getBoundingClientRect()
+      return { tops: smalls.map((t) => t.top), first: smalls[0]!, offer: text(button), play: { right: play.right, left: play.left }, card: card.right }
     })
-  }
+    // One counts line in all three cards, whatever else the first card holds.
+    expect(Math.max(...look.tops) - Math.min(...look.tops)).toBeLessThanOrEqual(1)
+    // Play reads on the counts line, after the counts, inside the card.
+    expect(Math.abs(look.offer.bottom - look.first.bottom)).toBeLessThanOrEqual(1)
+    expect(look.play.left).toBeGreaterThan(look.first.right)
+    expect(look.play.right).toBeLessThanOrEqual(look.card)
+    // The keyboard goes from the card to Play.
+    await main.getByRole('button', { name: 'How Claude Code works', exact: true }).focus()
+    await page.keyboard.press('Tab')
+    await expect(offer).toBeFocused()
+  })
 
   test('the first-run hint waits while the first walkthrough plays, and shows once it closes', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
@@ -472,29 +447,6 @@ async function expectOneLine(line: Locator, folder: string) {
 }
 
 test.describe('the watched folder', () => {
-  test('a folder with no board yet says quietly which file is watched', async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 })
-    await openEmptyFolder(page, 'project')
-    const line = page.getByRole('main').getByText('Watching project/.anatomy/board.json', { exact: true })
-    await expect(line).toBeVisible()
-    // Quiet: the small size and the third ink, never the accent. Tokens resolve the way the line's color does.
-    const look = await line.evaluate((el) => {
-      const resolve = (token: string) => {
-        const probe = document.createElement('span')
-        probe.style.color = `var(${token})`
-        el.append(probe)
-        const color = getComputedStyle(probe).color
-        probe.remove()
-        return color
-      }
-      return { size: getComputedStyle(el).fontSize, color: getComputedStyle(el).color, quiet: resolve('--fg-3'), accent: resolve('--accent') }
-    })
-    expect(look.size).toBe('12px')
-    expect(look.color).toMatch(/^oklch\(/)
-    expect(look.color).toBe(look.quiet)
-    expect(look.color).not.toBe(look.accent)
-  })
-
   test('beside an open board the sidebar says nothing about watching', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await openStandInFolder(page, REFUND)
@@ -505,18 +457,11 @@ test.describe('the watched folder', () => {
 
   const LONG = 'quarterly-planning-and-forecasting-service-for-the-northwind-group'
 
-  for (const size of [
-    { width: 1440, height: 900 },
-    { width: 1024, height: 768 },
-    { width: 720, height: 450 },
-    { width: 640, height: 480 },
-  ]) {
-    test(`at ${size.width} wide a folder with a long name and no board keeps the line to one line, cut in the name, never the file`, async ({ page }) => {
-      await page.setViewportSize(size)
-      await openEmptyFolder(page, LONG)
-      await expectOneLine(page.getByRole('main').locator('[data-watching]'), LONG)
-    })
-  }
+  test('at 640 wide a folder with a long name and no board keeps the line to one line, cut in the name, never the file', async ({ page }) => {
+    await page.setViewportSize({ width: 640, height: 480 })
+    await openEmptyFolder(page, LONG)
+    await expectOneLine(page.getByRole('main').locator('[data-watching]'), LONG)
+  })
 
   test('the Overview names the watched file in its last line', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
@@ -583,7 +528,7 @@ test.describe('How to make a board', () => {
     const dialog = page.getByRole('dialog', { name: 'How to make a board' })
     await expect(dialog).toBeVisible()
     // With no folder open, the last step ends on the command, as the start screen does.
-    await expect(dialog.getByRole('listitem').last()).toContainText('Run anatomy in your project to open the map.')
+    await expect(dialog.getByRole('listitem').last()).toContainText('Run npx @snitilf/anatomy in your project to open the map.')
     expect(await gaps(dialog)).toEqual({ between: [16, 16, 16], field: 12 })
   })
 

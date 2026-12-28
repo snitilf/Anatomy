@@ -1,5 +1,5 @@
 import { bridgeToken } from '../workspace/bridge'
-import { CommandField } from './CommandField'
+import { CommandField, CommandName } from './CommandField'
 import styles from './EmptyState.module.css'
 import { useWorkspace } from './workspaceContext'
 
@@ -9,7 +9,6 @@ import { useWorkspace } from './workspaceContext'
  */
 export function AddMap() {
   const { stopped } = useWorkspace()
-  const command = <code className={styles.path}>anatomy</code>
-  if (bridgeToken() === undefined) return <p className={styles.add}>To add one, install Anatomy on your computer, then run {command} in its folder.</p>
-  return <p className={styles.add}>To add one, run {stopped ? command : <CommandField />} in its folder.</p>
+  const isHere = bridgeToken() !== undefined && !stopped
+  return <p className={styles.add}>To add one, run {isHere ? <CommandField /> : <CommandName />} in its folder.</p>
 }

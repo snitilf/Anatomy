@@ -11,15 +11,13 @@ Paths in this file are relative to the Anatomy repository, https://github.com/sn
 
 You need Node.js 24 or later, which includes npm.
 
-1. Check that the command exists: run `anatomy --version`.
-   If it prints no version, install the command once as the section "Install" of `docs/command.md` says.
-2. Tell the user to open a terminal in the project and to run `anatomy` in the project folder.
-   The user must run it, because a sandbox or an ssh session may not open a browser.
-3. If the project has no board yet, the user clicks **Copy prompt** on the page.
+1. Tell the user to open a terminal in the project and to run `npx @snitilf/anatomy` in the project folder.
+   It needs no install, and the user must run it, because a sandbox or an ssh session may not open a browser.
+2. If the project has no board yet, the user clicks **Copy prompt** on the page.
    It copies the first prompt and writes the agent files into `.anatomy/` in the project.
 
-The command `anatomy` is not the board tool, which is for you: `node .anatomy/anatomy.mjs` in the project, followed by a command.
-`docs/command.md` says which folder `anatomy` opens, how to stop it, and what to do over ssh.
+That command is not the board tool, which is for you: `node .anatomy/anatomy.mjs` in the project, followed by a command.
+`docs/command.md` says which folder it opens, how to stop it, how to install it as `anatomy`, and what to do over ssh.
 
 ## Write a board
 
@@ -48,7 +46,7 @@ If you edit `board.json` by hand, run `node .anatomy/anatomy.mjs fmt --bump` to 
 Never edit `.anatomy/layer.json` or `.anatomy/feedback.json`, because they hold the working state of the user.
 
 Commit `.anatomy/board.json` with the code that it explains.
-Add `.anatomy/layer.json`, `.anatomy/layer.backup.json`, `.anatomy/feedback.json`, `.anatomy/anatomy.mjs`, `.anatomy/patch.json`, and `.anatomy/board.prev.json` to the `.gitignore` of the project.
+Add `.anatomy/README.md`, `.anatomy/guide/`, `.anatomy/board.schema.json`, `.anatomy/layer.json`, `.anatomy/layer.backup.json`, `.anatomy/feedback.json`, `.anatomy/anatomy.mjs`, `.anatomy/patch.json`, and `.anatomy/board.prev.json` to the `.gitignore` of the project.
 The folder `.anatomy/kept/` ignores itself, so it needs no line.
 Tell the user before you change their `.gitignore`.
 
@@ -61,23 +59,21 @@ Tell the user before you change their `.gitignore`.
 ## Changing Anatomy itself
 
 Do this only when the user asks you to change Anatomy.
-The commands are in the table "Working on Anatomy" in `README.md`.
+The commands are in the table "Working on Anatomy" in `CONTRIBUTING.md`.
 Decisions that are costly to reverse are in `docs/adr/`.
 
 To run Anatomy from the source, run `npm ci` and `npm run dev` in the repository, and open http://127.0.0.1:5173.
 The dev server is not the `anatomy` command.
-Users of Anatomy need it only when they cannot install the command.
+Users of Anatomy need it only when they cannot run the command.
 
 - `docs/authoring-guide.md` is the one source of the topics in `.anatomy/guide/`, split at its `##` headings by `src/cli/topics.ts`.
   `src/app/agentReadme.ts` repeats only the rules that every agent must keep.
   Every agent reads both, so edit them with care.
-- `docs/board-format.md` is the reference for every field, check, and command of the board tool.
-- `npm run schema` rewrites `schema/board.v1.schema.json` and `schema/board.v1.fields.txt` from the Zod schema.
-  Run it after every change to the board schema.
+- `docs/board-format.md` is the reference for every field and check, and for patches; `node .anatomy/anatomy.mjs help` lists the commands.
 - `bin/anatomy.ts` is the board tool, and the app writes it, bundled, as `.anatomy/anatomy.mjs`.
   `src/cli/corpus.golden.txt` holds its output on the broken boards in `src/cli/corpus.ts`.
   Update it with `npx vitest run src/cli -u` when the output changes on purpose.
-- A unit test holds SKILL.md, the agent README, the topics, and the tool's output to the sizes in `tokens.baseline.json` (see `eval/README.md`).
-  Edit the baseline only when the change is intended.
+- `tokens.baseline.json` holds the sizes of what agents read (see `eval/README.md`).
+  Edit it only when a change of size is intended.
 - Use a feature branch, write commits as `type(scope): summary`, and run `npm run check` before you push.
 - A pull request has a title of the same form and a body that ends with `Closes #<issue>`, and it needs a green CI.
