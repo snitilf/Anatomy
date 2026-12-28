@@ -401,6 +401,29 @@ describe('a layer file that somebody else writes', () => {
     expect(await notice()).toBeNull()
   })
 
+  const pickFolder = (access: Awaited<ReturnType<typeof page>>['access'], files: Record<string, string>) => {
+    access.next = createMemoryFolder('second', new Map(Object.entries(files).map(([name, text]) => [name, { text, lastModified: 1 }])))
+    fireEvent.click(screen.getByRole('button', { name: 'Pick again' }))
+  }
+
+  it.each([
+    ['the user goes home', () => fireEvent.click(screen.getByRole('button', { name: 'Start screen' }))],
+    ['a folder with no board opens', (access: Parameters<typeof pickFolder>[0]) => pickFolder(access, {})],
+    ['a folder with a broken board opens', (access: Parameters<typeof pickFolder>[0]) => pickFolder(access, { [FILES.board]: '{' })],
+  ])('names a copy that the save on the way out made once on the start screen, when %s', async (_, leave) => {
+    const { folder, access, dispatch } = await page()
+    stopLooking(folder)
+    put(folder, FILES.layer, bad)
+    act(() => dispatch({ type: 'noteAdded', kind: 'note', text: 'on the way out', target: { type: 'board' }, id: 'note-aaaaaa', now: new Date() }))
+    leave(access)
+    await waitFor(() => expect(document.querySelector('main[data-empty]')).not.toBeNull())
+    expect(mine(folder)).toEqual(['on the way out'])
+    expect(await notice()).not.toBeNull()
+    act(() => openBoardText(refundRaw, 'refund.board.json'))
+    await opened()
+    expect(await notice()).toBeNull()
+  })
+
   it('saves the notes of a parked file at once, with no change by the user', async () => {
     // A layer that a page saved has its places, so nothing but the parked notes is left to save.
     const first = await page()

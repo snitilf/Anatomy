@@ -30,7 +30,7 @@ import { dropRemovedPlaces, holdPlaces, placeRevision, settleArrows, tidyLayout,
 import { share } from '../layer/share'
 import { emptyLayer, type Layer } from '../layer/model'
 import { carryOver, emptyHistory, remember, stepBack, stepForward } from './history'
-import { initialState, isThing, type Action, type AppState, type BoardAction, type LayerAction, type Selection } from './state'
+import { initialState, isThing, type Action, type AppState, type BoardAction, type LayerAction, type Notice, type Selection } from './state'
 
 /**
  * The part of the reducer that works on an open board. It loads with the code of the board (`boardCode`), so the start screen
@@ -39,6 +39,9 @@ import { initialState, isThing, type Action, type AppState, type BoardAction, ty
 
 /** The selection of the bundle between two ends, as `bundleGroups` names them. */
 export const bundleSelection = (a: string, b: string): Selection => ({ type: 'bundle', id: bundleKey(a, b), a, b })
+
+/** A notice that names a copy of a file. The copy stays in the folder, and so does what is in it. */
+const namesCopy = (w: Notice) => w.path === '' && w.message.includes(`${KEPT_DIR}/copy.`)
 
 type Edit<T extends LayerAction['type']> = (layer: Layer, board: Board, action: Extract<LayerAction, { type: T }>) => Layer
 
@@ -219,12 +222,10 @@ export function reduceBoard(state: AppState, action: BoardAction): AppState {
       // A new revision is a barrier: undo never reaches back into the version before it. When the layout was tidied to make
       // room for a new part, one undo goes back to the still layout, with that part where it found a place.
       const history = placed.untidied ? remember(emptyHistory, settleArrows(placed.untidied, board)) : emptyHistory
-      // A copy that a notice names stays in the folder, and so does what is in it. The notice goes with its board, which `old`
-      // does not say: it can be the saved version of the board that opens. An unread one stays over the next board, once.
+      // The notice of a copy goes with its board, which `old` does not say: it can be the saved version of the board that
+      // opens. An unread one stays over the next board, once. With no board on the page, the start screen has shown it.
       const here = state.board?.id === board.id
-      const copies = state.warnings
-        .filter((w) => (here || w.unread) && w.path === '' && w.message.includes(`${KEPT_DIR}/copy.`))
-        .map(({ unread: _unread, ...w }) => w)
+      const copies = state.warnings.filter((w) => (here || (w.unread && state.board)) && namesCopy(w)).map(({ unread: _unread, ...w }) => w)
       // A retired field, or an answer that names an unknown part, is for the board tool to say: the reader can do nothing about it.
       const warnings = action.warnings.filter((w) => w.code !== 'retired-field' && w.code !== 'changed-not-on-board')
       const next: AppState = { board, layer, warnings: [...warnings, ...copies], history }
@@ -257,8 +258,10 @@ export function reduceBoard(state: AppState, action: BoardAction): AppState {
       return followReviewed(afterStep({ ...state, layer: step.layer, history: step.history }, state.layer, step.layer), state.layer)
     }
     case 'boardLeft': {
-      if (state.warnings.every((w) => action.read.includes(w))) return state
-      return { ...state, warnings: state.warnings.map((w) => (action.read.includes(w) ? w : { ...w, unread: true })) }
+      // Only the notice of a copy outlives its board.
+      const late = (w: Notice) => namesCopy(w) && !action.read.includes(w)
+      if (!state.warnings.some(late)) return state
+      return { ...state, warnings: state.warnings.map((w) => (late(w) ? { ...w, unread: true } : w)) }
     }
     case 'layerMerged':
       return followReviewed(takeMerged(state, action), state.layer)
