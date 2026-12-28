@@ -14,7 +14,8 @@
 //
 //   npm run shots -- --site
 //
-// It takes the pictures of the website (`site/`) and writes them into `site/pictures/` and `site/public/og.png`.
+// It takes the pictures of the website (`site/`) and writes them into `site/pictures/`. The picture of a shared link,
+// `site/public/og.png`, is a drawing and not a picture of the app, so this leaves it alone.
 // Run it after the same kind of change, look at the pictures, and commit them.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

@@ -3,7 +3,7 @@
 // The map pictures hold the map alone on a clear ground, so the page draws its own dot grid under them. All of them are framed
 // by one rectangle of the board, so the picture of a walkthrough step lies exactly on the picture of the map.
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Browser, BrowserContext, CDPSession, Page } from '@playwright/test'
@@ -38,13 +38,6 @@ interface Rect {
   y: number
   width: number
   height: number
-}
-
-/** What `frame.json` holds: the size of the map in the pictures, and where each card is in it, as left, top, width, height. */
-interface Frame {
-  width: number
-  height: number
-  parts: Record<string, [number, number, number, number]>
 }
 
 interface Camera {
@@ -504,6 +497,7 @@ async function mapPictures(browser: Browser, baseURL: string, outside: string[],
   }
   if (lowest < CONTRAST) throw new Error(`a faded card has words at ${lowest.toFixed(2)} to 1, under ${CONTRAST}`)
 
+  // `frame.json` holds the size of the map in the pictures, and where each card is in it, as left, top, width, height.
   const parts = Object.fromEntries(
     boxes.filter((b) => !b.id.startsWith('group:')).map((b) => [b.id, [b.x - view.x, b.y - view.y, b.width, b.height].map(Math.round)]),
   )
@@ -648,57 +642,17 @@ async function storyPictures(browser: Browser, baseURL: string, root: string, ho
   }
 }
 
-/** The picture of a shared link, 1200 by 630: the headline, and the part of the real map that the pen marks. */
-async function sharedPicture(browser: Browser, root: string, map: Buffer, view: Frame): Promise<Buffer> {
-  const context = await browser.newContext({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 })
-  const page = await context.newPage()
-  const font = readFileSync(join(root, 'node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2')).toString('base64')
-  const tokens = readFileSync(join(root, 'src/styles/tokens.css'), 'utf8')
-  const mark = /\sd="([^"]+)"/.exec(readFileSync(join(root, 'public/favicon.svg'), 'utf8'))?.[1]
-  if (!mark) throw new Error('the mark is not in public/favicon.svg')
-  // The loop, with its circle and its question mark, under the headline: from its top and left borders, so nothing starts in
-  // mid-air, and off the foot of the picture. Its left border stands under the headline's left side.
-  const unit = 1.53
-  const [window_, model] = [view.parts['context-window'], view.parts[MARKED]]
-  if (!window_ || !model) throw new Error('the loop is not on the map')
-  // The loop's box stands 24 units left of its first card and 48 over it.
-  const at = { left: -(window_[0] - 24) * unit + 1, top: -(window_[1] - 48) * unit }
-  await page.setContent(`<!doctype html>
-    <style>
-      ${tokens}
-      @font-face { font-family: 'Inter Variable'; font-weight: 100 900; src: url(data:font/woff2;base64,${font}); }
-      body { margin: 0; width: 1200px; height: 630px; overflow: hidden; position: relative; color: var(--fg); background: var(--bg)
-        radial-gradient(circle, color-mix(in srgb, var(--fg) 13%, transparent) 0 1px, transparent 1.6px) 0 0 / 36px 36px; font-family: 'Inter Variable'; }
-      .brand { position: absolute; left: 72px; top: 48px; display: flex; align-items: center; gap: 14px; font-size: 34px; font-weight: 600; }
-      h1 { position: absolute; left: 72px; top: 112px; margin: 0; font-size: 84px; line-height: 96px; font-weight: 600; letter-spacing: -0.022em; }
-      .map { position: absolute; left: 71px; right: 0; top: 340px; bottom: 0; overflow: hidden; }
-      img { position: absolute; width: ${view.width * unit}px; left: ${at.left}px; top: ${at.top}px; }
-    </style>
-    <div class="map"><img src="data:image/webp;base64,${map.toString('base64')}" alt=""></div>
-    <div class="brand"><svg width="27.5" height="34" viewBox="3.5 1.5 17 21"><path fill="currentColor" d="${mark}"/></svg>Anatomy</div>
-    <h1>See the plan before<br>your agent builds it.</h1>`)
-  await page.evaluate(() => document.fonts.ready.then(() => undefined))
-  await page.locator('img').evaluate((img: HTMLImageElement) => img.decode())
-  const picture = await page.screenshot()
-  await context.close()
-  return picture
-}
-
 /** Writes every picture of the website into `site/`. `home` is the app data folder that the server takes its tickets from. */
 export async function sitePictures(browser: Browser, baseURL: string, root: string, home: string): Promise<void> {
   const outside: string[] = []
-  const written = new Map<string, Buffer>()
   const write = (name: string, data: Buffer | string) => {
     const path = join(root, 'site', name)
     mkdirSync(join(path, '..'), { recursive: true })
     const bytes = Buffer.from(data)
     writeFileSync(path, bytes)
-    written.set(name, bytes)
     console.log(`site/${name}: ${bytes.length} bytes`)
   }
   await mapPictures(browser, baseURL, outside, write)
   await storyPictures(browser, baseURL, root, home, outside, write)
-  const view = JSON.parse(String(written.get('pictures/frame.json'))) as Frame
-  write('public/og.png', await sharedPicture(browser, root, written.get('pictures/map-2780.webp') as Buffer, view))
   if (outside.length > 0) throw new Error(`the app asked for ${outside.join(', ')}`)
 }
