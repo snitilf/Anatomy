@@ -319,11 +319,17 @@ test('the Play bar stands on the line of the top edge of the green group, under 
     [720, 450],
   ] as const) {
     await page.setViewportSize({ width, height })
-    await page.locator('.base').evaluate((image: HTMLImageElement) => image.decode())
     const places = await page.evaluate(async () => {
       const image = document.querySelector<HTMLImageElement>('.base')!
-      // The line is read from the pixels of the picture that the page shows: the first green one, a way in from the corner.
-      const bitmap = await createImageBitmap(image)
+      // A new size of the window can ask for another file of the picture. It is asked for in a frame, and until it is there the image
+      // is not complete.
+      const frame = () => new Promise((next) => requestAnimationFrame(next))
+      await frame()
+      do await frame()
+      while (!image.complete)
+      // The line is read from the pixels of the file that the page shows: the first green one, a way in from the corner. The file and
+      // not the image element, which cannot be read while the browser puts another file in it.
+      const bitmap = await createImageBitmap(await (await fetch(image.currentSrc)).blob())
       const canvas = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')!
       canvas.drawImage(bitmap, 0, 0)
       const column = canvas.getImageData(Math.round(bitmap.width * 0.13), 0, 1, Math.round(bitmap.height * 0.05)).data
@@ -332,6 +338,7 @@ test('the Play bar stands on the line of the top edge of the green group, under 
       const box = image.getBoundingClientRect()
       const pill = document.querySelector('.pill')!.getBoundingClientRect()
       return {
+        shown: image.naturalWidth > 0,
         found: row * 4 < column.length,
         line: box.top + (row / bitmap.height) * box.height,
         pill: pill.top,
@@ -339,6 +346,7 @@ test('the Play bar stands on the line of the top edge of the green group, under 
         links: document.querySelector('nav')!.getBoundingClientRect().bottom,
       }
     })
+    expect(places.shown, `the picture does not show at ${width}`).toBe(true)
     expect(places.found, `${width}`).toBe(true)
     expect(Math.abs(places.pill - places.line), `the Play bar is off the line at ${width}`).toBeLessThanOrEqual(1)
     expect(places.pill - places.links, `the Play bar runs into the links at ${width}x${height}`).toBeGreaterThanOrEqual(12)
