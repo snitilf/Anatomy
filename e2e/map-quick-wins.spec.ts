@@ -5,7 +5,7 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import type { Page, TestInfo } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { grabbable, open, openStandInFolder, pickPart, viewport, writeStandInFile } from './helpers.ts'
+import { grabbable, open, openStandInFolder, pickPart, settleMap, viewport, writeStandInFile } from './helpers.ts'
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
 const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
@@ -105,6 +105,8 @@ for (const size of WINDOWS) {
           await expect(toast).toContainText('Layout tidied')
           // With reduced motion the toast is at rest once it is mounted.
           await expect(toast).toHaveAttribute('data-mounted', 'true')
+          // The message shows a moment before the map frames the tidied board, so the places are read once the map rests.
+          await settleMap(page)
 
           const read = await page.evaluate(() => {
             const box = (r: DOMRect): Box => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom })
