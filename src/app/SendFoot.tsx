@@ -33,25 +33,29 @@ type Outcome = { kind: 'sent'; id: string; count: number; downloaded: boolean } 
 const DOWNLOADED_SEND_PROMPT = `Anatomy could not write feedback.json into this project. It is in my Downloads folder, so copy the newest one there to .anatomy/feedback.json, or ask me for it if you cannot read it. Then: ${SEND_PROMPT}`
 
 /**
- * The last send of each board that went to the downloads, by board ID, so the prompt still says where the file is after
- * the page was left or loaded again. `layer.sent` cannot hold it, because an older Anatomy reads that record strictly.
+ * The sends that went to the downloads, newest first, so the prompt still says where the file is after the page was left or
+ * loaded again. `layer.sent` cannot hold it, because an older Anatomy reads that record strictly. They are kept by feedback
+ * ID, which no two checkouts of a project share. The page has its own list too, for a browser that stores nothing.
  */
 const DOWNLOADED_KEY = 'anatomy:downloaded-sends'
+const DOWNLOADS_KEPT = 50
+let downloadedHere: unknown[] = []
 
-function downloadedSends(): Record<string, unknown> {
+function downloadedSends(): unknown[] {
   try {
     const raw = JSON.parse(window.localStorage.getItem(DOWNLOADED_KEY) ?? 'null') as unknown
-    return raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
+    return Array.isArray(raw) ? [...downloadedHere, ...(raw as unknown[])] : downloadedHere
   } catch {
-    return {}
+    return downloadedHere
   }
 }
 
-function keepDownloaded(boardId: string, feedbackId: string) {
+function keepDownloaded(feedbackId: string) {
+  downloadedHere = [...new Set([feedbackId, ...downloadedSends()])].slice(0, DOWNLOADS_KEPT)
   try {
-    window.localStorage.setItem(DOWNLOADED_KEY, JSON.stringify({ ...downloadedSends(), [boardId]: feedbackId }))
+    window.localStorage.setItem(DOWNLOADED_KEY, JSON.stringify(downloadedHere))
   } catch {
-    // Without storage, only the page that sent knows.
+    // Without storage, only this page knows.
   }
 }
 
@@ -104,7 +108,7 @@ export function SendFoot() {
 
   /** The prompt that is true for a send that wrote into the folder, or that went to the downloads. */
   const promptFor = (download: boolean) => (!inFolder ? downloadedPrompt(board.title) : download ? DOWNLOADED_SEND_PROMPT : SEND_PROMPT)
-  const prompt = promptFor(sent ? sent.downloaded : !!layer.sent && downloadedSends()[board.id] === layer.sent.feedbackId)
+  const prompt = promptFor(sent ? sent.downloaded : !!layer.sent && downloadedSends().includes(layer.sent.feedbackId))
 
   /** Writes the feedback, or downloads it, and records the send once it is out. */
   async function deliver(download: boolean): Promise<Outcome | undefined> {
@@ -118,7 +122,7 @@ export function SendFoot() {
       } catch {
         return { kind: 'failed' }
       }
-      keepDownloaded(b.id, record.feedbackId)
+      keepDownloaded(record.feedbackId)
     } else {
       await writeAgentFiles(writeFolderFile)
       if (!(await writeFolderFile('feedback.json', json))) return { kind: 'failed' }

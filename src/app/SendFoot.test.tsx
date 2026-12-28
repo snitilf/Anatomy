@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { copyText } from './clipboard'
 import { downloadText } from './download'
 import { AppStoreContext, createAppStore } from './store'
@@ -106,9 +106,27 @@ describe('a send that did not work', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('feedback.json is in your downloads.')
   })
 
+  const copiedLast = () => vi.mocked(copyText).mock.calls.at(-1)![0]
+  const downloads = 'It is in my Downloads folder'
+
+  /** Leaves the page of the notes, and opens it again with the same layer. */
+  const reopen = (before: ReturnType<typeof open>) => {
+    const { layer } = before.store.getState()
+    before.unmount()
+    const again = open(true, false)
+    act(() => again.dispatch({ type: 'boardOpened', board: refundBoard(), layer: layer!, warnings: [], now }))
+    return again
+  }
+
+  const sendAsDownload = async () => {
+    write.mockImplementation((name) => Promise.resolve(name !== 'feedback.json'))
+    const page = open(true)
+    await press('Send 1 to agent')
+    await press('Download instead')
+    return page
+  }
+
   it('then copies a prompt that says where the file is, until a send reaches the folder again', async () => {
-    const copiedLast = () => vi.mocked(copyText).mock.calls.at(-1)![0]
-    const downloads = 'It is in my Downloads folder'
     write.mockImplementation((name) => Promise.resolve(name !== 'feedback.json'))
     const first = open(true)
     await press('Send 1 to agent')
@@ -118,10 +136,7 @@ describe('a send that did not work', () => {
     expect(copiedLast()).toContain(downloads)
 
     // The page of the notes was left and opened again.
-    const { layer } = first.store.getState()
-    first.unmount()
-    const again = open(true, false)
-    act(() => again.dispatch({ type: 'boardOpened', board: refundBoard(), layer: layer!, warnings: [], now }))
+    reopen(first)
     await press('Copy prompt')
     expect(copiedLast()).toContain(downloads)
 
@@ -130,6 +145,33 @@ describe('a send that did not work', () => {
     expect(copiedLast()).not.toContain(downloads)
     await press('Copy prompt')
     expect(copiedLast()).not.toContain(downloads)
+  })
+
+  it('copies that prompt again with browser storage switched off', async () => {
+    const denied = () => {
+      throw new Error('denied')
+    }
+    const get = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(denied)
+    const set = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(denied)
+    onTestFinished(() => {
+      get.mockRestore()
+      set.mockRestore()
+    })
+    reopen(await sendAsDownload())
+    await press('Copy prompt')
+    expect(copiedLast()).toContain(downloads)
+  })
+
+  it('copies that prompt in one checkout after a download in another checkout of the same board', async () => {
+    const first = await sendAsDownload()
+    const { layer } = first.store.getState()
+    first.unmount()
+    const second = await sendAsDownload()
+    second.unmount()
+    const again = open(true, false)
+    act(() => again.dispatch({ type: 'boardOpened', board: refundBoard(), layer: layer!, warnings: [], now }))
+    await press('Copy prompt')
+    expect(copiedLast()).toContain(downloads)
   })
 })
 
