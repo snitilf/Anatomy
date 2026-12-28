@@ -56,8 +56,9 @@ function pixelsOf(file: Buffer): { format: 'png' | 'webp'; width: number; height
 /** Every tracked Markdown file, with its text. The tasks of the evaluation set are prompts for an agent and hold no links of the repository. */
 const documents = trackedText(root).filter(({ path }) => path.endsWith('.md') && !path.startsWith('eval/tasks/'))
 
-/** The documents that tell a reader or an agent which source files to open. Records and release notes are history, and name files that may be gone. */
+/** The documents that tell a reader or an agent which source files to open. Release notes are history, and name files that may be gone. */
 const NAMING_SOURCE = [
+  ...documents.map(({ path }) => path).filter((path) => path.startsWith('docs/adr/')),
   'README.md',
   'CLAUDE.md',
   'CONTRIBUTING.md',

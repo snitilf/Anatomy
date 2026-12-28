@@ -89,6 +89,10 @@ describe('the bundled tool', () => {
     expect(script).not.toMatch(/sourceMappingURL/)
   })
 
+  it('holds the license of Zod, the one package in it, because the file goes alone into a project', () => {
+    expect(script).toContain(readFileSync(join(process.cwd(), 'node_modules/zod/LICENSE'), 'utf8').trim())
+  })
+
   it('imports only the node:fs, node:path, and node:url modules', () => {
     // Import statements only: the guide text inside the bundle has JSON such as "from": "api", which is data.
     const imports = [...script.matchAll(/\bimport\s*(?:[\w$*{},\s]+?\bfrom\s*)?["']([^"']+)["']/g)].map((m) => m[1]).sort()

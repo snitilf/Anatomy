@@ -2,7 +2,7 @@ import { jsonObject } from '../util/json.ts'
 
 // A part of a board written for an older version of Anatomy may hold `lesson`, which the schema does not have and nothing
 // reads. Such a board still opens, with a warning, and `fmt --fix` takes the field out. Every other unknown field stays a
-// problem (ADR 0015).
+// problem (ADR 0003).
 
 /** The board without the old field, and the index in `components` of each part that had it. The input is never changed. */
 export function withoutRetiredFields(data: unknown): { data: unknown; parts: number[] } {

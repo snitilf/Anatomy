@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { build, type Plugin, type Rolldown } from 'vite'
 import { SCRIPT_BANNER } from '../../src/cli/script.ts'
 import { agentGuide } from '../../src/cli/topics.ts'
+import { noticeOf } from './notices.ts'
 
 // fileURLToPath decodes the URL, so a folder name with a space or other special character stays a real path.
 const root = fileURLToPath(new URL('../../', import.meta.url))
@@ -53,7 +54,20 @@ export async function buildCliBundle(): Promise<CliBundle> {
   const [chunk] = chunks
   if (chunks.length !== 1 || !chunk) throw new Error(`Expected one chunk for ${ENTRY}, got ${chunks.length}.`)
   const modules = chunk.moduleIds.filter((id) => id.startsWith(root) && !id.includes(`${sep}node_modules${sep}`))
-  return { text: `${SCRIPT_BANNER}${chunk.code}`, modules: [...modules, ...Object.values(EMBEDDED).map((path) => join(root, path))] }
+  return {
+    text: `${SCRIPT_BANNER}${chunk.code}${licenseComment(chunk.moduleIds)}`,
+    modules: [...modules, ...Object.values(EMBEDDED).map((path) => join(root, path))],
+  }
+}
+
+/** The license of every package in the bundle. The file goes alone into a project, so its notices go inside it. */
+function licenseComment(moduleIds: string[]): string {
+  const folders = new Set(moduleIds.flatMap((id) => /^.*\/node_modules\/(?:@[^/]+\/)?[^/]+/.exec(id.replaceAll(sep, '/'))?.[0] ?? []))
+  return [...folders]
+    .sort()
+    .map(noticeOf)
+    .map(({ name, version, license, text }) => `\n/*! ${name} ${version} (${license})\n\n${text.replaceAll('*/', '* /')}\n*/\n`)
+    .join('')
 }
 
 /** Makes `import('virtual:anatomy-cli')` give the bundled tool as a string, in the dev server, the build, and tests. */

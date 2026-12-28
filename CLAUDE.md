@@ -69,13 +69,11 @@ Users of Anatomy need it only when they cannot run the command.
 - `docs/authoring-guide.md` is the one source of the topics in `.anatomy/guide/`, split at its `##` headings by `src/cli/topics.ts`.
   `src/app/agentReadme.ts` repeats only the rules that every agent must keep.
   Every agent reads both, so edit them with care.
-- `docs/board-format.md` is the reference for every field, check, and command of the board tool.
-- `npm run schema` rewrites `schema/board.v1.schema.json` and `schema/board.v1.fields.txt` from the Zod schema.
-  Run it after every change to the board schema.
+- `docs/board-format.md` is the reference for every field and check, and for patches; `node .anatomy/anatomy.mjs help` lists the commands.
 - `bin/anatomy.ts` is the board tool, and the app writes it, bundled, as `.anatomy/anatomy.mjs`.
   `src/cli/corpus.golden.txt` holds its output on the broken boards in `src/cli/corpus.ts`.
   Update it with `npx vitest run src/cli -u` when the output changes on purpose.
-- A unit test holds SKILL.md, the agent README, the topics, and the tool's output to the sizes in `tokens.baseline.json` (see `eval/README.md`).
-  Edit the baseline only when the change is intended.
+- `tokens.baseline.json` holds the sizes of what agents read (see `eval/README.md`).
+  Edit it only when a change of size is intended.
 - Use a feature branch, write commits as `type(scope): summary`, and run `npm run check` before you push.
 - A pull request has a title of the same form and a body that ends with `Closes #<issue>`, and it needs a green CI.

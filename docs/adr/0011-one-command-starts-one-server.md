@@ -1,6 +1,6 @@
 # 0011. One command starts one server
 
-Status: accepted. Extends 0008. Amended by 0013 and 0016.
+Status: accepted
 
 ## Context
 
@@ -11,8 +11,7 @@ A second port is a second browser store, which looks like lost work.
 ## Decision
 
 One server serves every project, on `127.0.0.1:4173`, and the port never changes by itself.
-It has an app data folder (`scripts/release/home.mjs`) for its state, the launch tickets, and an error log.
-It holds no work of the user.
+It has an app data folder (`scripts/release/home.mjs`) for its state, the launch tickets, an error log, and the safety copies (0013).
 
 - `server.json` names the port, the process, the instance, and the stop key.
   Every answer carries `X-Anatomy-Instance`, so another program on the port, or an older server, is not taken for this one.

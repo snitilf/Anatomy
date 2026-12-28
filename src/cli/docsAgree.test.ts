@@ -140,6 +140,7 @@ describe('the setup section of the agent instructions', () => {
   it('has the agent find in docs/command.md how to install the command', () => {
     expect(setup).toContain('`docs/command.md` says which folder it opens, how to stop it, how to install it')
     expect(read('docs/command.md')).toMatch(/^## Install\n[\s\S]*?^npm install -g @snitilf\/anatomy$/m)
+    expect(read('docs/command.md')).toContain('`anatomy stop` stops Anatomy')
   })
 
   it('says that its paths are relative to the Anatomy repository, and never says "this repository"', () => {
