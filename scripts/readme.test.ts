@@ -129,7 +129,8 @@ describe('the versions of the packages', () => {
 
 describe('README.md', () => {
   describe('the still of the app under the command', () => {
-    const img = /<img\b[^>]*>/.exec(readme)?.[0] ?? ''
+    // The logo at the top is an image too, so the still is found by its folder.
+    const img = /<img\b[^>]*\bsrc="docs\/images\/[^>]*>/.exec(readme)?.[0] ?? ''
     const attr = (name: string) => new RegExp(`${name}="([^"]*)"`).exec(img)?.[1] ?? ''
 
     it('comes after the headline, the command, and the Node version that it needs, and before "Quick start"', () => {
