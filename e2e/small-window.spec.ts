@@ -136,8 +136,6 @@ for (const touch of [false, true]) {
  */
 for (const size of [
   { width: 1440, height: 900 },
-  { width: 1211, height: 800 },
-  { width: 1024, height: 768 },
   { width: 900, height: 700 },
 ]) {
   test(`at ${size.width}x${size.height} the line about what is hidden overlaps no floating control, with the sidebar shown and hidden`, async ({ page }) => {

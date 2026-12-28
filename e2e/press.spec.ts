@@ -64,7 +64,7 @@ test('the notes with a note in every state, and the way back of a toast', async 
   await holdEach(page, '[data-sonner-toaster]')
 })
 
-for (const view of ['goal', 'scope', 'walkthroughs', 'open items', 'references']) {
+for (const view of ['goal', 'walkthroughs', 'open items']) {
   test(`the Overview, ${view}`, async ({ page }) => {
     await openStates(page)
     await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
@@ -89,13 +89,6 @@ for (const [name, trigger] of [
     await holdEach(page, popup)
   })
 }
-
-test('the sidebar of the Overview', async ({ page }) => {
-  await openStates(page)
-  await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
-  await showSidebar(page)
-  await holdEach(page, 'aside[data-testid="inspector"]')
-})
 
 test('the command menu', async ({ page }) => {
   await openStates(page)

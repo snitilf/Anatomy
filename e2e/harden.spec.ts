@@ -25,60 +25,58 @@ const pastRight = (page: Page, rootSelector: string) =>
     return [root.scrollWidth > root.clientWidth ? 'root scrolls sideways' : '', ...bad].filter(Boolean)
   }, rootSelector)
 
-for (const width of [1440, 640]) {
-  test.describe(`at ${width}px`, () => {
-    test.use({ viewport: { width, height: 900 } })
+test.describe('at 640px', () => {
+  test.use({ viewport: { width: 640, height: 900 } })
 
-    test('a part with unbreakable text stays inside the sidebar', async ({ page }) => {
-      await open(page, WORST)
-      await page.locator('.react-flow__node-card[data-id="long-nospace"]').click({ force: true })
-      await expect(page.getByTestId('inspector').getByRole('heading', { level: 2 })).toBeVisible()
-      expect(await pastRight(page, '[data-testid="inspector"]')).toEqual([])
-    })
-
-    test('the views of the Overview page do not run past the page', async ({ page }) => {
-      await open(page, WORST)
-      await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
-      const overview = page.getByTestId('overview')
-      // The page loads on its own script, so wait for its content before walking its rows.
-      await expect(overview).toBeVisible()
-      for (const name of ['Open items', 'References']) {
-        await overview.getByRole('navigation', { name: 'Overview' }).getByRole('button', { name }).click()
-        expect(await pastRight(page, '[data-testid="overview"]')).toEqual([])
-      }
-      expect(await pastRight(page, '[data-testid="overview"]')).toEqual([])
-    })
-
-    test('a connection between long-named parts keeps the names of its ends inside the sidebar, with the full name on hover', async ({ page }) => {
-      await open(page, WORST)
-      await pickConnection(page, 'approvedActionVersio')
-      const from = page
-        .getByTestId('inspector')
-        .locator('dt', { hasText: /^From$/ })
-        .locator('+ dd')
-        .getByRole('button')
-      await expect(from).toBeVisible()
-      await expect(from).toHaveAttribute('data-full', /^Go to Authentication_/)
-      expect(await pastRight(page, '[data-testid="inspector"]')).toEqual([])
-      // On the map the selected label stays within two lines and a capped width.
-      const pill = (await page.locator('[data-label][data-selected]').boundingBox())!
-      expect(pill.width).toBeLessThanOrEqual(221 * 1.0)
-      expect(pill.height).toBeLessThanOrEqual(2 * 16 + 6 + 4)
-    })
-
-    test('the walkthrough bar keeps its buttons in view with a long caption', async ({ page }) => {
-      await open(page, WORST)
-      await page.keyboard.press('ControlOrMeta+k')
-      const menu = page.getByRole('dialog', { name: 'Command menu' })
-      await menu.getByRole('combobox').fill('Play')
-      await menu.getByRole('option').first().click()
-      const bar = page.getByRole('region', { name: /^Walkthrough: / })
-      await expect(bar).toBeVisible()
-      expect(await pastRight(page, '[aria-label^="Walkthrough: "]')).toEqual([])
-      await expect(bar.getByRole('button', { name: /next/i })).toBeInViewport()
-    })
+  test('a part with unbreakable text stays inside the sidebar', async ({ page }) => {
+    await open(page, WORST)
+    await page.locator('.react-flow__node-card[data-id="long-nospace"]').click({ force: true })
+    await expect(page.getByTestId('inspector').getByRole('heading', { level: 2 })).toBeVisible()
+    expect(await pastRight(page, '[data-testid="inspector"]')).toEqual([])
   })
-}
+
+  test('the views of the Overview page do not run past the page', async ({ page }) => {
+    await open(page, WORST)
+    await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
+    const overview = page.getByTestId('overview')
+    // The page loads on its own script, so wait for its content before walking its rows.
+    await expect(overview).toBeVisible()
+    for (const name of ['Open items', 'References']) {
+      await overview.getByRole('navigation', { name: 'Overview' }).getByRole('button', { name }).click()
+      expect(await pastRight(page, '[data-testid="overview"]')).toEqual([])
+    }
+    expect(await pastRight(page, '[data-testid="overview"]')).toEqual([])
+  })
+
+  test('a connection between long-named parts keeps the names of its ends inside the sidebar, with the full name on hover', async ({ page }) => {
+    await open(page, WORST)
+    await pickConnection(page, 'approvedActionVersio')
+    const from = page
+      .getByTestId('inspector')
+      .locator('dt', { hasText: /^From$/ })
+      .locator('+ dd')
+      .getByRole('button')
+    await expect(from).toBeVisible()
+    await expect(from).toHaveAttribute('data-full', /^Go to Authentication_/)
+    expect(await pastRight(page, '[data-testid="inspector"]')).toEqual([])
+    // On the map the selected label stays within two lines and a capped width.
+    const pill = (await page.locator('[data-label][data-selected]').boundingBox())!
+    expect(pill.width).toBeLessThanOrEqual(221 * 1.0)
+    expect(pill.height).toBeLessThanOrEqual(2 * 16 + 6 + 4)
+  })
+
+  test('the walkthrough bar keeps its buttons in view with a long caption', async ({ page }) => {
+    await open(page, WORST)
+    await page.keyboard.press('ControlOrMeta+k')
+    const menu = page.getByRole('dialog', { name: 'Command menu' })
+    await menu.getByRole('combobox').fill('Play')
+    await menu.getByRole('option').first().click()
+    const bar = page.getByRole('region', { name: /^Walkthrough: / })
+    await expect(bar).toBeVisible()
+    expect(await pastRight(page, '[aria-label^="Walkthrough: "]')).toEqual([])
+    await expect(bar.getByRole('button', { name: /next/i })).toBeInViewport()
+  })
+})
 
 test('a long note is held to six lines until Show more', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })

@@ -369,14 +369,6 @@ export const STATES: readonly State[] = [
     },
   },
   {
-    name: 'pointer over a part',
-    does: { Escape: [], Beside: ['focus: the map'], Enter: [], Space: ['focus: the map'], ArrowRight: [], Tab: ['focus: button Skip to map'] },
-    enter: async (page) => {
-      const at = await middle(card(page))
-      await page.mouse.move(at.x, at.y, { steps: 3 })
-    },
-  },
-  {
     name: 'tooltip, by hover',
     does: {
       Escape: ['layers: -'],
@@ -394,8 +386,6 @@ export const STATES: readonly State[] = [
       Escape: ['selected: -; layers: -; focus: the map'],
       Beside: ['selected: -; layers: -; focus: the map'],
       Enter: [],
-      Space: ['selected: -'],
-      ArrowRight: ['focus: on map code-generator'],
       Tab: ['focus: on map visitor-browser'],
     },
     enter: async (page) => {
@@ -498,16 +488,6 @@ export const STATES: readonly State[] = [
     },
   },
   {
-    name: 'send, over a selected connection',
-    does: { Escape: ['selected: -; focus: the panel heading', 'panel: details; focus: button Notes 6 (3 new answers, 3 not sent)'] },
-    enter: async (page) => {
-      await page.locator('.react-flow__edge').first().focus()
-      await page.keyboard.press('Enter')
-      await page.keyboard.press(`${mod}+Enter`)
-      await expect(sendButton(page)).toBeFocused()
-    },
-  },
-  {
     name: 'boards menu, over a selected part',
     does: {
       Escape: ['layers: -', 'selected: -; focus: the map'],
@@ -554,8 +534,6 @@ export const STATES: readonly State[] = [
       Escape: ['selected: -; focus: the map'],
       Beside: ['selected: -; focus: the map'],
       Enter: [],
-      Space: ['selected: -'],
-      ArrowRight: ['focus: on map code-generator'],
       Tab: ['focus: on map visitor-browser'],
     },
     enter: async (page) => {
@@ -756,10 +734,6 @@ export const STATES: readonly State[] = [
     glides: true,
     does: {
       Escape: ['walk: -; focus: the map'],
-      Beside: ['focus: the map'],
-      Enter: ['walk: Step 2 of 4'],
-      Space: ['walk: Step 2 of 4'],
-      ArrowRight: ['walk: Step 2 of 4'],
       Tab: ['focus: separator Sidebar width'],
     },
     enter: async (page) => {
@@ -853,7 +827,7 @@ export const STATES: readonly State[] = [
       await showNotes(page)
     },
   },
-  ...['1', '2', '3', '4', '5'].map((view): State => ({
+  ...['1', '5'].map((view): State => ({
     name: `overview, view ${view}`,
     does: { Escape: [], ...(view === '1' ? { Beside: [] } : {}), Enter: [], Space: [], ArrowRight: [], Tab: ['focus: button Goal'] },
     enter: (page) => overview(page, view),

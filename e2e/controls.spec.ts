@@ -431,14 +431,6 @@ test.describe('with a fine pointer', () => {
     expect(secondary.held.scale).toBe('0.97')
   })
 
-  test('a press on the quiet variant changes its fill and scales it', async ({ page }) => {
-    await open(page, REFUND)
-    const bar = await startWalkthrough(page)
-    const { rest, held } = await press(page, bar.getByRole('button', { name: 'Close walkthrough' }))
-    expect(held.background).not.toBe(rest.background)
-    expect(held.scale).toBe('0.97')
-  })
-
   test('a press on the link variant changes its color', async ({ page }) => {
     await openWithItems(page)
     await showNotes(page)

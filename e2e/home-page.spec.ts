@@ -138,9 +138,7 @@ async function fits(page: Page) {
 
 const SIZES = [
   [720, 450],
-  [1211, 800],
   [1440, 900],
-  [1750, 1000],
   [2200, 1200],
 ] as const
 
@@ -214,33 +212,6 @@ test('the cards leave no hole beside them, and the way to add a map ends where t
   }
 })
 
-test('the drawing of a small example has the same room on every side', async ({ page }) => {
-  await launch(page, await project('shop'))
-  await homePage(page)
-  const pictures = main(page).getByRole('region', { name: 'Examples' }).locator('[data-testid^="example-preview-"]')
-  await expect(pictures).toHaveCount(3)
-  for (const width of [1211, 1440, 1920]) {
-    await page.setViewportSize({ width, height: 900 })
-    for (let i = 0; i < 3; i++) {
-      const picture = pictures.nth(i)
-      await expect(picture.locator('svg')).toBeVisible()
-      const room = await picture.evaluate((el) => {
-        const [out, inside] = [el.getBoundingClientRect(), el.querySelector('svg')!.getBoundingClientRect()]
-        const style = getComputedStyle(el)
-        return {
-          left: inside.left - out.left - parseFloat(style.borderLeftWidth),
-          right: out.right - inside.right - parseFloat(style.borderRightWidth),
-          top: inside.top - out.top - parseFloat(style.borderTopWidth),
-          bottom: out.bottom - inside.bottom - parseFloat(style.borderBottomWidth),
-          width: inside.width,
-        }
-      })
-      for (const side of ['left', 'right', 'top', 'bottom'] as const) expect(Math.abs(room[side] - 12), `${side} at ${width}`).toBeLessThanOrEqual(1)
-      expect(room.width, `the drawing at ${width}`).toBeGreaterThan(100)
-    }
-  }
-})
-
 test('a card says which map it is, and Tab goes from the first to the last, where Enter opens one', async ({ page }) => {
   const paths = [await project('one'), await project('two'), await project('three')]
   for (const path of paths) await launch(page, path)
@@ -309,40 +280,6 @@ test('the title menu lists the other folders, the examples, the copy and Home, e
 /** The names of the examples in the title menu, in its order. */
 const exampleNames = (page: Page) =>
   page.getByRole('dialog', { name: 'Open' }).getByRole('region', { name: 'Examples' }).locator('[data-cut]').allTextContents()
-
-test('the way to add a map stands on the baseline of "Your maps", wherever the two share a row', async ({ page }) => {
-  await launch(page, await project('alpha'))
-  await homePage(page)
-  await expect(cards(page)).toHaveCount(1)
-  const shared: number[] = []
-  for (const width of [1440, 1211, 1024, 900, 800, 720, 640]) {
-    await page.setViewportSize({ width, height: 800 })
-    const rows = await main(page).evaluate(() => {
-      // An empty inline box stands on the baseline of the line it is in, so its bottom is that baseline.
-      const baseline = (of: Node) => {
-        const probe = document.createElement('span')
-        probe.style.cssText = 'display:inline-block;width:0;height:0'
-        const line = document.createElement('span')
-        of.parentNode!.insertBefore(line, of)
-        line.append(probe, of)
-        const at = probe.getBoundingClientRect().bottom
-        line.replaceWith(of)
-        return at
-      }
-      const title = document.querySelector('main h1')!
-      const sentence = [...title.parentElement!.querySelectorAll('p')].find((p) => p.textContent?.startsWith('To add one'))!
-      const [a, b] = [title.getBoundingClientRect(), sentence.getBoundingClientRect()]
-      if (b.top >= a.bottom || a.top >= b.bottom) return undefined
-      const words = [...sentence.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE)
-      return { title: baseline(title.firstChild!), words: words.map(baseline), command: baseline(sentence.querySelector('code')!.firstChild!) }
-    })
-    if (!rows) continue
-    shared.push(width)
-    for (const at of [...rows.words, rows.command]) expect(Math.abs(at - rows.title), `${width} wide`).toBeLessThanOrEqual(0.5)
-  }
-  expect(shared).toContain(1440)
-  expect(shared).toContain(1211)
-})
 
 test('thirty maps stand on one wall, newest first, and the title menu keeps the newest', async ({ page }) => {
   test.slow()

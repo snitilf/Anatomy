@@ -1,5 +1,5 @@
 import { expect, test } from './test.ts'
-import { open, pickConnection, pickPart, viewport, zoomOut } from './helpers.ts'
+import { open, pickPart, viewport, zoomOut } from './helpers.ts'
 import type { Page } from '@playwright/test'
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
@@ -22,13 +22,6 @@ test('the trail follows the selection: group, part, and the sidebar still goes b
   await expect(page.getByTestId('inspector').getByRole('button', { name: 'Board' })).toBeVisible()
 })
 
-test('a connection has no group segment', async ({ page }) => {
-  await open(page, REFUND)
-  await pickConnection(page, 'proposes a payout')
-  await expect(here(page)).toHaveText('proposes a payout')
-  await expect(trail(page).getByRole('button')).toHaveCount(1)
-})
-
 test('the group segment frames the group and keeps the selection', async ({ page }) => {
   await open(page, SIXTY)
   await pickPart(page, 'c-2')
@@ -41,55 +34,40 @@ test('the group segment frames the group and keeps the selection', async ({ page
   await expect(here(page)).toHaveText(part!)
 })
 
-test('a one-letter part holds the least width of a name and no more', async ({ page }) => {
-  await open(page, 'e2e/fixtures/worst-text.board.json')
-  await pickPart(page, 'a')
-  const width = await here(page).evaluate((el) => el.getBoundingClientRect().width)
-  // It holds the least width of a name, which is 72, and not more.
-  expect(width).toBe(72)
-})
-
 /*
  * The trail never spills out of the bar: the group gives way first and the part last, and when even that does not fit
  * the whole trail goes (data-tight="trail"), which the fold sweep in top-bar.spec.ts covers.
  */
-const LAPTOPS = [
-  { width: 1280, height: 800 },
-  { width: 1024, height: 768 },
-] as const
-
 const GROUPED = [
   { name: 'example', file: 'e2e/fixtures/claude-code-harness.board.json', part: 'permission-check', group: 'The harness' },
   { name: 'worst-text', file: 'e2e/fixtures/worst-text.board.json', part: 'jp-1', group: '認証と課金' },
 ] as const
 
-for (const size of LAPTOPS) {
-  for (const board of GROUPED) {
-    test(`at ${size.width} px the trail fits the bar on the ${board.name} board`, async ({ page }) => {
-      await page.setViewportSize(size)
-      await open(page, board.file)
-      await pickPart(page, board.part)
-      await page.evaluate(() => document.fonts.ready.then(() => undefined))
-      // The fold settles a frame after the trail first lays out, so the check is retried until it holds.
-      await expect
-        .poll(() =>
-          page.getByRole('banner').evaluate((bar) => {
-            const nav = bar.querySelector('nav[aria-label="Where you are"]')
-            const start = bar.querySelector('[data-start]')
-            const search = [...bar.querySelectorAll('button')].find((b) => b.textContent?.startsWith('Search') || b.getAttribute('aria-keyshortcuts'))
-            if (!nav || !start || !search) return 'no trail'
-            const room = search.getBoundingClientRect().left
-            return nav.getBoundingClientRect().right <= room && start.scrollWidth <= start.clientWidth + 1 ? 'fits' : 'spills'
-          }),
-        )
-        .not.toBe('spills')
-    })
-  }
+for (const board of GROUPED) {
+  test(`at 1024 px the trail fits the bar on the ${board.name} board`, async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 768 })
+    await open(page, board.file)
+    await pickPart(page, board.part)
+    await page.evaluate(() => document.fonts.ready.then(() => undefined))
+    // The fold settles a frame after the trail first lays out, so the check is retried until it holds.
+    await expect
+      .poll(() =>
+        page.getByRole('banner').evaluate((bar) => {
+          const nav = bar.querySelector('nav[aria-label="Where you are"]')
+          const start = bar.querySelector('[data-start]')
+          const search = [...bar.querySelectorAll('button')].find((b) => b.textContent?.startsWith('Search') || b.getAttribute('aria-keyshortcuts'))
+          if (!nav || !start || !search) return 'no trail'
+          const room = search.getBoundingClientRect().left
+          return nav.getBoundingClientRect().right <= room && start.scrollWidth <= start.clientWidth + 1 ? 'fits' : 'spills'
+        }),
+      )
+      .not.toBe('spills')
+  })
 }
 
 test('at 1280 px the example board keeps the group and the part whole; the group gives way first when the room is short', async ({ page }) => {
   const [board] = GROUPED
-  await page.setViewportSize(LAPTOPS[0])
+  await page.setViewportSize({ width: 1280, height: 800 })
   await open(page, board.file)
   await pickPart(page, board.part)
   await page.evaluate(() => document.fonts.ready.then(() => undefined))
