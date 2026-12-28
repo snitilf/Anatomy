@@ -54,9 +54,9 @@ Read no other topic unless you cannot run the script.
    No scripts, URLs, links, HTML, or images.
    \`explanation\` fields hold only paragraphs, lists, bold, italics, and inline code.
 7. Do not edit \`layer.json\` or \`feedback.json\`.
-   They hold the positions, notes, drawings, and arrows of the user.
+   They hold the user's positions, notes, drawings, and arrows.
    Commit \`board.json\` with the code it explains.
-   Tell the user before you change their \`.gitignore\` to ignore \`.anatomy/layer.backup.json\` and \`layer.json\`, \`feedback.json\`, \`anatomy.mjs\`, \`patch.json\`, \`board.prev.json\`, \`README.md\`, \`guide/\`, \`board.schema.json\`.
+   Tell the user before you add to \`.gitignore\`: \`.anatomy/layer.backup.json\`, \`layer.json\`, \`feedback.json\`, \`anatomy.mjs\`, \`patch.json\`, \`board.prev.json\`, \`.anatomy/README.md\`, \`.anatomy/guide/\`, \`.anatomy/board.schema.json\`.
    The folder \`.anatomy/kept/\` ignores itself.
 8. Run \`node .anatomy/anatomy.mjs validate\` until valid, and read the warnings.
    \`fmt --fix\` repairs a missing or wrong ID, even when other errors remain.

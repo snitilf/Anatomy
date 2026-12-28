@@ -90,6 +90,8 @@ The folder `.anatomy/kept/` ignores itself.
 To keep your own version of an agent file, delete its mark: the first line, or the `$comment` key in the schema.
 Then remove its line from `.gitignore` and commit the file.
 
+If your project already commits `.anatomy/README.md`, `guide/`, or `board.schema.json`, stop tracking them with `git rm -r --cached --ignore-unmatch .anatomy/README.md .anatomy/guide .anatomy/board.schema.json`.
+
 ## Where no browser can open
 
 With `--no-open`, over ssh, on Linux with no display, and when `CI` is set, the command prints an address and opens no browser.
@@ -115,6 +117,12 @@ If the command cannot use what it finds on the port, it says why and stops:
 
 The background server stops after 5 minutes without a request, which can happen when a browser freezes an unused tab.
 The tab then says that Anatomy stopped: run `anatomy` again.
+
+## More in the app
+
+- Undo covers your last 100 steps, and **Send** clears that history.
+- A command menu opens with Cmd+K on macOS, or Ctrl+K.
+- With no agent at hand, open a built-in example from the home page.
 
 ## Work that this browser keeps
 

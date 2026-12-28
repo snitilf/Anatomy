@@ -46,8 +46,16 @@ After a change to how the map moves or what a click does, run `STRESS=long npx p
 
 ## Stack
 
-TypeScript, React with React Flow, Zustand, Zod, Base UI, and dagre, built with Vite, tested with Vitest and Playwright, and checked with oxlint and oxfmt.
-`package.json` lists every package and its version, and `.npmrc` pins each one exactly.
+- UI: `react` and `react-dom`, `@xyflow/react` for the canvas of cards and connections, `zustand` for app state, `clsx` for class names.
+- Controls: `@base-ui/react` for accessible menus, popovers, tabs, and tooltips, `cmdk` for the command menu and part pickers, `sonner` for short confirmations.
+- Board and map: `zod` checks board files, `@dagrejs/dagre` lays out the cards, `perfect-freehand` smooths pen lines.
+- Look: `@phosphor-icons/core` icons, copied into `src/icons`. `@fontsource-variable/inter` bundles Inter, so no font loads from the network; Apple devices use SF Pro.
+- Build: `typescript` in strict mode, `vite` with `@vitejs/plugin-react`.
+- Unit tests: `vitest`, `jsdom`, `@testing-library/react`, `@testing-library/jest-dom`, `fake-indexeddb`, and `ajv` for the exported JSON Schema.
+- Browser tests: `@playwright/test`, with `@axe-core/playwright` for accessibility.
+- Code checks: `oxlint` lints, `oxfmt` formats, `knip` finds unused files, exports, and dependencies.
+
+`package.json` holds the versions, and `.npmrc` pins each dependency to an exact one.
 
 ## Release
 

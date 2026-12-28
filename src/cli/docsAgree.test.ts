@@ -211,9 +211,13 @@ describe('the .gitignore lines', () => {
     expect(uncovered).toEqual([])
   })
 
+  // A project has files and folders of these names of its own, so an ignore line without the folder would hide them too.
+  const prefixed = ['README.md', 'guide/', 'board.schema.json']
+
   it.each(agentTexts)('%s lists every file of .anatomy that stays out of git, and says that kept/ ignores itself', (name) => {
     const named = spans(paragraphOf(name))
-    expect(ignored.filter((file) => !named.includes(file) && !named.includes(`.anatomy/${file}`))).toEqual([])
+    expect(ignored.filter((file) => !named.includes(`.anatomy/${file}`) && (prefixed.includes(file) || !named.includes(file)))).toEqual([])
+    expect(prefixed.filter((file) => named.includes(file))).toEqual([])
     expect(docs[name], name).toContain('The folder `.anatomy/kept/` ignores itself')
   })
 
