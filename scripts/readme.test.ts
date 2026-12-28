@@ -5,6 +5,7 @@ import { trackedFiles, trackedText } from './lib/tracked.ts'
 
 const root = process.cwd()
 const readme = readFileSync(join(root, 'README.md'), 'utf8')
+const contributing = readFileSync(join(root, 'CONTRIBUTING.md'), 'utf8')
 
 /** The anchor GitHub gives a heading: lower case, punctuation dropped, spaces turned into hyphens. */
 function slug(heading: string): string {
@@ -37,6 +38,21 @@ function linksOf(markdown: string): string[] {
   return [...inline, ...reference].filter((href) => !/^[a-z][a-z0-9+.-]*:/i.test(href))
 }
 
+/** The format and the size in pixels that the first bytes of a PNG or a WebP give, or undefined for any other file. */
+function pixelsOf(file: Buffer): { format: 'png' | 'webp'; width: number; height: number } | undefined {
+  const text = (from: number, to: number) => file.subarray(from, to).toString('latin1')
+  // A PNG starts with its signature, and its first chunk holds the width and the height.
+  if (text(0, 8) === '\x89PNG\r\n\x1a\n' && text(12, 16) === 'IHDR') return { format: 'png', width: file.readUInt32BE(16), height: file.readUInt32BE(20) }
+  if (text(0, 4) !== 'RIFF' || text(8, 12) !== 'WEBP') return undefined
+  // The first chunk of a WebP is its extended header, or its lossy or lossless picture. Each holds the size in its own way.
+  const chunk = text(12, 16)
+  if (chunk === 'VP8X') return { format: 'webp', width: file.readUIntLE(24, 3) + 1, height: file.readUIntLE(27, 3) + 1 }
+  if (chunk === 'VP8 ') return { format: 'webp', width: file.readUInt16LE(26) & 0x3fff, height: file.readUInt16LE(28) & 0x3fff }
+  if (chunk !== 'VP8L') return undefined
+  const sizes = file.readUInt32LE(21)
+  return { format: 'webp', width: (sizes & 0x3fff) + 1, height: ((sizes >>> 14) & 0x3fff) + 1 }
+}
+
 /** Every tracked Markdown file, with its text. The tasks of the evaluation set are prompts for an agent and hold no links of the repository. */
 const documents = trackedText(root).filter(({ path }) => path.endsWith('.md') && !path.startsWith('eval/tasks/'))
 
@@ -44,6 +60,7 @@ const documents = trackedText(root).filter(({ path }) => path.endsWith('.md') &&
 const NAMING_SOURCE = [
   'README.md',
   'CLAUDE.md',
+  'CONTRIBUTING.md',
   'docs/command.md',
   'docs/board-format.md',
   'docs/authoring-guide.md',
@@ -83,62 +100,67 @@ describe('every Markdown file of the repository', () => {
   })
 })
 
-describe('README.md', () => {
-  it('has the "Under the hood" section after "Quick start", and it cites existing source files', () => {
-    const quick = readme.indexOf('\n## Quick start\n')
-    const start = readme.indexOf('\n## Under the hood\n')
-    const end = readme.indexOf('\n## Documentation\n')
-    expect(quick).toBeGreaterThan(readme.indexOf('\n## How it works\n'))
-    expect(start).toBeGreaterThan(quick)
+describe('CONTRIBUTING.md', () => {
+  it('has the "Under the hood" section, and it cites existing source files', () => {
+    const start = contributing.indexOf('\n## Under the hood\n')
+    const end = contributing.indexOf('\n## ', start + 1)
+    expect(start).toBeGreaterThanOrEqual(0)
     expect(end).toBeGreaterThan(start)
-    const cited = [...readme.slice(start, end).matchAll(/`((?:src|bin)\/[A-Za-z0-9_./-]+\.[a-z]+)`/g)].map((m) => m[1] ?? '')
+    const cited = [...contributing.slice(start, end).matchAll(/`((?:src|bin)\/[A-Za-z0-9_./-]+\.[a-z]+)`/g)].map((m) => m[1] ?? '')
     expect(cited.length).toBeGreaterThan(0)
     for (const path of cited) expect(existsSync(join(root, path)), `${path} does not exist`).toBe(true)
   })
+})
 
-  it('names the version of each package that package.json pins', () => {
+describe('the versions of the packages', () => {
+  // package.json is the one place that says them. A copy in a document goes stale with the next update.
+  const version = /(?<![\d.])\d+\.\d+\.\d+(?![\d.])/g
+
+  it('stand in package.json only, and in neither README.md nor CONTRIBUTING.md', () => {
     const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as Record<string, Record<string, string> | undefined>
-    const pinned: Record<string, string> = { ...pkg['dependencies'], ...pkg['devDependencies'] }
-    const rows = [...readme.matchAll(/^\| `([^`]+)` \| ([^ |]+) \|/gm)].filter((m) => pinned[m[1] ?? ''] !== undefined)
-    expect(rows.length).toBeGreaterThan(10)
-    for (const [, name = '', version] of rows) expect(version, `${name} in README.md`).toBe(pinned[name])
+    const pinned = Object.values({ ...pkg['dependencies'], ...pkg['devDependencies'] })
+    expect(pinned.length).toBeGreaterThan(10)
+    // Every pinned version has the form that this test looks for, so none can slip through.
+    for (const value of pinned) expect(value.match(version), value).toEqual([value])
+    expect(readme.match(version) ?? [], 'README.md').toEqual([])
+    expect(contributing.match(version) ?? [], 'CONTRIBUTING.md').toEqual([])
   })
+})
 
-  describe('the video under the tagline', () => {
+describe('README.md', () => {
+  describe('the still of the app under the command', () => {
     const img = /<img\b[^>]*>/.exec(readme)?.[0] ?? ''
     const attr = (name: string) => new RegExp(`${name}="([^"]*)"`).exec(img)?.[1] ?? ''
 
-    it('sits in the centered header block, after the link row and the command, and before the description', () => {
-      const at = readme.indexOf(img)
-      const command = readme.indexOf('\nnpx @snitilf/anatomy\n')
+    it('comes after the headline, the command, and the Node version that it needs, and before "Quick start"', () => {
       expect(img).not.toBe('')
-      expect(command).toBeGreaterThan(readme.indexOf('[Live demo]('))
+      const headline = readme.search(/^#\s|<h1\b/m)
+      const command = readme.indexOf('\nnpx @snitilf/anatomy\n')
+      const node = readme.search(/\bNode(\.js)? 24\b/)
+      const at = readme.indexOf(img)
+      expect(headline).toBeGreaterThanOrEqual(0)
+      expect(command).toBeGreaterThan(headline)
+      expect(node).toBeGreaterThan(headline)
       expect(at).toBeGreaterThan(command)
-      expect(at).toBeLessThan(readme.indexOf('</div>'))
-      expect(at).toBeLessThan(readme.indexOf('Anatomy is a local web app'))
+      expect(at).toBeGreaterThan(node)
+      expect(readme.indexOf('\n## Quick start\n')).toBeGreaterThan(at)
     })
 
-    it('is a sharp animated AVIF that loops and stays under 3 MB', () => {
+    it('is a sharp WebP or PNG of 2880 by 1800 pixels and stays under 400 kB', () => {
       const path = attr('src')
-      expect(path).toMatch(/^docs\/images\/[a-z-]+\.avif$/)
+      expect(path).toMatch(/^docs\/images\/[a-z-]+\.(webp|png)$/)
       expect(existsSync(join(root, path)), `${path} does not exist`).toBe(true)
       const file = readFileSync(join(root, path))
-      // The first box is the file type, and its major brand "avis" marks an image sequence.
-      expect(file.subarray(4, 8).toString('latin1')).toBe('ftyp')
-      expect(file.subarray(8, 12).toString('latin1'), 'the AVIF is not animated').toBe('avis')
-      // The image size box holds a version and flags, then the width and the height as 32-bit numbers.
-      const ispe = file.indexOf('ispe', 12, 'latin1')
-      expect(ispe, 'the AVIF has no image size').toBeGreaterThan(0)
-      expect(file.readUInt32BE(ispe + 8), 'the frame is narrower than 1600').toBeGreaterThanOrEqual(1600)
-      // The edit list of the sequence repeats when the lowest bit of its flags is set.
-      const elst = file.indexOf('elst', 12, 'latin1')
-      expect(elst, 'the AVIF has no edit list').toBeGreaterThan(0)
-      expect(file.readUIntBE(elst + 5, 3) & 1, 'the sequence does not loop').toBe(1)
-      expect(statSync(join(root, path)).size, `${path} is over 3 MB`).toBeLessThan(3 * 1024 * 1024)
+      expect(pixelsOf(file), `${path} is not the format that its name says, or has another size`).toEqual({
+        format: path.slice(path.lastIndexOf('.') + 1),
+        width: 2880,
+        height: 1800,
+      })
+      expect(statSync(join(root, path)).size, `${path} is 400 kB or more`).toBeLessThan(400 * 1000)
     })
 
-    it('has a width, and alt text of one plain sentence', () => {
-      expect(Number(attr('width'))).toBeGreaterThan(0)
+    it('has a width of 880, and alt text of one plain sentence', () => {
+      expect(attr('width')).toBe('880')
       const alt = attr('alt')
       expect(alt.length).toBeGreaterThan(20)
       expect(alt.endsWith('.')).toBe(true)
@@ -152,7 +174,7 @@ describe('the npm scripts that the docs name', () => {
   const scripts = Object.keys((JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { scripts: Record<string, string> }).scripts)
 
   /**
-   * The scripts that the table "Working on Anatomy" in README.md leaves out, and why. Every other script has a row.
+   * The scripts that the table "Working on Anatomy" in CONTRIBUTING.md leaves out, and why. Every other script has a row.
    * Remove a name here when it gets a row or stops being a script.
    */
   const NOT_IN_TABLE: Record<string, string> = {
@@ -181,15 +203,15 @@ describe('the npm scripts that the docs name', () => {
     expect(missing, 'add the script to package.json, or fix the name in the doc').toEqual([])
   })
 
-  it('gives every script a row in the README table, or a reason in NOT_IN_TABLE', () => {
-    const rows = new Set([...readme.matchAll(/^\| `npm run ([A-Za-z0-9:_-]+)[^`]*` \|/gm)].map((match) => match[1] ?? ''))
+  it('gives every script a row in the CONTRIBUTING table, or a reason in NOT_IN_TABLE', () => {
+    const rows = new Set([...contributing.matchAll(/^\| `npm run ([A-Za-z0-9:_-]+)[^`]*` \|/gm)].map((match) => match[1] ?? ''))
     expect(
       [...rows].filter((name) => !scripts.includes(name)),
       'rows for a script that is gone',
     ).toEqual([])
     expect(
       scripts.filter((name) => !rows.has(name) && NOT_IN_TABLE[name] === undefined),
-      'add a row to "Working on Anatomy" in README.md',
+      'add a row to "Working on Anatomy" in CONTRIBUTING.md',
     ).toEqual([])
     expect(
       Object.keys(NOT_IN_TABLE).filter((name) => rows.has(name) || !scripts.includes(name)),
