@@ -16,7 +16,7 @@ Three examples are in [`src/examples/`](../src/examples/), and [the authoring gu
 | `schemaVersion` | yes | Always `1`. |
 | `id` | yes | A stable ID for the board. |
 | `revision` | yes | A whole number, 1 or higher. Increase it when the content changes. |
-| `title` | yes | A short title, at most 6 words. |
+| `title` | yes | A short title. `validate` warns when it has more than 6 words. |
 | `goal` | yes | What the reader must understand after reading the board. |
 | `scope` | yes | `includes` and `excludes`: short statements about what the board covers. |
 | `groups` | no | Named areas on the map, such as Frontend. One level only. |
@@ -28,7 +28,7 @@ Three examples are in [`src/examples/`](../src/examples/), and [the authoring gu
 
 ## IDs
 
-An ID uses lowercase letters, digits, and single hyphens, for example `rule-check`.
+An ID uses lowercase letters, digits, and single hyphens, for example `rule-check`, and has at most 64 characters.
 Every ID is unique across the whole board, and not only within its list.
 Keep IDs stable across revisions, so that the notes and the card positions of the user stay attached.
 
@@ -70,7 +70,7 @@ Every component and relationship has a `source`, and its `kind` says where the c
 | `user-stated` | The user told the agent this. |
 
 A source can list `references`, each with a `label` and an optional `path` and `note`.
-Anatomy shows a path as cited, not as verified.
+Anatomy does not check that a path exists.
 Version 1 has no source kind for facts derived from code or observed at runtime.
 
 ## Items
@@ -89,21 +89,15 @@ Playing a scenario runs nothing.
 
 The agent answers each item of the user's feedback in `responses`, which `apply` writes.
 Boards without it stay valid.
-[The responses block](authoring-guide.md#the-responses-block) has the fields, the statuses, and an example, and [the feedback file](authoring-guide.md#9-the-feedback-file) has every item type.
-What Anatomy does with an answered item depends on what it is:
-
-- A drawing or an arrow moves to an archive with any answer. The user reads the answer under Notes, and can put the item back.
-- A note or a question moves there when it is `adopted`, with every ID in `changed` on the board.
-- Any other answer to a note or a question stays next to it until the user dismisses it.
-- What the user changed after the send, what was never sent, and what an answer to an older send names stays with the answer next to it.
-
-An item with no answer comes again with the next feedback of the user.
+[The responses block](authoring-guide.md#the-responses-block) has the fields, the statuses, an example, and what Anatomy does with an answered item.
+**Dismiss** takes an item off the map together with its answer, and the user can restore under **Notes** any item that left.
+[The feedback file](authoring-guide.md#9-the-feedback-file) has every item type.
 
 ## Text
 
 The `explanation` fields accept a small Markdown subset: paragraphs, lists, bold, italics, and inline code.
 Anatomy shows anything else, including HTML and links, as plain text.
-A text field is never empty or only spaces.
+A text field must not be empty or only spaces.
 
 ## What Anatomy validates
 
@@ -111,30 +105,37 @@ Anatomy rejects a file and keeps the current board open if:
 
 1. The file is not JSON, is larger than 1,000,000 bytes, or is not an Anatomy board.
 2. The schema version is not 1.
-3. A field is missing, misspelled, too long, or has the wrong type.
-4. An ID is badly formed or is used twice.
-5. A relationship, item, group membership, or scenario step points at something that does not exist.
+3. A field is missing or unknown, or has the wrong type or value.
+4. A text, list, or number is outside its limits.
+5. An ID is badly formed or is used twice.
+6. A relationship, item, group membership, or scenario step points at something that does not exist.
+7. A `documented-intent` source has no reference.
 
-Each problem names its location, for example `relationships[2].to`, and the error panel can copy the list for your agent.
+One unknown field is allowed: `lesson` on a part, from older boards.
+Anatomy ignores it, and `validate` warns.
+
+While a board is open, Anatomy also keeps it when a changed `board.json` has no higher `revision`.
+
+Anatomy lists at most 25 problems and counts the rest.
+Each problem names its location, for example `relationships[2].to`, and **Copy for your agent** copies the list.
 The JSON Schema validates shapes and limits only, so Anatomy can reject a file that passes it.
 
 ## The board tool
 
-Anatomy writes `.anatomy/anatomy.mjs` into the project.
+Anatomy writes `.anatomy/anatomy.mjs` into the project when you click **Copy prompt** or **Send**, and when it opens a project that has a board.
 It checks a board with the code of the app, needs Node.js 24 or later, and makes no network call.
 In this repository, `npm run anatomy -- <command>` runs it from the source.
-Change a board with `apply`, check it with `validate`, and tidy it with `fmt --fix`.
 Run each command as `node .anatomy/anatomy.mjs <command>`:
 
 | Command | What it does |
 | --- | --- |
 | `validate [file]` | Checks the board the way Anatomy does. |
-| `fmt [file]` | Puts a valid board in schema order. |
+| `fmt [file]` | Puts a valid board in schema order, indented with two spaces. |
 | `id <label>` | Prints an ID made from the label that nothing on the board uses. |
 | `apply [patch \| -]` | Edits the board with a [patch](#revise-a-board-with-a-patch). |
 | `feedback` | Lists the open items of `.anatomy/feedback.json`. |
-| `outline` | Lists every part, connection, item, and scenario, one line each. |
-| `show <id...>` | Prints the full JSON of what you name. |
+| `outline` | Lists groups, then parts, connections, and scenarios, one line each, and item IDs by kind. |
+| `show <id...>` | Prints the full JSON of what you name, at most 20 IDs. |
 | `stale` | Lists the parts that [cite changed files](#find-parts-that-cite-changed-files). |
 | `topic [name]` | Prints a topic of the authoring guide, or lists the topics. |
 | `schema` | Prints every field with its limit. |
@@ -142,30 +143,34 @@ Run each command as `node .anatomy/anatomy.mjs <command>`:
 
 | Option | Effect |
 | --- | --- |
-| `--json` | Prints one JSON object. Each problem has a `code`, listed as `ProblemCode` in `src/board/validate.ts`. |
+| `--json` | Prints one JSON object, except for `topic`, `schema`, and `help`. A listed board problem has a `code`, one of `ProblemCode` in `src/board/validate.ts`. |
 | `--strict` | Makes warnings count as problems for `validate` and `fmt`. |
-| `--board <file>` | Names the board, `.anatomy/board.json` otherwise. `feedback` reads the `feedback.json` next to it. |
+| `--board <file>` | Names the board for `apply`, `id`, `feedback`, `outline`, `show`, and `stale`. `feedback` reads the `feedback.json` next to it. |
 | `--bump` | With `fmt`, raises `revision` by one. Use it after you edit the file by hand. |
 | `--fix` | With `fmt`, [repairs IDs](#fix-ids). |
 | `--dry-run` | With `fmt` or `apply`, prints what it would do and writes nothing. |
 | `--base N`, `--cascade` | For `apply`. |
 
-The exit code is 0 for a valid board or an applied patch, 1 for problems, a refused patch, or an unknown ID given to `show`, and 2 for a file that cannot be read or written, or a wrong command.
-The tool writes only the board, and `apply` also writes `board.prev.json` next to it.
-A valid board can still get warnings, which do not stop it from opening, and each says what is wrong.
+The board is `.anatomy/board.json` unless you name another.
+The exit code is 0 for success.
+It is 1 for a problem in the board, a refused patch, an unknown ID given to `show`, or a warning with `--strict`.
+It is 2 for a file that cannot be read or written, or a wrong command.
+The tool writes only the board, and `apply` also keeps the old one as `board.prev.json` next to it.
+A valid board can still get warnings, which do not stop it from opening.
+They cover, for example, a part with no connection, a connection with no explanation, and feedback with no answer.
 
 ## Fix IDs
 
-`fmt --fix` repairs the IDs of parts and connections, then formats the board:
+`fmt --fix` repairs the IDs of parts and connections, removes `lesson` fields, and formats the board:
 
 - A part or connection with no `id` gets one made from its name: `Fraud check` becomes `fraud-check`, and a connection from `api` to `fraud-check` becomes `api-to-fraud-check`.
-  An ID that the board already uses gets a number: `payment-2`.
+  If the board already uses that ID, the new one gets a number: `payment-2`.
 - An ID of the wrong form, such as `Fraud Check`, becomes `fraud-check`, in every reference to it too.
 
 It writes the repairs even when other errors remain, and lists those, which can be more than before.
-It raises no `revision` while the board is invalid.
+It raises `revision` only with `--bump`, and only when the board is valid.
 It makes no repair that could mean two things, and says why next to the error.
-It does not repair groups, items, and scenarios with no ID, and reports them.
+It does not repair the ID of a group, item, or scenario, and reports each one that is wrong.
 
 ## Find parts that cite changed files
 
@@ -185,6 +190,7 @@ It says nothing about the other parts, because a part can be out of date even wh
 ## Revise a board with a patch
 
 `apply [patch.json | -]` reads a JSON array of operations from a file or from stdin, and `patch.json` next to the board when you name none.
+A patch holds at most 500 operations and 1,000,000 bytes.
 
 ```json
 [
@@ -199,9 +205,10 @@ It says nothing about the other parts, because a part can be out of date even wh
 
 ### Paths
 
-A path starts with `/` and names an item of `groups`, `components`, `relationships`, `items`, or `scenarios` by its ID: `/components/payment/summary`.
-Every other list has no IDs (`inputs`, `outputs`, `scope.includes`, `steps`, `highlight`, `references`), so a patch can only replace it whole, for example `/scenarios/checkout/steps`.
-In a path, `/` inside an ID is written `~1`, and `~` as `~0`.
+A path starts with `/` and names a field, such as `/title`.
+In `groups`, `components`, `relationships`, `items`, and `scenarios`, it names an item by its ID: `/components/payment/summary`.
+Every other list has no IDs (`inputs`, `outputs`, `scope.includes`, `steps`, `highlight`, `references`), so a patch edits it only as a whole, for example `/scenarios/checkout/steps`.
+To name a wrong ID that holds `/` or `~`, write `~1` for `/` and `~0` for `~`.
 
 ### Operations
 
@@ -211,7 +218,7 @@ In a path, `/` inside an ID is written `~1`, and `~` as `~0`.
 | `add` | a list such as `/components` | Appends `value`, an item with a new `id`, or puts it before the item that `before` names. |
 | `add` | a field such as `/components/payment/explanation` | Sets the field. |
 | `replace` | an item, a field, or a whole list | Replaces what is there. The new item keeps its `id`. |
-| `remove` | an item or a field | Removes it. A whole list cannot be removed this way. |
+| `remove` | an item or a field | Removes it. A whole list of items with IDs, such as `/components`, cannot be removed. |
 | `respond` | none; it takes `for`, `status`, and `text` | Answers one feedback item. |
 
 Operations run in order, each on the result of the one before.
@@ -235,7 +242,7 @@ The result must validate, so a patch can also repair a board that does not.
 A patch that changes nothing is refused.
 When a patch cannot be applied, nothing changes on disk, and the output lists each operation that cannot apply.
 With `--json`, each patch error has a `code`, listed as `OpCode` in `src/cli/apply.ts`.
-`--dry-run` prints one line for each ID that would change (`+` added, `-` removed, `~` changed).
+`apply` prints one line for each change (`+` added, `-` removed, `~` changed).
 The text output counts the answers that `respond` writes in one line, and `--json` lists each of them.
 
 ### Removing a part

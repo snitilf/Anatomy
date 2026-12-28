@@ -1,8 +1,10 @@
 # Architecture decision records
 
 Each record states one decision that is costly to reverse, the reason for it, and what follows from it.
-A record is not edited when the decision changes.
+A record is not rewritten when the decision changes.
 A new record replaces it, and the old one gets the status `superseded by` and the number of the new one.
+When a new record changes only a part of an old one, the status of the old one says `Amended by` and the number.
+In the records, `anatomy apply` and `anatomy fmt` mean the board tool, not [the `anatomy` command](../command.md#use).
 
 | Record | Decision |
 | --- | --- |
@@ -26,7 +28,7 @@ A new record replaces it, and the old one gets the status `superseded by` and th
 | [0018](0018-a-note-on-a-step-and-drafts.md) | A note can be on a walkthrough step, and a half-written note is a draft. |
 | [0019](0019-there-is-one-theme-and-it-is-dark.md) | There is one theme, and it is dark. |
 | [0020](0020-one-font-that-comes-with-the-app.md) | One font comes with the app (superseded by 0021). |
-| [0021](0021-the-system-font-and-square-buttons.md) | The system font is back, and every button has square corners. |
+| [0021](0021-the-system-font-and-square-buttons.md) | The system font is back, and every button keeps corners of 8px. |
 | [0022](0022-the-hue-of-a-group-is-a-line.md) | A group box is neutral with its hue in the line around it, and a change is a bead. |
 | [0023](0023-an-arrow-is-stored-as-a-line.md) | The user draws arrows that stick to parts, and a file stores each as a line of the pen. |
 | [0024](0024-a-note-on-a-box-is-stored-as-a-note-on-the-board.md) | The user writes notes on a box, and a file stores each as a note on the board. |

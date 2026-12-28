@@ -15,7 +15,7 @@ The tools are Select, Hand, Pen and Arrow.
 An end of an arrow sticks to the part or the group that it points at and follows it.
 The agent reads an arrow as an item of type `arrow` with `from` and `to`.
 
-The pen tidies a line that is clearly an arrow, a square or a circle, by geometry only, and leaves every other line alone.
+The pen tidies a line that is clearly an arrow, a rectangle or a circle, by geometry only, and leaves every other line alone.
 The tidied shape is a step of its own, so the first undo gives the drawn line back.
 The circle tool is gone, and the circles that exist stay.
 
