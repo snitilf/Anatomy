@@ -26,7 +26,7 @@ The dev server and the preview server (`npm run preview`) listen on the loopback
 
 CI runs the checks of `npm run check`, a production build, a schema freshness check, and the browser tests on each pull request.
 A push to `main` runs CI only when no run has passed for the same tree (see [ADR 0010](docs/adr/0010-a-tree-that-passed-is-not-tested-again-on-main.md) and `.github/workflows/main.yml`).
-`.github/workflows/platforms.yml` runs on each push to `main`.
+`.github/workflows/platforms.yml` smoke tests the package on macOS and Windows after each push to `main`.
 
 ## Performance and stress
 
@@ -39,36 +39,17 @@ After a change to how the map moves or what a click does, run `STRESS=long npx p
 - Layout: dagre computes the layers, and a custom orthogonal edge router draws the lines (`src/layout/autoLayout.ts`, `src/canvas/routing.ts`).
 - Board format: a Zod schema (`src/board/schema.ts`).
   CI fails when the JSON Schema that is generated from it is out of date.
-- No network: no request leaves `127.0.0.1`.
-  The built app ships a Content Security Policy with `connect-src 'none'`.
-  Only the local server with the folder bridge lets the page call that same server, and nothing else.
+- No network: no request leaves `127.0.0.1` ([ADR 0005](docs/adr/0005-local-only-no-ai-no-network-no-telemetry.md)).
 - State: your marks on a project go to its `.anatomy/layer.json`, and your marks on an example stay in the browser.
-
-## Stack
-
-- UI: `react` and `react-dom`, `@xyflow/react` for the canvas of cards and connections, `zustand` for app state, `clsx` for class names.
-- Controls: `@base-ui/react` for accessible menus, popovers, tabs, and tooltips, `cmdk` for the command menu and part pickers, `sonner` for short confirmations.
-- Board and map: `zod` checks board files, `@dagrejs/dagre` lays out the cards, `perfect-freehand` smooths pen lines.
-- Look: `@phosphor-icons/core` icons, copied into `src/icons`. `@fontsource-variable/inter` bundles Inter, so no font loads from the network; Apple devices use SF Pro.
-- Build: `typescript` in strict mode, `vite` with `@vitejs/plugin-react`.
-- Unit tests: `vitest`, `jsdom`, `@testing-library/react`, `@testing-library/jest-dom`, `fake-indexeddb`, and `ajv` for the exported JSON Schema.
-- Browser tests: `@playwright/test`, with `@axe-core/playwright` for accessibility.
-- Code checks: `oxlint` lints, `oxfmt` formats, `knip` finds unused files, exports, and dependencies.
-
-`package.json` holds the versions, and `.npmrc` pins each dependency to an exact one.
 
 ## Release
 
 Follow [the release checklist](docs/release-checklist.md).
 A tag `v<version>` that matches `version` in `package.json` starts the release workflow, which needs `docs/release-notes/<version>.md`.
-It runs every check, then attaches `anatomy-<version>.tgz` (the npm package), `anatomy.tgz` (the same file), and `anatomy-<version>.zip` to the GitHub Release.
-The zip holds the built app, the server, the command, and their instructions.
-Publish the tarball on npm by hand.
 
 ## Third-party licenses
 
 Anatomy is released under the [MIT License](LICENSE).
-The production dependencies use the MIT, ISC, BSD-3-Clause, and 0BSD licenses.
-The Inter font is under the SIL Open Font License 1.1.
-The icons are from [Phosphor](https://phosphoricons.com), under the MIT license.
-The build writes their license texts into `dist/THIRD-PARTY-NOTICES.md`, and a release holds that file.
+The icons are from [Phosphor](https://phosphoricons.com) (MIT), and the bundled Inter font is under the SIL Open Font License 1.1.
+The build writes the license text of everything that the app ships into `dist/THIRD-PARTY-NOTICES.md`, which a release holds, and ends the board tool `anatomy.mjs` with those of the packages in it.
+It takes from `scripts/licenses/` the text of a package that ships none, and fails when there is none.

@@ -1,10 +1,10 @@
 # 0013. Safety copies outside the project are copies only
 
-Status: accepted. Amends 0004, 0008 and 0011. Amended by 0016.
+Status: accepted
 
 ## Context
 
-The notes of the user are in `.anatomy/layer.json`, which git ignores (0004).
+The notes of the user are in `.anatomy/layer.json`, which git ignores.
 So `git clean -fdx` deletes them, and a clone or a worktree starts without them.
 
 ## Decision
@@ -39,9 +39,8 @@ Nothing in a project is lost, and no setting turns the copies off.
 
 ## Consequences
 
-- The sentence of 0011 that the app data folder holds no work of the user no longer holds.
-- Notes of a confidential project are in the app data folder and in a backup of it.
-  Deleting the project does not delete them.
+- The app data folder holds work of the user.
+  Notes of a confidential project are there and in a backup of it, and deleting the project does not delete them.
 - Any program of the same user can change the copies, but it can do the same to the project, so this is not a boundary.
 - A clone with the board ID of another project is offered the notes of that one, and nothing is copied until the user says so.
 - The development server and the preview server keep no copies.
