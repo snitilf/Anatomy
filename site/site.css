@@ -30,6 +30,9 @@ body {
   /* The width of the picture of the map, and its height. */
   --mw: min(945px, 100vw - 24px);
   --mh: calc(var(--mw) * var(--view-height) / var(--view-width));
+  /* How far in from each side the words stand, and everything that lines up with them. */
+  --start: calc((100% - var(--mw)) / 2 + var(--space-1));
+  --end: var(--start);
   position: relative;
   margin: 0;
   color: var(--fg);
@@ -88,8 +91,8 @@ html:not(.js) .command {
   position: absolute;
   z-index: 2;
   top: var(--space-3);
-  left: calc((100% - var(--mw)) / 2 + var(--space-1));
-  right: calc((100% - var(--mw)) / 2 + var(--space-1));
+  left: var(--start);
+  right: var(--end);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -176,7 +179,7 @@ h1 span {
   color: var(--fg-2);
   font-size: var(--text-lg);
   line-height: var(--leading-lg);
-  text-wrap: pretty;
+  text-wrap: balance;
 }
 
 .start {
@@ -268,9 +271,9 @@ code {
   inset: 0;
 }
 
-/* A step of the walkthrough lies where the map lies, so the map under it is not seen. */
+/* A step of the walkthrough lies where the map lies, so the map under it is not seen. It still names its link. */
 .map[data-playing] .base {
-  visibility: hidden;
+  opacity: 0;
 }
 
 .pill {
@@ -408,6 +411,10 @@ kbd {
   visibility: hidden;
 }
 
+html.locked {
+  overflow: hidden;
+}
+
 .framing .screen::before {
   content: '';
   position: fixed;
@@ -422,11 +429,9 @@ kbd {
   margin: 0;
 }
 
-/* After the command */
+/* After the command, from the edge of the words. */
 .after {
-  max-width: 960px;
-  margin: 0 auto;
-  padding: var(--space-6) var(--space-6) 0;
+  padding: var(--space-6) var(--end) 0 var(--start);
 }
 
 h2 {
@@ -444,9 +449,9 @@ ol {
 
 li {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 520px);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 468px);
   align-items: start;
-  gap: var(--space-4) var(--space-12);
+  gap: var(--space-4) 40px;
   padding: var(--space-8) 0;
   border-top: 1px solid var(--border-strong);
   counter-increment: step;
@@ -476,10 +481,10 @@ li p {
   text-wrap: pretty;
 }
 
-/* A picture of the app, on the ground that it has there. */
+/* A picture of the app, on the ground that it has there, no wider than the picture. */
 figure {
-  display: flex;
-  justify-content: center;
+  justify-self: start;
+  max-width: 100%;
   overflow: hidden;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
@@ -491,29 +496,28 @@ figure.folder {
 }
 
 figure.notes {
-  padding: var(--space-4) var(--space-4) var(--space-2);
+  padding: var(--space-3) var(--space-4) var(--space-4);
   background: var(--panel);
 }
 
 figure img {
+  display: block;
   max-width: 100%;
   height: auto;
 }
 
 .facts {
-  padding: var(--space-8) var(--space-6) var(--space-12);
+  padding: var(--space-8) var(--end) var(--space-12) var(--start);
   color: var(--fg-2);
   font-size: var(--text-lg);
   line-height: var(--leading-lg);
-  text-align: center;
 }
 
 footer {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
   gap: var(--space-2);
-  padding: var(--space-4) var(--space-6);
+  padding: var(--space-4) var(--end) var(--space-4) var(--start);
   border-top: 1px solid var(--border);
 }
 
@@ -521,6 +525,11 @@ footer a {
   padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-sm);
   color: var(--fg-3);
+}
+
+/* The first link stands on the line of the words, not its padding. */
+footer a:first-child {
+  margin-left: calc(-1 * var(--space-3));
 }
 
 footer a:hover {
@@ -531,10 +540,11 @@ footer a:hover {
 @media (max-width: 975px) {
   body {
     --mw: 945px;
+    --start: var(--space-6);
+    --end: var(--space-6);
   }
 
   .top {
-    left: var(--space-6);
     right: var(--space-4);
   }
 
@@ -577,17 +587,19 @@ footer a:hover {
     --pad: calc(clamp(40px, 9.47vw - 96px, 112px) + var(--wide));
     /* The width of the column of words. */
     --col: calc(var(--side) - var(--pad) - 52px);
+    --start: var(--pad);
+    --end: calc(var(--rm) + var(--space-1));
     /* How much of the next section shows under the first screen. */
     --peek: 72px;
-    --mw: min(1388px, 100vw - var(--side) - var(--rm), (100vh - var(--peek) - 80px) * var(--view-width) / var(--view-height));
+    /* The highest the map starts: 16px under the links, so the Play bar never runs into them. */
+    --floor: 72px;
+    --mw: min(1388px, 100vw - var(--side) - var(--rm), (100vh - var(--peek) - var(--floor) - 28px) * var(--view-width) / var(--view-height));
     --mx: calc(100vw - var(--rm) - var(--mw));
-    --my: max(52px, (100vh - var(--peek) - var(--mh)) / 2);
+    --my: max(var(--floor), (100vh - var(--peek) - var(--mh)) / 2);
   }
 
   .top {
     top: var(--space-6);
-    left: var(--pad);
-    right: calc(var(--rm) + var(--space-1));
   }
 
   .screen {
@@ -625,21 +637,37 @@ footer a:hover {
     margin-top: var(--space-6);
   }
 
+  /* From the right edge of the page, which a scrollbar moves, so the map lines up with what stands under it. */
   .map {
     position: absolute;
-    left: var(--mx);
+    left: calc(100% - var(--rm) - var(--mw));
     top: var(--my);
     margin: 0;
   }
 
+  /* The pictures of the steps start where the map starts, and their words where the headline does. */
+  .after li {
+    grid-template-columns: calc(100% + var(--space-1) - var(--mw)) minmax(0, 520px);
+    column-gap: 0;
+  }
+
+  .after li > div {
+    padding-right: var(--space-8);
+  }
+
   /* The bar of the walkthrough stands under the map, not under the window. */
   body:not(.framing) .player {
-    left: calc(var(--mx) + var(--mw) / 2);
+    left: calc(100% - var(--rm) - var(--mw) / 2);
   }
 }
 
 /* A large window reads from further away. */
 @media (min-width: 1800px) and (min-height: 1000px) {
+  /* The links stand lower, and so does the highest start of the map. */
+  body {
+    --floor: 88px;
+  }
+
   code {
     font-size: 17px;
   }

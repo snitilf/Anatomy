@@ -152,7 +152,7 @@ test('a link into the app goes on from the root to the demo with all the address
 
   // An address with no part of the app in it stays.
   await page.goto(`${origin}${SUBPATH}#after-title`)
-  await expect(page.getByRole('link', { name: 'Open the full demo' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Links' }).getByRole('link', { name: 'Open the full demo' })).toBeVisible()
   expect(page.url()).toBe(`${origin}${SUBPATH}#after-title`)
 })
 
@@ -206,7 +206,7 @@ test('work that was kept when the app was at the root is there in the demo', asy
   const after = await serveUnderSubpath(BUILT, SUBPATH, port)
   try {
     await page.goto(`${originOf(after)}${SUBPATH}`)
-    await page.getByRole('link', { name: 'Open the full demo' }).click()
+    await page.getByRole('navigation', { name: 'Links' }).getByRole('link', { name: 'Open the full demo' }).click()
     await expect((await open()).getByText(words)).toBeVisible()
   } finally {
     await page.goto('about:blank')
@@ -214,12 +214,20 @@ test('work that was kept when the app was at the root is there in the demo', asy
   }
 })
 
-test('Copy copies the command', async ({ page, context }) => {
+test('Copy copies the command, and selects it where the browser refuses the clipboard', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.goto(`${origin}${SUBPATH}`)
   await page.getByRole('button', { name: 'Copy' }).click()
   await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible()
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('npx @snitilf/anatomy')
+
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('refused')) } })
+    document.execCommand = () => false
+  })
+  await page.getByRole('button', { name: 'Copied' }).click()
+  await expect(page.getByRole('button', { name: 'Selected' })).toBeVisible()
+  expect(await page.evaluate(() => getSelection()?.toString())).toBe('npx @snitilf/anatomy')
 })
 
 /**
@@ -281,7 +289,10 @@ test('Play goes through the six steps by the keyboard, keeps faded words readabl
   for (const [i, step] of steps.entries()) {
     await expect(player).toContainText(step.caption)
     await expect(player).toContainText(`${i + 1} / 6`)
-    await expect(page.locator('.step')).toHaveAttribute('src', new RegExp(`/step-${i + 1}-[^/]*\\.webp$`))
+    await expect(page.locator('.step')).toHaveAttribute('src', new RegExp(`/step-${i + 1}-(?!narrow)[^/]*\\.webp$`))
+    // The next picture is on its way, and the map under this one still names its link.
+    if (i < 5) await expect.poll(() => seen.requests.some((u) => new RegExp(`/step-${i + 2}-[^/]*\\.webp$`).test(u))).toBe(true)
+    await expect(page.getByRole('link', { name: /^The map of How Claude Code works/ })).toBeVisible()
     const faded = Object.entries(frame.parts).flatMap(([id, box]) => (step.highlight.includes(id) ? [] : [box]))
     expect(await fadedContrast(page, faded, frame.width), `step ${i + 1}`).toBeGreaterThanOrEqual(4.5)
     if (i < 5) await page.keyboard.press('Enter')
@@ -296,11 +307,14 @@ test('Play goes through the six steps by the keyboard, keeps faded words readabl
   expect(seen.errors).toEqual([])
 })
 
-test('the Play bar stands on the line of the top edge of the green group, under the command', async ({ page }) => {
+test('the Play bar stands on the line of the top edge of the green group, under the links and the command', async ({ page }) => {
   await page.goto(`${origin}${SUBPATH}`)
   for (const [width, height] of [
     [1211, 800],
+    [1366, 768],
+    [1440, 789],
     [1440, 900],
+    [1920, 1000],
     [2200, 1200],
     [720, 450],
   ] as const) {
@@ -322,13 +336,74 @@ test('the Play bar stands on the line of the top edge of the green group, under 
         line: box.top + (row / bitmap.height) * box.height,
         pill: pill.top,
         command: document.querySelector('.command')!.getBoundingClientRect().bottom,
+        links: document.querySelector('nav')!.getBoundingClientRect().bottom,
       }
     })
     expect(places.found, `${width}`).toBe(true)
     expect(Math.abs(places.pill - places.line), `the Play bar is off the line at ${width}`).toBeLessThanOrEqual(1)
+    expect(places.pill - places.links, `the Play bar runs into the links at ${width}x${height}`).toBeGreaterThanOrEqual(12)
     // Where the words stand over the map, the bar does not touch the command.
     if (width < 1360) expect(places.pill - places.command, `${width}`).toBeGreaterThanOrEqual(11.5)
   }
+})
+
+test('in a small window each step has its cards in the window, and cuts none at a side', async ({ page }) => {
+  await page.setViewportSize({ width: 720, height: 450 })
+  await page.goto(`${origin}${SUBPATH}`)
+  await page.getByRole('button', { name: 'Play' }).click()
+  const { width, parts } = JSON.parse(readFileSync(join(process.cwd(), 'site/pictures/frame.json'), 'utf8')) as {
+    width: number
+    parts: Record<string, [number, number, number, number]>
+  }
+  for (let step = 1; step <= 6; step++) {
+    await expect(page.locator('.step')).toHaveAttribute('src', new RegExp(`/step-${step}-narrow-`))
+    const map = (await page.locator('.map').boundingBox())!
+    const cut = Object.entries(parts).filter(([, [x, , w]]) => {
+      const [left, right] = [map.x + (x * map.width) / width, map.x + ((x + w) * map.width) / width]
+      return right > 0.5 && left < 719.5 && (left < 15.5 || right > 704.5)
+    })
+    expect(
+      cut.map(([id]) => id),
+      `step ${step}`,
+    ).toEqual([])
+    await page.keyboard.press('ArrowRight')
+  }
+})
+
+test('scrolling while Play runs does not move the walkthrough, and closing it puts the page back', async ({ page }) => {
+  const scrolled = () => page.evaluate(() => scrollY)
+  const next = page.getByRole('region', { name: 'Walkthrough: Fix a failing test' }).getByRole('button', { name: 'Next' })
+
+  // The map has room on this page: it stays where it is, and the page scrolls under the bar.
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto(`${origin}${SUBPATH}`)
+  await page.getByRole('button', { name: 'Play' }).click()
+  const width = (await page.locator('.map').boundingBox())!.width
+  await page.mouse.wheel(0, 300)
+  await expect.poll(scrolled).toBe(300)
+  await next.click()
+  await expect(page.locator('.step')).toHaveAttribute('src', /\/step-2-/)
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  expect((await page.locator('.map').boundingBox())!.width).toBe(width)
+  await page.keyboard.press('Escape')
+  expect(await scrolled()).toBe(0)
+
+  // It does not have room here: the walkthrough takes the window, with the pictures of this layout, and the page stands still.
+  await page.setViewportSize({ width: 1211, height: 800 })
+  await page.evaluate(() => scrollTo(0, 40))
+  await page.getByRole('button', { name: 'Play' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toBeHidden()
+  await expect(page.locator('.step')).toHaveAttribute('src', /\/step-1-narrow-/)
+  await page.mouse.move(600, 300)
+  const before = await scrolled()
+  await page.mouse.wheel(0, 500)
+  await page.keyboard.press('PageDown')
+  await next.click()
+  await expect(page.locator('.step')).toHaveAttribute('src', /\/step-2-narrow-/)
+  expect(await scrolled()).toBe(before)
+  await page.keyboard.press('Escape')
+  expect(await scrolled()).toBe(40)
+  await expect(page.getByRole('button', { name: 'Play' })).toBeInViewport()
 })
 
 test('without script the page still shows the words, the command, the map and the links', async ({ browser }) => {

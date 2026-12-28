@@ -64,7 +64,15 @@ describe('the website', () => {
     expect(page).toContain(`Walkthrough: ${walkthrough.title}, ${walkthrough.steps.length} steps`)
     const frame = JSON.parse(text('site/pictures/frame.json')) as { parts: Record<string, number[]> }
     expect(Object.keys(frame.parts).sort()).toEqual(board.components.map((c) => c.id).sort())
-    for (let step = 1; step <= walkthrough.steps.length; step++) expect(statSync(join(root, `site/pictures/step-${step}.webp`)).size).toBeLessThan(200 * 1000)
+    for (let step = 1; step <= walkthrough.steps.length; step++)
+      for (const [name, width] of [
+        [`step-${step}`, 2780],
+        [`step-${step}-narrow`, 1890],
+      ] as const) {
+        const file = `site/pictures/${name}.webp`
+        expect(pixelsOf(file)[0], file).toBe(width)
+        expect(statSync(join(root, file)).size, file).toBeLessThan(200 * 1000)
+      }
   })
 
   it('sends Documentation to a heading that the README has', () => {
@@ -75,8 +83,8 @@ describe('the website', () => {
   })
 
   it('has no inline script or style, which its policy would refuse', () => {
-    expect(page).not.toMatch(/<style|\sstyle=|\son[a-z]+=/)
-    for (const [tag] of page.matchAll(/<script\b[^>]*>/g)) expect(tag).toContain(' src=')
+    expect(page).not.toMatch(/<style|\sstyle=|\son[a-z]+=/i)
+    for (const [tag] of page.matchAll(/<script\b[^>]*>/gi)) expect(tag).toMatch(/\ssrc=/i)
   })
 
   it('is what the Pages workflow builds and publishes', () => {

@@ -20,6 +20,8 @@ const HINT_KEY = 'anatomy:map-hint-seen'
 const MARGIN = 4
 /** How much of a card that is not part of a step the pictures keep, so that its words stay at 4.5 to 1. The app keeps less. */
 const FADED_CARD = 0.7
+/** How much of a line that is not part of a step the pictures keep: `--fade-line` of the app. */
+const FADED_LINE = 0.54
 const CONTRAST = 4.5
 
 /** The zoom the app draws the map at for each layout of the page, and the widths of the files. */
@@ -226,14 +228,97 @@ const MAP_ALONE = `
   html[data-site-shot] .react-flow__viewport { visibility: visible; }
   html[data-site-shot] .react-flow__background { display: none; }
   html[data-site-shot] *:has(.react-flow__viewport), html[data-site-shot] .react-flow { background: transparent !important; }
-  html[data-site-shot] .react-flow__node-card [data-dimmed] { opacity: ${FADED_CARD} !important; }
+  html[data-site-shot] * { transition: none !important; }
+  html[data-site-shot] .react-flow__node-card [data-dimmed], html[data-site-shot] [data-edge][data-dimmed] { opacity: 1 !important; }
 `
+
+/**
+ * Fades what is not part of the step by its colors, and not by an opacity. A layer with an opacity on a clear ground leaves
+ * faint boxes on the group grounds under it in a capture. Each color is the one the opacity would have painted. Returns a
+ * function that takes the colors away again.
+ */
+function fadeByColor(page: Page): Promise<() => Promise<void>> {
+  return page
+    .evaluateHandle(
+      ([keepCard, keepLine]) => {
+        const canvas = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true }) as OffscreenCanvasRenderingContext2D
+        const root = getComputedStyle(document.documentElement)
+        const [bg, area] = [root.getPropertyValue('--bg'), root.getPropertyValue('--area')]
+        /** The color that `color` at `keep` makes over the ground, or over the ground of a group. */
+        const faded = (color: string, keep: number, inGroup: number) => {
+          canvas.globalAlpha = 1
+          canvas.fillStyle = bg
+          canvas.fillRect(0, 0, 1, 1)
+          canvas.globalAlpha = inGroup
+          canvas.fillStyle = area
+          canvas.fillRect(0, 0, 1, 1)
+          canvas.globalAlpha = keep
+          canvas.fillStyle = color
+          canvas.fillRect(0, 0, 1, 1)
+          return `rgb(${[...canvas.getImageData(0, 0, 1, 1).data].slice(0, 3).join(',')})`
+        }
+        const changed: [HTMLElement | SVGElement, string | null][] = []
+        const paint = (el: Element, styles: Record<string, string>) => {
+          const target = el as HTMLElement | SVGElement
+          changed.push([target, target.getAttribute('style')])
+          for (const [name, value] of Object.entries(styles)) target.style.setProperty(name, value, 'important')
+        }
+        const groups = [...document.querySelectorAll('.react-flow__node[data-id^="group:"]')].map((g) => g.getBoundingClientRect())
+        const isInGroup = (el: Element) => {
+          const r = el.getBoundingClientRect()
+          const [x, y] = [r.x + r.width / 2, r.y + r.height / 2]
+          return groups.some((g) => x > g.left && x < g.right && y > g.top && y < g.bottom) ? 1 : 0
+        }
+        for (const card of document.querySelectorAll('.react-flow__node-card [data-dimmed]')) {
+          const under = isInGroup(card)
+          // Read every color before the first change: a word takes its color from the card around it.
+          const found = [card, ...card.querySelectorAll('*')].map((el) => {
+            const style = getComputedStyle(el)
+            const colors: Record<string, string> = {}
+            for (const name of ['color', 'background-color', 'border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color']) {
+              const value = style.getPropertyValue(name)
+              if (value !== 'rgba(0, 0, 0, 0)' && value !== 'transparent') colors[name] = faded(value, keepCard as number, under)
+            }
+            return [el, colors] as const
+          })
+          for (const [el, colors] of found) paint(el, colors)
+        }
+        // The arrowheads are markers that lines share. In a walkthrough, only the faded lines use the plain ink.
+        const markers = new Set<string>()
+        for (const line of document.querySelectorAll('[data-edge][data-dimmed] path.react-flow__edge-path')) {
+          const stroke = faded(getComputedStyle(line).stroke, keepLine as number, 0.5)
+          paint(line, { stroke })
+          const id = /url\("?#(.*?)"?\)/.exec(line.getAttribute('marker-end') ?? '')?.[1]
+          if (!id || markers.has(id)) continue
+          markers.add(id)
+          for (const head of document.getElementById(id)?.querySelectorAll('polyline') ?? []) paint(head, { stroke, fill: stroke })
+        }
+        for (const line of document.querySelectorAll('[data-edge]:not([data-dimmed]) path.react-flow__edge-path')) {
+          const id = /url\("?#(.*?)"?\)/.exec(line.getAttribute('marker-end') ?? '')?.[1]
+          if (id && markers.has(id)) throw new Error('a faded line and a lit one share an arrowhead')
+        }
+        return () => {
+          for (const [el, style] of changed.reverse()) {
+            if (style === null) el.removeAttribute('style')
+            else el.setAttribute('style', style)
+          }
+        }
+      },
+      [FADED_CARD, FADED_LINE] as const,
+    )
+    .then((restore) => async () => {
+      await restore.evaluate((run) => run())
+      await restore.dispose()
+    })
+}
 
 /** A picture of `view` as it is on the screen, `zoom * scale` pixels to a board unit, with a clear ground. */
 async function mapPicture(page: Page, session: CDPSession, view: Rect, zoom: number, scale: number): Promise<Buffer> {
   const at = await camera(page)
   const corner = onScreen(at, view.x, view.y)
   await page.evaluate(() => document.documentElement.setAttribute('data-site-shot', ''))
+  const restore = await fadeByColor(page)
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
   await session.send('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } })
   const { data } = await session.send('Page.captureScreenshot', {
     format: 'webp',
@@ -241,6 +326,7 @@ async function mapPicture(page: Page, session: CDPSession, view: Rect, zoom: num
     clip: { x: corner.x, y: corner.y, width: view.width * zoom, height: view.height * zoom, scale },
   })
   await session.send('Emulation.setDefaultBackgroundColorOverride', {})
+  await restore()
   await page.evaluate(() => document.documentElement.removeAttribute('data-site-shot'))
   return Buffer.from(data, 'base64')
 }
@@ -298,6 +384,58 @@ function greenLine(page: Page, picture: Buffer): Promise<number> {
   }, picture.toString('base64'))
 }
 
+/**
+ * The ground of a group is one color in the picture. Looks at the flat places inside each group, away from the cards, and
+ * throws when some of them have a color of their own: a faint box that the capture left.
+ */
+async function oneGround(page: Page, picture: Buffer, view: Rect, boxes: readonly (Rect & { id: string })[], name: string) {
+  const groups = boxes.filter((b) => b.id.startsWith('group:'))
+  const cards = boxes.filter((b) => !b.id.startsWith('group:'))
+  const odd = await page.evaluate(
+    async ([data, box, areas, parts]) => {
+      const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0))
+      const image = await createImageBitmap(new Blob([bytes], { type: 'image/webp' }))
+      const canvas = new OffscreenCanvas(image.width, image.height).getContext('2d', { willReadFrequently: true }) as OffscreenCanvasRenderingContext2D
+      canvas.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--bg')
+      canvas.fillRect(0, 0, image.width, image.height)
+      canvas.drawImage(image, 0, 0)
+      const pixels = canvas.getImageData(0, 0, image.width, image.height).data
+      const scale = image.width / box.width
+      /** The color at a place, as one number. */
+      const at = (x: number, y: number) => new DataView(pixels.buffer).getUint32((y * image.width + x) * 4)
+      const channels = (color: number) => [color >>> 24, (color >>> 16) & 255, (color >>> 8) & 255]
+      const found: string[] = []
+      for (const group of areas) {
+        const colors = new Map<number, number>()
+        const [left, top] = [Math.ceil((group.x - box.x + 8) * scale), Math.ceil((group.y - box.y + 8) * scale)]
+        const [right, bottom] = [Math.floor((group.x - box.x + group.width - 8) * scale), Math.floor((group.y - box.y + group.height - 8) * scale)]
+        const near = parts.map((c) => ({
+          left: (c.x - box.x - 6) * scale,
+          top: (c.y - box.y - 6) * scale,
+          right: (c.x - box.x + c.width + 6) * scale,
+          bottom: (c.y - box.y + c.height + 6) * scale,
+        }))
+        for (let y = top; y < bottom; y += 2)
+          for (let x = left; x < right; x += 2) {
+            if (near.some((card) => x > card.left && x < card.right && y > card.top && y < card.bottom)) continue
+            const color = at(x, y)
+            // A flat place, and dark as a ground is: no line, no word, no pen.
+            if (Math.max(...channels(color)) > 45) continue
+            if (at(x - 2, y) !== color || at(x + 2, y) !== color || at(x, y - 2) !== color || at(x, y + 2) !== color) continue
+            colors.set(color, (colors.get(color) ?? 0) + 1)
+          }
+        const main = channels([...colors].reduce((most, next) => (next[1] > most[1] ? next : most), [0, 0])[0])
+        for (const [color, count] of colors)
+          if (count > 200 && channels(color).some((v, k) => Math.abs(v - (main[k] ?? 0)) > 1))
+            found.push(`${group.id}: ${channels(color).join(',')} on ${main.join(',')} (${count})`)
+      }
+      return found
+    },
+    [picture.toString('base64'), view, groups, cards] as const,
+  )
+  if (odd.length > 0) throw new Error(`${name} has a group ground of more than one color: ${odd.join('; ')}`)
+}
+
 /** The map and each step of the walkthrough, with what the page needs to know about them. */
 async function mapPictures(browser: Browser, baseURL: string, outside: string[], write: (name: string, data: Buffer | string) => void) {
   const context = await newContext(browser, baseURL, WIDE_WINDOW, outside)
@@ -325,6 +463,7 @@ async function mapPictures(browser: Browser, baseURL: string, outside: string[],
   await markUp(page)
   await rest(page)
   const wide = await mapPicture(page, session, view, WIDE_ZOOM, 2)
+  await oneGround(page, wide, view, boxes, 'the map')
   write('pictures/map-2780.webp', wide)
   write('pictures/map-1390.webp', await mapPicture(page, session, view, WIDE_ZOOM, 1))
   const line = await greenLine(page, wide)
@@ -344,13 +483,23 @@ async function mapPictures(browser: Browser, baseURL: string, outside: string[],
   await page.keyboard.press('Enter')
   const bar = page.getByRole('region', { name: `Walkthrough: ${WALKTHROUGH}` })
   await bar.waitFor()
+  // Each step twice, at the two zooms of the map, so a step lies exactly on the map of each layout.
+  const layouts = [
+    { window: WIDE_WINDOW, zoom: WIDE_ZOOM, suffix: '' },
+    { window: NARROW_WINDOW, zoom: NARROW_ZOOM, suffix: '-narrow' },
+  ]
   let lowest = Infinity
   for (let step = 1; step <= 6; step++) {
-    await rest(page)
-    await frame(page, view, WIDE_ZOOM)
-    await rest(page)
-    lowest = Math.min(lowest, await fadedContrast(page))
-    write(`pictures/step-${step}.webp`, await mapPicture(page, session, view, WIDE_ZOOM, 2))
+    for (const { window, zoom, suffix } of layouts) {
+      await page.setViewportSize(window)
+      await rest(page)
+      await frame(page, view, zoom)
+      await rest(page)
+      lowest = Math.min(lowest, await fadedContrast(page))
+      const picture = await mapPicture(page, session, view, zoom, 2)
+      await oneGround(page, picture, view, boxes, `step ${step}${suffix}`)
+      write(`pictures/step-${step}${suffix}.webp`, picture)
+    }
     if (step < 6) await page.keyboard.press('ArrowRight')
   }
   if (lowest < CONTRAST) throw new Error(`a faded card has words at ${lowest.toFixed(2)} to 1, under ${CONTRAST}`)
@@ -379,7 +528,7 @@ async function mapPictures(browser: Browser, baseURL: string, outside: string[],
  * A rectangle of the window around the words and buttons of all of these, as a lossless WebP at twice the pixels. The box of
  * a title or a paragraph is as wide as its column, so for those the words are measured.
  */
-async function cutOut(page: Page, session: CDPSession, selectors: readonly string[], room: { x: number; top: number; bottom: number }, across?: string) {
+async function cutOut(page: Page, session: CDPSession, selectors: readonly string[], room: { x: number; top: number; bottom: number }) {
   const rects = await Promise.all(
     selectors.map((selector) =>
       page
@@ -393,12 +542,47 @@ async function cutOut(page: Page, session: CDPSession, selectors: readonly strin
         }),
     ),
   )
-  // With `across`, the picture is as wide as that box.
-  const panel = across === undefined ? undefined : await page.locator(across).boundingBox()
-  const x = panel ? Math.ceil(panel.x) + 1 : Math.floor(Math.min(...rects.map((r) => r.x)) - room.x)
+  const x = Math.floor(Math.min(...rects.map((r) => r.x)) - room.x)
   const y = Math.floor(Math.min(...rects.map((r) => r.y)) - room.top)
-  const width = panel ? Math.floor(panel.width) - 1 : Math.ceil(Math.max(...rects.map((r) => r.right)) + room.x) - x
+  const width = Math.ceil(Math.max(...rects.map((r) => r.right)) + room.x) - x
   const height = Math.ceil(Math.max(...rects.map((r) => r.bottom)) + room.bottom) - y
+  const { data } = await session.send('Page.captureScreenshot', { format: 'webp', quality: 100, clip: { x, y, width, height, scale: 2 } })
+  return { data: Buffer.from(data, 'base64'), size: `${width}x${height}` }
+}
+
+/**
+ * The note and the answer to it on the notes page, from the name of the part to what the agent changed, and no wider than
+ * the words.
+ */
+async function cutAnswer(page: Page, session: CDPSession) {
+  const box = await page
+    .locator('[aria-label="Sidebar"]')
+    .getByText(STORY.answer)
+    .evaluate((answer, note) => {
+      // The smallest box around the note, the answer, and the name of the part above them.
+      const holds = (el: Element) => [note, 'Manager approval'].every((words) => el.textContent?.includes(words))
+      let entry: Element = answer
+      while (!holds(entry)) entry = entry.parentElement as Element
+      const rects: DOMRect[] = []
+      const words = document.createTreeWalker(entry, NodeFilter.SHOW_TEXT)
+      for (let node = words.nextNode(); node; node = words.nextNode()) {
+        if (!node.textContent?.trim() || node.parentElement?.closest('button')?.textContent?.includes('Restore')) continue
+        const range = document.createRange()
+        range.selectNodeContents(node)
+        rects.push(...range.getClientRects())
+      }
+      const icons = [...entry.querySelectorAll('svg')].map((icon) => icon.getBoundingClientRect())
+      const all = [...rects, ...icons].filter((r) => r.width > 1 && r.height > 1)
+      return {
+        x: Math.min(...all.map((r) => r.left)),
+        y: Math.min(...all.map((r) => r.top)),
+        right: Math.max(...all.map((r) => r.right)),
+        bottom: Math.max(...all.map((r) => r.bottom)),
+      }
+    }, STORY.note)
+  const room = 8
+  const [x, y] = [Math.floor(box.x - room), Math.floor(box.y - room)]
+  const [width, height] = [Math.ceil(box.right + room) - x, Math.ceil(box.bottom + room) - y]
   const { data } = await session.send('Page.captureScreenshot', { format: 'webp', quality: 100, clip: { x, y, width, height, scale: 2 } })
   return { data: Buffer.from(data, 'base64'), size: `${width}x${height}` }
 }
@@ -455,13 +639,7 @@ async function storyPictures(browser: Browser, baseURL: string, root: string, ho
     tool('apply')
     await page.getByText(STORY.answer).waitFor({ timeout: 20_000 })
     await rest(page)
-    const answered = await cutOut(
-      page,
-      session,
-      ['[aria-label="Sidebar"] h2', `[aria-label="Sidebar"] >> text=${STORY.answer}`, '[aria-label="Sidebar"] >> role=button[name="Approve 1 change"]'],
-      { x: 0, top: 2, bottom: 12 },
-      '[aria-label="Sidebar"]',
-    )
+    const answered = await cutAnswer(page, session)
     write('pictures/answered.webp', answered.data)
     console.log(`empty.webp ${empty.size}, answered.webp ${answered.size} CSS pixels`)
     await context.close()
@@ -478,12 +656,13 @@ async function sharedPicture(browser: Browser, root: string, map: Buffer, view: 
   const tokens = readFileSync(join(root, 'src/styles/tokens.css'), 'utf8')
   const mark = /\sd="([^"]+)"/.exec(readFileSync(join(root, 'public/favicon.svg'), 'utf8'))?.[1]
   if (!mark) throw new Error('the mark is not in public/favicon.svg')
-  // The map at this width puts the loop, with its circle and its question mark, under the headline: from the top of the loop down,
-  // with the middle of the context window and the model in the middle of the picture.
-  const unit = 1.65
+  // The loop, with its circle and its question mark, under the headline: from its top and left borders, so nothing starts in
+  // mid-air, and off the foot of the picture. Its left border stands under the headline's left side.
+  const unit = 1.53
   const [window_, model] = [view.parts['context-window'], view.parts[MARKED]]
   if (!window_ || !model) throw new Error('the loop is not on the map')
-  const at = { left: 600 - ((window_[0] + model[0] + model[2]) / 2) * unit, top: -(model[1] - 52) * unit }
+  // The loop's box stands 24 units left of its first card and 48 over it.
+  const at = { left: -(window_[0] - 24) * unit + 1, top: -(window_[1] - 48) * unit }
   await page.setContent(`<!doctype html>
     <style>
       ${tokens}
@@ -492,7 +671,7 @@ async function sharedPicture(browser: Browser, root: string, map: Buffer, view: 
         radial-gradient(circle, color-mix(in srgb, var(--fg) 13%, transparent) 0 1px, transparent 1.6px) 0 0 / 36px 36px; font-family: 'Inter Variable'; }
       .brand { position: absolute; left: 72px; top: 48px; display: flex; align-items: center; gap: 14px; font-size: 34px; font-weight: 600; }
       h1 { position: absolute; left: 72px; top: 112px; margin: 0; font-size: 84px; line-height: 96px; font-weight: 600; letter-spacing: -0.022em; }
-      .map { position: absolute; left: 0; right: 0; top: 340px; bottom: 14px; overflow: hidden; }
+      .map { position: absolute; left: 71px; right: 0; top: 340px; bottom: 0; overflow: hidden; }
       img { position: absolute; width: ${view.width * unit}px; left: ${at.left}px; top: ${at.top}px; }
     </style>
     <div class="map"><img src="data:image/webp;base64,${map.toString('base64')}" alt=""></div>

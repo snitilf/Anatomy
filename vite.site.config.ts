@@ -2,8 +2,9 @@ import { defineConfig, type Plugin } from 'vite'
 
 /**
  * The policy of the website. It loads its own files and nothing else: no inline script or style, and nothing from another
- * server. The page asks for nothing after it has loaded; `connect-src` allows its own origin, because a checker such as
- * Lighthouse reads robots.txt under the policy of the page. `frame-ancestors` is left out: a browser ignores it in a meta tag.
+ * server. After the first load, the page asks only for its own pictures, those of the walkthrough once Play is pressed.
+ * Its script makes no other request; `connect-src` still allows its own origin, because a checker such as Lighthouse reads
+ * robots.txt under the policy of the page. `frame-ancestors` is left out: a browser ignores it in a meta tag.
  */
 const POLICY = [
   "default-src 'none'",
