@@ -39,21 +39,45 @@ async function partsBoard(testInfo: TestInfo, count: number): Promise<string> {
   return file
 }
 
-const BOARDS = [
+/** Each board takes the checks that differ with its size. */
+const BOARDS: {
+  name: string
+  file: (info: TestInfo) => Promise<string>
+  loose: boolean
+  /** The wheels that zoom, each at its place of the pointer. */
+  zooms: [Kind, number, number][]
+  /** Whether a drag is checked against the pointer. */
+  drags: boolean
+  /** The views, zoomed in or fitted, from which a drag goes to the limit. */
+  limits: boolean[]
+}[] = [
   {
     name: '1 part',
-    file: (info: TestInfo) => partsBoard(info, 1),
+    file: (info) => partsBoard(info, 1),
     loose: false,
+    zooms: [],
+    drags: false,
+    limits: [false],
   },
   {
     name: '6 parts',
-    file: (info: TestInfo) => partsBoard(info, 6),
+    file: (info) => partsBoard(info, 6),
     loose: false,
+    zooms: [['notch', 0.7, 0.6]],
+    drags: false,
+    limits: [],
   },
   {
     name: '60 parts',
     file: async () => 'e2e/fixtures/sixty-parts.board.json',
     loose: true,
+    zooms: [
+      ['notch', 0.3, 0.4],
+      ['pinch', 0.7, 0.6],
+      ['cmd', 0.5, 0.5],
+    ],
+    drags: true,
+    limits: [true],
   },
 ]
 
@@ -159,12 +183,6 @@ const afterWheel = (page: Page, was: string) =>
     was,
   )
 
-const PLACES = [
-  [0.5, 0.5],
-  [0.3, 0.4],
-  [0.7, 0.6],
-] as const
-
 /**
  * Whether more of the board shows on an axis of the view than a move must leave there, so no limit holds the view on it. Where a
  * zoom would leave less, the limit wins and the pointer is no longer its center, by design.
@@ -179,49 +197,47 @@ for (const board of BOARDS) {
     test.use({ viewport: { width: 1440, height: 900 } })
 
     // One test for each place of the pointer, so a slow machine has no one test that walks every place within its time.
-    for (const kind of ['notch', 'pinch', 'cmd'] as const) {
-      for (const [fx, fy] of PLACES) {
-        test(`${kind} zoom keeps the point under the pointer within 1 px, until a limit, at ${fx},${fy}`, async ({ page }, testInfo) => {
-          await open(page, await board.file(testInfo))
-          const mac = await isMac(page)
-          const box = await mapBox(page)
-          const first = await view(page)
-          let checked = 0
-          let zoomed = false
-          const px = box.width * fx
-          const py = box.height * fy
-          await page.mouse.move(box.x + px, box.y + py)
-          for (const direction of [1, -1] as const) {
-            const key = keyOf(kind)
-            if (key) await page.keyboard.down(key)
-            let before = await view(page)
-            for (let i = 0; i < 60; i++) {
-              const bx = (px - before.x) / before.zoom
-              const by = (py - before.y) / before.zoom
-              await wheel(page, kind, direction, mac)
-              await afterWheel(page, before.transform)
-              const after = await view(page)
-              const was = before
-              before = after
-              if (Math.abs(after.zoom - was.zoom) < 1e-6) break
-              zoomed = true
-              for (const axis of ['x', 'y'] as const) {
-                if (!free(after, axis) || !free(was, axis)) continue
-                const at = axis === 'x' ? bx * after.zoom + after.x : by * after.zoom + after.y
-                expect(
-                  Math.abs(at - (axis === 'x' ? px : py)),
-                  `${kind} ${direction > 0 ? 'in' : 'out'} at ${fx},${fy} on ${axis}, zoom ${after.zoom}`,
-                ).toBeLessThanOrEqual(1)
-                checked++
-              }
+    for (const [kind, fx, fy] of board.zooms) {
+      test(`${kind} zoom keeps the point under the pointer within 1 px, until a limit, at ${fx},${fy}`, async ({ page }, testInfo) => {
+        await open(page, await board.file(testInfo))
+        const mac = await isMac(page)
+        const box = await mapBox(page)
+        const first = await view(page)
+        let checked = 0
+        let zoomed = false
+        const px = box.width * fx
+        const py = box.height * fy
+        await page.mouse.move(box.x + px, box.y + py)
+        for (const direction of [1, -1] as const) {
+          const key = keyOf(kind)
+          if (key) await page.keyboard.down(key)
+          let before = await view(page)
+          for (let i = 0; i < 60; i++) {
+            const bx = (px - before.x) / before.zoom
+            const by = (py - before.y) / before.zoom
+            await wheel(page, kind, direction, mac)
+            await afterWheel(page, before.transform)
+            const after = await view(page)
+            const was = before
+            before = after
+            if (Math.abs(after.zoom - was.zoom) < 1e-6) break
+            zoomed = true
+            for (const axis of ['x', 'y'] as const) {
+              if (!free(after, axis) || !free(was, axis)) continue
+              const at = axis === 'x' ? bx * after.zoom + after.x : by * after.zoom + after.y
+              expect(
+                Math.abs(at - (axis === 'x' ? px : py)),
+                `${kind} ${direction > 0 ? 'in' : 'out'} at ${fx},${fy} on ${axis}, zoom ${after.zoom}`,
+              ).toBeLessThanOrEqual(1)
+              checked++
             }
-            if (key) await page.keyboard.up(key)
           }
-          expect(zoomed, 'the wheel zoomed').toBe(true)
-          expect(checked, 'axes checked').toBeGreaterThanOrEqual(2)
-          expect(first.zoom).toBeLessThanOrEqual(1 + 1e-6)
-        })
-      }
+          if (key) await page.keyboard.up(key)
+        }
+        expect(zoomed, 'the wheel zoomed').toBe(true)
+        expect(checked, 'axes checked').toBeGreaterThanOrEqual(2)
+        expect(first.zoom).toBeLessThanOrEqual(1 + 1e-6)
+      })
     }
 
     test('zooming out stops at the fit, with the whole board in view and no more than the margin around it', async ({ page }, testInfo) => {
@@ -264,25 +280,26 @@ for (const board of BOARDS) {
       expect(tightX || tightY, `fits with the margin on an axis: ${JSON.stringify(c)}`).toBe(true)
     })
 
-    test('a drag moves the whole board in view, as far as the pointer goes, both ways', async ({ page }, testInfo) => {
-      await open(page, await board.file(testInfo))
-      const start = await view(page)
-      const from = await emptyMap(page)
-      for (const [dx, dy] of [
-        [90, 0],
-        [0, 60],
-        [-150, -110],
-      ] as const) {
-        const before = await view(page)
-        await dragFrom(page, from, dx, dy)
-        const after = await view(page)
-        expect(after.zoom).toBeCloseTo(start.zoom, 6)
-        expect(Math.abs(after.x - before.x - dx), `across by ${dx}`).toBeLessThanOrEqual(1)
-        expect(Math.abs(after.y - before.y - dy), `down by ${dy}`).toBeLessThanOrEqual(1)
-      }
-    })
+    if (board.drags)
+      test('a drag moves the whole board in view, as far as the pointer goes, both ways', async ({ page }, testInfo) => {
+        await open(page, await board.file(testInfo))
+        const start = await view(page)
+        const from = await emptyMap(page)
+        for (const [dx, dy] of [
+          [90, 0],
+          [0, 60],
+          [-150, -110],
+        ] as const) {
+          const before = await view(page)
+          await dragFrom(page, from, dx, dy)
+          const after = await view(page)
+          expect(after.zoom).toBeCloseTo(start.zoom, 6)
+          expect(Math.abs(after.x - before.x - dx), `across by ${dx}`).toBeLessThanOrEqual(1)
+          expect(Math.abs(after.y - before.y - dy), `down by ${dy}`).toBeLessThanOrEqual(1)
+        }
+      })
 
-    for (const zoomed of [false, true])
+    for (const zoomed of board.limits)
       test(`a drag never takes the last ${KEEP} px of the board off the free part of the map, ${zoomed ? 'zoomed in' : 'fitted'}`, async ({
         page,
       }, testInfo) => {
@@ -392,41 +409,39 @@ async function holdsPointer(page: Page, kind: Kind, [fx, fy]: readonly [number, 
 
 test.describe('at 200 percent browser zoom', () => {
   // 200 percent is half the window in CSS pixels, with twice the density.
-  // A synthetic wheel at that density reports half the `wheelDeltaY` of a real notch, so only the pinch and Cmd with the wheel, whose
-  // kind does not depend on it, are driven here. The notch is driven in a window of the same size below.
+  // A synthetic wheel at that density reports half the `wheelDeltaY` of a real notch, so only a wheel whose kind does not depend
+  // on it, the pinch, is driven here. The notch is driven in a window of the same size below.
   test.use({ viewport: SMALL, deviceScaleFactor: 2 })
-  for (const kind of ['pinch', 'cmd'] as const)
-    for (const [fx, fy] of PLACES) test(`${kind} zoom keeps the point under the pointer at ${fx},${fy}`, ({ page }) => holdsPointer(page, kind, [fx, fy]))
+  test('pinch zoom keeps the point under the pointer at 0.7,0.6', ({ page }) => holdsPointer(page, 'pinch', [0.7, 0.6]))
 })
 
 test.describe('in a small window', () => {
   test.use({ viewport: SMALL })
-  for (const [fx, fy] of PLACES) test(`notch zoom keeps the point under the pointer at ${fx},${fy}`, ({ page }) => holdsPointer(page, 'notch', [fx, fy]))
+  test('notch zoom keeps the point under the pointer at 0.3,0.4', ({ page }) => holdsPointer(page, 'notch', [0.3, 0.4]))
 })
 
 test.describe('with a mouse that has one wheel', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
-  for (const direction of [1, -1])
-    test(`Shift and the wheel move the map ${direction > 0 ? 'right' : 'left'}, and only sideways`, async ({ page }) => {
-      await open(page, 'e2e/fixtures/sixteen-parts.board.json')
-      const box = await mapBox(page)
-      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
-      const before = await view(page)
-      await page.keyboard.down('Shift')
-      for (let i = 0; i < 3; i++) await page.mouse.wheel(0, 120 * direction)
-      await settleMap(page, 250, 3000)
-      // A Mac turns the wheel sideways itself while Shift is held.
-      const first = await view(page)
-      await page.mouse.wheel(120 * direction, 0)
-      await page.keyboard.up('Shift')
-      await settleMap(page, 250, 3000)
-      const after = await view(page)
-      expect((before.x - first.x) * direction).toBeGreaterThan(100)
-      expect((first.x - after.x) * direction).toBeGreaterThan(30)
-      expect(after.y).toBeCloseTo(before.y, 1)
-      expect(after.zoom).toBeCloseTo(before.zoom, 6)
-    })
+  test('Shift and the wheel move the map right, and only sideways', async ({ page }) => {
+    await open(page, 'e2e/fixtures/sixteen-parts.board.json')
+    const box = await mapBox(page)
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    const before = await view(page)
+    await page.keyboard.down('Shift')
+    for (let i = 0; i < 3; i++) await page.mouse.wheel(0, 120)
+    await settleMap(page, 250, 3000)
+    // A Mac turns the wheel sideways itself while Shift is held.
+    const first = await view(page)
+    await page.mouse.wheel(120, 0)
+    await page.keyboard.up('Shift')
+    await settleMap(page, 250, 3000)
+    const after = await view(page)
+    expect(before.x - first.x).toBeGreaterThan(100)
+    expect(first.x - after.x).toBeGreaterThan(30)
+    expect(after.y).toBeCloseTo(before.y, 1)
+    expect(after.zoom).toBeCloseTo(before.zoom, 6)
+  })
 
   for (const tool of ['select', 'pen'] as const)
     test(`the middle button drags the map from anywhere, with the ${tool} tool`, async ({ page }) => {

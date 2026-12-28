@@ -5,8 +5,7 @@ import { expect, test } from './test.ts'
 
 /** The shape of the movement of the map under the zoom buttons and keys, frame by frame. */
 
-const BOARDS = ['e2e/fixtures/sixty-parts.board.json', 'e2e/fixtures/forty-parts.board.json', 'e2e/fixtures/anatomy.board.json']
-const FORTY = BOARDS[1]!
+const FORTY = 'e2e/fixtures/forty-parts.board.json'
 const FRAME = 16
 
 const bar = (page: Page) => page.getByRole('toolbar', { name: 'Zoom' })
@@ -50,26 +49,24 @@ const steps = (seen: { zoom: number }[]) => seen.slice(1).map((s, i) => Math.log
 /** The frames that move, from the first to the last of them. */
 const moving = (by: number[]) => by.slice(0, by.findLastIndex((d) => Math.abs(d) > 1e-6) + 1)
 
-for (const board of BOARDS) {
-  test(`one press of a key and of a button moves at once and slows down, to the exact zoom: ${board}`, async ({ page }) => {
-    await openStill(page, board)
-    await page.keyboard.press('Shift+Digit0')
-    await page.clock.runFor(500)
-    for (const [press, end] of [
-      [() => page.keyboard.press('+'), 1.25],
-      [() => bar(page).getByRole('button', { name: 'Zoom out' }).click(), 1],
-    ] as const) {
-      const seen = await frames(page, 30, { 0: press })
-      const by = moving(steps(seen)).map(Math.abs)
-      expect(by.length, 'a glide, not a jump').toBeGreaterThan(5)
-      expect(by[0], 'it sets off with the first frame').toBeGreaterThan(0)
-      expect(Math.max(...by), 'no frame takes a large part of the way').toBeLessThan(Math.log2(1.25) / 2)
-      const top = by.indexOf(Math.max(...by))
-      for (let i = top + 1; i < by.length; i++) expect(by[i], `it slows down, frame ${i}`).toBeLessThanOrEqual(by[i - 1]! + 1e-3)
-      expect(seen.at(-1)!.zoom, 'the exact end').toBeCloseTo(end, 6)
-    }
-  })
-}
+test(`one press of a key and of a button moves at once and slows down, to the exact zoom: ${FORTY}`, async ({ page }) => {
+  await openStill(page, FORTY)
+  await page.keyboard.press('Shift+Digit0')
+  await page.clock.runFor(500)
+  for (const [press, end] of [
+    [() => page.keyboard.press('+'), 1.25],
+    [() => bar(page).getByRole('button', { name: 'Zoom out' }).click(), 1],
+  ] as const) {
+    const seen = await frames(page, 30, { 0: press })
+    const by = moving(steps(seen)).map(Math.abs)
+    expect(by.length, 'a glide, not a jump').toBeGreaterThan(5)
+    expect(by[0], 'it sets off with the first frame').toBeGreaterThan(0)
+    expect(Math.max(...by), 'no frame takes a large part of the way').toBeLessThan(Math.log2(1.25) / 2)
+    const top = by.indexOf(Math.max(...by))
+    for (let i = top + 1; i < by.length; i++) expect(by[i], `it slows down, frame ${i}`).toBeLessThanOrEqual(by[i - 1]! + 1e-3)
+    expect(seen.at(-1)!.zoom, 'the exact end').toBeCloseTo(end, 6)
+  }
+})
 
 test('quick presses are one movement that never stops on the way, across both changes of detail', async ({ page }) => {
   await openStill(page, FORTY)

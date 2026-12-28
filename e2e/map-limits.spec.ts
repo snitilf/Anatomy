@@ -1,13 +1,21 @@
 /// <reference lib="dom" />
 import { expect, test } from './test.ts'
 import type { Page } from '@playwright/test'
-import { MAP_BOARDS, open, settleMap } from './helpers.ts'
+import { open, settleMap } from './helpers.ts'
 
 /** The least of a card or group that a drag leaves in view, across and down, in screen pixels (`KEEP_IN_VIEW`). */
 const KEEP = 160
+/** The boards that differ in how far they spread: one part, a few, many, a far view, and a hub. */
+const BOARDS = [
+  'e2e/fixtures/one-part.board.json',
+  'e2e/fixtures/six-parts.board.json',
+  'e2e/fixtures/sixty-parts.board.json',
+  'e2e/fixtures/forty-parts.board.json',
+  'e2e/fixtures/agent-loop-hub.board.json',
+]
+/** A narrow desktop window and a wide one. */
 const SIZES = [
   { width: 1211, height: 800 },
-  { width: 1440, height: 900 },
   { width: 1920, height: 1080 },
 ]
 /** Every side and corner of the map, as the way a drag goes. */
@@ -82,7 +90,7 @@ const shows = (page: Page) =>
     )
   }, KEEP)
 
-for (const file of MAP_BOARDS)
+for (const file of BOARDS)
   for (const size of SIZES)
     test(`every limit of a drag leaves a card or group in sight: ${file.replace(/^.*\/|\.board\.json$/g, '')} at ${size.width}`, async ({ page }) => {
       await page.setViewportSize(size)

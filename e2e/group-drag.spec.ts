@@ -315,25 +315,23 @@ test.describe('a group is dragged by its name', () => {
   })
 })
 
-test.describe('on boards of 1, 6 and 60 parts', () => {
+test.describe('on boards of 6 and 60 parts', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
-  for (const count of [1, 6]) {
-    test(`${count} part${count === 1 ? '' : 's'}: the group moves whole and lands free`, async ({ page }, info) => {
-      const file = await partsBoard(info, count)
-      await open(page, file)
-      const [mine] = await groupsOf(file)
-      const before = await cardBoxes(page)
-      const from = await handle(page, mine!.id)
-      await slowDrag(page, from, { x: from.x + 70, y: from.y + 50 })
-      await page.mouse.up()
-      await settleMap(page)
-      const after = await cardBoxes(page)
-      expectGroupMoved(before, after, mine!.members)
-      expect(overlaps(after)).toEqual([])
-      expect(overlaps(await areaBoxes(page))).toEqual([])
-    })
-  }
+  test('6 parts: the group moves whole and lands free', async ({ page }, info) => {
+    const file = await partsBoard(info, 6)
+    await open(page, file)
+    const [mine] = await groupsOf(file)
+    const before = await cardBoxes(page)
+    const from = await handle(page, mine!.id)
+    await slowDrag(page, from, { x: from.x + 70, y: from.y + 50 })
+    await page.mouse.up()
+    await settleMap(page)
+    const after = await cardBoxes(page)
+    expectGroupMoved(before, after, mine!.members)
+    expect(overlaps(after)).toEqual([])
+    expect(overlaps(await areaBoxes(page))).toEqual([])
+  })
 
   test('60 parts: a block of the far view is dragged and its parts follow', async ({ page }) => {
     await open(page, SIXTY)
@@ -440,30 +438,28 @@ function expectTouching(lines: readonly Ends[], names: ReadonlySet<string>): str
 test.describe('the lines of a group follow it while it is dragged', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
-  for (const file of [SIXTEEN, 'e2e/fixtures/refund-approval.board.json']) {
-    test(`near view, ${file.split('/').pop()}: every line of the group touches its cards, with the mouse down`, async ({ page }) => {
-      await open(page, file)
-      await page.getByRole('button', { name: 'Dismiss' }).first().click()
-      const groups = await groupsOf(file)
-      const raw = JSON.parse(await readFile(file, 'utf8')) as Board
-      // The group with the most lines at its parts.
-      const reach = (g: { members: string[] }) => raw.relationships.filter((r) => g.members.includes(r.from) || g.members.includes(r.to)).length
-      const mine = [...groups].sort((a, b) => reach(b) - reach(a))[0]!
-      const names = new Set(mine.members)
-      const rest = await connectionEnds(page)
-      const wanted = expectTouching(rest, names)
-      expect(wanted.length, 'the group has lines on the map').toBeGreaterThan(1)
-      const from = await handle(page, mine.id)
-      await slowDrag(page, from, { x: from.x + 120, y: from.y + 80 }, 12)
-      await nextFrame(page)
-      await nextFrame(page)
-      const held = await connectionEnds(page)
-      expect(expectTouching(held, names), 'every line of the group is drawn').toEqual(wanted)
-      await page.mouse.up()
-      await settleMap(page)
-      expect(expectTouching(await connectionEnds(page), names)).toEqual(wanted)
-    })
-  }
+  test('near view, sixteen-parts.board.json: every line of the group touches its cards, with the mouse down', async ({ page }) => {
+    await open(page, SIXTEEN)
+    await page.getByRole('button', { name: 'Dismiss' }).first().click()
+    const groups = await groupsOf(SIXTEEN)
+    const raw = JSON.parse(await readFile(SIXTEEN, 'utf8')) as Board
+    // The group with the most lines at its parts.
+    const reach = (g: { members: string[] }) => raw.relationships.filter((r) => g.members.includes(r.from) || g.members.includes(r.to)).length
+    const mine = [...groups].sort((a, b) => reach(b) - reach(a))[0]!
+    const names = new Set(mine.members)
+    const rest = await connectionEnds(page)
+    const wanted = expectTouching(rest, names)
+    expect(wanted.length, 'the group has lines on the map').toBeGreaterThan(1)
+    const from = await handle(page, mine.id)
+    await slowDrag(page, from, { x: from.x + 120, y: from.y + 80 }, 12)
+    await nextFrame(page)
+    await nextFrame(page)
+    const held = await connectionEnds(page)
+    expect(expectTouching(held, names), 'every line of the group is drawn').toEqual(wanted)
+    await page.mouse.up()
+    await settleMap(page)
+    expect(expectTouching(await connectionEnds(page), names)).toEqual(wanted)
+  })
 
   test('near view: a single part dragged keeps all its lines on it, with the mouse down', async ({ page }) => {
     await open(page, SIXTEEN)

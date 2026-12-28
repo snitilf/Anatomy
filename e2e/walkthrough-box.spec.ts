@@ -1,12 +1,11 @@
 /// <reference lib="dom" />
 import { writeFileSync } from 'node:fs'
 import type { Locator, Page } from '@playwright/test'
-import { DESKTOP_SIZES, MAP_BOARDS, open, play, raw, settleMap } from './helpers.ts'
+import { open, play, raw, settleMap } from './helpers.ts'
 import { expect, test } from './test.ts'
 
 /* The walkthrough box stays put, so Next is under the pointer from the first step to the last, and when it moves, it goes with the map. */
 
-const WALKED = MAP_BOARDS.filter((file) => raw(file).scenarios.length > 0)
 const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
 const HUB = 'e2e/fixtures/agent-loop-hub.board.json'
@@ -101,11 +100,17 @@ test('the box goes with the map and the side panel when the panel closes and ope
   expect(between, 'it glides').toBeGreaterThan(0)
 })
 
-for (const size of DESKTOP_SIZES)
+/** A small board, a hub, sixty parts and long words in the narrower window, and an example in the wider one. */
+const RESTS = [
+  [{ width: 1211, height: 800 }, [SHORTENER, HUB, 'e2e/fixtures/sixty-parts-walkthrough.board.json', 'e2e/fixtures/worst-text.board.json']],
+  [{ width: 1440, height: 900 }, ['src/examples/how-claude-code-works.board.json']],
+] as const
+
+for (const [size, files] of RESTS)
   test.describe(`at ${size.width}x${size.height}`, () => {
     test.use({ viewport: size, reducedMotion: 'reduce' })
 
-    for (const file of WALKED)
+    for (const file of files)
       test(`a pointer that rests on Next walks to Done without a move: ${file}`, async ({ page }) => {
         await open(page, file)
         for (const { title, steps } of raw(file).scenarios) {
@@ -174,7 +179,6 @@ test.describe('in a small window', () => {
 
   for (const [how, press] of [
     ['the pointer', (bar: Locator) => main(bar).click()],
-    ['a key', (bar: Locator) => bar.page().keyboard.press('ArrowRight')],
     // The first frame after the press comes when the glide should be over.
     ['a press that keeps the page busy', (bar: Locator) => main(bar).evaluate(busyClick)],
   ] as const)

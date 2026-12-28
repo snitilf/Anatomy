@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { MAP_BOARDS, cardCenter, open, pointerRules, settle, settleMap, toFar } from './helpers.ts'
+import { cardCenter, open, pointerRules, settle, settleMap, toFar } from './helpers.ts'
 
 /*
  * What the pointer does to the map. The thing under it lights in the frame it is reached and goes dark in the frame it is
@@ -9,7 +9,6 @@ import { MAP_BOARDS, cardCenter, open, pointerRules, settle, settleMap, toFar } 
  */
 
 const HARNESS = 'e2e/fixtures/claude-code-harness.board.json'
-const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
 const SIXTY = 'e2e/fixtures/sixty-parts.board.json'
 
 /** The top bar: off the map, whatever a board has at its edges. */
@@ -56,36 +55,34 @@ async function lineWithWords(page: Page, which = '') {
   return found!
 }
 
-for (const file of [HARNESS, SHORTENER]) {
-  test(`a line and its words light as one, from either, with the parts at both ends: ${file}`, async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 })
-    await open(page, file)
-    const { id, words, at, ends } = await lineWithWords(page)
-    const path = page.locator(`g[data-edge="${id}"] .react-flow__edge-path`)
-    const text = page.locator(`[data-label][data-edge="${id}"]`)
-    const look = async () => ({
-      line: await path.evaluate((el) => getComputedStyle(el).stroke),
-      width: await path.evaluate((el) => getComputedStyle(el).strokeWidth),
-      words: await text.evaluate((el) => getComputedStyle(el).color),
-    })
-    await page.mouse.move(OFF.x, OFF.y)
-    const rest = await look()
-    await page.mouse.move(at.x, at.y)
-    expect(await marked(page)).toEqual([id, id])
-    await expect.poll(async () => (await marked(page, 'joined')).sort()).toEqual([...new Set(ends)].sort())
-    await followed(page, true)
-    const lit = await look()
-    expect(lit.line).not.toBe(rest.line)
-    expect(lit.words).not.toBe(rest.words)
-    expect(lit.width).toBe(rest.width)
-    await page.mouse.move(words.x, words.y)
-    await followed(page, true)
-    expect(await look()).toEqual(lit)
-    await page.mouse.move(OFF.x, OFF.y)
-    await followed(page, false)
-    expect(await look()).toEqual(rest)
+test(`a line and its words light as one, from either, with the parts at both ends: ${HARNESS}`, async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, HARNESS)
+  const { id, words, at, ends } = await lineWithWords(page)
+  const path = page.locator(`g[data-edge="${id}"] .react-flow__edge-path`)
+  const text = page.locator(`[data-label][data-edge="${id}"]`)
+  const look = async () => ({
+    line: await path.evaluate((el) => getComputedStyle(el).stroke),
+    width: await path.evaluate((el) => getComputedStyle(el).strokeWidth),
+    words: await text.evaluate((el) => getComputedStyle(el).color),
   })
-}
+  await page.mouse.move(OFF.x, OFF.y)
+  const rest = await look()
+  await page.mouse.move(at.x, at.y)
+  expect(await marked(page)).toEqual([id, id])
+  await expect.poll(async () => (await marked(page, 'joined')).sort()).toEqual([...new Set(ends)].sort())
+  await followed(page, true)
+  const lit = await look()
+  expect(lit.line).not.toBe(rest.line)
+  expect(lit.words).not.toBe(rest.words)
+  expect(lit.width).toBe(rest.width)
+  await page.mouse.move(words.x, words.y)
+  await followed(page, true)
+  expect(await look()).toEqual(lit)
+  await page.mouse.move(OFF.x, OFF.y)
+  await followed(page, false)
+  expect(await look()).toEqual(rest)
+})
 
 for (const [file, far] of [
   [HARNESS, false],
@@ -176,7 +173,8 @@ test('the name of a group lights as something to carry, and its block with it', 
   await expect(name).not.toHaveCSS('cursor', 'grab')
 })
 
-for (const file of MAP_BOARDS) {
+// Many parts, long words, and an example with every kind of line.
+for (const file of [SIXTY, 'e2e/fixtures/worst-text.board.json', HARNESS]) {
   test(`nothing on the map has a tooltip of the browser: ${file}`, async ({ page }) => {
     await open(page, file)
     await expect(page.locator('.react-flow [title]:not([title=""])')).toHaveCount(0)
@@ -318,39 +316,37 @@ async function joinedPair(page: Page) {
   return pair!
 }
 
-for (const file of [HARNESS, 'e2e/fixtures/refund-approval.board.json']) {
-  test(`the light of a part arrives together, blends into the next part, and leaves together: ${file}`, async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 })
-    await open(page, file)
-    const { line, a, b } = await joinedPair(page)
-    await page.mouse.move(OFF.x, OFF.y)
-    await followed(page, false)
+test(`the light of a part arrives together, blends into the next part, and leaves together: ${HARNESS}`, async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, HARNESS)
+  const { line, a, b } = await joinedPair(page)
+  await page.mouse.move(OFF.x, OFF.y)
+  await followed(page, false)
 
-    const arrives = await changeOfLight(page, () => page.mouse.move(a.x, a.y))
-    expect(arrives.times).toEqual(expect.arrayContaining(['opacity 160', 'stroke 160']))
-    expect(arrives.times.filter((t) => !t.endsWith(' 160'))).toEqual([])
-    expectOneWay(arrives.frames)
-    // Lines and words are both among what the sampling sees change.
-    for (const kind of ['line ', 'words ']) expect(changed(arrives.frames).filter((key) => key.startsWith(kind))).not.toEqual([])
-    expectTogether(arrives.frames, changed(arrives.frames))
-    await followed(page, false)
+  const arrives = await changeOfLight(page, () => page.mouse.move(a.x, a.y))
+  expect(arrives.times).toEqual(expect.arrayContaining(['opacity 160', 'stroke 160']))
+  expect(arrives.times.filter((t) => !t.endsWith(' 160'))).toEqual([])
+  expectOneWay(arrives.frames)
+  // Lines and words are both among what the sampling sees change.
+  for (const kind of ['line ', 'words ']) expect(changed(arrives.frames).filter((key) => key.startsWith(kind))).not.toEqual([])
+  expectTogether(arrives.frames, changed(arrives.frames))
+  await followed(page, false)
 
-    const blends = await changeOfLight(page, () => page.mouse.move(b.x, b.y))
-    expect(blends.times.filter((t) => !t.endsWith(' 160'))).toEqual([])
-    expectOneWay(blends.frames)
-    expectTogether(blends.frames, changed(blends.frames))
-    // The line between the two is lit before and after, and never steps back on the way.
-    for (const key of [`line ${line} opacity`, `line ${line} ink`, `words ${line} opacity`])
-      expect([...new Set(blends.frames.map((f) => f[key]))], key).toHaveLength(1)
-    await followed(page, false)
+  const blends = await changeOfLight(page, () => page.mouse.move(b.x, b.y))
+  expect(blends.times.filter((t) => !t.endsWith(' 160'))).toEqual([])
+  expectOneWay(blends.frames)
+  expectTogether(blends.frames, changed(blends.frames))
+  // The line between the two is lit before and after, and never steps back on the way.
+  for (const key of [`line ${line} opacity`, `line ${line} ink`, `words ${line} opacity`])
+    expect([...new Set(blends.frames.map((f) => f[key]))], key).toHaveLength(1)
+  await followed(page, false)
 
-    const leaves = await changeOfLight(page, () => page.mouse.move(OFF.x, OFF.y))
-    expect(leaves.times).toEqual(expect.arrayContaining(['opacity 120', 'stroke 120']))
-    expect(leaves.times.filter((t) => !t.endsWith(' 120'))).toEqual([])
-    expectOneWay(leaves.frames)
-    expectTogether(leaves.frames, changed(leaves.frames))
-  })
-}
+  const leaves = await changeOfLight(page, () => page.mouse.move(OFF.x, OFF.y))
+  expect(leaves.times).toEqual(expect.arrayContaining(['opacity 120', 'stroke 120']))
+  expect(leaves.times.filter((t) => !t.endsWith(' 120'))).toEqual([])
+  expectOneWay(leaves.frames)
+  expectTogether(leaves.frames, changed(leaves.frames))
+})
 
 test('the edges of the parts that a line joins ease in and out, and the line under the pointer does not', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })

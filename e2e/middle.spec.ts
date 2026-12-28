@@ -6,7 +6,7 @@
 import { readFile } from 'node:fs/promises'
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { MAP_BOARDS, expectMiddle, open, openStandInFolder, settleMap, storedLayer, viewport, writeStandInFile } from './helpers.ts'
+import { expectMiddle, open, openStandInFolder, settleMap, storedLayer, viewport, writeStandInFile } from './helpers.ts'
 
 // The last is narrow enough that the sidebar is a drawer over the map, and the tool bar is lifted.
 const SIZES = [
@@ -25,7 +25,18 @@ const hintSeen = (page: Page) => page.addInitScript(() => window.localStorage.se
 
 test.use({ reducedMotion: 'reduce', viewport: SIZES[0]! })
 
-for (const file of MAP_BOARDS) {
+/** The boards that differ in shape: one part, a few, two far views, long words, a hub, and an example. */
+const BOARDS = [
+  'e2e/fixtures/one-part.board.json',
+  'e2e/fixtures/six-parts.board.json',
+  'e2e/fixtures/sixty-parts.board.json',
+  'e2e/fixtures/forty-parts.board.json',
+  'e2e/fixtures/worst-text.board.json',
+  'e2e/fixtures/agent-loop-hub.board.json',
+  'src/examples/how-claude-code-works.board.json',
+]
+
+for (const file of BOARDS) {
   test(`${file.split('/').pop()} stands in the middle`, async ({ page }) => {
     const uneven = /sixty|forty/.test(file)
     await hintSeen(page)

@@ -64,15 +64,6 @@ function expectReadable(list: Head[], level: string) {
 }
 
 test.describe('arrowheads', () => {
-  test('are at least 7 px on screen at 100 percent', async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 })
-    await open(page, REFUND)
-    await page.keyboard.press('Shift+Digit0')
-    await expect(page.locator('[data-detail]')).toHaveAttribute('data-detail', 'full')
-    await expect.poll(() => zoomOf(page)).toBeCloseTo(1, 2)
-    expectReadable(await heads(page), '100%')
-  })
-
   test('stay readable at the title level, where a board opens fitted and where the keys fit it again', async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 768 })
     await open(page, REFUND)

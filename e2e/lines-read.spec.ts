@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { DESKTOP_SIZES as sizes, MAP_BOARDS as boards, open, settleMap, toFar } from './helpers.ts'
+import { DESKTOP_SIZES as sizes, open, settleMap, toFar } from './helpers.ts'
 
 /** A small window puts every board that fits there in the far view. */
 const SMALL = { width: 640, height: 480 }
@@ -51,6 +51,14 @@ const COUNT = /\b\d+ (links?|connections?)\b|^\s*\d+\s*$/
 /** Boards that are always large enough to have a far view at the sizes of this spec. */
 const HAS_FAR = ['e2e/fixtures/sixty-parts.board.json']
 
+const URL_SHORTENER = 'e2e/fixtures/url-shortener.board.json'
+const REFUND = 'e2e/fixtures/refund-approval.board.json'
+const THIRTEEN = 'e2e/fixtures/thirteen-parts.board.json'
+/** The boards read near: every one that has a planned line, and the large and the wordy ones. */
+const NEAR = [URL_SHORTENER, REFUND, 'e2e/fixtures/claude-code-harness.board.json', THIRTEEN, ...HAS_FAR, 'e2e/fixtures/worst-text.board.json']
+/** The boards read far. */
+const FAR = [...HAS_FAR, 'e2e/fixtures/forty-parts.board.json', URL_SHORTENER, REFUND, THIRTEEN]
+
 const zoomToNear = async (page: Page) => {
   await page.keyboard.press('Shift+Digit0')
   await settleMap(page)
@@ -59,71 +67,72 @@ const zoomToNear = async (page: Page) => {
 
 // What a line and its words may say does not depend on the window, so each view is read at one size. The far view is read
 // in a small one, where every board that has a far view reaches it.
-for (const file of boards) {
+for (const file of NEAR) {
   const board = read(file)
   test.describe(file, () => {
-    test.describe(() => {
-      test.use({ viewport: sizes[0]! })
+    test.use({ viewport: sizes[0]! })
 
-      test('near: the dashed lines are exactly the planned ones, and each drawn label follows the rule', async ({ page }) => {
-        await open(page, file)
-        await zoomToNear(page)
-        const lines = await page.evaluate(() =>
-          [...document.querySelectorAll<SVGPathElement>('g[data-edge] > path.react-flow__edge-path')].map((p) => ({
-            id: p.closest('g[data-edge]')!.getAttribute('data-edge')!,
-            dashed: getComputedStyle(p).strokeDasharray !== 'none',
-          })),
-        )
-        expect(lines.length).toBe(Object.keys(board.byId).length)
-        for (const l of lines) expect(l.dashed, `${l.id} is dashed exactly when it is planned`).toBe(board.planned.includes(l.id))
-        const labels = await page.evaluate(() =>
-          [...document.querySelectorAll<HTMLElement>('[data-label]:not([data-hidden])')].map((l) => ({
-            ends: (l.getAttribute('data-ends') ?? '').split(' ').sort().join('|'),
-            text: (l.textContent ?? '').trim(),
-          })),
-        )
-        for (const l of labels) {
-          const pair = board.pairs.find((p) => p.ends === l.ends)
-          expect(pair?.words, `the label "${l.text}"`).toContain(l.text)
-          expect(l.text).not.toMatch(COUNT)
-        }
-        // A pair shares one label: no two drawn labels sit on the same two parts.
-        expect(new Set(labels.map((l) => l.ends)).size).toBe(labels.length)
-      })
+    test('near: the dashed lines are exactly the planned ones, and each drawn label follows the rule', async ({ page }) => {
+      await open(page, file)
+      await zoomToNear(page)
+      const lines = await page.evaluate(() =>
+        [...document.querySelectorAll<SVGPathElement>('g[data-edge] > path.react-flow__edge-path')].map((p) => ({
+          id: p.closest('g[data-edge]')!.getAttribute('data-edge')!,
+          dashed: getComputedStyle(p).strokeDasharray !== 'none',
+        })),
+      )
+      expect(lines.length).toBe(Object.keys(board.byId).length)
+      for (const l of lines) expect(l.dashed, `${l.id} is dashed exactly when it is planned`).toBe(board.planned.includes(l.id))
+      const labels = await page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>('[data-label]:not([data-hidden])')].map((l) => ({
+          ends: (l.getAttribute('data-ends') ?? '').split(' ').sort().join('|'),
+          text: (l.textContent ?? '').trim(),
+        })),
+      )
+      for (const l of labels) {
+        const pair = board.pairs.find((p) => p.ends === l.ends)
+        expect(pair?.words, `the label "${l.text}"`).toContain(l.text)
+        expect(l.text).not.toMatch(COUNT)
+      }
+      // A pair shares one label: no two drawn labels sit on the same two parts.
+      expect(new Set(labels.map((l) => l.ends)).size).toBe(labels.length)
     })
+  })
+}
 
-    test.describe(() => {
-      test.use({ viewport: SMALL })
+for (const file of FAR) {
+  const board = read(file)
+  test.describe(file, () => {
+    test.use({ viewport: SMALL })
 
-      test('far: a bundle is dashed when all it holds is planned, and its words follow the rule', async ({ page }) => {
-        await open(page, file)
-        const far = await toFar(page)
-        if (HAS_FAR.includes(file)) expect(far, 'the far view of a large board').toBe(true)
-        if (!far) return
-        const bundles = await page.evaluate(() =>
-          [...document.querySelectorAll<HTMLElement>('[data-unit]')].map((u) => ({
-            id: u.getAttribute('data-unit')!,
-            dashed: getComputedStyle(u.querySelector('path[data-bundle]')!).strokeDasharray !== 'none',
-            text: (u.querySelector('button[data-bundle]')?.textContent ?? '').trim(),
-          })),
-        )
-        expect(bundles.length).toBe(board.bundles.length)
-        for (const b of bundles) {
-          const known = board.bundles.find((x) => x.id === b.id)!
-          expect(b.dashed, `${b.id} is dashed exactly when every connection in it is planned`).toBe(known.planned)
-          if (b.text !== '') {
-            expect(known.words, `the words of ${b.id}`).toContain(b.text)
-            expect(b.text).not.toMatch(COUNT)
-          }
+    test('far: a bundle is dashed when all it holds is planned, and its words follow the rule', async ({ page }) => {
+      await open(page, file)
+      const far = await toFar(page)
+      if (HAS_FAR.includes(file)) expect(far, 'the far view of a large board').toBe(true)
+      if (!far) return
+      const bundles = await page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>('[data-unit]')].map((u) => ({
+          id: u.getAttribute('data-unit')!,
+          dashed: getComputedStyle(u.querySelector('path[data-bundle]')!).strokeDasharray !== 'none',
+          text: (u.querySelector('button[data-bundle]')?.textContent ?? '').trim(),
+        })),
+      )
+      expect(bundles.length).toBe(board.bundles.length)
+      for (const b of bundles) {
+        const known = board.bundles.find((x) => x.id === b.id)!
+        expect(b.dashed, `${b.id} is dashed exactly when every connection in it is planned`).toBe(known.planned)
+        if (b.text !== '') {
+          expect(known.words, `the words of ${b.id}`).toContain(b.text)
+          expect(b.text).not.toMatch(COUNT)
         }
-      })
+      }
     })
   })
 }
 
 test.describe('a pair of lines that shares a label', () => {
   test.use({ viewport: sizes[0]! })
-  for (const file of ['e2e/fixtures/refund-approval.board.json', 'e2e/fixtures/url-shortener.board.json']) {
+  for (const file of [REFUND, URL_SHORTENER]) {
     test(`${file}: the line with no label tells its own name when the pointer is on it`, async ({ page }) => {
       const board = read(file)
       await open(page, file)

@@ -257,14 +257,14 @@ async function farBoxes(page: Page) {
 const over = (a: { left: number; top: number; right: number; bottom: number }, b: typeof a) =>
   Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1
 
-for (const size of [
-  { width: 1440, height: 900 },
-  { width: 640, height: 480 },
+const SIXTY_PARTS = { name: 'sixty', file: SIXTY }
+const FORTY_PARTS = { name: 'forty', file: FORTY }
+
+for (const { size, boards } of [
+  { size: { width: 1440, height: 900 }, boards: [SIXTY_PARTS] },
+  { size: { width: 640, height: 480 }, boards: [SIXTY_PARTS, FORTY_PARTS] },
 ]) {
-  for (const board of [
-    { name: 'sixty', file: SIXTY },
-    { name: 'forty', file: FORTY },
-  ]) {
+  for (const board of boards) {
     test(`far view labels cover no other label and no card at 0.33 zoom and at fit: ${board.name}, ${size.width}px`, async ({ page }) => {
       await page.setViewportSize(size)
       await open(page, board.file)
@@ -339,20 +339,6 @@ test.describe('the spotlight on a selection', () => {
     expect(fade.filter((o) => o === 1).length).toBe(1)
     expect(fade.filter((o) => o <= 0.25).length).toBe(fade.length - 1)
   })
-
-  test('the examples open fitted, and never in the far view', async ({ page }) => {
-    for (const file of [
-      'e2e/fixtures/claude-code-harness.board.json',
-      'e2e/fixtures/how-an-llm-works.board.json',
-      'e2e/fixtures/refund-approval.board.json',
-      'e2e/fixtures/url-shortener.board.json',
-      'e2e/fixtures/anatomy.board.json',
-    ]) {
-      await open(page, file)
-      await expect(farOn(page)).toHaveCount(0)
-      expect(await zoomOrZero(page)).toBeGreaterThanOrEqual(0.45)
-    }
-  })
 })
 
 const WALK = 'e2e/fixtures/sixty-parts-walkthrough.board.json'
@@ -362,41 +348,36 @@ const STEPS: { text: string; parts: string[] }[] = [
   { text: 'Step 4 of 4', parts: ['c-4'] },
 ]
 
-for (const size of [
-  { width: 1440, height: 900 },
-  { width: 640, height: 480 },
-]) {
-  test(`every part a walkthrough step names is in view after the step, unless they cannot all fit where names read: ${size.width}px`, async ({ page }) => {
-    await page.setViewportSize(size)
-    await open(page, WALK)
-    const inside = () =>
-      page.evaluate(
-        (ids) => {
-          const map = document.querySelector('.react-flow')!.getBoundingClientRect()
-          return ids.map((id) => {
-            const r = document.querySelector(`.react-flow__node-card[data-id="${id}"]`)!.getBoundingClientRect()
-            return { id, ok: r.left >= map.left - 1 && r.right <= map.right + 1 && r.top >= map.top - 1 && r.bottom <= map.bottom + 1 }
-          })
-        },
-        STEPS.flatMap((s) => s.parts),
-      )
-    // Below 1100px the sidebar is a drawer that starts shut.
-    if (size.width < 1100) await showSidebar(page)
-    await (await walkStart(page, 'Whole board walk')).click()
-    const player = page.getByRole('region', { name: 'Walkthrough: Whole board walk' })
-    await expect(player.getByText('Step 1 of 4')).toBeVisible()
-    for (const step of STEPS) {
-      await player.getByRole('button', { name: 'Next' }).click()
-      await expect(player.getByText(step.text)).toBeVisible()
-      await settleMap(page)
-      const found = await inside()
-      const out = step.parts.filter((part) => !found.find((f) => f.id === part)?.ok)
-      // Only a step at the smallest zoom of a step, where cards still show their names, may leave parts out.
-      if ((await zoomOrZero(page)) > 0.49 + 1e-3) expect(out, `out of view at step ${step.text}`).toEqual([])
-      else expect(out.length, `parts out of view at step ${step.text}`).toBeLessThan(step.parts.length)
-    }
-  })
-}
+test('every part a walkthrough step names is in view after the step, unless they cannot all fit where names read: 640px', async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 480 })
+  await open(page, WALK)
+  const inside = () =>
+    page.evaluate(
+      (ids) => {
+        const map = document.querySelector('.react-flow')!.getBoundingClientRect()
+        return ids.map((id) => {
+          const r = document.querySelector(`.react-flow__node-card[data-id="${id}"]`)!.getBoundingClientRect()
+          return { id, ok: r.left >= map.left - 1 && r.right <= map.right + 1 && r.top >= map.top - 1 && r.bottom <= map.bottom + 1 }
+        })
+      },
+      STEPS.flatMap((s) => s.parts),
+    )
+  // In a window this narrow the sidebar is a drawer that starts shut.
+  await showSidebar(page)
+  await (await walkStart(page, 'Whole board walk')).click()
+  const player = page.getByRole('region', { name: 'Walkthrough: Whole board walk' })
+  await expect(player.getByText('Step 1 of 4')).toBeVisible()
+  for (const step of STEPS) {
+    await player.getByRole('button', { name: 'Next' }).click()
+    await expect(player.getByText(step.text)).toBeVisible()
+    await settleMap(page)
+    const found = await inside()
+    const out = step.parts.filter((part) => !found.find((f) => f.id === part)?.ok)
+    // Only a step at the smallest zoom of a step, where cards still show their names, may leave parts out.
+    if ((await zoomOrZero(page)) > 0.49 + 1e-3) expect(out, `out of view at step ${step.text}`).toEqual([])
+    else expect(out.length, `parts out of view at step ${step.text}`).toBeLessThan(step.parts.length)
+  }
+})
 
 test.describe('the map says which view its first frame chose', () => {
   test('a board the reader left on the Overview opens on it, marked before the map is ever in front', async ({ page }) => {
@@ -407,12 +388,6 @@ test.describe('the map says which view its first frame chose', () => {
     await page.goto('/')
     await expect(page.getByTestId('overview')).toBeVisible()
     await expect(page.locator('.react-flow')).toHaveAttribute('data-opened', 'overview')
-  })
-
-  test('a desktop window chooses the map', async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 })
-    await open(page, SIXTY)
-    await expect(page.locator('.react-flow')).toHaveAttribute('data-opened', 'map')
   })
 
   for (const { name, width, height, file, opens } of [

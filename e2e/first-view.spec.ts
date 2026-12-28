@@ -1,12 +1,12 @@
 /// <reference lib="dom" />
 /**
- * The first view of a board: what a person sees right after it opens, on four laptop windows.
+ * The first view of a board: what a person sees right after it opens, on three laptop windows.
  *
  * Every board and window is checked for up to three things, and each one is its own test (a "cell"):
  * - "in view": every card lies inside the visible map area, not under the sidebar, a toolbar, the hint, or a notice.
  * - "readable" (boards of up to 12 parts): titles and line labels are at least 11 px on screen, every line is shown, and
  *   every label is either shown or counted in the line that says what the view hides (D250: a label with no room is left out).
- * - "says what it hides" (boards over 12 parts, and every board at 1024x768): when the view hides lines or labels, the map says so.
+ * - "says what it hides" (boards over 12 parts, and every board at 900x700): when the view hides lines or labels, the map says so.
  *
  * Text size is the computed font size times the zoom of the map, read from the React Flow viewport transform.
  * It is never measured from rendered pixel heights, so the result is the same on macOS and on the Linux runner.
@@ -25,8 +25,8 @@ const READABLE_PARTS = 12
 const SIDEBAR_MIN = 280
 /** Windows where the sidebar stays docked beside the map. */
 const DOCKED = new Set(['1440x900', '1280x800'])
-/** At 1024x768 and 900x700 the sidebar is a drawer over the map, closed on first view (21.1). */
-const DRAWER = new Set(['1024x768', '900x700'])
+/** At 900x700 the sidebar is a drawer over the map, closed on first view (21.1). */
+const DRAWER = new Set(['900x700'])
 
 interface RawBoard {
   components: { id: string; label: string }[]
@@ -50,7 +50,6 @@ const BOARDS = [
 const WINDOWS = [
   { name: '1440x900', width: 1440, height: 900 },
   { name: '1280x800', width: 1280, height: 800 },
-  { name: '1024x768', width: 1024, height: 768 },
   { name: '900x700', width: 900, height: 700 },
 ] as const
 

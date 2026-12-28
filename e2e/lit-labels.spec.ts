@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { MAP_BOARDS, open, openedView, openKept, play, raw, settleMap, zoomOf } from './helpers.ts'
+import { boardsOfRun, MAP_BOARDS, open, openedView, openKept, play, raw, settleMap, zoomOf } from './helpers.ts'
 
 /** The zooms the labels are read at, from the closest: the map draws them larger the further out it is. */
 const ZOOMS = [1.5, 1, 0.83, 0.65, 0.45]
@@ -109,7 +109,16 @@ function litElsewhere(file: string) {
   return MAP_BOARDS.some((other) => other !== file && !raw(other).scenarios?.length && mapOf(raw(other)) === map)
 }
 
-for (const file of MAP_BOARDS) {
+/** The densest example and fixture, a hub, long words and sixty parts. `EVERY_PAIR=1` runs every board. */
+const BOARDS = [
+  'src/examples/how-claude-code-works.board.json',
+  'e2e/fixtures/agent-loop-hub.board.json',
+  'e2e/fixtures/claude-code-harness.board.json',
+  'e2e/fixtures/sixty-parts.board.json',
+  'e2e/fixtures/worst-text.board.json',
+]
+
+for (const file of boardsOfRun(BOARDS)) {
   test(`a lit label covers no card, group name or other lit label: ${file}`, async ({ page }) => {
     test.slow()
     await page.emulateMedia({ reducedMotion: 'reduce' })
