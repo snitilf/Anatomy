@@ -27,6 +27,35 @@ const WHEN = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', 
 type Outcome = { kind: 'sent'; id: string; count: number; downloaded: boolean } | { kind: 'failed' }
 
 /**
+ * The prompt for a repository that Anatomy could not write into, so the user took feedback.json as a download. It is here
+ * and not with the other prompts, which the first script carries.
+ */
+const DOWNLOADED_SEND_PROMPT = `Anatomy could not write feedback.json into this project. It is in my Downloads folder, so copy the newest one there to .anatomy/feedback.json, or ask me for it if you cannot read it. Then: ${SEND_PROMPT}`
+
+/**
+ * The last send of each board that went to the downloads, by board ID, so the prompt still says where the file is after
+ * the page was left or loaded again. `layer.sent` cannot hold it, because an older Anatomy reads that record strictly.
+ */
+const DOWNLOADED_KEY = 'anatomy:downloaded-sends'
+
+function downloadedSends(): Record<string, unknown> {
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(DOWNLOADED_KEY) ?? 'null') as unknown
+    return raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
+  } catch {
+    return {}
+  }
+}
+
+function keepDownloaded(boardId: string, feedbackId: string) {
+  try {
+    window.localStorage.setItem(DOWNLOADED_KEY, JSON.stringify({ ...downloadedSends(), [boardId]: feedbackId }))
+  } catch {
+    // Without storage, only the page that sent knows.
+  }
+}
+
+/**
  * The foot of the page of the notes: Send, with what goes along with it and what stays. A send copies the prompt first, while
  * the press still allows it, then writes `.anatomy/feedback.json` (or downloads feedback.json for a board opened as a file),
  * then records the send. It is built from the notes as they are at the press, also when a failed one is tried again.
@@ -69,10 +98,13 @@ export function SendFoot() {
   const edits = openEdits(drafts, layer, sections)
   const left = sections.wordless.length + draftsOf(drafts, layer, sections).length + edits.length
   const inFolder = origin === 'folder' && folder?.state === 'open'
-  const prompt = inFolder ? SEND_PROMPT : downloadedPrompt(board.title)
   // The agent has written since, or the send was undone: what was said about it is over.
   const sent = outcome?.kind === 'sent' && layer.sent?.feedbackId === outcome.id && board.revision <= layer.sent.baseRevision ? outcome : undefined
   if (count === 0 && !layer.sent) return null
+
+  /** The prompt that is true for a send that wrote into the folder, or that went to the downloads. */
+  const promptFor = (download: boolean) => (!inFolder ? downloadedPrompt(board.title) : download ? DOWNLOADED_SEND_PROMPT : SEND_PROMPT)
+  const prompt = promptFor(sent ? sent.downloaded : !!layer.sent && downloadedSends()[board.id] === layer.sent.feedbackId)
 
   /** Writes the feedback, or downloads it, and records the send once it is out. */
   async function deliver(download: boolean): Promise<Outcome | undefined> {
@@ -86,6 +118,7 @@ export function SendFoot() {
       } catch {
         return { kind: 'failed' }
       }
+      keepDownloaded(b.id, record.feedbackId)
     } else {
       await writeAgentFiles(writeFolderFile)
       if (!(await writeFolderFile('feedback.json', json))) return { kind: 'failed' }
@@ -98,7 +131,7 @@ export function SendFoot() {
     if (busy) return
     setBusy(true)
     // The copy starts inside the press, where the browser still allows it.
-    const copying = copyText(prompt)
+    const copying = copyText(promptFor(download))
     try {
       const done = await deliver(download)
       setCopied(await copying)

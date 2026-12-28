@@ -105,6 +105,32 @@ describe('a send that did not work', () => {
     expect(vi.mocked(downloadText)).toHaveBeenCalledWith('feedback.json', expect.stringContaining('Why?'))
     expect(await screen.findByRole('status')).toHaveTextContent('feedback.json is in your downloads.')
   })
+
+  it('then copies a prompt that says where the file is, until a send reaches the folder again', async () => {
+    const copiedLast = () => vi.mocked(copyText).mock.calls.at(-1)![0]
+    const downloads = 'It is in my Downloads folder'
+    write.mockImplementation((name) => Promise.resolve(name !== 'feedback.json'))
+    const first = open(true)
+    await press('Send 1 to agent')
+    await press('Download instead')
+    expect(copiedLast()).toContain(downloads)
+    await press('Copy prompt')
+    expect(copiedLast()).toContain(downloads)
+
+    // The page of the notes was left and opened again.
+    const { layer } = first.store.getState()
+    first.unmount()
+    const again = open(true, false)
+    act(() => again.dispatch({ type: 'boardOpened', board: refundBoard(), layer: layer!, warnings: [], now }))
+    await press('Copy prompt')
+    expect(copiedLast()).toContain(downloads)
+
+    write.mockImplementation(() => Promise.resolve(true))
+    await press('Send again')
+    expect(copiedLast()).not.toContain(downloads)
+    await press('Copy prompt')
+    expect(copiedLast()).not.toContain(downloads)
+  })
 })
 
 describe('opened again with no answer yet', () => {
