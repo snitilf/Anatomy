@@ -533,7 +533,10 @@ export function Camera({
     // lists everything grouped. A view the reader has chosen before wins, and the Map tab still shows the far view.
     const overview = onSmall() && boardId !== undefined && !shown.current && !hasRememberedView(boardId) && flow.getViewport().zoom < FAR_ENTER
     if (overview) {
+      // Going to the Overview shuts the drawer. One that the user opened while the map was loading stays open.
+      const { drawer } = ui.store.getState()
       ui.setViewState('overview')
+      if (drawer) ui.store.setState({ drawer })
       writeHash('overview', false, boardId)
     }
     // Says which view the first frame chose, so a test waits on that and never on a clock.

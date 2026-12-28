@@ -38,7 +38,11 @@ export interface NoticeAction {
 }
 
 /** A line of the notices: a warning of the board, or a message of the app, which may offer one action. */
-export type Notice = BoardProblem & { action?: NoticeAction }
+export type Notice = BoardProblem & {
+  action?: NoticeAction
+  /** It came up while the page was on its way away from its board, so nobody could read it yet. */
+  unread?: true
+}
 
 export interface AppState {
   board?: Board
@@ -106,6 +110,8 @@ export type Action =
       now?: Date | undefined
     }
   | { type: 'closed' }
+  /** The board on the page is about to be replaced. `read` are the notices it had when that started: a later one is unread. */
+  | { type: 'boardLeft'; read: readonly Notice[] }
   /** `also` leaves the notices that are shown. Without it they go. */
   | { type: 'noticeShown'; message: string; also?: boolean; action?: NoticeAction }
   /** A save met the layer of another window. `base` is what the page handed to the save, and `theirs` is what the save wrote.
@@ -163,8 +169,12 @@ export type BoardAction = Exclude<Action, StartAction>
 
 export function reducer(state: AppState, action: Action): AppState {
   switch (action.type) {
+    // An unread notice names a copy that stays in the folder, so the start screen shows it.
     case 'closed':
-      return state.place === undefined ? initialState : { ...initialState, place: state.place }
+      return {
+        ...(state.place === undefined ? initialState : { ...initialState, place: state.place }),
+        warnings: state.warnings.filter((w) => w.unread),
+      }
     case 'placeChanged': {
       if (state.place === action.place) return state
       const { place: _was, ...rest } = state

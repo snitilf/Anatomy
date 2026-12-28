@@ -454,6 +454,9 @@ export function WorkspaceProvider({
   const leaveOpen = useCallback(
     (gen: number, wait?: () => void) => {
       let givenUp: Layer | undefined
+      // An open that nobody at this page asked for can take a notice away in the moment it comes up, such as the one of the save
+      // that lets it go on. It counts nothing as read.
+      const read = wait ? [] : appStore.getState().warnings
       const clear = () => {
         if (unsavedJob()) return givenUp !== undefined && appStore.getState().layer === givenUp
         // What was saved after all is not given up any more, and an undo can bring back the same layer.
@@ -502,6 +505,8 @@ export function WorkspaceProvider({
       }
       /** What the user chose to leave is still written when it can be. A save of it that fails is not the failure of the next board. */
       const go = () => {
+        // Its reducer loads with the board, and with no board there is no notice of one.
+        if (appStore.getState().board) dispatch({ type: 'boardLeft', read })
         if (!givenUp) return
         left.current++
         if (typeof statusRef.current !== 'object') return
@@ -511,7 +516,7 @@ export function WorkspaceProvider({
       }
       return { clear, free, go }
     },
-    [appStore, saveOpen, unsavedJob],
+    [appStore, dispatch, saveOpen, unsavedJob],
   )
 
   const leave = useCallback(

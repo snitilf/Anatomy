@@ -173,13 +173,13 @@ function ShellBody() {
   const wasPlaying = useRef(false)
   const main = useRef<HTMLElement>(null)
 
-  // Narrowing the window into the mid range starts the drawer closed, so the map keeps its room. It closes before the first
-  // paint and at once, so the drawer that was open at wide never shows or slides out.
+  // Narrowing the window into the mid range starts the drawer closed, so the map keeps its room, and so does every board that
+  // opens there. It closes before the first paint and at once, so a drawer that was open never shows or slides out.
   useLayoutEffect(() => {
     if (!mid) return
     loadedBoardCode()?.boardFocus.leaveDrawer()
     uiApi.store.setState({ drawer: false, drawerInstant: true, byItself: false })
-  }, [mid, uiApi])
+  }, [mid, boardId, uiApi])
 
   // A walkthrough frames its steps in the whole map, so the drawer is out of the way when one starts or goes on. One that only
   // comes back, once the thing chosen over it is put away, leaves a drawer with words that are not saved. It closes in the

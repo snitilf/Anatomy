@@ -1,7 +1,8 @@
 /// <reference lib="dom" />
 import { expect, test } from './test.ts'
 import type { Page } from '@playwright/test'
-import { drawerRested, open, settleMap } from './helpers.ts'
+import { drawerRested, open, openedView, openKept, settleMap } from './helpers.ts'
+import { readFile } from 'node:fs/promises'
 
 /*
  * A small desktop window, and a window at 200% browser zoom, which is 720 px wide on a 1440 px screen.
@@ -47,6 +48,26 @@ test('at 720x450 the sidebar is a drawer over the map, and the toolbar draws', a
   for (let i = 1; i <= 20; i++) await page.mouse.move(start.x + i * 5, start.y + Math.sin(i / 4) * 20)
   await page.mouse.up()
   await expect(page.locator('[data-mark]')).toHaveCount(1)
+})
+
+test('at 720x450 a sidebar opened before the map has loaded stays open when the Overview takes over', async ({ page }) => {
+  await page.setViewportSize({ width: 720, height: 450 })
+  // The script of the map is held back, so the drawer opens before the map has made its first fit.
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  await page.route(/\/assets\/Canvas-[^/]*\.js$/, async (route) => {
+    await held
+    await route.continue()
+  })
+  await openKept(page, await readFile('e2e/fixtures/sixty-parts.board.json', 'utf8'))
+  await page.getByRole('button', { name: 'Show sidebar' }).click()
+  const sidebar = page.getByTestId('inspector')
+  await expect(sidebar).toHaveAttribute('data-open', 'true')
+  release()
+  // Sixty parts fit only in the far view, so a board that opens for the first time goes to the Overview.
+  expect(await openedView(page)).toBe('overview')
+  await expect(page.getByTestId('overview')).toBeVisible()
+  await expect(sidebar).toHaveAttribute('data-open', 'true')
 })
 
 for (const size of SMALL) {
