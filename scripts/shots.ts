@@ -33,15 +33,8 @@ const README_PICTURE = {
   width: 1440,
   height: 900,
   maxBytes: 400 * 1000,
-  /** The part whose page is open. Every line that it lights up ends on a card inside the frame. */
-  part: 'model',
-  /** The group that fills the map, and the zoom that leaves every card and label outside it wholly off the screen. */
-  group: 'group:loop',
-  zoom: 1.4,
-  /** Where the group sits, in pixels from the left edge: close to it, so the labels of the lines left of the group are off screen. */
-  groupLeft: 6,
-  /** Where the bottom edge of the group sits, in pixels from the top: above the tool bars, with the line labels below it off screen. */
-  groupBottom: 838,
+  /** The part whose page is open. The whole map stays in the frame, because the picture is about the whole system. */
+  part: 'you',
 }
 
 const root = resolve(import.meta.dirname, '..')
@@ -77,30 +70,6 @@ async function visit(page: Page, shoot: (screen: string) => Promise<void>) {
   await page.getByRole('region', { name: `Walkthrough: ${WALKTHROUGH}` }).waitFor()
   await page.keyboard.press('ArrowRight')
   await shoot('walkthrough')
-}
-
-/**
- * Brings the group to its place in the README picture with one zoom about one point, as a pinch on a trackpad does. The
- * point is the one that stays still while the group grows to its zoom and its bottom left corner moves to where it belongs.
- */
-async function frameGroup(page: Page) {
-  const { group, zoom, groupLeft, groupBottom } = README_PICTURE
-  const box = await page.locator(`.react-flow__node[data-id="${group}"]`).boundingBox()
-  const now = () => page.locator('.react-flow__viewport').evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).a)
-  const factor = zoom / (await now())
-  if (!box || factor === 1) throw new Error('the map is not there to frame')
-  const still = (from: number, to: number) => (from * factor - to) / (factor - 1)
-  await page.mouse.move(still(box.x, groupLeft), still(box.y + box.height, groupBottom))
-  await page.keyboard.down('Control')
-  // One event zooms by a limited step, so it takes a few. A wheel delta of 500 is one doubling.
-  for (let i = 0; i < 20; i++) {
-    const left = Math.log2(zoom / (await now()))
-    if (Math.abs(left) < 0.001) break
-    await page.mouse.wheel(0, -500 * left)
-    await page.waitForTimeout(150)
-  }
-  await page.keyboard.up('Control')
-  if (Math.abs((await now()) - zoom) > 0.01) throw new Error(`the map did not reach a zoom of ${zoom}`)
 }
 
 /** The labels of the lines, the cards, and the group titles that the picture would cut: partly on the map and partly off it. */
@@ -139,8 +108,6 @@ async function readmePicture(browser: Browser, baseURL: string) {
   await page.goto('/')
   await page.getByRole('button', { name: EXAMPLE }).click()
   await page.locator(`.react-flow__node[data-id="${part}"]`).click()
-  await settle(page, width, height)
-  await frameGroup(page)
   await settle(page, width, height)
   const cut = await cutOff(page)
   if (cut.length > 0) throw new Error(`cut off in the picture: ${cut.join(', ')}`)
