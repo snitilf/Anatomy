@@ -40,7 +40,7 @@ describe('a page at localhost', () => {
 
   it('is left alone at any other address, and without a server of the command', async () => {
     const keeps = vi.fn(async () => false)
-    for (const href of ['http://127.0.0.1:4173/', 'https://snitilf.github.io/Anatomy/', 'http://localhost.example:4173/']) {
+    for (const href of ['http://127.0.0.1:4173/', 'https://anatomy.example/', 'http://localhost.example:4173/']) {
       expect(await leaveLocalhost(page(href), keeps)).toBe(false)
     }
     document.head.innerHTML = ''
