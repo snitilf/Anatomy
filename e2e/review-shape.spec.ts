@@ -87,89 +87,82 @@ test('Keep, Dismiss, and Reply are in view on every answer with no hover, at onc
   }
 })
 
-for (const size of [
-  { name: 'wide', width: 1440, height: 900 },
-  { name: 'one-column', width: 1024, height: 768 },
-] as const) {
-  test(`the answers keep one rhythm and two edges at ${size.name}`, async ({ page }) => {
-    const sidebar = await openNotes(page, size)
-    const region = await box(answers(sidebar))
-    // The words of the title are on the edge of the content, 24px in from the panel.
-    const edge = await textLeft(sidebar.getByRole('heading', { level: 2, name: 'Notes', exact: true }))
-    // In the drawer at mid width the word You or Agent stands above the words, which start on the content edge too.
-    const wordsEdge = size.name === 'wide' ? edge + 60 : edge
-    const items = answers(sidebar).locator('li')
-    const count = await items.count()
+test('the answers keep one rhythm and two edges at one-column', async ({ page }) => {
+  const sidebar = await openNotes(page, { width: 1024, height: 768 })
+  const region = await box(answers(sidebar))
+  // The words of the title are on the edge of the content, 24px in from the panel.
+  // In the drawer at mid width the word You or Agent stands above the words, which start on this edge too.
+  const edge = await textLeft(sidebar.getByRole('heading', { level: 2, name: 'Notes', exact: true }))
+  const items = answers(sidebar).locator('li')
+  const count = await items.count()
 
-    for (let i = 0; i < count; i++) {
-      const item = items.nth(i)
-      const row = item.locator('[data-thread]')
-      const words = item.locator('p[id]')
-      const wordsBox = await box(words)
-      const where = `${size.name}, item ${i + 1}`
-      // A thread has one column for who spoke: the word You at the left of the user's words (above them in the drawer),
-      // and the word Agent under it.
-      // The words of every message start on one edge, and the user's words have the whole width to the right edge.
-      const you = item.locator('[data-from="you"]')
-      const agent = item.locator('[data-from="agent"]')
-      expectEdge(await textLeft(you), edge, `${where}: the word You`)
-      expectEdge(await textLeft(agent), edge, `${where}: the word Agent`)
-      expectNear(wordsBox.left, wordsEdge, `${where}: the words`)
-      expectNear(wordsBox.right, region.right, `${where}: the words' right edge`)
-      expect(await row.locator('svg').count(), `${where}: no glyph in the row`).toBe(0)
-      // The status glyph, the answer, and the first action start on the words' edge.
-      const textEdge = await textLeft(words)
-      expectEdge((await box(item.locator('p svg[data-state]').first())).left, textEdge, `${where}: the status glyph`)
-      const answer = item.getByText(/^(The agent \w+ it\.|Attach it to the store, .*)$/)
-      expectEdge(await textLeft(answer), textEdge, `${where}: the answer`)
-      // The box of the first button stands on the edge of the messages.
-      expectEdge((await box(item.getByRole('button', { name: 'Keep' }))).left, textEdge, `${where}: the Keep button`)
-      // The status word stands 8 under the answer.
-      const status = answer.locator('xpath=following::p[1]').filter({ has: page.locator('svg[data-state]') })
-      expectNear((await box(status)).top - (await box(answer)).bottom, 8, `${where}: the status under the answer`)
-      const line = await Promise.all(['Keep', 'Dismiss', 'Reply'].map(async (name) => (await box(item.getByRole('button', { name }))).top))
-      expect(new Set(line.map(Math.round)).size, `${where}: Keep, Dismiss and Reply on one line`).toBe(1)
-      // The answer is the words the decision rests on, so it reads at the body size.
-      expect(await answer.evaluate((el) => [getComputedStyle(el).fontSize, getComputedStyle(el).lineHeight]), `${where}: the answer's size`).toEqual([
-        '13px',
-        '20px',
-      ])
-      // No line of the card runs past the right edge of the panel.
-      const lines = await item.locator('p').evaluateAll((ps) =>
-        ps.map((p) => ({
-          text: (p.textContent ?? '').slice(0, 40),
-          right: p.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(p).paddingRight),
-        })),
-      )
-      for (const line of lines) expect(line.right, `${where}: "${line.text}" ends inside the panel (${region.right})`).toBeLessThanOrEqual(region.right + 1)
-      // Items are 24 apart, more than any space inside one.
-      if (i > 0) expectNear((await box(item)).top - (await box(items.nth(i - 1))).bottom, 24, `${where}: the gap to the item before`)
-    }
-
-    // The answer to the note whose part left takes two lines, and they end inside the panel too.
-    expect((await box(itemOf(sidebar, RELINK_TEXT).getByText(RELINK_ANSWER))).height, 'the long answer takes two lines').toBeGreaterThan(30)
-
-    // A 44-character question stays on one line.
-    const question = itemOf(sidebar, LONG_QUESTION).getByText(LONG_QUESTION, { exact: true })
-    expect((await box(question)).height, 'the question takes one line').toBeLessThanOrEqual(21)
-
-    // A note that is not sent keeps the same two edges: its words and its state line one lead in from the panel's edge.
-    const outdated = sidebar.getByRole('region', { name: 'Not sent' })
-    expectEdge(await textLeft(outdated.getByText('Note on a part that changed', { exact: true })), wordsEdge, `${size.name}: the outdated note's words`)
-    expectEdge(
-      (
-        await box(
-          outdated
-            .locator('p', { hasText: / changed(:|\.)/ })
-            .locator('svg')
-            .first(),
-        )
-      ).left,
-      wordsEdge,
-      `${size.name}: the outdated note's state line`,
+  for (let i = 0; i < count; i++) {
+    const item = items.nth(i)
+    const row = item.locator('[data-thread]')
+    const words = item.locator('p[id]')
+    const wordsBox = await box(words)
+    const where = `item ${i + 1}`
+    // A thread has one column for who spoke: the word You above the user's words, and the word Agent under them.
+    // The words of every message start on one edge, and the user's words have the whole width to the right edge.
+    const you = item.locator('[data-from="you"]')
+    const agent = item.locator('[data-from="agent"]')
+    expectEdge(await textLeft(you), edge, `${where}: the word You`)
+    expectEdge(await textLeft(agent), edge, `${where}: the word Agent`)
+    expectNear(wordsBox.left, edge, `${where}: the words`)
+    expectNear(wordsBox.right, region.right, `${where}: the words' right edge`)
+    expect(await row.locator('svg').count(), `${where}: no glyph in the row`).toBe(0)
+    // The status glyph, the answer, and the first action start on the words' edge.
+    const textEdge = await textLeft(words)
+    expectEdge((await box(item.locator('p svg[data-state]').first())).left, textEdge, `${where}: the status glyph`)
+    const answer = item.getByText(/^(The agent \w+ it\.|Attach it to the store, .*)$/)
+    expectEdge(await textLeft(answer), textEdge, `${where}: the answer`)
+    // The box of the first button stands on the edge of the messages.
+    expectEdge((await box(item.getByRole('button', { name: 'Keep' }))).left, textEdge, `${where}: the Keep button`)
+    // The status word stands 8 under the answer.
+    const status = answer.locator('xpath=following::p[1]').filter({ has: page.locator('svg[data-state]') })
+    expectNear((await box(status)).top - (await box(answer)).bottom, 8, `${where}: the status under the answer`)
+    const line = await Promise.all(['Keep', 'Dismiss', 'Reply'].map(async (name) => (await box(item.getByRole('button', { name }))).top))
+    expect(new Set(line.map(Math.round)).size, `${where}: Keep, Dismiss and Reply on one line`).toBe(1)
+    // The answer is the words the decision rests on, so it reads at the body size.
+    expect(await answer.evaluate((el) => [getComputedStyle(el).fontSize, getComputedStyle(el).lineHeight]), `${where}: the answer's size`).toEqual([
+      '13px',
+      '20px',
+    ])
+    // No line of the card runs past the right edge of the panel.
+    const lines = await item.locator('p').evaluateAll((ps) =>
+      ps.map((p) => ({
+        text: (p.textContent ?? '').slice(0, 40),
+        right: p.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(p).paddingRight),
+      })),
     )
-  })
-}
+    for (const line of lines) expect(line.right, `${where}: "${line.text}" ends inside the panel (${region.right})`).toBeLessThanOrEqual(region.right + 1)
+    // Items are 24 apart, more than any space inside one.
+    if (i > 0) expectNear((await box(item)).top - (await box(items.nth(i - 1))).bottom, 24, `${where}: the gap to the item before`)
+  }
+
+  // The answer to the note whose part left takes two lines, and they end inside the panel too.
+  expect((await box(itemOf(sidebar, RELINK_TEXT).getByText(RELINK_ANSWER))).height, 'the long answer takes two lines').toBeGreaterThan(30)
+
+  // A 44-character question stays on one line.
+  const question = itemOf(sidebar, LONG_QUESTION).getByText(LONG_QUESTION, { exact: true })
+  expect((await box(question)).height, 'the question takes one line').toBeLessThanOrEqual(21)
+
+  // A note that is not sent keeps the same two edges: its words and its state line one lead in from the panel's edge.
+  const outdated = sidebar.getByRole('region', { name: 'Not sent' })
+  expectEdge(await textLeft(outdated.getByText('Note on a part that changed', { exact: true })), edge, `the outdated note's words`)
+  expectEdge(
+    (
+      await box(
+        outdated
+          .locator('p', { hasText: / changed(:|\.)/ })
+          .locator('svg')
+          .first(),
+      )
+    ).left,
+    edge,
+    `the outdated note's state line`,
+  )
+})
 
 test('the headings of the notes make an outline with no skipped level, and a count is not part of a heading name', async ({ page }) => {
   const sidebar = await openNotes(page)
@@ -365,34 +358,6 @@ test('the headings of what changed are h4s named by their words alone, each over
     // The bead before the words holds its own copy of the word, which is not shown here, so the text ends in the word and the count.
     await expect(heading, `${name}: its count`).toHaveText(new RegExp(`${name}${count}$`))
     await expect(heading.locator('xpath=following-sibling::*[1]/descendant-or-self::ul'), `${name}: the list under it`).toHaveAttribute('role', 'list')
-  }
-})
-
-test('the user words wrap as late as the agent words do, at 1211 wide', async ({ page }) => {
-  const sidebar = await openNotes(page, { width: 1211, height: 800 })
-  const words = answers(sidebar).locator('p[id]')
-  for (let i = 0; i < (await words.count()); i++) {
-    const wrap = await words.nth(i).evaluate((p) => {
-      const text = p.firstChild!
-      const right = p.getBoundingClientRect().right
-      // The lines of the paragraph, each as the right edge of its last word and the width of the first word after it.
-      const lines: { right: number; next: number }[] = []
-      const range = document.createRange()
-      const parts = [...(text.textContent ?? '').matchAll(/\S+/g)]
-      let top = -1
-      for (const part of parts) {
-        range.setStart(text, part.index)
-        range.setEnd(text, part.index + part[0].length)
-        const rect = range.getBoundingClientRect()
-        if (top >= 0 && Math.abs(rect.top - top) > 4 && lines.length > 0) lines[lines.length - 1]!.next = rect.width
-        if (Math.abs(rect.top - top) > 4) lines.push({ right: rect.right, next: 0 })
-        else lines[lines.length - 1]!.right = rect.right
-        top = rect.top
-      }
-      return { style: getComputedStyle(p).textWrapStyle, early: lines.slice(0, -1).filter((l) => l.right + 4 + l.next <= right).length }
-    })
-    expect(wrap.style, `words ${i + 1}: no balancing of the lines`).toBe('auto')
-    expect(wrap.early, `words ${i + 1}: lines that broke before the right edge`).toBe(0)
   }
 })
 

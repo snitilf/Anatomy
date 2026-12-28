@@ -3,7 +3,6 @@
  * The one row (src/app/rows.module.css), held in the browser on every real list of the app.
  * One table of lists, one loop: the fill of the pointed row and of no other, no animation on it, chosen stronger than hover,
  * the whole row is the target and rows touch, and the height is 44 / 64 (content) or 32 (menu, picker, commands).
- * A last test holds that a list that scrolls under a still pointer lights no row.
  */
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './test.ts'

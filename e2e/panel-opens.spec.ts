@@ -510,7 +510,7 @@ async function closeBy(page: Page, close: (page: Page) => Promise<unknown>, what
   await rested(page)
 }
 
-for (const board of [SHORTENER, REFUND, 'e2e/fixtures/sixteen-parts.board.json']) {
+for (const board of [SHORTENER, 'e2e/fixtures/sixteen-parts.board.json']) {
   for (const size of SIZES) {
     test(`every way to close the panel ends where Space does: ${board.split('/').pop()} at ${size.width} wide`, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' })

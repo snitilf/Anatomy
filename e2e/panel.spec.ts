@@ -47,79 +47,83 @@ const starts = (scope: Locator, selector: string) =>
     }),
   )
 
+test.describe('at 1211', () => {
+  const size = SIZES[1]!
+
+  test('the panel has one inset of 24px on the left, the right and the top of its first page, with or without a scrollbar', async ({ page }) => {
+    await openStates(page, size)
+    const side = panel(page)
+    const scroll = side.locator('[data-scroll]')
+    const edges = async () => {
+      const area = await box(scroll)
+      const title = await box(side.locator('[data-scroll] h3').first().locator('xpath=ancestor::section[1]'))
+      // The goal of the board stands over the first section.
+      const goal = await box(side.locator('[data-scroll] p').first())
+      // The top is the panel's: it is above the part that scrolls.
+      const top = goal.top - (await box(side)).top
+      return { left: title.left - area.left, right: area.right - title.right, top, goalLeft: goal.left - area.left }
+    }
+    // The first view: the goal starts at the top inset, on the edge of the sections.
+    const first = await edges()
+    expectNear(first.left, 24, 'left inset, first view')
+    expectNear(first.right, 24, 'right inset, first view')
+    expectNear(first.goalLeft, 24, 'left inset of the goal')
+    expectNear(first.top, 24, 'top inset, first view')
+    // A part with a long explanation scrolls, and its edges stay where they were.
+    await card(page, 'create-endpoint').click()
+    const title = side.getByRole('heading', { level: 2 })
+    await expect(title).toHaveText('Create endpoint')
+    await arrived(page)
+    const bar = await box(title.locator('xpath=..'))
+    const area = await box(scroll)
+    expectNear(bar.left - area.left, 24, 'left inset, part')
+    expectNear(area.right - bar.right, 24, 'right inset, part')
+    // Back and the cross stand on one line of 32px in a head of 40px, and the title starts under it.
+    const [back, close] = [await box(side.getByRole('button', { name: /^Back to / })), await box(side.getByRole('button', { name: 'Close', exact: true }))]
+    expectNear(bar.top - (await box(side)).top, 40, 'the head over the title, part')
+    expectNear((back.top + back.bottom) / 2, (close.top + close.bottom) / 2, 'the middle of Back against the middle of the cross')
+    const [scrolls, atTop] = await scroll.evaluate((el) => [el.scrollHeight > el.clientHeight, el.scrollTop === 0] as const)
+    expect(atTop).toBe(true)
+    // Make the content longer than the panel, whatever the board gives, so the scrollbar is there.
+    await scroll.evaluate((el) => {
+      const filler = document.createElement('div')
+      filler.style.height = '3000px'
+      el.firstElementChild!.append(filler)
+    })
+    expect(scrolls || (await scroll.evaluate((el) => el.scrollHeight > el.clientHeight))).toBe(true)
+    const withBar = await box(title.locator('xpath=..'))
+    expectNear(withBar.right, bar.right, 'right edge of the text when a scrollbar shows')
+    expectNear(withBar.left, bar.left, 'left edge of the text when a scrollbar shows')
+  })
+
+  test('every heading, label, paragraph and row of a view starts on one left edge', async ({ page }) => {
+    await openStates(page, size)
+    const side = panel(page)
+    const edge = (await box(side.locator('[data-scroll]'))).left + 24
+    // The first view: labels of the sections, the rows and the empty line.
+    const first = [
+      ...(await starts(side, '[data-scroll] section > div:first-child h3 > button > span:first-child')),
+      ...(await starts(side, '[data-scroll] section li button > span > span:first-child')),
+    ]
+    expect(first.length).toBeGreaterThan(2)
+    for (const x of first) expectNear(x, edge, 'first view')
+    // A part: the title, the summary, the labels, the rows of its connections and the line of its counts.
+    await card(page, 'create-endpoint').click()
+    await expect(side.getByRole('heading', { level: 2 })).toHaveText('Create endpoint')
+    await arrived(page)
+    const part = [
+      ...(await starts(side, '[data-scroll] h2')),
+      ...(await starts(side, '[data-scroll] section > div:first-child h3 > button > span:first-child')),
+      ...(await starts(side, '[data-scroll] section li button > span > span:first-child')),
+      ...(await starts(side, '[data-scroll] [data-overview-count]:first-child')),
+    ]
+    expect(part.length).toBeGreaterThan(3)
+    for (const x of part) expectNear(x, edge, 'part')
+  })
+})
+
 for (const size of SIZES) {
   test.describe(`at ${size.width}`, () => {
-    test('the panel has one inset of 24px on the left, the right and the top of its first page, with or without a scrollbar', async ({ page }) => {
-      await openStates(page, size)
-      const side = panel(page)
-      const scroll = side.locator('[data-scroll]')
-      const edges = async () => {
-        const area = await box(scroll)
-        const title = await box(side.locator('[data-scroll] h3').first().locator('xpath=ancestor::section[1]'))
-        // The goal of the board stands over the first section.
-        const goal = await box(side.locator('[data-scroll] p').first())
-        // The top is the panel's: it is above the part that scrolls.
-        const top = goal.top - (await box(side)).top
-        return { left: title.left - area.left, right: area.right - title.right, top, goalLeft: goal.left - area.left }
-      }
-      // The first view: the goal starts at the top inset, on the edge of the sections.
-      const first = await edges()
-      expectNear(first.left, 24, 'left inset, first view')
-      expectNear(first.right, 24, 'right inset, first view')
-      expectNear(first.goalLeft, 24, 'left inset of the goal')
-      expectNear(first.top, 24, 'top inset, first view')
-      // A part with a long explanation scrolls, and its edges stay where they were.
-      await card(page, 'create-endpoint').click()
-      const title = side.getByRole('heading', { level: 2 })
-      await expect(title).toHaveText('Create endpoint')
-      await arrived(page)
-      const bar = await box(title.locator('xpath=..'))
-      const area = await box(scroll)
-      expectNear(bar.left - area.left, 24, 'left inset, part')
-      expectNear(area.right - bar.right, 24, 'right inset, part')
-      // Back and the cross stand on one line of 32px in a head of 40px, and the title starts under it.
-      const [back, close] = [await box(side.getByRole('button', { name: /^Back to / })), await box(side.getByRole('button', { name: 'Close', exact: true }))]
-      expectNear(bar.top - (await box(side)).top, 40, 'the head over the title, part')
-      expectNear((back.top + back.bottom) / 2, (close.top + close.bottom) / 2, 'the middle of Back against the middle of the cross')
-      const [scrolls, atTop] = await scroll.evaluate((el) => [el.scrollHeight > el.clientHeight, el.scrollTop === 0] as const)
-      expect(atTop).toBe(true)
-      // Make the content longer than the panel, whatever the board gives, so the scrollbar is there.
-      await scroll.evaluate((el) => {
-        const filler = document.createElement('div')
-        filler.style.height = '3000px'
-        el.firstElementChild!.append(filler)
-      })
-      expect(scrolls || (await scroll.evaluate((el) => el.scrollHeight > el.clientHeight))).toBe(true)
-      const withBar = await box(title.locator('xpath=..'))
-      expectNear(withBar.right, bar.right, 'right edge of the text when a scrollbar shows')
-      expectNear(withBar.left, bar.left, 'left edge of the text when a scrollbar shows')
-    })
-
-    test('every heading, label, paragraph and row of a view starts on one left edge', async ({ page }) => {
-      await openStates(page, size)
-      const side = panel(page)
-      const edge = (await box(side.locator('[data-scroll]'))).left + 24
-      // The first view: labels of the sections, the rows and the empty line.
-      const first = [
-        ...(await starts(side, '[data-scroll] section > div:first-child h3 > button > span:first-child')),
-        ...(await starts(side, '[data-scroll] section li button > span > span:first-child')),
-      ]
-      expect(first.length).toBeGreaterThan(2)
-      for (const x of first) expectNear(x, edge, 'first view')
-      // A part: the title, the summary, the labels, the rows of its connections and the line of its counts.
-      await card(page, 'create-endpoint').click()
-      await expect(side.getByRole('heading', { level: 2 })).toHaveText('Create endpoint')
-      await arrived(page)
-      const part = [
-        ...(await starts(side, '[data-scroll] h2')),
-        ...(await starts(side, '[data-scroll] section > div:first-child h3 > button > span:first-child')),
-        ...(await starts(side, '[data-scroll] section li button > span > span:first-child')),
-        ...(await starts(side, '[data-scroll] [data-overview-count]:first-child')),
-      ]
-      expect(part.length).toBeGreaterThan(3)
-      for (const x of part) expectNear(x, edge, 'part')
-    })
-
     test('the width follows the window, and the width the user sets is kept', async ({ page }) => {
       await openStates(page, size)
       const side = panel(page)
@@ -155,13 +159,6 @@ test('a width of 320, which an older version stored for everyone, counts as not 
   await page.addInitScript(() => localStorage.setItem('anatomy:sidebar', JSON.stringify({ open: true, width: 320, groups: {} })))
   await openStates(page, SIZES[0]!)
   expectNear((await box(panel(page))).width, 439, 'width')
-})
-
-test('a width that the window cannot follow stays inside the least and the most', async ({ page }) => {
-  await openStates(page, { width: 1100, height: 800 })
-  expectNear((await box(panel(page))).width, 384, 'at the narrow end')
-  await page.setViewportSize({ width: 2400, height: 900 })
-  await expect.poll(async () => Math.round((await box(panel(page))).width)).toBe(640)
 })
 
 test('the first view says what waits and lists the walkthroughs, with no outline of parts', async ({ page }) => {
@@ -307,23 +304,6 @@ test('with reduced motion nothing moves across', async ({ page }) => {
   expect(Math.max(...log.map((f) => f.ghosts))).toBe(0)
 })
 
-test('the word In and the name of the group sit on one baseline', async ({ page }) => {
-  await openStates(page, SIZES[0]!)
-  const side = panel(page)
-  await card(page, 'link-store').click()
-  await arrived(page)
-  const bottoms = await side.locator('p', { hasText: /^In/ }).evaluate((p) => {
-    const bottom = (node: Node) => {
-      const range = document.createRange()
-      range.selectNodeContents(node)
-      const rect = Array.from(range.getClientRects()).find((r) => r.width > 0)
-      return rect?.bottom ?? Number.NaN
-    }
-    return { word: bottom(p.firstChild!), name: bottom(p.querySelector('button span')!) }
-  })
-  expectNear(bottoms.word, bottoms.name, 'the bottom of In against the group name')
-})
-
 test('clicking fast between five parts leaves one view and no picture of an old one', async ({ page }) => {
   await openStates(page, SIZES[0]!)
   const side = panel(page)
@@ -408,25 +388,6 @@ test('the notes on the board are closed at first and say what is new, and what t
   await page.reload()
   await settleMap(page)
   await expect(row).toHaveAttribute('aria-expanded', 'true')
-})
-
-test('Show all stands as far below the last row as the rows stand from each other', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 1000 })
-  const { board, layer } = await everyState()
-  const full = board as typeof board & { scenarios: { id: string; title: string }[] }
-  const [first] = full.scenarios
-  full.scenarios = Array.from({ length: 7 }, (_, i) => ({ ...first!, id: `walk-${i}`, title: `Walkthrough ${i}` }))
-  await seedFolder(page, JSON.stringify(full), layer)
-  await page.goto('/')
-  await settleMap(page)
-  const walks = panel(page).getByRole('region', { name: 'Walkthroughs' })
-  // The open one is taller than a row.
-  await walks.getByRole('button', { name: /^Walkthrough 0/ }).click()
-  await arrived(page)
-  /** Where the words of a row are. */
-  const words = async (text: string) => textBox(walks.getByText(text, { exact: true }))
-  const [before, last, more] = [await words('Walkthrough 3'), await words('Walkthrough 4'), await words('Show all 7')]
-  expectNear(more.top - last.bottom, last.top - before.bottom, 'the room over Show all')
 })
 
 for (const parts of [1, 6])

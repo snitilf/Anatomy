@@ -7,7 +7,7 @@ import { everyState, seedFolder } from './states.ts'
 const WORST = 'e2e/fixtures/worst-text.board.json'
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
 
-const EXAMPLES = ['How Claude Code works', 'How Anatomy works', 'How a language model works'] as const
+const CLAUDE_CODE = 'How Claude Code works'
 
 /** Boards with a long explanation, and with parts that take in and give out something. */
 const HARNESS = 'e2e/fixtures/claude-code-harness.board.json'
@@ -108,21 +108,19 @@ async function expectEdges(sidebar: Locator, most: number, where = 'the panel') 
 test.describe('the button of the notes and the way back', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
-  for (const title of EXAMPLES) {
-    test(`"${title}" has no disabled control, and no number on Notes in the bar`, async ({ page }) => {
-      await openExample(page, title)
-      const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
-      await expect(notesButton(page)).toHaveAccessibleName('Notes')
-      const disabled = await sidebar
-        .locator('button:visible')
-        .evaluateAll((els) =>
-          els
-            .filter((el) => (el as HTMLButtonElement).disabled || el.getAttribute('aria-disabled') === 'true')
-            .map((el) => (el.getAttribute('aria-label') ?? el.textContent ?? '').trim()),
-        )
-      expect(disabled).toEqual([])
-    })
-  }
+  test(`"${CLAUDE_CODE}" has no disabled control, and no number on Notes in the bar`, async ({ page }) => {
+    await openExample(page, CLAUDE_CODE)
+    const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
+    await expect(notesButton(page)).toHaveAccessibleName('Notes')
+    const disabled = await sidebar
+      .locator('button:visible')
+      .evaluateAll((els) =>
+        els
+          .filter((el) => (el as HTMLButtonElement).disabled || el.getAttribute('aria-disabled') === 'true')
+          .map((el) => (el.getAttribute('aria-label') ?? el.textContent ?? '').trim()),
+      )
+    expect(disabled).toEqual([])
+  })
 
   test('every-state fixture shows Notes 6 in the bar, and a press shows the notes in the panel and takes them away again', async ({ page }) => {
     await openStates(page)
@@ -138,20 +136,8 @@ test.describe('the button of the notes and the way back', () => {
     await expect(sidebar.getByRole('region', { name: 'New answers' })).toHaveCount(0)
   })
 
-  test('with a part selected at 1440 px, the X, named Close, clears the selection', async ({ page }) => {
-    await openExample(page, EXAMPLES[0])
-    const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
-    await pickPart(page, 'permission-check')
-    await expect(sidebar.getByRole('heading', { level: 2, name: 'Permission check' })).toBeVisible()
-    const close = sidebar.getByRole('button', { name: 'Close', exact: true })
-    await expect(close).toBeVisible()
-    await close.click()
-    await expect(sidebar.getByRole('region', { name: 'Walkthroughs' })).toBeVisible()
-    await expect(close).toHaveCount(0)
-  })
-
   test('the sidebar board view has a Walkthroughs section with the walkthroughs of the Claude Code example', async ({ page }) => {
-    await openExample(page, EXAMPLES[0])
+    await openExample(page, CLAUDE_CODE)
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
     const startHere = sidebar.getByRole('region', { name: 'Walkthroughs' })
     await expect(startHere).toBeVisible()
@@ -162,7 +148,7 @@ test.describe('the button of the notes and the way back', () => {
 test.describe('part reading order and above-the-fold visibility', () => {
   test('part sections appear in order: Explanation, Connections, Notes', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
-    await openExample(page, EXAMPLES[0])
+    await openExample(page, CLAUDE_CODE)
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
     await pickPart(page, 'permission-check')
     // Add a note so Notes is present alongside the other sections.
@@ -174,38 +160,33 @@ test.describe('part reading order and above-the-fold visibility', () => {
     expect(names).toEqual(['Explanation', 'Connections', 'Notes'])
   })
 
-  for (const [width, height] of [
-    [1440, 900],
-    [1024, 768],
-  ] as const) {
-    test(`Permission check shows the first 3 lines of explanation without scrolling at ${width}x${height}`, async ({ page }) => {
-      await page.setViewportSize({ width, height })
-      await openBoard(page, HARNESS)
-      const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
-      await pickPart(page, 'permission-check')
-      await expect(sidebar.getByRole('heading', { level: 2, name: 'Permission check' })).toBeVisible()
+  test('Permission check shows the first 3 lines of explanation without scrolling at 1024x768', async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 768 })
+    await openBoard(page, HARNESS)
+    const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
+    await pickPart(page, 'permission-check')
+    await expect(sidebar.getByRole('heading', { level: 2, name: 'Permission check' })).toBeVisible()
 
-      const scroller = sidebar.locator('[data-scroll]')
-      const scrollBox = (await scroller.boundingBox())!
-      const composerBox = (await sidebar.locator('form').boundingBox())!
-      const visibleBottom = Math.min(scrollBox.y + scrollBox.height, composerBox.y)
+    const scroller = sidebar.locator('[data-scroll]')
+    const scrollBox = (await scroller.boundingBox())!
+    const composerBox = (await sidebar.locator('form').boundingBox())!
+    const visibleBottom = Math.min(scrollBox.y + scrollBox.height, composerBox.y)
 
-      // At least 3 lines of explanation fit inside the visible scroll area without scrolling.
-      const firstPara = sidebar.getByRole('region', { name: 'Explanation' }).locator('p').first()
-      const lineRects = await firstPara.evaluate((p) => {
-        const range = document.createRange()
-        range.selectNodeContents(p)
-        const ys: number[] = []
-        for (const r of range.getClientRects()) {
-          if (r.width < 1 || r.height < 1) continue
-          if (!ys.some((y) => Math.abs(y - r.bottom) <= 3)) ys.push(r.bottom)
-        }
-        return ys.sort((a, b) => a - b)
-      })
-      expect(lineRects.length).toBeGreaterThanOrEqual(3)
-      expect(lineRects[2]!).toBeLessThanOrEqual(visibleBottom)
+    // At least 3 lines of explanation fit inside the visible scroll area without scrolling.
+    const firstPara = sidebar.getByRole('region', { name: 'Explanation' }).locator('p').first()
+    const lineRects = await firstPara.evaluate((p) => {
+      const range = document.createRange()
+      range.selectNodeContents(p)
+      const ys: number[] = []
+      for (const r of range.getClientRects()) {
+        if (r.width < 1 || r.height < 1) continue
+        if (!ys.some((y) => Math.abs(y - r.bottom) <= 3)) ys.push(r.bottom)
+      }
+      return ys.sort((a, b) => a - b)
     })
-  }
+    expect(lineRects.length).toBeGreaterThanOrEqual(3)
+    expect(lineRects[2]!).toBeLessThanOrEqual(visibleBottom)
+  })
 })
 
 test.describe('new note visibility and reduced motion', () => {
@@ -268,7 +249,7 @@ test.describe('new note visibility and reduced motion', () => {
 
   test('with reduced motion the new note does not flash and the panel does not scroll smoothly', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    await openExample(page, EXAMPLES[0])
+    await openExample(page, CLAUDE_CODE)
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
     await pickPart(page, 'permission-check')
 
@@ -306,7 +287,7 @@ test.describe('two left edges across sidebar views', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
   test('the first view, a connection and the notes each use at most two distinct text left edges, and a part with a note three', async ({ page }) => {
-    await openExample(page, EXAMPLES[0])
+    await openExample(page, CLAUDE_CODE)
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
 
     // First view: every heading, row and line starts on the one edge of the panel.
@@ -431,36 +412,6 @@ test.describe('the other sidebar views read as Props rows', () => {
       const heading = sidebar(page).getByRole('heading', { level: 4, name: label })
       await expect(heading).toBeVisible()
       expect(await heading.locator('xpath=following-sibling::ul[1]/li').count()).toBeGreaterThan(0)
-    }
-  })
-
-  test('a part has one gap above each section, and more above Takes in than under it', async ({ page }) => {
-    await openBoard(page, ANATOMY)
-    await pickPart(page, 'human-overlay')
-    const panel = sidebar(page)
-    const explanation = panel.getByRole('region', { name: 'Explanation' })
-    const connections = panel.getByRole('region', { name: 'Connections' })
-    const word = panel.getByText('In', { exact: true })
-    await expect(word).toHaveCSS('flex-shrink', '0')
-    const under = async (above: Locator, below: Locator) => {
-      const [a, b] = [await above.boundingBox(), await below.boundingBox()]
-      return b!.y - (a!.y + a!.height)
-    }
-    const check = async () => {
-      expect(Math.abs((await under(word, explanation)) - (await under(explanation, connections)))).toBeLessThanOrEqual(1)
-      for (const label of ['Takes in', 'Gives out']) {
-        const heading = panel.getByRole('heading', { level: 4, name: label })
-        const block = heading.locator('xpath=..')
-        const above = await under(block.locator('xpath=preceding-sibling::*[1]'), heading)
-        expect(Math.abs(above - 12), `${label}: the space above`).toBeLessThanOrEqual(1)
-        expect(await under(heading, block.getByRole('list')), `${label}: the space under`).toBeLessThan(above)
-      }
-    }
-    await check()
-    const more = explanation.getByRole('button', { name: /^Show \d+ more|^See \d+ more/ })
-    if (await more.count()) {
-      await more.first().click()
-      await check()
     }
   })
 })

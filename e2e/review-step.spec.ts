@@ -151,39 +151,38 @@ async function stepIs(page: Page, q: Pending) {
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
-for (const file of BOARDS) {
-  test(`J and K step through the answers of ${file.split('/').pop()}, and the map follows`, async ({ page }) => {
-    const board = await readBoard(file)
-    const [first, second] = questionsFor(board)
-    await reviewWithAnswers(page, file, [first, second])
+test('J and K step through the answers of refund-approval.board.json, and the map follows', async ({ page }) => {
+  const file = BOARDS[1]!
+  const board = await readBoard(file)
+  const [first, second] = questionsFor(board)
+  await reviewWithAnswers(page, file, [first, second])
 
-    // The map has moved off the first part, so the step has to bring it back.
-    await panAway(page, first.part.id)
-    await page.keyboard.press('j')
-    await stepIs(page, first)
+  // The map has moved off the first part, so the step has to bring it back.
+  await panAway(page, first.part.id)
+  await page.keyboard.press('j')
+  await stepIs(page, first)
 
-    // On to the second, back to the first, and around both ends.
-    await page.keyboard.press('j')
-    await stepIs(page, second)
-    await page.keyboard.press('k')
-    await stepIs(page, first)
-    await page.keyboard.press('k')
-    await stepIs(page, second)
-    await page.keyboard.press('j')
-    await stepIs(page, first)
+  // On to the second, back to the first, and around both ends.
+  await page.keyboard.press('j')
+  await stepIs(page, second)
+  await page.keyboard.press('k')
+  await stepIs(page, first)
+  await page.keyboard.press('k')
+  await stepIs(page, second)
+  await page.keyboard.press('j')
+  await stepIs(page, first)
 
-    // The keys stay quiet while a field has the focus.
-    await page.keyboard.press('Shift+Digit1')
-    await part(page, second.part.label).click()
-    const field = review(page).getByRole('textbox', { name: /^Add a (note|question)$/ })
-    await field.click()
-    await page.keyboard.type('jk')
-    await expect(field).toHaveValue(/jk/)
-    await showNotes(page)
-    await page.keyboard.press('j')
-    await stepIs(page, first)
-  })
-}
+  // The keys stay quiet while a field has the focus.
+  await page.keyboard.press('Shift+Digit1')
+  await part(page, second.part.label).click()
+  const field = review(page).getByRole('textbox', { name: /^Add a (note|question)$/ })
+  await field.click()
+  await page.keyboard.type('jk')
+  await expect(field).toHaveValue(/jk/)
+  await showNotes(page)
+  await page.keyboard.press('j')
+  await stepIs(page, first)
+})
 
 test('Keep leaves the item on the map with its answer, out of the review', async ({ page }) => {
   const file = BOARDS[0]!

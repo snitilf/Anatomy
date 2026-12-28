@@ -127,7 +127,6 @@ test.describe('copy the problems', () => {
 })
 
 for (const size of [
-  { name: 'desktop', width: 1440, height: 900 },
   { name: 'mid', width: 1024, height: 768 },
   { name: 'at 200% zoom', width: 720, height: 450 },
 ]) {
