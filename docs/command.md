@@ -65,6 +65,7 @@ Anatomy writes them when you click **Copy prompt** or **Send**, and when the pag
 So on a new clone, run `anatomy` before your agent needs them.
 Only older versions of Anatomy wrote `layer.backup.json`.
 To keep your own version of an agent file, delete its mark (the first line, or the `$comment` key in the schema), remove its line from `.gitignore`, and commit it.
+If your project already commits them, run `git rm -r --cached --ignore-unmatch .anatomy/README.md .anatomy/guide .anatomy/board.schema.json`.
 
 ## The server
 
