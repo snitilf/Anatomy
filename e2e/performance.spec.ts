@@ -9,8 +9,8 @@ const BOARDS = [
   { name: 'url shortener', file: 'e2e/fixtures/url-shortener.board.json' },
   { name: 'sixteen parts', file: 'e2e/fixtures/sixteen-parts.board.json' },
   { name: 'forty parts', file: 'e2e/fixtures/forty-parts.board.json' },
-  { name: 'claude code harness', file: 'src/examples/claude-code-harness.board.json' },
-  { name: 'large language model', file: 'src/examples/how-an-llm-works.board.json' },
+  { name: 'claude code harness', file: 'e2e/fixtures/claude-code-harness.board.json' },
+  { name: 'large language model', file: 'e2e/fixtures/how-an-llm-works.board.json' },
 ]
 
 const P95_MS = 25

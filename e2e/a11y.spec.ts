@@ -140,8 +140,10 @@ test('a part moved with the keys in move mode is kept after a reload, and the ar
 
 test('Skip to map is the first stop on the map and takes focus onto a card, and is gone on the Overview', async ({ page }) => {
   await open(page, REFUND)
-  await page.keyboard.press('Tab')
   const skip = page.getByRole('button', { name: 'Skip to map' })
+  // At the edge itself, a browser drew its rim as a thin line over the title.
+  expect(await skip.evaluate((e) => e.getBoundingClientRect().bottom)).toBeLessThan(-8)
+  await page.keyboard.press('Tab')
   await expect(skip).toBeFocused()
   await expect(skip).toBeInViewport()
   await page.keyboard.press('Enter')

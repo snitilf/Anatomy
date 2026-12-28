@@ -30,8 +30,8 @@ function wrong(before: Lit, now: Lit, leaves: (typeof WAYS)[number]['leaves']): 
 }
 
 // A picture of every press would take longer than the presses.
-// And the frames follow each other as fast as they are drawn, so that the whole table is a matter of minutes.
-test.use({ trace: 'off', launchOptions: { args: ['--disable-frame-rate-limit', '--disable-gpu-vsync'] } })
+// The frame rate keeps its limit: without it, four browsers on one CI runner spend the processor on frames, and the table takes a fifth longer.
+test.use({ trace: 'off' })
 
 /**
  * Every pair on every board takes a machine 40 minutes (`EVERY_PAIR=1 npx playwright test e2e/one-focus.spec.ts`). Every run

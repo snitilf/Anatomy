@@ -1,0 +1,302 @@
+{
+  "format": "anatomy-board",
+  "schemaVersion": 1,
+  "id": "how-anatomy-works",
+  "revision": 2,
+  "title": "How Anatomy works",
+  "goal": "See how your agent draws a map of your project, how you mark it up, and how the agent answers you.",
+  "scope": {
+    "includes": [
+      "The round trip between your agent, the map, and you",
+      "The files in the `.anatomy/` folder of your project"
+    ],
+    "excludes": [
+      "How the map places its parts and lines",
+      "How your agent thinks: Anatomy has no AI inside"
+    ]
+  },
+  "groups": [
+    {
+      "id": "project",
+      "label": "In your project",
+      "description": "The files in .anatomy/ that you and your agent share."
+    },
+    {
+      "id": "browser",
+      "label": "In your browser",
+      "description": "What you see and use."
+    }
+  ],
+  "components": [
+    {
+      "id": "agent",
+      "label": "Your agent",
+      "summary": "The coding agent you already use. It writes the map.",
+      "explanation": "Anatomy has no AI inside. Your agent reads your code and explains it.\n\nClick **Copy prompt** and paste it into your agent to start.",
+      "source": {
+        "kind": "agent-explanation",
+        "references": [
+          {
+            "label": "Instructions for agents",
+            "path": "src/app/agentReadme.ts"
+          }
+        ]
+      },
+      "position": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "board",
+      "label": "Board file",
+      "group": "project",
+      "summary": "The explanation as data: parts, lines, and walkthroughs.",
+      "explanation": "This is `.anatomy/board.json`. Commit it with the code that it explains.\n\nIt is only data. Anatomy never runs anything from it.",
+      "source": {
+        "kind": "agent-explanation",
+        "references": [
+          {
+            "label": "The board format",
+            "path": "docs/board-format.md"
+          }
+        ]
+      },
+      "position": {
+        "x": 400,
+        "y": 0
+      }
+    },
+    {
+      "id": "feedback",
+      "label": "Feedback file",
+      "group": "project",
+      "summary": "Your notes, in a form that your agent can read.",
+      "explanation": "This is `.anatomy/feedback.json`. It says what you mean on the map, such as \"a question about this part\".\n\nAn arrow that you draw tells the agent what it joins.",
+      "source": {
+        "kind": "agent-explanation",
+        "references": [
+          {
+            "label": "How feedback is built",
+            "path": "src/feedback/build.ts"
+          }
+        ]
+      },
+      "position": {
+        "x": 400,
+        "y": 400
+      }
+    },
+    {
+      "id": "check",
+      "label": "Check",
+      "group": "browser",
+      "summary": "Makes sure that the board is complete before you see it.",
+      "explanation": "Every line must join two real parts, and every field must be right.\n\nIf something is wrong, you keep the map that you had, and you can copy the problems for your agent.",
+      "source": {
+        "kind": "agent-explanation",
+        "references": [
+          {
+            "label": "The checks",
+            "path": "src/board/validate.ts"
+          }
+        ]
+      },
+      "position": {
+        "x": 800,
+        "y": 0
+      }
+    },
+    {
+      "id": "map",
+      "label": "Map",
+      "group": "browser",
+      "summary": "The board as a map that you can move, zoom, and play.",
+      "explanation": "Click a part to read about it. Start a walkthrough to see a journey step by step.\n\nZoom out to see the whole, and zoom in to read each part.",
+      "source": {
+        "kind": "agent-explanation",
+        "references": [
+          {
+            "label": "The map",
+            "path": "src/canvas/Canvas.tsx"
+          }
+        ]
+      },
+      "position": {
+        "x": 800,
+        "y": 200
+      }
+    },
+    {
+      "id": "notes",
+      "label": "Your notes",
+      "group": "browser",
+      "summary": "Your questions, drawings, and arrows on the map.",
+      "explanation": "Write a note on any part, or draw on the map with the pen and the arrow.\n\nYour notes stay apart from what the agent wrote, and a new map never replaces them.",
+      "source": {
+        "kind": "agent-explanation",
+        "references": [
+          {
+            "label": "The page of your notes",
+            "path": "src/inspector/NotesPage.tsx"
+          }
+        ]
+      },
+      "position": {
+        "x": 800,
+        "y": 400
+      }
+    }
+  ],
+  "relationships": [
+    {
+      "id": "agent-writes",
+      "from": "agent",
+      "to": "board",
+      "kind": "sends-data-to",
+      "label": "writes",
+      "explanation": "The agent writes the first map as one file. Later it changes only what is new.",
+      "source": {
+        "kind": "agent-explanation"
+      }
+    },
+    {
+      "id": "board-opens",
+      "from": "board",
+      "to": "check",
+      "kind": "sends-data-to",
+      "label": "opens by itself",
+      "explanation": "Anatomy watches the file. When your agent saves it, the new map opens.",
+      "source": {
+        "kind": "agent-explanation"
+      }
+    },
+    {
+      "id": "check-to-map",
+      "from": "check",
+      "to": "map",
+      "kind": "sends-data-to",
+      "label": "a good board",
+      "explanation": "Only a board that passes is drawn.",
+      "source": {
+        "kind": "agent-explanation"
+      }
+    },
+    {
+      "id": "map-to-notes",
+      "from": "map",
+      "to": "notes",
+      "kind": "sends-data-to",
+      "label": "you mark it up",
+      "explanation": "A note can be on the whole map, or on one part, line, group, or step.",
+      "source": {
+        "kind": "agent-explanation"
+      }
+    },
+    {
+      "id": "notes-send",
+      "from": "notes",
+      "to": "feedback",
+      "kind": "sends-data-to",
+      "label": "Send",
+      "explanation": "**Send** writes the file and copies a prompt for your agent.",
+      "source": {
+        "kind": "agent-explanation"
+      }
+    },
+    {
+      "id": "agent-reads",
+      "from": "feedback",
+      "to": "agent",
+      "kind": "sends-data-to",
+      "label": "reads",
+      "explanation": "The agent answers every note in the next version of the map.",
+      "source": {
+        "kind": "agent-explanation"
+      }
+    }
+  ],
+  "items": [],
+  "scenarios": [
+    {
+      "id": "first-map",
+      "title": "Your first map",
+      "summary": "From a prompt to a map on your screen.",
+      "steps": [
+        {
+          "caption": "You paste the prompt into your agent. It reads your code and writes the board file.",
+          "highlight": [
+            "agent",
+            "agent-writes",
+            "board"
+          ]
+        },
+        {
+          "caption": "Anatomy sees the new file and checks it.",
+          "highlight": [
+            "board",
+            "board-opens",
+            "check"
+          ]
+        },
+        {
+          "caption": "The map opens by itself. Click a part to read about it.",
+          "highlight": [
+            "check",
+            "check-to-map",
+            "map"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ask-and-answer",
+      "title": "Ask, and get an answer",
+      "summary": "One round between you and your agent.",
+      "steps": [
+        {
+          "caption": "Something is not clear, so you put a question on that part.",
+          "highlight": [
+            "map",
+            "map-to-notes",
+            "notes"
+          ]
+        },
+        {
+          "caption": "You click Send. Your notes go into a file, and you paste a short prompt into your agent.",
+          "highlight": [
+            "notes",
+            "notes-send",
+            "feedback"
+          ]
+        },
+        {
+          "caption": "The agent reads your notes.",
+          "highlight": [
+            "feedback",
+            "agent-reads",
+            "agent"
+          ]
+        },
+        {
+          "caption": "It answers each one, and corrects the map.",
+          "highlight": [
+            "agent",
+            "agent-writes",
+            "board"
+          ]
+        },
+        {
+          "caption": "The new map opens, with your answers and a mark on everything that changed.",
+          "highlight": [
+            "board",
+            "board-opens",
+            "check",
+            "check-to-map",
+            "map"
+          ]
+        }
+      ]
+    }
+  ]
+}

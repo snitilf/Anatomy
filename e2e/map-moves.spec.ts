@@ -72,7 +72,9 @@ interface View {
 const view = (page: Page): Promise<View> =>
   page.evaluate(() => {
     const flow = document.querySelector<HTMLElement>('.react-flow')!.getBoundingClientRect()
-    const m = /translate\((-?[\d.]+)px, (-?[\d.]+)px\) scale\(([\d.]+)\)/.exec(document.querySelector<HTMLElement>('.react-flow__viewport')!.style.transform)!
+    const m = /translate\((-?[\d.e-]+)px, (-?[\d.e-]+)px\) scale\(([\d.]+)\)/.exec(
+      document.querySelector<HTMLElement>('.react-flow__viewport')!.style.transform,
+    )!
     const content = {
       left: Infinity,
       top: Infinity,

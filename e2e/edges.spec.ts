@@ -12,7 +12,7 @@ import { box, expectEdge, fontsReady, textBox, textLeft, textRight } from './geo
  * In the sidebar, the Walkthroughs list bleeds like every other list of rows, so its icons sit on the panel's content edge.
  */
 
-const EXAMPLE = 'src/examples/claude-code-harness.board.json'
+const EXAMPLE = 'e2e/fixtures/claude-code-harness.board.json'
 
 const WIDTHS = [
   { name: 'wide', width: 1440, height: 900 },

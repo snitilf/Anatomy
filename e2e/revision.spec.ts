@@ -8,7 +8,7 @@ import type { Locator, Page, TestInfo } from '@playwright/test'
 import { expect, test } from './test.ts'
 import { drawCircle, openStandInFolder, settle, toFar, writeStandInFile } from './helpers.ts'
 
-const BOARDS = ['e2e/fixtures/refund-approval.board.json', 'e2e/fixtures/url-shortener.board.json', 'src/examples/claude-code-harness.board.json']
+const BOARDS = ['e2e/fixtures/refund-approval.board.json', 'e2e/fixtures/url-shortener.board.json', 'e2e/fixtures/claude-code-harness.board.json']
 
 interface Part {
   id: string
@@ -333,7 +333,7 @@ test('Tidy layout lays the board out again from the keyboard, and undo puts ever
 })
 
 test('a new part with no room in its group tidies the layout, says so, and Undo puts every card back', async ({ page }, testInfo) => {
-  const file = 'src/examples/how-an-llm-works.board.json'
+  const file = 'e2e/fixtures/how-an-llm-works.board.json'
   await openStandInFolder(page, file)
   const before = await places(page)
   const board = JSON.parse(await readFile(file, 'utf8')) as BoardFile

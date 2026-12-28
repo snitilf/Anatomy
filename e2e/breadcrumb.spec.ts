@@ -59,7 +59,7 @@ const LAPTOPS = [
 ] as const
 
 const GROUPED = [
-  { name: 'example', file: 'src/examples/claude-code-harness.board.json', part: 'permission-check', group: 'The harness' },
+  { name: 'example', file: 'e2e/fixtures/claude-code-harness.board.json', part: 'permission-check', group: 'The harness' },
   { name: 'worst-text', file: 'e2e/fixtures/worst-text.board.json', part: 'jp-1', group: '認証と課金' },
 ] as const
 

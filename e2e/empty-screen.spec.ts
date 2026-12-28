@@ -4,7 +4,7 @@ import type { Page } from '@playwright/test'
 
 const EXAMPLES = [
   { id: 'claude-code', name: /^How Claude Code works$/, title: 'How Claude Code works' },
-  { id: 'anatomy', name: /^Anatomy itself$/, title: 'How a board becomes a map' },
+  { id: 'anatomy', name: /^How Anatomy works$/, title: 'How Anatomy works' },
   { id: 'llm', name: /^How a language model works$/, title: 'How a language model works' },
 ]
 

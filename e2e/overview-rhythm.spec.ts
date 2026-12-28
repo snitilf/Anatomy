@@ -3,7 +3,7 @@ import { open, showSidebar } from './helpers.ts'
 import type { Locator, Page } from '@playwright/test'
 
 /** The Overview's measures: a list of 160px, a gap of 48px and one column beside it, in a frame of at most 1136px. */
-const BOARDS = ['e2e/fixtures/sixty-parts.board.json', 'e2e/fixtures/url-shortener.board.json', 'src/examples/claude-code-harness.board.json']
+const BOARDS = ['e2e/fixtures/sixty-parts.board.json', 'e2e/fixtures/url-shortener.board.json', 'e2e/fixtures/claude-code-harness.board.json']
 
 async function overviewOf(page: Page, file: string, width: number, height = 900) {
   await page.setViewportSize({ width, height })

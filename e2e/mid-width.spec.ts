@@ -10,7 +10,7 @@ import { dragMap, drawerRested, nextFrame, open, settleMap, viewport, walkStart 
 
 /** The hub board: one part with a line to almost every other part, and a far view at these sizes. */
 const HARNESS = 'e2e/fixtures/agent-loop-hub.board.json'
-const CLAUDE = 'src/examples/claude-code-harness.board.json'
+const CLAUDE = 'e2e/fixtures/claude-code-harness.board.json'
 const ENDS = Object.fromEntries(
   (JSON.parse(readFileSync(HARNESS, 'utf8')) as { relationships: { id: string; from: string; to: string }[] }).relationships.map((r) => [r.id, [r.from, r.to]]),
 ) as Record<string, string[]>

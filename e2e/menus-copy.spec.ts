@@ -20,7 +20,7 @@ import { box, fontsReady, rested, textBox, textLeft } from './geometry.ts'
  */
 
 const BOARDS = [
-  { name: 'example', file: 'src/examples/claude-code-harness.board.json' },
+  { name: 'example', file: 'e2e/fixtures/claude-code-harness.board.json' },
   { name: 'worst-text', file: 'e2e/fixtures/worst-text.board.json' },
 ] as const
 

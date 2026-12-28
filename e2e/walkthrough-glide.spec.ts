@@ -18,11 +18,11 @@ import {
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
 const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
-const ANATOMY = 'src/examples/anatomy.board.json'
-const CLAUDE = 'src/examples/claude-code-harness.board.json'
+const ANATOMY = 'e2e/fixtures/anatomy.board.json'
+const CLAUDE = 'e2e/fixtures/claude-code-harness.board.json'
 /** The hub board opens in the far view in a small window. */
 const HUB = 'e2e/fixtures/agent-loop-hub.board.json'
-const LLM = 'src/examples/how-an-llm-works.board.json'
+const LLM = 'e2e/fixtures/how-an-llm-works.board.json'
 const SIXTY_WALK = 'e2e/fixtures/sixty-parts-walkthrough.board.json'
 /** Under this zoom cards are tiles with no words of their own, so no step goes below it. */
 const STEP_SMALLEST = 0.49
@@ -438,7 +438,7 @@ test.describe('with motion', () => {
     // The Anatomy example at 1024 opens in the far view, and its first step zooms in on the agent writing the board file.
     // The window is short, because the map has the whole panel and a taller one would fit the board above the far view.
     await page.setViewportSize({ width: 1024, height: 520 })
-    await open(page, 'src/examples/anatomy.board.json')
+    await open(page, 'e2e/fixtures/anatomy.board.json')
     await expect(page.locator('[data-far]')).toHaveCount(1)
     await watchCamera(page)
     await watchDraw(page, 'agent-writes-file')
@@ -694,7 +694,7 @@ test.describe('with motion', () => {
       // The Anatomy example at 1024: step 4 of "Open a board" frames in the far view near the edge of the limits, which
       // move when the walkthrough bar goes, so a pull back into the limits could cut the glide to the whole board short.
       await page.setViewportSize({ width: 1024, height })
-      await open(page, 'src/examples/anatomy.board.json')
+      await open(page, 'e2e/fixtures/anatomy.board.json')
       await expect(page.locator('[data-far]')).toHaveCount(1)
       const whole = await zoomNow(page)
       const bar = await play(page, 'Open a board')

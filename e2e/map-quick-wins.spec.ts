@@ -219,7 +219,7 @@ for (const width of [1024, 1440]) {
     })
 
     test('an error takes the bottom right of the start page', async ({ page }) => {
-      await page.route('**/claude-code-harness.board-*.js', (route) => route.abort())
+      await page.route('**/how-claude-code-works.board-*.js', (route) => route.abort())
       await page.goto('/')
       await page.getByRole('button', { name: 'How Claude Code works', exact: true }).click()
       await expect.poll(() => fromCorner(page)).toEqual([12, 12])

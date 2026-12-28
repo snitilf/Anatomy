@@ -5,9 +5,9 @@ import { nextFrame, open, settleMap, showSidebar, toFar, viewport, zoomOut, walk
 import { expect, test } from './test.ts'
 
 const EXAMPLES = [
-  { name: 'anatomy', file: 'src/examples/anatomy.board.json' },
-  { name: 'claude-code-harness', file: 'src/examples/claude-code-harness.board.json' },
-  { name: 'how-an-llm-works', file: 'src/examples/how-an-llm-works.board.json' },
+  { name: 'anatomy', file: 'e2e/fixtures/anatomy.board.json' },
+  { name: 'claude-code-harness', file: 'e2e/fixtures/claude-code-harness.board.json' },
+  { name: 'how-an-llm-works', file: 'e2e/fixtures/how-an-llm-works.board.json' },
 ]
 
 const FIXTURES = ['url-shortener', 'refund-approval', 'sixteen-parts', 'forty-parts', 'sixty-parts', 'sixty-parts-walkthrough', 'worst-text'].map((name) => ({
@@ -160,7 +160,7 @@ test.describe('far-view group names keep clear of tiles, tags, counts, and bundl
 
   test(`a name on its block shows the block's wash`, async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 576 })
-    await open(page, 'src/examples/how-an-llm-works.board.json')
+    await open(page, 'e2e/fixtures/how-an-llm-works.board.json')
     const result = await inspectFarNames(page)
     expect(result.detail).toBe('far')
     expect(result.feet.length).toBeGreaterThan(0)
@@ -170,7 +170,7 @@ test.describe('far-view group names keep clear of tiles, tags, counts, and bundl
   test('during a walkthrough at 1024 px, no name covers a tile, a count, or a bundle, and no tag of a lit tile covers a name', async ({ page }) => {
     // Short, so the board fits in the far view on a map that has the whole panel.
     await page.setViewportSize({ width: 1024, height: 576 })
-    await open(page, 'src/examples/claude-code-harness.board.json')
+    await open(page, 'e2e/fixtures/claude-code-harness.board.json')
     await showSidebar(page)
     await (await walkStart(page, 'Fix a failing test')).click()
     for (let step = 1; step <= 6; step++) {

@@ -1,6 +1,7 @@
 import { bridgeToken } from '../workspace/bridge'
-import { openStore, StorageError } from '../workspace/db'
-import { isExampleBoard } from './examples'
+import { openStore, StorageError, type BoardStore, type BoardSummary } from '../workspace/db'
+import { draftScope, hasDrafts } from '../workspace/draftKeys'
+import { isExampleBoard, isPastExample } from './examples'
 
 /*
  * `localhost` and `127.0.0.1` lead to one server, and a browser keeps the work of each address apart. The command opens
@@ -18,15 +19,24 @@ function holdsWork(layer: unknown): boolean {
   return MADE.some((field) => Object.keys((layer as Record<string, unknown>)[field] ?? {}).length > 0)
 }
 
+/** Whether this browser holds work of the user on a board it keeps: in its layer, or words that were typed and not added. */
+const worked = async (store: BoardStore, id: string): Promise<boolean> => hasDrafts(draftScope(undefined, id)) || holdsWork((await store.loadBoard(id))?.layer)
+
+/** The boards to list. One that was an example before is listed only while it holds work of the user: there is no card that opens it. */
+export async function listBoards(store: BoardStore): Promise<BoardSummary[]> {
+  const boards = await store.listBoards()
+  const keep = await Promise.all(boards.map(async ({ id }) => !isPastExample(id) || worked(store, id)))
+  return boards.filter((_, i) => keep[i])
+}
+
 /** Whether this address keeps a board of the user's own, or work on an example. An example that was only looked at is neither. */
 export async function keepsWork(open: typeof openStore = openStore): Promise<boolean> {
   try {
     const store = await open()
     try {
       const boards = await store.listBoards()
-      if (boards.some(({ id }) => !isExampleBoard(id))) return true
-      const stored = await Promise.all(boards.map(({ id }) => store.loadBoard(id)))
-      return stored.some((board) => holdsWork(board?.layer))
+      if (boards.some(({ id }) => !isExampleBoard(id) && !isPastExample(id))) return true
+      return (await Promise.all(boards.map(({ id }) => worked(store, id)))).some(Boolean)
     } finally {
       store.close()
     }

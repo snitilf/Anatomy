@@ -170,7 +170,7 @@ test.describe('the far view of a crowded board', () => {
 
   test('at one zoom every tile carries its whole name in one line and no group counts, or no tile does and every group counts', async ({ page }) => {
     await page.setViewportSize({ width: 1100, height: 700 })
-    await open(page, 'src/examples/anatomy.board.json')
+    await open(page, 'e2e/fixtures/anatomy.board.json')
     await expect(farOn(page)).toHaveCount(1)
     const names = page.locator('.react-flow__node-card [class*="tileName"]')
     expect(await names.count()).toBe(12)
@@ -207,7 +207,7 @@ test.describe('the far view of a crowded board', () => {
 
   test('the name on a tile and the hover name exist only in the far view', async ({ page }) => {
     await page.setViewportSize({ width: 1100, height: 700 })
-    await open(page, 'src/examples/anatomy.board.json')
+    await open(page, 'e2e/fixtures/anatomy.board.json')
     await expect(page.locator('.react-flow__node-card [class*="tileName"]')).toHaveCount(12)
     await expect(page.locator('.react-flow__node [class*="tip"]')).toHaveCount(12)
     await page.keyboard.press('Shift+Digit0')
@@ -342,11 +342,11 @@ test.describe('the spotlight on a selection', () => {
 
   test('the examples open fitted, and never in the far view', async ({ page }) => {
     for (const file of [
-      'src/examples/claude-code-harness.board.json',
-      'src/examples/how-an-llm-works.board.json',
+      'e2e/fixtures/claude-code-harness.board.json',
+      'e2e/fixtures/how-an-llm-works.board.json',
       'e2e/fixtures/refund-approval.board.json',
       'e2e/fixtures/url-shortener.board.json',
-      'src/examples/anatomy.board.json',
+      'e2e/fixtures/anatomy.board.json',
     ]) {
       await open(page, file)
       await expect(farOn(page)).toHaveCount(0)

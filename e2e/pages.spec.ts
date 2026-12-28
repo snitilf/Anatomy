@@ -10,7 +10,7 @@ import { watch } from './helpers.ts'
 const SUBPATH = '/Anatomy/'
 const EXAMPLES = [
   { name: /^How Claude Code works$/, title: 'How Claude Code works' },
-  { name: /^Anatomy itself$/, title: 'How a board becomes a map' },
+  { name: /^How Anatomy works$/, title: 'How Anatomy works' },
   { name: /^How a language model works$/, title: 'How a language model works' },
 ]
 

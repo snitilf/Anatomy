@@ -22,6 +22,7 @@ import { loadForBoard } from './onDemand'
 import { startSource } from './startup'
 import { useAppDispatch, useAppStore, useAppStoreApi } from './store'
 import { isExampleBoard } from './examples'
+import { listBoards } from './localhost'
 import { unsavedWork, WorkspaceContext, type BoardOrigin, type FolderStatus, type SaveState, type WorkspaceApi } from './workspaceContext'
 
 /** Where the layer is saved: in this browser, next to the board, or in the repository folder. */
@@ -93,7 +94,16 @@ function bridgeNews(): BridgeEvents & { listen: (to: BridgeEvents) => () => void
   }
 }
 
-type Stored = { ok: true; board: Board; layer: Layer | undefined; warnings: BoardProblem[]; layerProblem: boolean; upgraded?: string } | { ok: false }
+type Stored =
+  | {
+      ok: true
+      board: Board
+      layer: Layer | undefined
+      warnings: BoardProblem[]
+      layerProblem: boolean
+      upgraded?: string
+    }
+  | { ok: false }
 
 /** Stored data is untrusted. It is checked here before the app uses any of it. */
 function checkStored({ parseBoard, readLayer, upgradeNotice }: BoardCode, raw: { board: unknown; layer: unknown } | undefined): Stored {
@@ -222,7 +232,7 @@ export function WorkspaceProvider({
     const store = storeRef.current
     if (!store) return
     try {
-      const list = await store.listBoards()
+      const list = await listBoards(store)
       if (storeRef.current === store) setSaved(list)
     } catch {
       // The list is a convenience. A failed read keeps the old one.

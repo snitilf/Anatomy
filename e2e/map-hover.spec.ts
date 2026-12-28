@@ -8,7 +8,7 @@ import { MAP_BOARDS, cardCenter, open, pointerRules, settle, settleMap, toFar } 
  * left. Its lines, their words, the cards at their ends and the rest that steps back follow once the pointer has settled.
  */
 
-const HARNESS = 'src/examples/claude-code-harness.board.json'
+const HARNESS = 'e2e/fixtures/claude-code-harness.board.json'
 const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
 const SIXTY = 'e2e/fixtures/sixty-parts.board.json'
 

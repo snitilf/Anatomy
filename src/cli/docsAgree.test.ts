@@ -35,7 +35,8 @@ const docs: Record<string, string> = {
   'the ask topic that the app writes': splitGuide(read('docs/authoring-guide.md')).find((topic) => topic.name === 'ask')!.text,
   'the Send prompt': SEND_PROMPT,
   'anatomy help': help,
-  'src/examples/anatomy.board.json': read('src/examples/anatomy.board.json'),
+  'e2e/fixtures/anatomy.board.json': read('e2e/fixtures/anatomy.board.json'),
+  'src/examples/how-anatomy-works.board.json': read('src/examples/how-anatomy-works.board.json'),
 }
 
 /** The inline code of a text, one string per span. */
