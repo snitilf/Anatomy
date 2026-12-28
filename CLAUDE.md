@@ -69,7 +69,7 @@ Users of Anatomy need it only when they cannot run the command.
 - `docs/authoring-guide.md` is the one source of the topics in `.anatomy/guide/`, split at its `##` headings by `src/cli/topics.ts`.
   `src/app/agentReadme.ts` repeats only the rules that every agent must keep.
   Every agent reads both, so edit them with care.
-- `docs/board-format.md` is the reference for every field, check, and command of the board tool.
+- `docs/board-format.md` is the reference for every field and check, and for patches; `node .anatomy/anatomy.mjs help` lists the commands.
 - `bin/anatomy.ts` is the board tool, and the app writes it, bundled, as `.anatomy/anatomy.mjs`.
   `src/cli/corpus.golden.txt` holds its output on the broken boards in `src/cli/corpus.ts`.
   Update it with `npx vitest run src/cli -u` when the output changes on purpose.

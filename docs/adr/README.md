@@ -14,7 +14,6 @@ In the records, `anatomy apply` and `anatomy fmt` mean the board tool, not [the 
 | [0006](0006-stable-ids-and-patch-revisions.md) | IDs never change, and revisions are made by patch. |
 | [0007](0007-design-tokens-and-no-color-only-meaning.md) | One dark look from tokens, and no meaning by color alone. |
 | [0008](0008-a-loopback-bridge-opens-folders-without-the-picker.md) | The command and a loopback bridge open a project. |
-| [0010](0010-a-tree-that-passed-is-not-tested-again-on-main.md) | A tree that passed is not tested again on main. |
 | [0011](0011-one-command-starts-one-server.md) | One command starts one server, and a single-use ticket hands it a folder. |
 | [0012](0012-a-layer-is-never-replaced-unseen.md) | A layer is never replaced unseen. |
 | [0013](0013-safety-copies-outside-the-project.md) | Safety copies outside the project are copies only. |

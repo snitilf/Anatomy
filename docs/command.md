@@ -23,7 +23,7 @@ npm install -g @snitilf/anatomy
 To remove it, run `npm uninstall -g @snitilf/anatomy`.
 With no install, write `npx @snitilf/anatomy` where this page says `anatomy`.
 
-`anatomy --help` lists the commands and flags.
+`anatomy stop` stops Anatomy, and `anatomy --help` lists the other commands and flags.
 The board tool is another program, for your agent: `node .anatomy/anatomy.mjs <command>`.
 To give your agent the steps as a skill, copy the [`skills/anatomy`](../skills/anatomy) folder into the skills folder of your agent.
 
@@ -64,8 +64,8 @@ The first four are files for your agent.
 Anatomy writes them when you click **Copy prompt** or **Send**, and when the page opens a project that has a board.
 So on a new clone, run `anatomy` before your agent needs them.
 Only older versions of Anatomy wrote `layer.backup.json`.
+If your project already commits the files that Anatomy writes, stop tracking them with `git rm -r --cached --ignore-unmatch .anatomy/README.md .anatomy/guide .anatomy/board.schema.json`.
 To keep your own version of an agent file, delete its mark (the first line, or the `$comment` key in the schema), remove its line from `.gitignore`, and commit it.
-If your project already commits them, run `git rm -r --cached --ignore-unmatch .anatomy/README.md .anatomy/guide .anatomy/board.schema.json`.
 
 ## The server
 

@@ -12,6 +12,7 @@ Only some browsers can open a folder and write to it, and two ways to open a pro
 There are two places for work, and no third.
 A project folder: Anatomy reads `.anatomy/board.json`, watches it for a new revision, and writes only inside `.anatomy/`.
 This browser: the board and its layer go in IndexedDB.
+The safety copies in the app data folder (0013) are not a third place: they are copies only.
 A save never blocks editing, and a failed save keeps the work in memory and offers an export.
 
 The `anatomy` command is the only way to open a project: the app has no folder picker, no field for a path, and no way to open one file.
