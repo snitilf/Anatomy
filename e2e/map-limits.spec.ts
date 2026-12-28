@@ -96,7 +96,7 @@ for (const file of MAP_BOARDS)
       expect(Object.entries(least).filter(([, part]) => part < 0.97)).toEqual([])
     })
 
-for (const file of ['src/examples/anatomy.board.json', 'e2e/fixtures/sixty-parts.board.json'])
+for (const file of ['e2e/fixtures/anatomy.board.json', 'e2e/fixtures/sixty-parts.board.json'])
   test(`a drag along the limits never jumps, and has the map in hand again when it comes back: ${file.replace(/^.*\/|\.board\.json$/g, '')}`, async ({
     page,
   }) => {

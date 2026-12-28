@@ -5,9 +5,9 @@ import { open, settle } from './helpers.ts'
 
 const BOARDS = [
   'e2e/fixtures/refund-approval.board.json',
-  'src/examples/anatomy.board.json',
-  'src/examples/claude-code-harness.board.json',
-  'src/examples/how-an-llm-works.board.json',
+  'e2e/fixtures/anatomy.board.json',
+  'e2e/fixtures/claude-code-harness.board.json',
+  'e2e/fixtures/how-an-llm-works.board.json',
 ]
 
 /**

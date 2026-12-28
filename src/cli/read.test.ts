@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import guideText from '../../docs/authoring-guide.md?raw'
 import exampleFeedback from './fixtures/anatomy-example.feedback.json?raw'
-import exampleBoard from '../examples/anatomy.board.json?raw'
+import exampleBoard from '../../e2e/fixtures/anatomy.board.json?raw'
 import { runAnatomy } from './anatomy'
 import { baseBoard, CORPUS, INVALID_CASES, memoryIo, runCase } from './corpus'
 import type { LooseJson } from '../util/json.ts'

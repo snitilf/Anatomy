@@ -7,7 +7,7 @@ import { expect, test } from './test.ts'
 // The rule of the focus ring: it shows only after the user moved the focus with Tab, or with an arrow key, Home or End that
 // moves it. A press of the pointer takes it away, and no other key brings it up or takes it away.
 
-const BOARD = 'src/examples/anatomy.board.json'
+const BOARD = 'e2e/fixtures/anatomy.board.json'
 /** A color nothing else has, so a ring is told from the blue of the user's own work. */
 const RING = 'rgb(1, 2, 3)'
 

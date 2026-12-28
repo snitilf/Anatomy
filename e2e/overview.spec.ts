@@ -7,9 +7,9 @@ import type { Locator, Page, TestInfo } from '@playwright/test'
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
 const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
 const EXAMPLES = [
-  { name: 'Claude Code', file: 'src/examples/claude-code-harness.board.json' },
-  { name: 'Anatomy', file: 'src/examples/anatomy.board.json' },
-  { name: 'How an LLM works', file: 'src/examples/how-an-llm-works.board.json' },
+  { name: 'Claude Code', file: 'e2e/fixtures/claude-code-harness.board.json' },
+  { name: 'Anatomy', file: 'e2e/fixtures/anatomy.board.json' },
+  { name: 'How an LLM works', file: 'e2e/fixtures/how-an-llm-works.board.json' },
 ] as const
 
 const tab = (page: Page, name: 'Map' | 'Overview') => page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name })
@@ -184,8 +184,8 @@ test('Back and Forward never carry the view of one board onto another', async ({
   await tab(page, 'Overview').click()
   await tab(page, 'Map').click()
   await page.getByRole('banner').locator('[data-board-menu]').click()
-  await page.getByRole('dialog', { name: 'Open' }).getByRole('button', { name: 'Anatomy itself' }).click()
-  await expect(page.getByRole('heading', { name: /How a board becomes a map/, level: 2 })).toBeVisible()
+  await page.getByRole('dialog', { name: 'Open' }).getByRole('button', { name: 'How Anatomy works' }).click()
+  await expect(page.getByRole('heading', { name: /How Anatomy works/, level: 2 })).toBeVisible()
   await page.goBack()
   await expect(page.getByTestId('overview')).toHaveCount(0)
   await expect(tab(page, 'Map')).toHaveAttribute('aria-current', 'page')

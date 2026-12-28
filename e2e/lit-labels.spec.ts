@@ -165,7 +165,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
   test(`the labels are gone at once when the far view starts, also one that had no free place, motion: ${reducedMotion}`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion })
     await page.setViewportSize({ width: 900, height: 640 })
-    await open(page, 'src/examples/how-an-llm-works.board.json')
+    await open(page, 'e2e/fixtures/how-an-llm-works.board.json')
     await page.locator('.react-flow__node-card[data-id="fine-tuning"]').dispatchEvent('click')
     await zoomTo(page, 0.55)
     const shown = await page.evaluate(async () => {

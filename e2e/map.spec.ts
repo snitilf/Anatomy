@@ -6,7 +6,7 @@ import { cardTransform, grabbable, nextFrame, open, settleMap, swipe, viewport, 
 
 const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
 /** An example too large to read whole on a laptop window, so it opens at the start of its flow. */
-const ANATOMY = 'src/examples/anatomy.board.json'
+const ANATOMY = 'e2e/fixtures/anatomy.board.json'
 const SIXTEEN = 'e2e/fixtures/sixteen-parts.board.json'
 const FORTY = 'e2e/fixtures/forty-parts.board.json'
 

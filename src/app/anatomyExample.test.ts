@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import raw from '../examples/anatomy.board.json?raw'
+import oldText from '../../e2e/fixtures/anatomy.board.json?raw'
+import raw from '../examples/how-anatomy-works.board.json?raw'
 import { parseBoard } from '../board/validate'
 import type { Layer } from '../layer/model'
 import { noteStatus } from '../layer/status'
@@ -13,9 +14,12 @@ import { initialState } from './state'
 
 /** The example that teaches Anatomy itself says what the app is now, and what a user made on it stays. */
 
-const parsed = parseBoard(raw)
-if (!parsed.ok) throw new Error('the example is not a valid board')
-const { board } = parsed
+const read = (text: string) => {
+  const parsed = parseBoard(text)
+  if (!parsed.ok) throw new Error('the example is not a valid board')
+  return parsed.board
+}
+const board = read(raw)
 
 const sources = Object.entries(import.meta.glob(['../**/*.{ts,tsx}', '!../**/*.test.*', '!../test/**'], { query: '?raw', import: 'default', eager: true }))
   .map(([, text]) => text as string)
@@ -24,39 +28,26 @@ const sources = Object.entries(import.meta.glob(['../**/*.{ts,tsx}', '!../**/*.t
 /** Whether the app has these words as a name: a text of its own in the code, or the start of one, such as `Send 3 to agent`. */
 const inTheApp = (name: string) => new RegExp(`(?:['"\`>]|^\\s*)${name.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`, 'm').test(sources)
 
-/** Keys, and the count on a label, are no names. */
-const isKey = (name: string) => name.length < 3 || name === 'Esc' || name.includes('+')
-
 describe('the example about Anatomy', () => {
-  it('names only buttons, pages and sections that the app has', () => {
-    const names = [...new Set([...raw.matchAll(/\*\*([^*]+)\*\*/g)].map((m) => must(m[1])))].filter((name) => !isKey(name))
-    expect(names.length).toBeGreaterThan(8)
+  it('names only buttons that the app has', () => {
+    const names = [...new Set([...raw.matchAll(/\*\*([^*]+)\*\*/g)].map((m) => must(m[1])))]
+    expect(names.sort()).toEqual(['Copy prompt', 'Send'])
     expect(names.filter((name) => !inTheApp(name))).toEqual([])
-  })
-
-  it('names the page of the notes and Send as the app does, and every tool and page', () => {
-    const label = (id: string) => board.components.find((c) => c.id === id)?.label
-    expect([label('update-review'), label('send-to-agent')]).toEqual(['Notes page', 'Send'])
-    expect(raw).not.toMatch(/Send to agent|the Review|Start here|Needs you/)
-    const says = (id: string) => board.components.find((c) => c.id === id)?.explanation ?? ''
-    for (const tool of ['Select', 'Hand', 'Pen', 'Arrow']) expect(says('canvas')).toContain(`**${tool}**`)
-    for (const page of ['Goal', 'Scope', 'Walkthroughs', 'Open items', 'References']) expect(says('overview')).toContain(`**${page}**`)
-    for (const section of ['New answers', 'Changes', 'To check', 'Not sent', 'Not finished', 'Waiting for agent', 'Done', 'Older'])
-      expect(says('update-review')).toContain(`**${section}**`)
   })
 
   it('cites only files that are there', () => {
     const paths = board.components.flatMap((c) => c.source.references ?? []).flatMap((r) => (r.path === undefined ? [] : [r.path]))
-    expect(paths.length).toBeGreaterThan(20)
+    expect(paths.length).toBe(board.components.length)
     expect(paths.filter((path) => !existsSync(path))).toEqual([])
   })
 
-  // The layer was made on revision 4: a note on the board, on every part and connection and on every step, moved cards, a line of the
+  // The example before this one had an ID of its own, so its notes stay on it. The layer was made on its revision 4: a note on the board, on every part and connection and on every step, moved cards, a line of the
   // pen, and an arrow between a part and a group. When this fails, an ID, or a step with its words and what it lights, went away.
-  it('keeps every note, mark and moved card that a user has on it', () => {
-    const read = readLayer(JSON.parse(oldLayer), board)
-    if (!read.ok) throw new Error('the layer does not read')
-    const { layer } = read
+  it('leaves every note, mark and moved card that a user has on the one before', () => {
+    const board = read(oldText)
+    const stored = readLayer(JSON.parse(oldLayer), board)
+    if (!stored.ok) throw new Error('the layer does not read')
+    const { layer } = stored
     expect(layer.notes).toHaveLength(1 + 12 + 17 + 18)
     const next = reduceBoard(initialState, { type: 'boardOpened', board, layer, warnings: [], now: new Date() }).layer!
     expect(next.notes).toEqual(layer.notes)

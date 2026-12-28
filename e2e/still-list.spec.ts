@@ -106,7 +106,7 @@ for (const [file, width, height] of [
 
 test('a note on the first step, the next walkthrough and a row picked meanwhile move no row either', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await open(page, 'src/examples/claude-code-harness.board.json')
+  await open(page, 'e2e/fixtures/claude-code-harness.board.json')
   const rows = panel(page).locator('[data-row^="walk:"]')
   const start = await walkStart(panel(page))
   const at = await middle(start)

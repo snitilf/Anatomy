@@ -57,7 +57,7 @@ export interface CliTexts {
   fields: string
 }
 
-/** `examples` maps a file name to the text of a bundled example board. */
+/** `examples` maps a file name to the text of a board. */
 export function cliOutputs(examples: Record<string, string>, texts: CliTexts): CliOutput[] {
   const [firstName, firstText] = Object.entries(examples).sort(([a], [b]) => a.localeCompare(b))[0] ?? []
   if (firstName === undefined || firstText === undefined) throw new Error('No example boards.')

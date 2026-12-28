@@ -91,9 +91,9 @@ test('the page of the folder server has one bridge token, and the bridge answers
 test('a built-in example opens from the folder server with no error, no violation, and no outside request', async ({ page }) => {
   const seen = watch(page)
   await page.goto(origin)
-  await page.getByRole('button', { name: /^Anatomy itself$/ }).click()
+  await page.getByRole('button', { name: /^How Anatomy works$/ }).click()
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
-  await expect(page.getByRole('complementary', { name: 'Sidebar' }).getByRole('heading', { level: 2, name: 'How a board becomes a map' })).toBeVisible()
+  await expect(page.getByRole('complementary', { name: 'Sidebar' }).getByRole('heading', { level: 2, name: 'How Anatomy works' })).toBeVisible()
   await page.waitForLoadState('networkidle')
   expect(seen.errors).toEqual([])
   expect(seen.failed).toEqual([])

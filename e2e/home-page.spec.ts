@@ -281,7 +281,7 @@ test('the title menu lists the other folders, the examples, the copy and Home, e
   const menu = page.getByRole('dialog', { name: 'Open' })
   // An example that was opened is a board this browser keeps. Its row under Examples is the way back to it.
   await page.locator('[data-board-menu]').click()
-  await menu.getByRole('button', { name: 'Anatomy itself' }).click()
+  await menu.getByRole('button', { name: 'How Anatomy works' }).click()
   await expect(page.getByRole('complementary').getByRole('heading', { level: 2 })).toContainText('board becomes a map')
   await homePage(page)
   await card(page, 'gamma').click()

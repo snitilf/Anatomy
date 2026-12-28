@@ -4,14 +4,18 @@ import { EXAMPLES } from '../app/examples'
 import { readFeedback } from './advice'
 import { parseBoard } from './validate'
 
-const boards = import.meta.glob('../examples/**/*.board.json', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
+const texts = import.meta.glob('../examples/**/*.board.json', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+}) as Record<string, string>
 
 describe('every bundled example board', () => {
   it('finds the examples', () => {
-    expect(Object.keys(boards).length).toBeGreaterThanOrEqual(3)
+    expect(Object.keys(texts).length).toBeGreaterThanOrEqual(3)
   })
 
-  it.each(Object.entries(boards))('%s passes the full validator without warnings', (_path, text) => {
+  it.each(Object.entries(texts))('%s passes the full validator without warnings', (_path, text) => {
     const result = parseBoard(text)
     expect(result.ok ? result.warnings : result.errors).toEqual([])
   })
@@ -19,73 +23,73 @@ describe('every bundled example board', () => {
 
 describe('the examples offered to the user', () => {
   it('list every bundled board', () => {
-    const ids = Object.values(boards).map((text) => (JSON.parse(text) as { id: string }).id)
+    const ids = Object.values(texts).map((text) => (JSON.parse(text) as { id: string }).id)
     expect(EXAMPLES.map((e) => e.boardId).sort()).toEqual(ids.sort())
   })
 })
 
-describe('the two practical examples', () => {
-  const byId = (id: string) => {
-    const raw = boards[`../examples/${EXAMPLES.find((e) => e.id === id)!.fileName}`]!
-    const board = JSON.parse(raw) as {
-      groups: { id: string }[]
-      components: { id: string; label: string; group?: string; source: { kind: string; references?: unknown[] } }[]
-      relationships: { kind: string; source: { kind: string } }[]
-      items: { kind: string; about?: string }[]
-      scenarios: { steps: unknown[] }[]
-    }
-    return board
-  }
+describe('the examples as a first look at the app', () => {
+  const boards = EXAMPLES.map((e) => {
+    const parsed = parseBoard(texts[`../examples/${e.fileName}`]!)
+    if (!parsed.ok) throw new Error(`${e.fileName} is not valid`)
+    return [e.id, parsed.board] as const
+  })
 
-  it.each(['claude-code', 'llm'])('%s has 6 to 12 parts in groups, with a few short walkthroughs', (id) => {
-    const board = byId(id)
+  it.each(boards)('%s has 6 to 12 parts, most of them in groups, and a few short walkthroughs', (_id, board) => {
     expect(board.components.length).toBeGreaterThanOrEqual(6)
     expect(board.components.length).toBeLessThanOrEqual(12)
     expect(board.groups.length).toBeGreaterThanOrEqual(2)
     expect(board.components.filter((c) => c.group).length).toBeGreaterThan(board.components.length / 2)
-    expect(board.scenarios.length).toBeGreaterThanOrEqual(3)
-    for (const scenario of board.scenarios) {
-      expect(scenario.steps.length).toBeGreaterThanOrEqual(3)
-      expect(scenario.steps.length).toBeLessThanOrEqual(6)
+    expect(board.scenarios.length).toBeGreaterThanOrEqual(2)
+    for (const { steps } of board.scenarios) {
+      expect(steps.length).toBeGreaterThanOrEqual(3)
+      expect(steps.length).toBeLessThanOrEqual(6)
     }
   })
 
-  it.each(['claude-code', 'llm'])('%s cites a source for every documented claim and says what it assumes', (id) => {
-    const board = byId(id)
-    expect(board.items.some((i) => i.kind === 'assumption')).toBe(true)
-    for (const c of board.components) {
-      if (c.source.kind === 'documented-intent') expect(c.source.references?.length).toBeGreaterThan(0)
-    }
-  })
-
-  it('the language model board uses open items of every kind', () => {
-    const board = byId('llm')
-    expect(board.items.some((i) => i.kind === 'unknown')).toBe(true)
-    expect(board.items.some((i) => i.kind === 'question')).toBe(true)
-  })
-
-  it('the Claude Code board leaves nothing open: every claim was checked against the documentation', () => {
-    const board = byId('claude-code')
-    expect(board.items.map((i) => i.kind).filter((kind) => kind !== 'assumption')).toEqual([])
+  it.each(boards)('%s leaves nothing open: a visitor meets no question, assumption or unknown', (_id, board) => {
+    expect(board.items).toEqual([])
     expect(board.relationships.filter((r) => r.kind === 'unknown')).toEqual([])
-    // Most parts cite the documentation, and a reference is a label: a path names a file, and the documentation is none.
-    const documented = board.components.filter((c) => c.source.kind === 'documented-intent')
-    expect(documented.length).toBeGreaterThan(board.components.length / 2)
-    for (const c of board.components) for (const reference of c.source.references ?? []) expect(reference).not.toHaveProperty('path')
   })
 
-  it('the Claude Code board marks its one suggestion as a proposal', () => {
-    const board = byId('claude-code')
-    expect(board.components.filter((c) => c.source.kind === 'agent-proposal').map((c) => c.id)).toEqual(['format-hook'])
-    const kinds = new Set(board.relationships.map((r) => r.kind))
-    for (const kind of ['calls', 'sends-data-to', 'triggers']) expect(kinds).toContain(kind)
+  it.each(boards)('%s says little at a time', (_id, board) => {
+    const long = (texts: string[], most: number) => texts.filter((text) => text.length > most)
+    expect(long([...board.components.map((c) => c.summary), ...board.groups.map((g) => g.description ?? '')], 70)).toEqual([])
+    expect(
+      long(
+        [...board.components, ...board.relationships].map((c) => c.explanation ?? ''),
+        300,
+      ),
+    ).toEqual([])
+    expect(
+      long(
+        board.scenarios.flatMap((s) => s.steps.map((step) => step.caption)),
+        110,
+      ),
+    ).toEqual([])
   })
 
-  it('the language model board says what is not public as unknown items', () => {
-    const board = byId('llm')
-    expect(board.items.filter((i) => i.kind === 'unknown').length).toBeGreaterThanOrEqual(4)
-    const kinds = new Set(board.relationships.map((r) => r.kind))
-    for (const kind of ['calls', 'sends-data-to', 'stores-in']) expect(kinds).toContain(kind)
+  it.each(boards)('%s lights the lines between the parts of a step, each with both its ends', (_id, board) => {
+    const lines = new Map(board.relationships.map((r) => [r.id, r]))
+    for (const { title, steps } of board.scenarios)
+      for (const { highlight, caption } of steps) {
+        const lit = highlight.flatMap((id) => lines.get(id) ?? [])
+        const parts = highlight.filter((id) => !lines.has(id))
+        if (parts.length > 1) expect(lit.length, `${title}: ${caption}`).toBeGreaterThan(0)
+        for (const line of lit) expect(parts, `${title}: ${caption}`).toEqual(expect.arrayContaining([line.from, line.to]))
+      }
+  })
+
+  it('the Claude Code board cites the documentation, by a label: a path names a file, and the documentation is none', () => {
+    const claude = boards.find(([id]) => id === 'claude-code')![1]
+    for (const { source } of [...claude.components, ...claude.relationships]) {
+      expect(source.kind).toBe('documented-intent')
+      for (const reference of source.references) expect(reference).not.toHaveProperty('path')
+    }
+  })
+
+  it('name no version of a model, which would soon be an old one', () => {
+    for (const text of Object.values(texts)) expect(text).not.toMatch(/(Opus|Sonnet|Haiku|Fable|GPT|Gemini)[ -]?\d/)
   })
 })
 

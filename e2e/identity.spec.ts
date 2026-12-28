@@ -109,7 +109,7 @@ test.describe('the mark of Anatomy', () => {
     const colors = await markColors(mark)
     expect(colors.shapes).toEqual([{ tag: 'path', fill: colors.fg, stroke: 'none' }])
     // With a board open, the mark in the name of the board stands where it stood.
-    await page.getByRole('button', { name: /^Anatomy itself$/ }).click()
+    await page.getByRole('button', { name: /^How Anatomy works$/ }).click()
     await expect(page.getByRole('navigation', { name: 'Places' })).toBeVisible()
     const onBoard = (await banner.getByTestId('brand-mark').boundingBox())!
     expect([onBoard.x, onBoard.y]).toEqual([m.x, m.y])
@@ -118,7 +118,7 @@ test.describe('the mark of Anatomy', () => {
   test('is one size in the text color inside the name of the board', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto('/')
-    await page.getByRole('button', { name: /^Anatomy itself$/ }).click()
+    await page.getByRole('button', { name: /^How Anatomy works$/ }).click()
     await expect(page.getByRole('navigation', { name: 'Places' })).toBeVisible()
     const mark = page.getByRole('banner').getByTestId('brand-mark')
     await expect(mark).toBeVisible()

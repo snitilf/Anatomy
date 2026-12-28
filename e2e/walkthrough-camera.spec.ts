@@ -8,9 +8,9 @@ import { expect, test } from './test.ts'
 import { dragMap, focusOf, open, play, raw, showSidebar, viewport, walkStart, RING_SHOWN } from './helpers.ts'
 
 const BOARDS = [
-  ['claude code harness', 'src/examples/claude-code-harness.board.json'],
-  ['anatomy', 'src/examples/anatomy.board.json'],
-  ['large language model', 'src/examples/how-an-llm-works.board.json'],
+  ['claude code harness', 'e2e/fixtures/claude-code-harness.board.json'],
+  ['anatomy', 'e2e/fixtures/anatomy.board.json'],
+  ['large language model', 'e2e/fixtures/how-an-llm-works.board.json'],
   ['refund approval', 'e2e/fixtures/refund-approval.board.json'],
   ['url shortener', 'e2e/fixtures/url-shortener.board.json'],
   ['agent loop hub', 'e2e/fixtures/agent-loop-hub.board.json'],
@@ -110,7 +110,7 @@ for (const [name, file] of BOARDS) {
 /** With motion on, a focused card that is off screen could cut the glide short, as the map pans to it. */
 test.describe('with motion', () => {
   test.use({ reducedMotion: 'no-preference' })
-  const FILE = 'src/examples/how-an-llm-works.board.json'
+  const FILE = 'e2e/fixtures/how-an-llm-works.board.json'
   const walk = raw(FILE).scenarios[0]!
 
   /** Zoomed in and panned until no card of the first step is on screen. */

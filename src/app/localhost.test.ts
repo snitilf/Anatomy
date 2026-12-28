@@ -1,11 +1,11 @@
 import { IDBFactory } from 'fake-indexeddb'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import example from '../examples/anatomy.board.json'
+import example from '../../e2e/fixtures/anatomy.board.json'
 import { board as boardSchema, type Board } from '../board/schema'
 import { emptyLayer, type Layer } from '../layer/model'
 import { storedLayer } from '../layer/stored'
 import { openStore, StorageError } from '../workspace/db'
-import { keepsWork, leaveLocalhost, wayFromLocalhost } from './localhost'
+import { keepsWork, leaveLocalhost, listBoards, wayFromLocalhost } from './localhost'
 
 const EXAMPLE = boardSchema.parse(example)
 const OWN: Board = { ...EXAMPLE, id: 'refund-approval' }
@@ -96,5 +96,25 @@ describe('the work that a browser keeps at an address', () => {
     expect(await keepsWork(failing('unavailable'))).toBe(false)
     expect(await keepsWork(failing('blocked'))).toBe(true)
     expect(await keepsWork(failing('failed'))).toBe(true)
+  })
+})
+
+describe('the boards that are listed', () => {
+  const listed = async () => {
+    const store = await openStore()
+    const ids = (await listBoards(store)).map(({ id }) => id)
+    store.close()
+    return ids
+  }
+
+  it('leave out an example of before that was only looked at', async () => {
+    await keeping(EXAMPLE, layer({}))
+    await keeping(OWN)
+    expect(await listed()).toEqual([OWN.id])
+  })
+
+  it('hold an example of before with a note on it, since no card opens it', async () => {
+    await keeping(EXAMPLE, layer({ positions: { canvas: { x: 1, y: 2 } } }))
+    expect(await listed()).toEqual([EXAMPLE.id])
   })
 })

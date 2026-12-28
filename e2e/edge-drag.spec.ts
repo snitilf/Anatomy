@@ -178,7 +178,7 @@ test('the end of an arrow held at the edge takes the map along, drawn or moved',
 
 test('a part beside the walkthrough bar is dragged at its height, and the map stays', async ({ page }) => {
   await page.clock.install()
-  await open(page, 'src/examples/how-an-llm-works.board.json')
+  await open(page, 'e2e/fixtures/how-an-llm-works.board.json')
   await (await walkStart(page.getByRole('complementary', { name: 'Sidebar' }))).click()
   const player = page.getByRole('region', { name: /^Walkthrough:/ })
   await player.getByRole('button', { name: /^Next/ }).click()

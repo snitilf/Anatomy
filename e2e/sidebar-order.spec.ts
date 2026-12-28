@@ -7,7 +7,7 @@ import { everyState, seedFolder } from './states.ts'
 const WORST = 'e2e/fixtures/worst-text.board.json'
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
 
-const EXAMPLES = ['How Claude Code works', 'Anatomy itself', 'How a language model works'] as const
+const EXAMPLES = ['How Claude Code works', 'How Anatomy works', 'How a language model works'] as const
 
 async function openExample(page: Page, title: string) {
   await page.goto('/')

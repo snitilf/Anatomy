@@ -3,9 +3,9 @@ import { expect, test } from './test.ts'
 import { open, pickPart, pointerRules, settleMap, tokenColor } from './helpers.ts'
 
 const BOARDS = [
-  { name: 'anatomy', file: 'src/examples/anatomy.board.json' },
-  { name: 'claude code harness', file: 'src/examples/claude-code-harness.board.json' },
-  { name: 'large language model', file: 'src/examples/how-an-llm-works.board.json' },
+  { name: 'anatomy', file: 'e2e/fixtures/anatomy.board.json' },
+  { name: 'claude code harness', file: 'e2e/fixtures/claude-code-harness.board.json' },
+  { name: 'large language model', file: 'e2e/fixtures/how-an-llm-works.board.json' },
   { name: 'refund approval', file: 'e2e/fixtures/refund-approval.board.json' },
   { name: 'url shortener', file: 'e2e/fixtures/url-shortener.board.json' },
   { name: 'sixteen parts', file: 'e2e/fixtures/sixteen-parts.board.json' },
@@ -124,7 +124,7 @@ test('a lit line takes the hue of the group it leads to: Validator selected, the
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await open(page, 'src/examples/anatomy.board.json')
+  await open(page, 'e2e/fixtures/anatomy.board.json')
   await pickPart(page, 'validator')
   const stroke = (id: string) =>
     page.locator(`.react-flow__edge[data-id="${id}"] path.react-flow__edge-path`).evaluate((el) => {
@@ -144,7 +144,7 @@ test('a lit line takes the hue of the group it leads to: Validator selected, the
 
 test('a hovered or focused line takes the hue of its target, with no part selected', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await open(page, 'src/examples/anatomy.board.json')
+  await open(page, 'e2e/fixtures/anatomy.board.json')
   const edge = page.locator('.react-flow__edge[data-id="validator-to-canvas"]')
   const path = edge.locator('path.react-flow__edge-path')
   const rest = await path.evaluate((el) => parseFloat(getComputedStyle(el).strokeWidth))
@@ -169,7 +169,7 @@ test('a hovered or focused line takes the hue of its target, with no part select
 
 test('selecting a line leaves the order of the lines as it was', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await open(page, 'src/examples/anatomy.board.json')
+  await open(page, 'e2e/fixtures/anatomy.board.json')
   const layers = () =>
     page.locator('.react-flow__edge').evaluateAll((all) => all.map((el) => `${el.getAttribute('data-id')}:${getComputedStyle(el.closest('svg')!).zIndex}`))
   const before = await layers()

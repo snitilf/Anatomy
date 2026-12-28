@@ -10,6 +10,15 @@ export const boardSources = {
   ...import.meta.glob('../canvas/fixtures/*.board.json', { query: '?raw', import: 'default', eager: true }),
 } as Record<string, string>
 
+/**
+ * A board without the places its author set, as the app lays it out by itself. The built-in examples are staged by hand, and a
+ * rule about where the layout puts a part is checked on this.
+ */
+export const unstaged = (b: Board): Board => ({
+  ...b,
+  components: b.components.map(({ position: _p, ...part }) => part),
+})
+
 /** The file name of a board source path. */
 export const fileName = (path: string) => path.split('/').pop() as string
 

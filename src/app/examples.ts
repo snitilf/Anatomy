@@ -25,29 +25,29 @@ export const EXAMPLES: readonly Example[] = [
   {
     id: 'claude-code',
     title: 'How Claude Code works',
-    description: 'What happens between your prompt and a change in your repository.',
-    fileName: 'claude-code-harness.board.json',
-    boardId: 'claude-code-harness',
+    description: 'What happens between your prompt and a change in your project.',
+    fileName: 'how-claude-code-works.board.json',
+    boardId: 'how-claude-code-works',
     walkthroughs: 4,
-    load: () => import('../examples/claude-code-harness.board.json?raw').then((m) => m.default),
+    load: () => import('../examples/how-claude-code-works.board.json?raw').then((m) => m.default),
   },
   {
     id: 'anatomy',
-    title: 'Anatomy itself',
-    description: 'How this app turns a board file into a map.',
-    fileName: 'anatomy.board.json',
-    boardId: 'anatomy-app',
-    walkthroughs: 4,
-    load: () => import('../examples/anatomy.board.json?raw').then((m) => m.default),
+    title: 'How Anatomy works',
+    description: 'How your agent draws a map, and answers what you ask on it.',
+    fileName: 'how-anatomy-works.board.json',
+    boardId: 'how-anatomy-works',
+    walkthroughs: 2,
+    load: () => import('../examples/how-anatomy-works.board.json?raw').then((m) => m.default),
   },
   {
     id: 'llm',
     title: 'How a language model works',
-    description: 'How a model like Opus 5.5 turns a prompt into an answer.',
-    fileName: 'how-an-llm-works.board.json',
-    boardId: 'how-an-llm-works',
-    walkthroughs: 4,
-    load: () => import('../examples/how-an-llm-works.board.json?raw').then((m) => m.default),
+    description: 'How a model turns your prompt into an answer, one word at a time.',
+    fileName: 'how-language-models-work.board.json',
+    boardId: 'how-language-models-work',
+    walkthroughs: 3,
+    load: () => import('../examples/how-language-models-work.board.json?raw').then((m) => m.default),
   },
 ]
 
@@ -82,3 +82,8 @@ export function preloadExamples(): void {
 export function isExampleBoard(boardId: string): boolean {
   return EXAMPLES.some((example) => example.boardId === boardId)
 }
+
+/** The boards that were the examples before. A browser may still keep one, with notes of the user on it. */
+const PAST = ['claude-code-harness', 'anatomy-app', 'how-an-llm-works']
+
+export const isPastExample = (boardId: string): boolean => PAST.includes(boardId)

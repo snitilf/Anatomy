@@ -36,18 +36,19 @@ async function measure(): Promise<Row[]> {
   ]
 
   const exampleDir = new URL('src/examples/', rootUrl)
-  const examples: Record<string, string> = {}
   for (const name of readdirSync(exampleDir)
     .filter((file) => file.endsWith('.board.json'))
     .sort()) {
     const text = readFileSync(new URL(name, exampleDir), 'utf8')
-    examples[name] = text
     rows.push(row(`example board ${name}`, text, 'json'))
     rows.push(row(`  same, minified`, JSON.stringify(JSON.parse(text)), 'json'))
   }
 
   // The output of the anatomy tool. tokenBudget.test.ts guards these rows too.
-  for (const output of cliOutputs(examples, { guide, fields })) rows.push(row(output.name, output.text, output.kind))
+  const measured = {
+    'anatomy.board.json': readFileSync(new URL('e2e/fixtures/anatomy.board.json', rootUrl), 'utf8'),
+  }
+  for (const output of cliOutputs(measured, { guide, fields })) rows.push(row(output.name, output.text, output.kind))
   return rows
 }
 

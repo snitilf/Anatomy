@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 
 const EXAMPLES = [
   { name: /^How Claude Code works$/, title: 'How Claude Code works' },
-  { name: /^Anatomy itself$/, title: 'How a board becomes a map' },
+  { name: /^How Anatomy works$/, title: 'How Anatomy works' },
   { name: /^How a language model works$/, title: 'How a language model works' },
 ]
 
@@ -21,9 +21,9 @@ test.describe('the examples load when the user opens one', () => {
             const done = (performance.getEntriesByType('resource') as PerformanceResourceTiming[]).filter((e) => e.responseEnd > 0).map((e) => e.name)
             return [
               /\/Canvas-[^/]*\.js$/,
-              /\/anatomy\.board-[^/]*\.js$/,
-              /\/claude-code-harness\.board-[^/]*\.js$/,
-              /\/how-an-llm-works\.board-[^/]*\.js$/,
+              /\/how-anatomy-works\.board-[^/]*\.js$/,
+              /\/how-claude-code-works\.board-[^/]*\.js$/,
+              /\/how-language-models-work\.board-[^/]*\.js$/,
             ].every((re) => done.some((n) => re.test(n)))
           }),
         )

@@ -1,0 +1,617 @@
+{
+  "format": "anatomy-board",
+  "schemaVersion": 1,
+  "id": "how-claude-code-works",
+  "revision": 2,
+  "title": "How Claude Code works",
+  "goal": "See what happens between your prompt and a change in your project, and where you can step in.",
+  "scope": {
+    "includes": [
+      "The loop: the model proposes, Claude Code checks and runs, and the result goes back",
+      "What Claude knows about your project",
+      "Three ways to extend it: hooks, subagents, and MCP servers"
+    ],
+    "excludes": [
+      "Cloud sessions, the desktop app, and the editor extensions",
+      "Plugins, and every setting in detail"
+    ]
+  },
+  "groups": [
+    {
+      "id": "loop",
+      "label": "The loop",
+      "description": "Claude Code runs this loop until the task is done."
+    },
+    {
+      "id": "knowledge",
+      "label": "What it knows",
+      "description": "Instructions that you write once."
+    },
+    {
+      "id": "extensions",
+      "label": "Ways to extend it",
+      "description": "Your own checks, helpers, and outside tools."
+    }
+  ],
+  "components": [
+    {
+      "id": "you",
+      "label": "You",
+      "summary": "Give the task, approve steps, and steer.",
+      "explanation": "You start the loop with a prompt, and you stay in charge.\n\nPress `Esc` to stop Claude at any time. You can also type a correction while it works.",
+      "source": {
+        "kind": "documented-intent",
+        "references": [
+          {
+            "label": "Claude Code docs: How Claude Code works"
+          }
+        ]
+      },
+      "position": {
+        "x": 816,
+        "y": 0
+      }
+    },
+    {
+      "id": "project",
+      "label": "Your project",
+      "summary": "Your files, git, and terminal. The change lands here.",
+      "explanation": "Claude Code works in the folder where you start it.\n\nIt saves a checkpoint before it edits a file. Run `/rewind` to undo its edits. What a shell command changed stays.",
+      "source": {
+        "kind": "documented-intent",
+        "references": [
+          {
+            "label": "Claude Code docs: Checkpointing"
+          }
+        ]
+      },
+      "position": {
+        "x": 0,
+        "y": 376
+      }
+    },
+    {
+      "id": "context-window",
+      "label": "Context window",
+      "group": "loop",
+      "summary": "Everything the model sees now. It fills up as you work.",
+      "explanation": "It holds your conversation, the files Claude read, and the output of commands.\n\nWhen it is almost full, Claude Code **compacts** it: a summary takes the place of the older parts. Run `/context` to see what fills it.",
+      "source": {
+        "kind": "documented-intent",
+        "references": [
+          {
+            "label": "Claude Code docs: Explore the context window"
+          }
+        ]
+      },
+      "position": {
+        "x": 400,
+        "y": 200
+      }
+    },
+    {
+      "id": "model",
+      "label": "Claude model",
+      "group": "loop",
+      "summary": "Reads the context and proposes the next step.",
+      "explanation": "The model chooses the next step: a tool call, or a reply to you.\n\nIt only **proposes**. It runs nothing by itself.",
+      "source": {
+        "kind": "documented-intent",
+        "references": [
+          {
+            "label": "Claude Code docs: How Claude Code works"
+          }
+        ]
+      },
+      "position": {
+        "x": 800,
+        "y": 200
+      }
+    },
+    {
+      "id": "permission-check",
+      "label": "Permission check",
+      "group": "loop",
+      "summary": "Decides before a tool runs: go, ask you, or refuse.",
+      "explanation": "Your rules decide first: **deny**, then **ask**, then **allow**.\n\nThe permission mode decides the rest. Manual mode asks you before file edits and most commands. Plan mode explores first, and shows you a plan.",
+      "source": {
+        "kind": "documented-intent",
+        "references": [
+          {
+            "label": "Claude Code docs: Configure permissions"
+          }
+        ]
+      },
+      "position": {
+        "x": 816,
+        "y": 376
+      }
+    },
+    {
+      "id": "tools",
+      "label": "Tools",
+      "group": "loop",
+      "summary": "Read and edit files, search, and run commands.",
+      "explanation": "Tools are how Claude acts. Without them, it could only answer with text.\n\nEvery result goes back into the context, so the next step builds on it.",
+      "source": {
+        "kind": "documented-intent",
+        "references": [
+          {
+            "label": "Claude Code docs: How Claude Code works"
+          }
+        ]
+      },
+      "position": {
+        "x": 400,
+        "y": 376
+      }
+    },
+    {
+      "id": "claude-md",
+      "label": "CLAUDE.md",
+      "group": "knowledge",
+      "summary": "Your standing instructions. Loaded in every session.",
+      "explanation": "Write down what Claude must know each time, such as build commands and conventions.\n\nIt is guidance, not a lock. To block an action for certain, use a permission rule or a hook.",
+      "source": {
+        "kind": "documented-intent",
+        "references": [
+          {
+            "label": "Claude Code docs: How Claude remembers your project"
+          }
+        ]
+      },
+      "position": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "skills",
+      "label": "Skills",
+      "group": "knowledge",
+      "summary": "Instructions for one kind of task. Loaded when needed.",
+      "explanation": "A skill is a `SKILL.md` file. Claude sees its short description from the start, and loads the full text only when it uses the skill.\n\nYou can also start one yourself with `/skill-name`.",
+      "source": {
+        "kind": "documented-intent",
+        "references": [
+          {
+            "label": "Claude Code docs: Extend Claude with skills"
+          }
+        ]
+      },
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "hooks",
+      "label": "Hooks",
+      "group": "extensions",
+      "summary": "Your own commands, run at set moments. Can block a step.",
+      "explanation": "A hook runs every time, whatever the model decides. For example, it can block a command or format each file after an edit.",
+      "source": {
+        "kind": "documented-intent",
+        "references": [
+          {
+            "label": "Claude Code docs: Automate actions with hooks"
+          }
+        ]
+      },
+      "position": {
+        "x": 816,
+        "y": 600
+      }
+    },
+    {
+      "id": "subagents",
+      "label": "Subagents",
+      "group": "extensions",
+      "summary": "Helpers with their own context. Only the result comes back.",
+      "explanation": "A subagent works in its own context window, often in the background, so yours stays small.\n\nYour permission rules hold for it too.",
+      "source": {
+        "kind": "documented-intent",
+        "references": [
+          {
+            "label": "Claude Code docs: Create custom subagents"
+          }
+        ]
+      },
+      "position": {
+        "x": 400,
+        "y": 600
+      }
+    },
+    {
+      "id": "mcp-servers",
+      "label": "MCP servers",
+      "group": "extensions",
+      "summary": "Connect outside tools, such as an issue tracker.",
+      "explanation": "**MCP** is an open standard. A server gives Claude new tools for a service or a database.\n\nPermission rules hold for these tools too.",
+      "source": {
+        "kind": "documented-intent",
+        "references": [
+          {
+            "label": "Claude Code docs: Connect Claude Code to tools via MCP"
+          }
+        ]
+      },
+      "position": {
+        "x": 0,
+        "y": 600
+      }
+    }
+  ],
+  "relationships": [
+    {
+      "id": "prompt",
+      "from": "you",
+      "to": "context-window",
+      "kind": "sends-data-to",
+      "label": "your prompt",
+      "explanation": "Your prompt joins the conversation and starts the loop.",
+      "source": {
+        "kind": "documented-intent",
+        "references": [
+          {
+            "label": "Claude Code docs: Explore the context window"
+          }
+        ]
+      }
+    },
+    {
+      "id": "context-to-model",
+      "from": "context-window",
+      "to": "model",
+      "kind": "sends-data-to",
+      "label": "the context",
+      "explanation": "On each turn of the loop, the model reads the whole context.",
+      "source": {
+        "kind": "documented-intent",
+        "references": [
+          {
+            "label": "Claude Code docs: Explore the context window"
+          }
+        ]
+      }
+    },
+    {
+      "id": "model-to-check",
+      "from": "model",
+      "to": "permission-check",
+      "kind": "sends-data-to",
+      "label": "proposed step",
+      "explanation": "The model asks for a tool. Nothing has run yet.",
+      "source": {
+        "kind": "documented-intent",
+        "references": [
+          {
+            "label": "Claude Code docs: Configure permissions"
+          }
+        ]
+      }
+    },
+    {
+      "id": "reply",
+      "from": "model",
+      "to": "you",
+      "kind": "sends-data-to",
+      "label": "the answer",
+      "explanation": "When the task is done, or Claude needs to know more, it replies to you.",
+      "source": {
+        "kind": "documented-intent",
+        "references": [
+          {
+            "label": "Claude Code docs: How Claude Code works"
+          }
+        ]
+      }
+    },
+    {
+      "id": "approval",
+      "from": "you",
+      "to": "permission-check",
+      "kind": "sends-data-to",
+      "label": "yes or no",
+      "explanation": "You are asked only when your rules and the mode do not already decide.",
+      "source": {
+        "kind": "documented-intent",
+        "references": [
+          {
+            "label": "Claude Code docs: Configure permissions"
+          }
+        ]
+      }
+    },
+    {
+      "id": "check-to-tools",
+      "from": "permission-check",
+      "to": "tools",
+      "kind": "triggers",
+      "label": "approved",
+      "explanation": "Only an approved step reaches a tool.",
+      "source": {
+        "kind": "documented-intent",
+        "references": [
+          {
+            "label": "Claude Code docs: Configure permissions"
+          }
+        ]
+      }
+    },
+    {
+      "id": "tools-to-project",
+      "from": "tools",
+      "to": "project",
+      "kind": "calls",
+      "label": "reads and edits",
+      "explanation": "This is where the change that you asked for is made.",
+      "source": {
+        "kind": "documented-intent",
+        "references": [
+          {
+            "label": "Claude Code docs: How Claude Code works"
+          }
+        ]
+      }
+    },
+    {
+      "id": "results",
+      "from": "tools",
+      "to": "context-window",
+      "kind": "sends-data-to",
+      "label": "results",
+      "explanation": "The result closes the loop. The model reads it and proposes the next step.",
+      "source": {
+        "kind": "documented-intent",
+        "references": [
+          {
+            "label": "Claude Code docs: How Claude Code works"
+          }
+        ]
+      }
+    },
+    {
+      "id": "claude-md-to-context",
+      "from": "claude-md",
+      "to": "context-window",
+      "kind": "sends-data-to",
+      "label": "every session",
+      "explanation": "It is loaded before you type, and again after the context is compacted.",
+      "source": {
+        "kind": "documented-intent",
+        "references": [
+          {
+            "label": "Claude Code docs: Explore the context window"
+          }
+        ]
+      }
+    },
+    {
+      "id": "skills-to-context",
+      "from": "skills",
+      "to": "context-window",
+      "kind": "sends-data-to",
+      "label": "when used",
+      "explanation": "The full text joins the context only when the skill is used.",
+      "source": {
+        "kind": "documented-intent",
+        "references": [
+          {
+            "label": "Claude Code docs: Extend Claude with skills"
+          }
+        ]
+      }
+    },
+    {
+      "id": "hooks-to-check",
+      "from": "hooks",
+      "to": "permission-check",
+      "kind": "sends-data-to",
+      "label": "can block",
+      "explanation": "A hook can stop a step before it runs, even one that your rules allow.",
+      "source": {
+        "kind": "documented-intent",
+        "references": [
+          {
+            "label": "Claude Code docs: Configure permissions"
+          }
+        ]
+      }
+    },
+    {
+      "id": "tools-to-subagents",
+      "from": "tools",
+      "to": "subagents",
+      "kind": "calls",
+      "label": "a task",
+      "explanation": "Claude starts a subagent like any other tool, and gets its result back.",
+      "source": {
+        "kind": "documented-intent",
+        "references": [
+          {
+            "label": "Claude Code docs: Create custom subagents"
+          }
+        ]
+      }
+    },
+    {
+      "id": "tools-to-mcp",
+      "from": "tools",
+      "to": "mcp-servers",
+      "kind": "calls",
+      "label": "a request",
+      "explanation": "The server does the work in the outside service, and its answer comes back as a result.",
+      "source": {
+        "kind": "documented-intent",
+        "references": [
+          {
+            "label": "Claude Code docs: Connect Claude Code to tools via MCP"
+          }
+        ]
+      }
+    }
+  ],
+  "items": [],
+  "scenarios": [
+    {
+      "id": "fix-a-failing-test",
+      "title": "Fix a failing test",
+      "summary": "The whole loop, from your prompt to the fix.",
+      "steps": [
+        {
+          "caption": "You write: \"Fix the failing test.\"",
+          "highlight": [
+            "you",
+            "prompt",
+            "context-window"
+          ]
+        },
+        {
+          "caption": "The model reads the context and proposes a first step: run the tests.",
+          "highlight": [
+            "context-window",
+            "context-to-model",
+            "model"
+          ]
+        },
+        {
+          "caption": "Claude Code checks the step and asks you. You say yes.",
+          "highlight": [
+            "model",
+            "model-to-check",
+            "permission-check",
+            "approval",
+            "you"
+          ]
+        },
+        {
+          "caption": "The tests run in your project. The output goes back into the context, so the model sees what fails.",
+          "highlight": [
+            "permission-check",
+            "check-to-tools",
+            "tools",
+            "tools-to-project",
+            "project",
+            "results",
+            "context-window"
+          ]
+        },
+        {
+          "caption": "The loop goes on: read, edit, test, until the tests pass.",
+          "highlight": [
+            "context-window",
+            "context-to-model",
+            "model",
+            "model-to-check",
+            "permission-check",
+            "check-to-tools",
+            "tools",
+            "results"
+          ]
+        },
+        {
+          "caption": "Claude tells you what it changed. You can ask for more, and the loop starts again.",
+          "highlight": [
+            "model",
+            "reply",
+            "you"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "say-no",
+      "title": "You say no",
+      "summary": "A step that you refuse never runs.",
+      "steps": [
+        {
+          "caption": "The model proposes a command that deletes files.",
+          "highlight": [
+            "model",
+            "model-to-check",
+            "permission-check"
+          ]
+        },
+        {
+          "caption": "You say no, and add why. The command does not run.",
+          "highlight": [
+            "you",
+            "approval",
+            "permission-check"
+          ]
+        },
+        {
+          "caption": "Claude reads your reason and looks for another way.",
+          "highlight": [
+            "context-window",
+            "context-to-model",
+            "model"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "teach-it",
+      "title": "Teach it your project",
+      "summary": "Say it once, not in every prompt.",
+      "steps": [
+        {
+          "caption": "CLAUDE.md is loaded in every session. Put your build commands and conventions here.",
+          "highlight": [
+            "claude-md",
+            "claude-md-to-context",
+            "context-window"
+          ]
+        },
+        {
+          "caption": "A skill holds the steps for one kind of task. It is loaded only when it is used.",
+          "highlight": [
+            "skills",
+            "skills-to-context",
+            "context-window"
+          ]
+        },
+        {
+          "caption": "What you say only in the chat can fade when a long session is compacted. CLAUDE.md is loaded again.",
+          "highlight": [
+            "context-window",
+            "claude-md",
+            "claude-md-to-context"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "extend-it",
+      "title": "Make it do more",
+      "summary": "Your own checks, helpers, and outside tools.",
+      "steps": [
+        {
+          "caption": "A hook runs before a tool. It can block what you never want to happen.",
+          "highlight": [
+            "hooks",
+            "hooks-to-check",
+            "permission-check"
+          ]
+        },
+        {
+          "caption": "A subagent takes a big search off your hands. Only its result comes back.",
+          "highlight": [
+            "tools",
+            "tools-to-subagents",
+            "subagents"
+          ]
+        },
+        {
+          "caption": "An MCP server connects a service, such as your issue tracker.",
+          "highlight": [
+            "tools",
+            "tools-to-mcp",
+            "mcp-servers"
+          ]
+        }
+      ]
+    }
+  ]
+}

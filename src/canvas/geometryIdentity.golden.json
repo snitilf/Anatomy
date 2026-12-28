@@ -1,5 +1,163 @@
 {
-  "src/examples/anatomy.board.json": {
+  "src/examples/how-anatomy-works.board.json": {
+    "solved": {
+      "edges": {
+        "agent-writes": "de1e74406939",
+        "board-opens": "9474d7743ee9",
+        "check-to-map": "5a96b11df05f",
+        "map-to-notes": "e769e663563a",
+        "notes-send": "6438bf3eb6fa",
+        "agent-reads": "6cf5a6e8cf93"
+      },
+      "groups": "4caab680a08f",
+      "ends": "6169baaa040c",
+      "solved": "431e9eff7576",
+      "noRoom": "4f53cda18c2b"
+    },
+    "movedOnce": {
+      "edges": {
+        "board-opens": "9474d7743ee9",
+        "check-to-map": "5a96b11df05f",
+        "map-to-notes": "e769e663563a",
+        "notes-send": "6438bf3eb6fa",
+        "agent-writes": "597e4d14afd9",
+        "agent-reads": "e4cd28dfe5bb"
+      },
+      "groups": "4caab680a08f",
+      "ends": "6169baaa040c",
+      "solved": "5c921e9845aa",
+      "noRoom": "4f53cda18c2b"
+    },
+    "checked": "60ec11e7981f"
+  },
+  "src/examples/how-claude-code-works.board.json": {
+    "solved": {
+      "edges": {
+        "prompt": "dc1cb528e7f1",
+        "context-to-model": "094a53a86496",
+        "model-to-check": "0be185805dcd",
+        "reply": "a4d5cf2a29a8",
+        "approval": "348e9ca5b23b",
+        "check-to-tools": "359ab49b1f2c",
+        "tools-to-project": "c86dd8d5fe1b",
+        "results": "76f8326e267f",
+        "claude-md-to-context": "5ed799936530",
+        "skills-to-context": "2d033db07270",
+        "hooks-to-check": "7354dabead74",
+        "tools-to-subagents": "597c6b687b8b",
+        "tools-to-mcp": "167fd4b8eade"
+      },
+      "groups": "601e065d25d6",
+      "ends": "80ec87f8afab",
+      "solved": "40e9bcddf2ed",
+      "noRoom": "ddaa8d6d9c1c"
+    },
+    "movedOnce": {
+      "edges": {
+        "context-to-model": "094a53a86496",
+        "model-to-check": "0be185805dcd",
+        "check-to-tools": "359ab49b1f2c",
+        "tools-to-project": "c86dd8d5fe1b",
+        "results": "76f8326e267f",
+        "claude-md-to-context": "5ed799936530",
+        "skills-to-context": "2d033db07270",
+        "hooks-to-check": "7354dabead74",
+        "tools-to-subagents": "597c6b687b8b",
+        "tools-to-mcp": "167fd4b8eade",
+        "prompt": "fde4fe6ab32b",
+        "reply": "2aa803fd7b9a",
+        "approval": "b735d980cd6f"
+      },
+      "groups": "601e065d25d6",
+      "ends": "80ec87f8afab",
+      "solved": "8abef68cf433",
+      "noRoom": "b92519cb3542"
+    },
+    "checked": "60ec11e7981f"
+  },
+  "src/examples/how-language-models-work.board.json": {
+    "solved": {
+      "edges": {
+        "tokens-in": "274bad315d4f",
+        "window-to-layers": "574c5043be9c",
+        "vectors-to-attention": "03395d48f53e",
+        "attention-to-feed-forward": "749183436d24",
+        "layers-to-scores": "e166373f5265",
+        "scores-to-pick": "df6590a50ccc",
+        "pick-to-window": "da32904cb022",
+        "pretraining-to-fine-tuning": "a78c8e7eda8f",
+        "training-to-layers": "760a440ee9e4"
+      },
+      "groups": "ec9ff5815502",
+      "ends": "2caf1d4001d0",
+      "solved": "a13997cf2836",
+      "noRoom": "4d8b1cc7aa39"
+    },
+    "movedOnce": {
+      "edges": {
+        "window-to-layers": "574c5043be9c",
+        "vectors-to-attention": "03395d48f53e",
+        "attention-to-feed-forward": "749183436d24",
+        "layers-to-scores": "e166373f5265",
+        "scores-to-pick": "df6590a50ccc",
+        "pick-to-window": "da32904cb022",
+        "pretraining-to-fine-tuning": "a78c8e7eda8f",
+        "training-to-layers": "760a440ee9e4",
+        "tokens-in": "d87b11275c01"
+      },
+      "groups": "892ee0fdceb8",
+      "ends": "2caf1d4001d0",
+      "solved": "9674600b9bd1",
+      "noRoom": "4d8b1cc7aa39"
+    },
+    "checked": "60ec11e7981f"
+  },
+  "e2e/fixtures/agent-loop-hub.board.json": {
+    "solved": {
+      "edges": {
+        "you-to-loop": "f48babd6cde7",
+        "loop-to-context": "cadf1689e195",
+        "loop-calls-model": "0051965c5282",
+        "loop-to-permission": "7fd8375edc6f",
+        "you-decide": "764a3d27ed31",
+        "permission-to-tools": "4fc8ddcc3761",
+        "tools-read-files": "05d38a32d52b",
+        "tools-write-files": "e2703d9ca17b",
+        "tools-to-context": "55cfb8d1b58e",
+        "context-to-loop": "ae44946e4cfd",
+        "loop-fires-hooks": "20a27a24168e",
+        "loop-to-subagents": "b901bad2f05d",
+        "tools-call-mcp": "42df68f5d10a"
+      },
+      "groups": "84a712329196",
+      "ends": "71f29194f2f9",
+      "solved": "58f77aa087c1",
+      "noRoom": "cdc8d95c0ffe"
+    },
+    "movedOnce": {
+      "edges": {
+        "loop-to-context": "cadf1689e195",
+        "loop-calls-model": "0051965c5282",
+        "loop-to-permission": "7fd8375edc6f",
+        "permission-to-tools": "4fc8ddcc3761",
+        "tools-read-files": "05d38a32d52b",
+        "tools-write-files": "e2703d9ca17b",
+        "tools-to-context": "55cfb8d1b58e",
+        "context-to-loop": "ae44946e4cfd",
+        "loop-fires-hooks": "20a27a24168e",
+        "loop-to-subagents": "b901bad2f05d",
+        "tools-call-mcp": "42df68f5d10a",
+        "you-to-loop": "36a42c4c11af",
+        "you-decide": "a7882923c53e"
+      },
+      "groups": "541157e426e7",
+      "ends": "71f29194f2f9",
+      "solved": "9b49ec608dbd",
+      "noRoom": "6c261224902a"
+    },
+    "checked": "e38144829fd2"
+  },
+  "e2e/fixtures/anatomy.board.json": {
     "solved": {
       "edges": {
         "agent-writes-file": "63820b9f7fdc",
@@ -52,7 +210,7 @@
     },
     "checked": "266b056ce243"
   },
-  "src/examples/claude-code-harness.board.json": {
+  "e2e/fixtures/claude-code-harness.board.json": {
     "solved": {
       "edges": {
         "you-to-context": "7863f76be07f",
@@ -96,88 +254,6 @@
       "noRoom": "2bd4f7e24306"
     },
     "checked": "68fe1cbc477e"
-  },
-  "src/examples/how-an-llm-works.board.json": {
-    "solved": {
-      "edges": {
-        "tokenizer-to-context": "a7637b713f3f",
-        "context-to-embeddings": "3316d89c1f1e",
-        "embeddings-to-attention": "ecba919a27a0",
-        "attention-to-feed-forward": "850a66c81721",
-        "feed-forward-to-next-token": "e95455076abd",
-        "next-token-to-sampling": "ee8f63cba0dc",
-        "sampling-to-loop": "8ccb048c4e85",
-        "loop-calls-tool": "5e1f7515f674",
-        "fine-tuning-after-pretraining": "322d3733e94c"
-      },
-      "groups": "c6033761e6f0",
-      "ends": "fb237fc85ece",
-      "solved": "79d1dbbbc49a",
-      "noRoom": "052dc51eced1"
-    },
-    "movedOnce": {
-      "edges": {
-        "embeddings-to-attention": "ecba919a27a0",
-        "attention-to-feed-forward": "850a66c81721",
-        "feed-forward-to-next-token": "e95455076abd",
-        "next-token-to-sampling": "ee8f63cba0dc",
-        "sampling-to-loop": "8ccb048c4e85",
-        "loop-calls-tool": "5e1f7515f674",
-        "fine-tuning-after-pretraining": "322d3733e94c",
-        "tokenizer-to-context": "b8f674272fdf",
-        "context-to-embeddings": "a9d0dea1dffd"
-      },
-      "groups": "ba892e4d96a3",
-      "ends": "fb237fc85ece",
-      "solved": "2eefba3c2c70",
-      "noRoom": "052dc51eced1"
-    },
-    "checked": "60ec11e7981f"
-  },
-  "e2e/fixtures/agent-loop-hub.board.json": {
-    "solved": {
-      "edges": {
-        "you-to-loop": "f48babd6cde7",
-        "loop-to-context": "cadf1689e195",
-        "loop-calls-model": "0051965c5282",
-        "loop-to-permission": "7fd8375edc6f",
-        "you-decide": "764a3d27ed31",
-        "permission-to-tools": "4fc8ddcc3761",
-        "tools-read-files": "05d38a32d52b",
-        "tools-write-files": "e2703d9ca17b",
-        "tools-to-context": "55cfb8d1b58e",
-        "context-to-loop": "ae44946e4cfd",
-        "loop-fires-hooks": "20a27a24168e",
-        "loop-to-subagents": "b901bad2f05d",
-        "tools-call-mcp": "42df68f5d10a"
-      },
-      "groups": "84a712329196",
-      "ends": "71f29194f2f9",
-      "solved": "58f77aa087c1",
-      "noRoom": "cdc8d95c0ffe"
-    },
-    "movedOnce": {
-      "edges": {
-        "loop-to-context": "cadf1689e195",
-        "loop-calls-model": "0051965c5282",
-        "loop-to-permission": "7fd8375edc6f",
-        "permission-to-tools": "4fc8ddcc3761",
-        "tools-read-files": "05d38a32d52b",
-        "tools-write-files": "e2703d9ca17b",
-        "tools-to-context": "55cfb8d1b58e",
-        "context-to-loop": "ae44946e4cfd",
-        "loop-fires-hooks": "20a27a24168e",
-        "loop-to-subagents": "b901bad2f05d",
-        "tools-call-mcp": "42df68f5d10a",
-        "you-to-loop": "36a42c4c11af",
-        "you-decide": "a7882923c53e"
-      },
-      "groups": "541157e426e7",
-      "ends": "71f29194f2f9",
-      "solved": "9b49ec608dbd",
-      "noRoom": "6c261224902a"
-    },
-    "checked": "e38144829fd2"
   },
   "e2e/fixtures/forty-parts.board.json": {
     "solved": {
@@ -299,6 +375,43 @@
       "noRoom": "4f53cda18c2b"
     },
     "checked": "250d391d198f"
+  },
+  "e2e/fixtures/how-an-llm-works.board.json": {
+    "solved": {
+      "edges": {
+        "tokenizer-to-context": "a7637b713f3f",
+        "context-to-embeddings": "3316d89c1f1e",
+        "embeddings-to-attention": "ecba919a27a0",
+        "attention-to-feed-forward": "850a66c81721",
+        "feed-forward-to-next-token": "e95455076abd",
+        "next-token-to-sampling": "ee8f63cba0dc",
+        "sampling-to-loop": "8ccb048c4e85",
+        "loop-calls-tool": "5e1f7515f674",
+        "fine-tuning-after-pretraining": "322d3733e94c"
+      },
+      "groups": "c6033761e6f0",
+      "ends": "fb237fc85ece",
+      "solved": "79d1dbbbc49a",
+      "noRoom": "052dc51eced1"
+    },
+    "movedOnce": {
+      "edges": {
+        "embeddings-to-attention": "ecba919a27a0",
+        "attention-to-feed-forward": "850a66c81721",
+        "feed-forward-to-next-token": "e95455076abd",
+        "next-token-to-sampling": "ee8f63cba0dc",
+        "sampling-to-loop": "8ccb048c4e85",
+        "loop-calls-tool": "5e1f7515f674",
+        "fine-tuning-after-pretraining": "322d3733e94c",
+        "tokenizer-to-context": "b8f674272fdf",
+        "context-to-embeddings": "a9d0dea1dffd"
+      },
+      "groups": "ba892e4d96a3",
+      "ends": "fb237fc85ece",
+      "solved": "2eefba3c2c70",
+      "noRoom": "052dc51eced1"
+    },
+    "checked": "60ec11e7981f"
   },
   "e2e/fixtures/one-part.board.json": {
     "solved": {
