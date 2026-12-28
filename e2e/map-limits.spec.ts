@@ -24,7 +24,9 @@ const WAYS = [
 
 const transform = (page: Page) =>
   page.evaluate(() => {
-    const m = /translate\((-?[\d.]+)px, (-?[\d.]+)px\) scale\(([\d.]+)\)/.exec(document.querySelector<HTMLElement>('.react-flow__viewport')!.style.transform)!
+    const m = /translate\((-?[\d.e-]+)px, (-?[\d.e-]+)px\) scale\(([\d.]+)\)/.exec(
+      document.querySelector<HTMLElement>('.react-flow__viewport')!.style.transform,
+    )!
     return { x: Number(m[1]), y: Number(m[2]), zoom: Number(m[3]) }
   })
 
@@ -109,7 +111,7 @@ for (const file of ['e2e/fixtures/anatomy.board.json', 'e2e/fixtures/sixty-parts
     // Out past the limit, once around the board, and back. Each step is a few pixels, as a hand moves.
     const film = await page.evaluate(async ({ x, y }) => {
       const view = () => {
-        const m = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/.exec(document.querySelector<HTMLElement>('.react-flow__viewport')!.style.transform)!
+        const m = /translate\((-?[\d.e-]+)px, (-?[\d.e-]+)px\)/.exec(document.querySelector<HTMLElement>('.react-flow__viewport')!.style.transform)!
         return [Number(m[1]), Number(m[2])] as const
       }
       const stops = [

@@ -72,7 +72,7 @@
       "label": "Feedback file",
       "group": "project",
       "summary": "Your notes, in a form that your agent can read.",
-      "explanation": "This is `.anatomy/feedback.json`. It says what you mean on the map, such as \"a question about this part\".\n\nAn arrow that you draw becomes the two parts that it joins.",
+      "explanation": "This is `.anatomy/feedback.json`. It says what you mean on the map, such as \"a question about this part\".\n\nAn arrow that you draw tells the agent what it joins.",
       "source": {
         "kind": "agent-explanation",
         "references": [
@@ -188,7 +188,7 @@
       "to": "notes",
       "kind": "sends-data-to",
       "label": "you mark it up",
-      "explanation": "Each note belongs to a part, a line, or a step.",
+      "explanation": "A note can be on the whole map, or on one part, line, group, or step.",
       "source": {
         "kind": "agent-explanation"
       }

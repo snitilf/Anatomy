@@ -56,7 +56,7 @@
       "id": "project",
       "label": "Your project",
       "summary": "Your files, git, and terminal. The change lands here.",
-      "explanation": "Claude Code works in the folder where you start it.\n\nIt saves a checkpoint before it edits a file. Run `/rewind` to undo its edits. What a shell command changed stays.",
+      "explanation": "Claude Code works in the folder where you start it.\n\nEach prompt that you send makes a checkpoint. Run `/rewind` to undo the edits that Claude made after it. Use Git for the rest, such as a file that only a shell command changed.",
       "source": {
         "kind": "documented-intent",
         "references": [
@@ -113,7 +113,7 @@
       "label": "Permission check",
       "group": "loop",
       "summary": "Decides before a tool runs: go, ask you, or refuse.",
-      "explanation": "Your rules decide first: **deny**, then **ask**, then **allow**.\n\nThe permission mode decides the rest. Manual mode asks you before file edits and most commands. Plan mode explores first, and shows you a plan.",
+      "explanation": "Your rules decide first: **deny**, then **ask**, then **allow**.\n\nThe permission mode decides the rest. In Auto mode, a second model blocks risky steps. Manual mode asks you first. Plan mode shows you a plan before the work starts.",
       "source": {
         "kind": "documented-intent",
         "references": [
@@ -476,7 +476,7 @@
           ]
         },
         {
-          "caption": "Claude Code checks the step and asks you. You say yes.",
+          "caption": "Claude Code checks the step. In Manual mode it asks you first, and you say yes.",
           "highlight": [
             "model",
             "model-to-check",
@@ -534,7 +534,7 @@
           ]
         },
         {
-          "caption": "You say no, and add why. The command does not run.",
+          "caption": "In Manual mode, Claude Code asks you. You say no, and why. The command does not run.",
           "highlight": [
             "you",
             "approval",

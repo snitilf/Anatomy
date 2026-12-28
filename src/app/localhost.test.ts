@@ -5,6 +5,7 @@ import { board as boardSchema, type Board } from '../board/schema'
 import { emptyLayer, type Layer } from '../layer/model'
 import { storedLayer } from '../layer/stored'
 import { openStore, StorageError } from '../workspace/db'
+import { draftScope, writeDraft } from '../workspace/drafts'
 import { keepsWork, leaveLocalhost, listBoards, wayFromLocalhost } from './localhost'
 
 const EXAMPLE = boardSchema.parse(example)
@@ -12,10 +13,15 @@ const OWN: Board = { ...EXAMPLE, id: 'refund-approval' }
 
 beforeEach(() => {
   globalThis.indexedDB = new IDBFactory()
+  window.localStorage.clear()
   document.head.innerHTML = `<meta name="anatomy-bridge" content="${'a'.repeat(64)}">`
 })
 
 const page = (href: string) => ({ href, replace: vi.fn<(url: string | URL) => void>() })
+
+/** Words in the field for a note that the user did not add. */
+const typed = ({ id }: Board) =>
+  writeDraft(draftScope(undefined, id), { key: 'note-typed0000', at: 1, kind: 'note', target: { type: 'board' }, text: 'Half a thought' })
 
 describe('a page at localhost', () => {
   it('moves to 127.0.0.1 with its port, path, query, and ticket', async () => {
@@ -78,6 +84,12 @@ describe('the work that a browser keeps at an address', () => {
     expect(await keepsWork()).toBe(true)
   })
 
+  it('is words on an example that were typed and not added', async () => {
+    await keeping(EXAMPLE, layer({}))
+    typed(EXAMPLE)
+    expect(await keepsWork()).toBe(true)
+  })
+
   it('is a board that is no example, with or without notes', async () => {
     await keeping(OWN)
     expect(await keepsWork()).toBe(true)
@@ -115,6 +127,12 @@ describe('the boards that are listed', () => {
 
   it('hold an example of before with a note on it, since no card opens it', async () => {
     await keeping(EXAMPLE, layer({ positions: { canvas: { x: 1, y: 2 } } }))
+    expect(await listed()).toEqual([EXAMPLE.id])
+  })
+
+  it('hold an example of before with words on it that were typed and not added', async () => {
+    await keeping(EXAMPLE, layer({}))
+    typed(EXAMPLE)
     expect(await listed()).toEqual([EXAMPLE.id])
   })
 })

@@ -2,12 +2,12 @@ import { z } from 'zod'
 import { LAYER_LIMITS } from '../layer/model'
 import { target } from '../layer/schema'
 
+export { draftScope } from './draftKeys'
+
 // Words the user started and has not saved: a new note, or a change to a note or to the note of a drawing. A draft is not a
 // note: it is not sent, not counted as unsent, and not written into layer.json. Each one is an entry of its own in the
 // browser's storage, so it is still there after a reload, two windows do not replace each other's drafts, and an entry this
 // version cannot read is left as it is.
-
-const PREFIX = 'anatomy:draft:'
 
 const draftValue = z.strictObject({
   /** When it was started, which is the order the drafts are listed in. */
@@ -23,9 +23,6 @@ export type Draft = z.infer<typeof draftValue> & { key: string }
 
 /** Whether the words of a field are worth keeping: not blank, and not what was there when it opened. */
 export const isDraft = (text: string, start = ''): boolean => text.trim() !== '' && text.trim() !== start.trim()
-
-/** Where the drafts of one board are kept: by the folder, or the browser, and then by the board. */
-export const draftScope = (place: string | undefined, board: string): string => `${PREFIX}${encodeURIComponent(place ?? '')}/${board}/`
 
 /** What the storage would not take, by its storage key. It lasts as long as the page. */
 const held = new Map<string, string>()

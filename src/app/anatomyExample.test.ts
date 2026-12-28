@@ -8,6 +8,7 @@ import { noteStatus } from '../layer/status'
 import { findStep } from '../layer/steps'
 import { readLayer } from '../layer/upgrade'
 import oldLayer from '../test/anatomy-example.layer.json?raw'
+import newLayer from '../test/how-anatomy-works.layer.json?raw'
 import { must } from '../util/must'
 import { reduceBoard } from './boardState'
 import { initialState } from './state'
@@ -41,14 +42,18 @@ describe('the example about Anatomy', () => {
     expect(paths.filter((path) => !existsSync(path))).toEqual([])
   })
 
-  // The example before this one had an ID of its own, so its notes stay on it. The layer was made on its revision 4: a note on the board, on every part and connection and on every step, moved cards, a line of the
-  // pen, and an arrow between a part and a group. When this fails, an ID, or a step with its words and what it lights, went away.
-  it('leaves every note, mark and moved card that a user has on the one before', () => {
-    const board = read(oldText)
-    const stored = readLayer(JSON.parse(oldLayer), board)
+  // Each layer was made on the board as it shipped: a note on the board, on every part and connection and on every step, moved
+  // cards, a line of the pen, and an arrow between a part and a group. When this fails, an ID, or a step with its words and what
+  // it lights, went away. The example before this one had an ID of its own, so its notes stay on it.
+  it.each([
+    ['this one', raw, newLayer, 1 + 6 + 6 + 8],
+    ['the one before', oldText, oldLayer, 1 + 12 + 17 + 18],
+  ])('leaves every note, mark and moved card that a user has on %s', (_, text, made, count) => {
+    const board = read(text)
+    const stored = readLayer(JSON.parse(made), board)
     if (!stored.ok) throw new Error('the layer does not read')
     const { layer } = stored
-    expect(layer.notes).toHaveLength(1 + 12 + 17 + 18)
+    expect(layer.notes).toHaveLength(count)
     const next = reduceBoard(initialState, { type: 'boardOpened', board, layer, warnings: [], now: new Date() }).layer!
     expect(next.notes).toEqual(layer.notes)
     // An arrow ends at the edge of what it sticks to, wherever that is, so it is compared by what its ends are on.

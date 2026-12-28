@@ -36,6 +36,7 @@ const docs: Record<string, string> = {
   'the Send prompt': SEND_PROMPT,
   'anatomy help': help,
   'e2e/fixtures/anatomy.board.json': read('e2e/fixtures/anatomy.board.json'),
+  'src/examples/how-anatomy-works.board.json': read('src/examples/how-anatomy-works.board.json'),
 }
 
 /** The inline code of a text, one string per span. */

@@ -8,7 +8,14 @@ import { open, settle, settleMap } from './helpers.ts'
  * the current zoom, and a line never runs through a group name, which is drawn above the lines on a cutout.
  */
 
-const EXAMPLES = ['e2e/fixtures/anatomy.board.json', 'e2e/fixtures/claude-code-harness.board.json', 'e2e/fixtures/how-an-llm-works.board.json']
+const EXAMPLES = [
+  'src/examples/how-claude-code-works.board.json',
+  'src/examples/how-anatomy-works.board.json',
+  'src/examples/how-language-models-work.board.json',
+  'e2e/fixtures/anatomy.board.json',
+  'e2e/fixtures/claude-code-harness.board.json',
+  'e2e/fixtures/how-an-llm-works.board.json',
+]
 /** The hub board: a line runs into the first card of a group under the name of the group. */
 const HUB = 'e2e/fixtures/agent-loop-hub.board.json'
 const CROWDED = ['e2e/fixtures/forty-parts.board.json', 'e2e/fixtures/sixty-parts.board.json']

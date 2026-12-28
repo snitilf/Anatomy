@@ -1,0 +1,908 @@
+{
+  "format": "anatomy-layer",
+  "schemaVersion": 3,
+  "boardId": "how-anatomy-works",
+  "positions": {
+    "agent": {
+      "x": 0,
+      "y": 0
+    },
+    "board": {
+      "x": 400,
+      "y": 0
+    },
+    "feedback": {
+      "x": 800,
+      "y": 0
+    },
+    "check": {
+      "x": 0,
+      "y": 320
+    },
+    "map": {
+      "x": 400,
+      "y": 320
+    },
+    "notes": {
+      "x": 800,
+      "y": 320
+    }
+  },
+  "sizes": {
+    "map": {
+      "width": 300,
+      "height": 180
+    }
+  },
+  "notes": [
+    {
+      "id": "note-kept0000",
+      "kind": "question",
+      "text": "About the board",
+      "target": {
+        "type": "board"
+      },
+      "targetFingerprint": "08a9986f9b98ad",
+      "createdAt": "2026-12-28T15:00:00.000Z",
+      "updatedAt": "2026-12-28T15:00:00.000Z"
+    },
+    {
+      "id": "note-kept0001",
+      "kind": "note",
+      "text": "About agent",
+      "target": {
+        "type": "component",
+        "id": "agent"
+      },
+      "targetFingerprint": "13675f44791b1e",
+      "createdAt": "2026-12-28T15:00:00.000Z",
+      "updatedAt": "2026-12-28T15:00:00.000Z"
+    },
+    {
+      "id": "note-kept0002",
+      "kind": "note",
+      "text": "About board",
+      "target": {
+        "type": "component",
+        "id": "board"
+      },
+      "targetFingerprint": "01d606aafaec25",
+      "createdAt": "2026-12-28T15:00:00.000Z",
+      "updatedAt": "2026-12-28T15:00:00.000Z"
+    },
+    {
+      "id": "note-kept0003",
+      "kind": "question",
+      "text": "About feedback",
+      "target": {
+        "type": "component",
+        "id": "feedback"
+      },
+      "targetFingerprint": "00f0bbd029a0c4",
+      "createdAt": "2026-12-28T15:00:00.000Z",
+      "updatedAt": "2026-12-28T15:00:00.000Z"
+    },
+    {
+      "id": "note-kept0004",
+      "kind": "note",
+      "text": "About check",
+      "target": {
+        "type": "component",
+        "id": "check"
+      },
+      "targetFingerprint": "0e0fad9badfc7b",
+      "createdAt": "2026-12-28T15:00:00.000Z",
+      "updatedAt": "2026-12-28T15:00:00.000Z"
+    },
+    {
+      "id": "note-kept0005",
+      "kind": "note",
+      "text": "About map",
+      "target": {
+        "type": "component",
+        "id": "map"
+      },
+      "targetFingerprint": "1b34087fc638c8",
+      "createdAt": "2026-12-28T15:00:00.000Z",
+      "updatedAt": "2026-12-28T15:00:00.000Z"
+    },
+    {
+      "id": "note-kept0006",
+      "kind": "question",
+      "text": "About notes",
+      "target": {
+        "type": "component",
+        "id": "notes"
+      },
+      "targetFingerprint": "0a6467223ac998",
+      "createdAt": "2026-12-28T15:00:00.000Z",
+      "updatedAt": "2026-12-28T15:00:00.000Z"
+    },
+    {
+      "id": "note-kept0007",
+      "kind": "note",
+      "text": "About agent-writes",
+      "target": {
+        "type": "relationship",
+        "id": "agent-writes"
+      },
+      "targetFingerprint": "0f793cea35a859",
+      "createdAt": "2026-12-28T15:00:00.000Z",
+      "updatedAt": "2026-12-28T15:00:00.000Z"
+    },
+    {
+      "id": "note-kept0008",
+      "kind": "note",
+      "text": "About board-opens",
+      "target": {
+        "type": "relationship",
+        "id": "board-opens"
+      },
+      "targetFingerprint": "1e6a6c98054faa",
+      "createdAt": "2026-12-28T15:00:00.000Z",
+      "updatedAt": "2026-12-28T15:00:00.000Z"
+    },
+    {
+      "id": "note-kept0009",
+      "kind": "question",
+      "text": "About check-to-map",
+      "target": {
+        "type": "relationship",
+        "id": "check-to-map"
+      },
+      "targetFingerprint": "198791fece4d7a",
+      "createdAt": "2026-12-28T15:00:00.000Z",
+      "updatedAt": "2026-12-28T15:00:00.000Z"
+    },
+    {
+      "id": "note-kept0010",
+      "kind": "note",
+      "text": "About map-to-notes",
+      "target": {
+        "type": "relationship",
+        "id": "map-to-notes"
+      },
+      "targetFingerprint": "0ba061961c62d0",
+      "createdAt": "2026-12-28T15:00:00.000Z",
+      "updatedAt": "2026-12-28T15:00:00.000Z"
+    },
+    {
+      "id": "note-kept0011",
+      "kind": "note",
+      "text": "About notes-send",
+      "target": {
+        "type": "relationship",
+        "id": "notes-send"
+      },
+      "targetFingerprint": "10aba6ffc2b89f",
+      "createdAt": "2026-12-28T15:00:00.000Z",
+      "updatedAt": "2026-12-28T15:00:00.000Z"
+    },
+    {
+      "id": "note-kept0012",
+      "kind": "question",
+      "text": "About agent-reads",
+      "target": {
+        "type": "relationship",
+        "id": "agent-reads"
+      },
+      "targetFingerprint": "0e87013ca95319",
+      "createdAt": "2026-12-28T15:00:00.000Z",
+      "updatedAt": "2026-12-28T15:00:00.000Z"
+    },
+    {
+      "id": "note-kept0013",
+      "kind": "note",
+      "text": "About first-map, step 1",
+      "target": {
+        "type": "step",
+        "id": "first-map",
+        "step": 0,
+        "of": 3,
+        "caption": "You paste the prompt into your agent. It reads your code and writes the board file.",
+        "highlight": [
+          "agent",
+          "agent-writes",
+          "board"
+        ]
+      },
+      "targetFingerprint": "0b56fc28bbb650",
+      "createdAt": "2026-12-28T15:00:00.000Z",
+      "updatedAt": "2026-12-28T15:00:00.000Z"
+    },
+    {
+      "id": "note-kept0014",
+      "kind": "note",
+      "text": "About first-map, step 2",
+      "target": {
+        "type": "step",
+        "id": "first-map",
+        "step": 1,
+        "of": 3,
+        "caption": "Anatomy sees the new file and checks it.",
+        "highlight": [
+          "board",
+          "board-opens",
+          "check"
+        ]
+      },
+      "targetFingerprint": "0167c4750bde69",
+      "createdAt": "2026-12-28T15:00:00.000Z",
+      "updatedAt": "2026-12-28T15:00:00.000Z"
+    },
+    {
+      "id": "note-kept0015",
+      "kind": "question",
+      "text": "About first-map, step 3",
+      "target": {
+        "type": "step",
+        "id": "first-map",
+        "step": 2,
+        "of": 3,
+        "caption": "The map opens by itself. Click a part to read about it.",
+        "highlight": [
+          "check",
+          "check-to-map",
+          "map"
+        ]
+      },
+      "targetFingerprint": "111f10d028f2ad",
+      "createdAt": "2026-12-28T15:00:00.000Z",
+      "updatedAt": "2026-12-28T15:00:00.000Z"
+    },
+    {
+      "id": "note-kept0016",
+      "kind": "note",
+      "text": "About ask-and-answer, step 1",
+      "target": {
+        "type": "step",
+        "id": "ask-and-answer",
+        "step": 0,
+        "of": 5,
+        "caption": "Something is not clear, so you put a question on that part.",
+        "highlight": [
+          "map",
+          "map-to-notes",
+          "notes"
+        ]
+      },
+      "targetFingerprint": "155003aaa2c160",
+      "createdAt": "2026-12-28T15:00:00.000Z",
+      "updatedAt": "2026-12-28T15:00:00.000Z"
+    },
+    {
+      "id": "note-kept0017",
+      "kind": "note",
+      "text": "About ask-and-answer, step 2",
+      "target": {
+        "type": "step",
+        "id": "ask-and-answer",
+        "step": 1,
+        "of": 5,
+        "caption": "You click Send. Your notes go into a file, and you paste a short prompt into your agent.",
+        "highlight": [
+          "notes",
+          "notes-send",
+          "feedback"
+        ]
+      },
+      "targetFingerprint": "09ae76b9b0d96d",
+      "createdAt": "2026-12-28T15:00:00.000Z",
+      "updatedAt": "2026-12-28T15:00:00.000Z"
+    },
+    {
+      "id": "note-kept0018",
+      "kind": "question",
+      "text": "About ask-and-answer, step 3",
+      "target": {
+        "type": "step",
+        "id": "ask-and-answer",
+        "step": 2,
+        "of": 5,
+        "caption": "The agent reads your notes.",
+        "highlight": [
+          "feedback",
+          "agent-reads",
+          "agent"
+        ]
+      },
+      "targetFingerprint": "1792adbdd1d0b1",
+      "createdAt": "2026-12-28T15:00:00.000Z",
+      "updatedAt": "2026-12-28T15:00:00.000Z"
+    },
+    {
+      "id": "note-kept0019",
+      "kind": "note",
+      "text": "About ask-and-answer, step 4",
+      "target": {
+        "type": "step",
+        "id": "ask-and-answer",
+        "step": 3,
+        "of": 5,
+        "caption": "It answers each one, and corrects the map.",
+        "highlight": [
+          "agent",
+          "agent-writes",
+          "board"
+        ]
+      },
+      "targetFingerprint": "1752628d65908f",
+      "createdAt": "2026-12-28T15:00:00.000Z",
+      "updatedAt": "2026-12-28T15:00:00.000Z"
+    },
+    {
+      "id": "note-kept0020",
+      "kind": "note",
+      "text": "About ask-and-answer, step 5",
+      "target": {
+        "type": "step",
+        "id": "ask-and-answer",
+        "step": 4,
+        "of": 5,
+        "caption": "The new map opens, with your answers and a mark on everything that changed.",
+        "highlight": [
+          "board",
+          "board-opens",
+          "check",
+          "check-to-map",
+          "map"
+        ]
+      },
+      "targetFingerprint": "0428281cc0ff82",
+      "createdAt": "2026-12-28T15:00:00.000Z",
+      "updatedAt": "2026-12-28T15:00:00.000Z"
+    }
+  ],
+  "marks": [
+    {
+      "id": "mark-kept0001",
+      "createdAt": "2026-12-20T10:00:00.000Z",
+      "kind": "stroke",
+      "points": [
+        {
+          "x": 10,
+          "y": 10
+        },
+        {
+          "x": 60,
+          "y": 30
+        },
+        {
+          "x": 90,
+          "y": 80
+        }
+      ],
+      "note": "Look here"
+    },
+    {
+      "id": "mark-kept0002",
+      "createdAt": "2026-12-20T10:00:00.000Z",
+      "kind": "stroke",
+      "points": [
+        {
+          "x": 150,
+          "y": 80
+        },
+        {
+          "x": 181.3,
+          "y": 80
+        },
+        {
+          "x": 212.5,
+          "y": 80
+        },
+        {
+          "x": 243.8,
+          "y": 80
+        },
+        {
+          "x": 275,
+          "y": 80
+        },
+        {
+          "x": 306.3,
+          "y": 80
+        },
+        {
+          "x": 337.5,
+          "y": 80
+        },
+        {
+          "x": 368.8,
+          "y": 80
+        },
+        {
+          "x": 400,
+          "y": 80
+        },
+        {
+          "x": 431.3,
+          "y": 80
+        },
+        {
+          "x": 462.5,
+          "y": 80
+        },
+        {
+          "x": 493.8,
+          "y": 80
+        },
+        {
+          "x": 525,
+          "y": 80
+        },
+        {
+          "x": 556.3,
+          "y": 80
+        },
+        {
+          "x": 587.5,
+          "y": 80
+        },
+        {
+          "x": 618.8,
+          "y": 80
+        },
+        {
+          "x": 650,
+          "y": 80
+        },
+        {
+          "x": 681.3,
+          "y": 80
+        },
+        {
+          "x": 712.5,
+          "y": 80
+        },
+        {
+          "x": 743.8,
+          "y": 80
+        },
+        {
+          "x": 775,
+          "y": 80
+        },
+        {
+          "x": 806.3,
+          "y": 80
+        },
+        {
+          "x": 837.5,
+          "y": 80
+        },
+        {
+          "x": 868.8,
+          "y": 80
+        },
+        {
+          "x": 900,
+          "y": 80
+        },
+        {
+          "x": 900,
+          "y": 80
+        },
+        {
+          "x": 900,
+          "y": 80
+        },
+        {
+          "x": 900,
+          "y": 80
+        },
+        {
+          "x": 900,
+          "y": 80
+        },
+        {
+          "x": 900,
+          "y": 80
+        },
+        {
+          "x": 900,
+          "y": 80
+        },
+        {
+          "x": 900,
+          "y": 80
+        },
+        {
+          "x": 899.4,
+          "y": 79.7
+        },
+        {
+          "x": 898.8,
+          "y": 79.3
+        },
+        {
+          "x": 898.3,
+          "y": 79
+        },
+        {
+          "x": 897.7,
+          "y": 78.7
+        },
+        {
+          "x": 897.1,
+          "y": 78.3
+        },
+        {
+          "x": 896.5,
+          "y": 78
+        },
+        {
+          "x": 896,
+          "y": 77.7
+        },
+        {
+          "x": 895.4,
+          "y": 77.3
+        },
+        {
+          "x": 894.8,
+          "y": 77
+        },
+        {
+          "x": 894.2,
+          "y": 76.7
+        },
+        {
+          "x": 893.6,
+          "y": 76.3
+        },
+        {
+          "x": 893.1,
+          "y": 76
+        },
+        {
+          "x": 892.5,
+          "y": 75.7
+        },
+        {
+          "x": 891.9,
+          "y": 75.3
+        },
+        {
+          "x": 891.3,
+          "y": 75
+        },
+        {
+          "x": 890.8,
+          "y": 74.7
+        },
+        {
+          "x": 890.2,
+          "y": 74.3
+        },
+        {
+          "x": 889.6,
+          "y": 74
+        },
+        {
+          "x": 889,
+          "y": 73.7
+        },
+        {
+          "x": 888.5,
+          "y": 73.3
+        },
+        {
+          "x": 887.9,
+          "y": 73
+        },
+        {
+          "x": 887.3,
+          "y": 72.7
+        },
+        {
+          "x": 886.7,
+          "y": 72.3
+        },
+        {
+          "x": 886.1,
+          "y": 72
+        },
+        {
+          "x": 886.1,
+          "y": 72
+        },
+        {
+          "x": 886.1,
+          "y": 72
+        },
+        {
+          "x": 886.1,
+          "y": 72
+        },
+        {
+          "x": 886.1,
+          "y": 72
+        },
+        {
+          "x": 886.1,
+          "y": 72
+        },
+        {
+          "x": 886.1,
+          "y": 72
+        },
+        {
+          "x": 886.1,
+          "y": 72
+        },
+        {
+          "x": 886.7,
+          "y": 72.3
+        },
+        {
+          "x": 887.3,
+          "y": 72.7
+        },
+        {
+          "x": 887.9,
+          "y": 73
+        },
+        {
+          "x": 888.5,
+          "y": 73.3
+        },
+        {
+          "x": 889,
+          "y": 73.7
+        },
+        {
+          "x": 889.6,
+          "y": 74
+        },
+        {
+          "x": 890.2,
+          "y": 74.3
+        },
+        {
+          "x": 890.8,
+          "y": 74.7
+        },
+        {
+          "x": 891.3,
+          "y": 75
+        },
+        {
+          "x": 891.9,
+          "y": 75.3
+        },
+        {
+          "x": 892.5,
+          "y": 75.7
+        },
+        {
+          "x": 893.1,
+          "y": 76
+        },
+        {
+          "x": 893.6,
+          "y": 76.3
+        },
+        {
+          "x": 894.2,
+          "y": 76.7
+        },
+        {
+          "x": 894.8,
+          "y": 77
+        },
+        {
+          "x": 895.4,
+          "y": 77.3
+        },
+        {
+          "x": 896,
+          "y": 77.7
+        },
+        {
+          "x": 896.5,
+          "y": 78
+        },
+        {
+          "x": 897.1,
+          "y": 78.3
+        },
+        {
+          "x": 897.7,
+          "y": 78.7
+        },
+        {
+          "x": 898.3,
+          "y": 79
+        },
+        {
+          "x": 898.8,
+          "y": 79.3
+        },
+        {
+          "x": 899.4,
+          "y": 79.7
+        },
+        {
+          "x": 900,
+          "y": 80
+        },
+        {
+          "x": 900,
+          "y": 80
+        },
+        {
+          "x": 900,
+          "y": 80
+        },
+        {
+          "x": 900,
+          "y": 80
+        },
+        {
+          "x": 900,
+          "y": 80
+        },
+        {
+          "x": 900,
+          "y": 80
+        },
+        {
+          "x": 900,
+          "y": 80
+        },
+        {
+          "x": 900,
+          "y": 80
+        },
+        {
+          "x": 899.4,
+          "y": 80.3
+        },
+        {
+          "x": 898.8,
+          "y": 80.7
+        },
+        {
+          "x": 898.3,
+          "y": 81
+        },
+        {
+          "x": 897.7,
+          "y": 81.3
+        },
+        {
+          "x": 897.1,
+          "y": 81.7
+        },
+        {
+          "x": 896.5,
+          "y": 82
+        },
+        {
+          "x": 896,
+          "y": 82.3
+        },
+        {
+          "x": 895.4,
+          "y": 82.7
+        },
+        {
+          "x": 894.8,
+          "y": 83
+        },
+        {
+          "x": 894.2,
+          "y": 83.3
+        },
+        {
+          "x": 893.6,
+          "y": 83.7
+        },
+        {
+          "x": 893.1,
+          "y": 84
+        },
+        {
+          "x": 892.5,
+          "y": 84.3
+        },
+        {
+          "x": 891.9,
+          "y": 84.7
+        },
+        {
+          "x": 891.3,
+          "y": 85
+        },
+        {
+          "x": 890.8,
+          "y": 85.3
+        },
+        {
+          "x": 890.2,
+          "y": 85.7
+        },
+        {
+          "x": 889.6,
+          "y": 86
+        },
+        {
+          "x": 889,
+          "y": 86.3
+        },
+        {
+          "x": 888.5,
+          "y": 86.7
+        },
+        {
+          "x": 887.9,
+          "y": 87
+        },
+        {
+          "x": 887.3,
+          "y": 87.3
+        },
+        {
+          "x": 886.7,
+          "y": 87.7
+        },
+        {
+          "x": 886.1,
+          "y": 88
+        },
+        {
+          "x": 886.1,
+          "y": 88
+        },
+        {
+          "x": 886.1,
+          "y": 88
+        },
+        {
+          "x": 886.1,
+          "y": 88
+        },
+        {
+          "x": 886.1,
+          "y": 88
+        },
+        {
+          "x": 886.1,
+          "y": 88
+        },
+        {
+          "x": 886.1,
+          "y": 88
+        },
+        {
+          "x": 886.1,
+          "y": 88
+        }
+      ]
+    }
+  ],
+  "archive": [],
+  "answers": [],
+  "kept": [],
+  "arrows": {
+    "mark-kept0002": {
+      "from": {
+        "type": "component",
+        "id": "notes",
+        "at": {
+          "x": 0.5,
+          "y": 0.5
+        }
+      },
+      "to": {
+        "type": "group",
+        "id": "project",
+        "at": {
+          "x": 0.5,
+          "y": 0.5
+        }
+      }
+    }
+  }
+}

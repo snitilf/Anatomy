@@ -8,6 +8,9 @@ import { expect, test } from './test.ts'
 import { dragMap, focusOf, open, play, raw, showSidebar, viewport, walkStart, RING_SHOWN } from './helpers.ts'
 
 const BOARDS = [
+  ['how claude code works', 'src/examples/how-claude-code-works.board.json'],
+  ['how anatomy works', 'src/examples/how-anatomy-works.board.json'],
+  ['how language models work', 'src/examples/how-language-models-work.board.json'],
   ['claude code harness', 'e2e/fixtures/claude-code-harness.board.json'],
   ['anatomy', 'e2e/fixtures/anatomy.board.json'],
   ['large language model', 'e2e/fixtures/how-an-llm-works.board.json'],

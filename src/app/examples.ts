@@ -12,6 +12,7 @@ export interface Example {
   /** The title in the menus. It need not be the title of the board. */
   title: string
   description: string
+  /** The file is named after the `id` field of its board. */
   fileName: string
   /** The `id` field of the board, so a board kept in the browser still reads as an example without loading the file. */
   boardId: string
@@ -21,12 +22,11 @@ export interface Example {
   load: () => Promise<string>
 }
 
-export const EXAMPLES: readonly Example[] = [
+const LIST: readonly Omit<Example, 'fileName'>[] = [
   {
     id: 'claude-code',
     title: 'How Claude Code works',
     description: 'What happens between your prompt and a change in your project.',
-    fileName: 'how-claude-code-works.board.json',
     boardId: 'how-claude-code-works',
     walkthroughs: 4,
     load: () => import('../examples/how-claude-code-works.board.json?raw').then((m) => m.default),
@@ -35,7 +35,6 @@ export const EXAMPLES: readonly Example[] = [
     id: 'anatomy',
     title: 'How Anatomy works',
     description: 'How your agent draws a map, and answers what you ask on it.',
-    fileName: 'how-anatomy-works.board.json',
     boardId: 'how-anatomy-works',
     walkthroughs: 2,
     load: () => import('../examples/how-anatomy-works.board.json?raw').then((m) => m.default),
@@ -44,12 +43,13 @@ export const EXAMPLES: readonly Example[] = [
     id: 'llm',
     title: 'How a language model works',
     description: 'How a model turns your prompt into an answer, one word at a time.',
-    fileName: 'how-language-models-work.board.json',
     boardId: 'how-language-models-work',
     walkthroughs: 3,
     load: () => import('../examples/how-language-models-work.board.json?raw').then((m) => m.default),
   },
 ]
+
+export const EXAMPLES: readonly Example[] = LIST.map((e) => ({ ...e, fileName: `${e.boardId}.board.json` }))
 
 export function loadExample(example: Example): Promise<string> {
   return example.load()

@@ -34,6 +34,9 @@ interface RawBoard {
 }
 
 const BOARDS = [
+  { name: 'how claude code works', file: 'src/examples/how-claude-code-works.board.json' },
+  { name: 'how anatomy works', file: 'src/examples/how-anatomy-works.board.json' },
+  { name: 'how language models work', file: 'src/examples/how-language-models-work.board.json' },
   { name: 'anatomy', file: 'e2e/fixtures/anatomy.board.json' },
   { name: 'claude code harness', file: 'e2e/fixtures/claude-code-harness.board.json' },
   { name: 'large language model', file: 'e2e/fixtures/how-an-llm-works.board.json' },

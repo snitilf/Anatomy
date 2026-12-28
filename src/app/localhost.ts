@@ -1,5 +1,6 @@
 import { bridgeToken } from '../workspace/bridge'
 import { openStore, StorageError, type BoardStore, type BoardSummary } from '../workspace/db'
+import { draftScope, hasDrafts } from '../workspace/draftKeys'
 import { isExampleBoard, isPastExample } from './examples'
 
 /*
@@ -18,10 +19,13 @@ function holdsWork(layer: unknown): boolean {
   return MADE.some((field) => Object.keys((layer as Record<string, unknown>)[field] ?? {}).length > 0)
 }
 
+/** Whether this browser holds work of the user on a board it keeps: in its layer, or words that were typed and not added. */
+const worked = async (store: BoardStore, id: string): Promise<boolean> => hasDrafts(draftScope(undefined, id)) || holdsWork((await store.loadBoard(id))?.layer)
+
 /** The boards to list. One that was an example before is listed only while it holds work of the user: there is no card that opens it. */
 export async function listBoards(store: BoardStore): Promise<BoardSummary[]> {
   const boards = await store.listBoards()
-  const keep = await Promise.all(boards.map(async ({ id }) => !isPastExample(id) || holdsWork((await store.loadBoard(id))?.layer)))
+  const keep = await Promise.all(boards.map(async ({ id }) => !isPastExample(id) || worked(store, id)))
   return boards.filter((_, i) => keep[i])
 }
 
@@ -32,8 +36,7 @@ export async function keepsWork(open: typeof openStore = openStore): Promise<boo
     try {
       const boards = await store.listBoards()
       if (boards.some(({ id }) => !isExampleBoard(id) && !isPastExample(id))) return true
-      const stored = await Promise.all(boards.map(({ id }) => store.loadBoard(id)))
-      return stored.some((board) => holdsWork(board?.layer))
+      return (await Promise.all(boards.map(({ id }) => worked(store, id)))).some(Boolean)
     } finally {
       store.close()
     }
