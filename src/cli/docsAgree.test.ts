@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { z } from 'zod'
 import { SEND_PROMPT } from '../app/agentPrompts'
-import { agentReadme } from '../app/agentReadme'
+import { agentFiles, agentReadme } from '../app/agentReadme'
 import { readFeedback } from '../board/advice'
 import { boardJsonSchema } from '../board/jsonSchema'
 import { LIMITS } from '../board/schema'
@@ -28,6 +28,7 @@ const flags = [...new Set([...help.matchAll(/^ {2}(--[a-z-]+)/gm)].map((m) => m[
 const docs: Record<string, string> = {
   'README.md': read('README.md'),
   'CLAUDE.md': read('CLAUDE.md'),
+  'CONTRIBUTING.md': read('CONTRIBUTING.md'),
   'docs/authoring-guide.md': read('docs/authoring-guide.md'),
   'docs/board-format.md': read('docs/board-format.md'),
   'skills/anatomy/SKILL.md': read('skills/anatomy/SKILL.md'),
@@ -152,7 +153,7 @@ describe('the setup section of the agent instructions', () => {
     expect(quick).toMatch(/^1\. Open a terminal in your project folder and run the command:\n\n {3}```sh\n {3}npx @snitilf\/anatomy\n/m)
     // The first command of the page is this one, and the Node version stands above it.
     expect(blocks(readme)[0]).toBe('npx @snitilf/anatomy')
-    expect(readme.split('```')[0]).toContain('Requires Node 24+')
+    expect(readme.split('```')[0]).toContain('Requires Node.js 24 or later')
     expect(readme).not.toMatch(/Open folder|folder picker/i)
   })
 
@@ -176,25 +177,48 @@ describe('the setup section of the agent instructions', () => {
   })
 })
 
-describe('the .gitignore lines of the user documents', () => {
-  // The agent texts say these lines once, in the README core, which every session reads. SKILL.md leaves them out.
-  it.each(['README.md', 'CLAUDE.md', 'the .anatomy/README.md that the app writes'])(
-    '%s also names the old layer backup, and says that kept/ ignores itself',
-    (name) => {
-      const paragraph = docs[name]!.split(/\n\s*\n/).find((p) => p.includes('.gitignore'))!
-      expect(paragraph, name).toContain('.anatomy/layer.backup.json')
-      expect(docs[name], name).toContain('The folder `.anatomy/kept/` ignores itself')
-    },
-  )
-})
-
 describe('the .gitignore lines', () => {
-  const ignored = ['layer.json', 'feedback.json', 'anatomy.mjs', 'patch.json', 'board.prev.json']
+  // The user reads the list in docs/command.md. The agent texts say it once, in the README core, which every session reads. SKILL.md leaves it out.
+  const command = read('docs/command.md')
+    .split(/^## What to commit\n/m)[1]!
+    .split(/^## /m)[0]!
+  const block = /^```gitignore\n([\s\S]*?)\n```$/m.exec(command)![1]!.split('\n')
+  const agentTexts = ['CLAUDE.md', 'the .anatomy/README.md that the app writes']
+  const paragraphOf = (name: string) => docs[name]!.split(/\n\s*\n/).find((p) => p.includes('.gitignore'))!
+  // The old layer backup is here too.
+  const ignored = [
+    'README.md',
+    'guide/',
+    'board.schema.json',
+    'anatomy.mjs',
+    'layer.json',
+    'layer.backup.json',
+    'feedback.json',
+    'patch.json',
+    'board.prev.json',
+  ]
 
-  it.each(['README.md', 'CLAUDE.md', 'the .anatomy/README.md that the app writes'])('%s lists every file of .anatomy that stays out of git', (name) => {
-    const paragraph = docs[name]!.split(/\n\s*\n/).find((p) => p.includes('.gitignore'))
-    expect(paragraph, name).toBeDefined()
-    expect(ignored.filter((file) => !paragraph!.includes(file))).toEqual([])
+  it('are in docs/command.md one for each file of .anatomy that stays out of git, and no other', () => {
+    expect(block.toSorted()).toEqual(ignored.map((file) => `.anatomy/${file}`).toSorted())
+    expect(command).toContain('The folder `.anatomy/kept/` ignores itself')
+    expect(command).toContain('Commit `.anatomy/board.json`')
+  })
+
+  it('cover every text file that the app writes for an agent', () => {
+    const uncovered = agentFiles()
+      .map((file) => `.anatomy/${file.name}`)
+      .filter((path) => !block.some((line) => (line.endsWith('/') ? path.startsWith(line) : path === line)))
+    expect(uncovered).toEqual([])
+  })
+
+  it.each(agentTexts)('%s lists every file of .anatomy that stays out of git, and says that kept/ ignores itself', (name) => {
+    const named = spans(paragraphOf(name))
+    expect(ignored.filter((file) => !named.includes(file) && !named.includes(`.anatomy/${file}`))).toEqual([])
+    expect(docs[name], name).toContain('The folder `.anatomy/kept/` ignores itself')
+  })
+
+  it('are one link away from README.md', () => {
+    expect(docs['README.md']).toContain('(docs/command.md#what-to-commit)')
   })
 })
 

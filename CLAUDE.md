@@ -46,7 +46,7 @@ If you edit `board.json` by hand, run `node .anatomy/anatomy.mjs fmt --bump` to 
 Never edit `.anatomy/layer.json` or `.anatomy/feedback.json`, because they hold the working state of the user.
 
 Commit `.anatomy/board.json` with the code that it explains.
-Add `.anatomy/layer.json`, `.anatomy/layer.backup.json`, `.anatomy/feedback.json`, `.anatomy/anatomy.mjs`, `.anatomy/patch.json`, and `.anatomy/board.prev.json` to the `.gitignore` of the project.
+Add `.anatomy/README.md`, `.anatomy/guide/`, `.anatomy/board.schema.json`, `.anatomy/layer.json`, `.anatomy/layer.backup.json`, `.anatomy/feedback.json`, `.anatomy/anatomy.mjs`, `.anatomy/patch.json`, and `.anatomy/board.prev.json` to the `.gitignore` of the project.
 The folder `.anatomy/kept/` ignores itself, so it needs no line.
 Tell the user before you change their `.gitignore`.
 
@@ -59,7 +59,7 @@ Tell the user before you change their `.gitignore`.
 ## Changing Anatomy itself
 
 Do this only when the user asks you to change Anatomy.
-The commands are in the table "Working on Anatomy" in `README.md`.
+The commands are in the table "Working on Anatomy" in `CONTRIBUTING.md`.
 Decisions that are costly to reverse are in `docs/adr/`.
 
 To run Anatomy from the source, run `npm ci` and `npm run dev` in the repository, and open http://127.0.0.1:5173.

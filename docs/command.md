@@ -47,6 +47,7 @@ With no install, write `npx @snitilf/anatomy` in place of `anatomy`, for example
 
 The command takes no folder: go to the folder first.
 The board tool is another program, for your agent: `node .anatomy/anatomy.mjs <command>`.
+To give your agent the steps as a skill, copy the [`skills/anatomy`](../skills/anatomy) folder into the skills folder of your agent.
 
 ## Which folder it opens
 
@@ -64,6 +65,30 @@ With no board, it writes the agent files only after you click **Copy prompt**.
 
 With no board on the page, the home page shows a card for each folder that you opened lately, up to 30, with a picture of its map.
 The menu under a map's title lists the last five, less the open one and any that are gone.
+
+## What to commit
+
+Commit `.anatomy/board.json` with the code that it explains.
+Add the other files to the `.gitignore` of the project, because they hold your working state or Anatomy writes them again:
+```gitignore
+.anatomy/README.md
+.anatomy/guide/
+.anatomy/board.schema.json
+.anatomy/anatomy.mjs
+.anatomy/layer.json
+.anatomy/layer.backup.json
+.anatomy/feedback.json
+.anatomy/patch.json
+.anatomy/board.prev.json
+```
+
+The first four are files for your agent, which Anatomy writes when you click **Copy prompt** or **Send**, and when the page opens a project that has a board.
+On a new clone, run `anatomy` before your agent needs them.
+Only older versions of Anatomy wrote `layer.backup.json`.
+The folder `.anatomy/kept/` ignores itself.
+
+To keep your own version of an agent file, delete its mark: the first line, or the `$comment` key in the schema.
+Then remove its line from `.gitignore` and commit the file.
 
 ## Where no browser can open
 

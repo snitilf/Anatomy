@@ -111,12 +111,13 @@ const TARBALL = 'releases/latest/download/anatomy.tgz'
 
 describe('the documents of the command', () => {
   it('do not name the install line before a release has the tarball', () => {
-    for (const file of ['README.md', 'CLAUDE.md', 'AGENTS.md', 'docs/command.md', 'scripts/release/README-run.txt'])
+    for (const file of ['README.md', 'CONTRIBUTING.md', 'CLAUDE.md', 'AGENTS.md', 'docs/command.md', 'scripts/release/README-run.txt'])
       expect(text(file), file).not.toContain(TARBALL)
   })
 
   it('do not name the settings that only the tests use', () => {
-    for (const file of ['README.md', 'docs/command.md', 'scripts/release/README-run.txt']) expect(text(file), file).not.toMatch(/ANATOMY_(?:PORT|HOME)/)
+    for (const file of ['README.md', 'CONTRIBUTING.md', 'docs/command.md', 'scripts/release/README-run.txt'])
+      expect(text(file), file).not.toMatch(/ANATOMY_(?:PORT|HOME)/)
   })
 })
 
