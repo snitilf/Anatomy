@@ -363,6 +363,44 @@ describe('a layer file that somebody else writes', () => {
     expect(await notice()).toBeNull()
   })
 
+  /** This browser holds the other board, so it opens with a saved version of itself. */
+  async function holdOtherBoard() {
+    const { openStore } = await import('../workspace/db')
+    const store = await openStore()
+    await store.saveBoard(JSON.parse(otherBoard) as Parameters<typeof store.saveBoard>[0])
+    store.close()
+  }
+  const openOther = async () => {
+    act(() => openBoardText(otherBoard, 'other.board.json'))
+    await panel().findByRole('heading', { name: 'Another board' })
+  }
+
+  it('takes its notice with it when a board that this browser holds opens', async () => {
+    await holdOtherBoard()
+    await page(repo({ [FILES.board]: refundRaw, [FILES.layer]: bad }))
+    await waitFor(async () => expect(await notice()).not.toBeNull())
+    await openOther()
+    expect(await notice()).toBeNull()
+  })
+
+  it.each([
+    ['holds', holdOtherBoard],
+    ['does not hold', async () => {}],
+  ])('names a copy that the save on the way out made over the next board, which this browser %s', async (_, hold) => {
+    await hold()
+    const { folder, dispatch } = await page()
+    stopLooking(folder)
+    put(folder, FILES.layer, bad)
+    act(() => dispatch({ type: 'noteAdded', kind: 'note', text: 'on the way out', target: { type: 'board' }, id: 'note-aaaaaa', now: new Date() }))
+    await openOther()
+    expect(mine(folder)).toEqual(['on the way out'])
+    expect(await notice()).not.toBeNull()
+    // It could be read over this board, so it goes with it.
+    act(() => openBoardText(refundRaw, 'refund.board.json'))
+    await opened()
+    expect(await notice()).toBeNull()
+  })
+
   it('saves the notes of a parked file at once, with no change by the user', async () => {
     // A layer that a page saved has its places, so nothing but the parked notes is left to save.
     const first = await page()

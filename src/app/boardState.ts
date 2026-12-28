@@ -219,8 +219,12 @@ export function reduceBoard(state: AppState, action: BoardAction): AppState {
       // A new revision is a barrier: undo never reaches back into the version before it. When the layout was tidied to make
       // room for a new part, one undo goes back to the still layout, with that part where it found a place.
       const history = placed.untidied ? remember(emptyHistory, settleArrows(placed.untidied, board)) : emptyHistory
-      // A copy that a notice names stays in the folder, and so does what is in it.
-      const copies = sameBoard ? state.warnings.filter((w) => w.path === '' && w.message.includes(`${KEPT_DIR}/copy.`)) : []
+      // A copy that a notice names stays in the folder, and so does what is in it. The notice goes with its board, which `old`
+      // does not say: it can be the saved version of the board that opens. An unread one stays over the next board, once.
+      const here = state.board?.id === board.id
+      const copies = state.warnings
+        .filter((w) => (here || w.unread) && w.path === '' && w.message.includes(`${KEPT_DIR}/copy.`))
+        .map(({ unread: _unread, ...w }) => w)
       // A retired field, or an answer that names an unknown part, is for the board tool to say: the reader can do nothing about it.
       const warnings = action.warnings.filter((w) => w.code !== 'retired-field' && w.code !== 'changed-not-on-board')
       const next: AppState = { board, layer, warnings: [...warnings, ...copies], history }
@@ -251,6 +255,10 @@ export function reduceBoard(state: AppState, action: BoardAction): AppState {
       // A step that cannot be made with the work of another window changes nothing, and leaves nothing to undo or redo.
       if (step.layer === state.layer) return { ...state, history: step.history }
       return followReviewed(afterStep({ ...state, layer: step.layer, history: step.history }, state.layer, step.layer), state.layer)
+    }
+    case 'boardLeft': {
+      if (state.warnings.every((w) => action.read.includes(w))) return state
+      return { ...state, warnings: state.warnings.map((w) => (action.read.includes(w) ? w : { ...w, unread: true })) }
     }
     case 'layerMerged':
       return followReviewed(takeMerged(state, action), state.layer)

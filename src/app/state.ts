@@ -38,7 +38,11 @@ export interface NoticeAction {
 }
 
 /** A line of the notices: a warning of the board, or a message of the app, which may offer one action. */
-export type Notice = BoardProblem & { action?: NoticeAction }
+export type Notice = BoardProblem & {
+  action?: NoticeAction
+  /** It came up while the page was on its way to another board, so nobody could read it yet. */
+  unread?: true
+}
 
 export interface AppState {
   board?: Board
@@ -106,6 +110,8 @@ export type Action =
       now?: Date | undefined
     }
   | { type: 'closed' }
+  /** The board on the page is about to be replaced. `read` are the notices it had when that started: a later one is unread. */
+  | { type: 'boardLeft'; read: readonly Notice[] }
   /** `also` leaves the notices that are shown. Without it they go. */
   | { type: 'noticeShown'; message: string; also?: boolean; action?: NoticeAction }
   /** A save met the layer of another window. `base` is what the page handed to the save, and `theirs` is what the save wrote.
