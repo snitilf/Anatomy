@@ -44,8 +44,9 @@ The board tool is another program, for your agent: `node .anatomy/anatomy.mjs <c
 A `.anatomy` or a `.git` that another user owns does not count.
 Use `--here` for a package in a larger repository.
 The command does not open your home folder or the top of the disk, unless `.anatomy/board.json` is there.
-It writes nothing into the project.
-If the project has no board, the page shows **Copy prompt**, and that button writes the files for your agent.
+The command writes nothing into the project.
+The page writes only into `.anatomy`: your notes and the agent files when the project has a board.
+With no board, it writes the agent files only after you click **Copy prompt**.
 
 With no board on the page, the home page shows a card for each folder that you opened lately, up to 30, with a picture of its map.
 The menu under a map's title lists the last five, less the open one and any that are gone.
@@ -83,7 +84,7 @@ The browser keeps your notes on the built-in examples and on a board file that a
 The home page lists each of those board files under **Kept in this browser**, where you can open, download, or delete it.
 An example opens with your notes from its card under **Examples**.
 For each board of a folder, the browser also keeps what it saved there last, so that it can tell when something goes missing.
-All of this is lost when you clear the data of the site.
+What the browser keeps is lost when you clear the data of the site.
 To move the notes of a download into a project, save its `board` as `.anatomy/board.json` and its `layer` as `.anatomy/layer.json`, in a project that has neither file.
 
 A page at `localhost` moves on to `127.0.0.1`, unless the browser keeps a board file, or notes on an example, at `localhost`.

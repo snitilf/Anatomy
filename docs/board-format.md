@@ -90,7 +90,7 @@ Playing a scenario runs nothing.
 The agent answers each item of the user's feedback in `responses`, which `apply` writes.
 Boards without it stay valid.
 [The responses block](authoring-guide.md#the-responses-block) has the fields, the statuses, an example, and what Anatomy does with an answered item.
-The user can dismiss an answer that stays with its item, and can restore under **Notes** an item that left the map.
+**Dismiss** takes an item off the map together with its answer, and the user can restore under **Notes** any item that left.
 [The feedback file](authoring-guide.md#9-the-feedback-file) has every item type.
 
 ## Text
@@ -111,7 +111,8 @@ Anatomy rejects a file and keeps the current board open if:
 6. A relationship, item, group membership, or scenario step points at something that does not exist.
 7. A `documented-intent` source has no reference.
 
-One unknown field only gets a warning: `lesson` on a part, from older boards.
+One unknown field is allowed: `lesson` on a part, from older boards.
+Anatomy ignores it, and `validate` warns.
 
 While a board is open, Anatomy also keeps it when a changed `board.json` has no higher `revision`.
 
@@ -133,7 +134,7 @@ Run each command as `node .anatomy/anatomy.mjs <command>`:
 | `id <label>` | Prints an ID made from the label that nothing on the board uses. |
 | `apply [patch \| -]` | Edits the board with a [patch](#revise-a-board-with-a-patch). |
 | `feedback` | Lists the open items of `.anatomy/feedback.json`. |
-| `outline` | Lists parts, connections, and scenarios, one line each, and item IDs by kind. |
+| `outline` | Lists groups, then parts, connections, and scenarios, one line each, and item IDs by kind. |
 | `show <id...>` | Prints the full JSON of what you name, at most 20 IDs. |
 | `stale` | Lists the parts that [cite changed files](#find-parts-that-cite-changed-files). |
 | `topic [name]` | Prints a topic of the authoring guide, or lists the topics. |

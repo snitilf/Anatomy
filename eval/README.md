@@ -49,6 +49,6 @@ Add an alias to `gold.json` when a good board names a part differently.
 
 ## Token sizes
 
-`npm run tokens` prints the size of the generated agent README, each guide section and topic, each example board, and the output of the `anatomy` tool.
+`npm run tokens` prints the size of the generated agent README, each guide section and topic, each example board, and the output of the board tool.
 A test fails when SKILL.md, the agent README, a topic, or a measured output of the tool moves more than 5 percent from `tokens.baseline.json`, or passes its hard cap.
 To change a size on purpose, change the baseline in the same commit.

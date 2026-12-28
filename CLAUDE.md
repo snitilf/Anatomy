@@ -81,3 +81,4 @@ Users of Anatomy need it only when they cannot install the command.
   Edit the baseline only when the change is intended.
 - Use a feature branch, write commits as `type(scope): summary`, and run `npm run check` before you push.
 - A pull request has a title of the same form and a body that ends with `Closes #<issue>`, and it needs a green CI.
+- No commit or pull request may name an AI tool as an author: the commit hook and CI refuse it.

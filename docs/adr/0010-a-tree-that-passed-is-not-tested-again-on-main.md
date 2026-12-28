@@ -22,6 +22,6 @@ A tag always runs every job.
 
 ## Consequences
 
-- A merge of a pull request that was behind main, by squash or by rebase, has no mark and runs every job.
+- A merge of a pull request that was behind main, by squash or by rebase, has no mark that counts and runs every job.
 - A flaky test is not run a second time on main, and no performance numbers are recorded for a push with a mark.
 - `scripts/knownTree.test.ts` and `scripts/ci.test.ts` pin what makes a mark count.
