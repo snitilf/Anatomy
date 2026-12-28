@@ -8,7 +8,7 @@ export default defineConfig({
   testDir: 'e2e',
   testMatch: ['journey.spec.ts', 'bridge.spec.ts'],
   fullyParallel: false,
-  // One worker locally, as in playwright.config.ts, so the two browsers run in turn. CI keeps Playwright's default, with one project per job.
+  // One worker locally, as in playwright.config.ts, so the two browsers run in turn. CI keeps Playwright's default.
   ...(process.env.CI ? {} : { workers: 1 }),
   reporter: 'list',
   projects: [
