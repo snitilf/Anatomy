@@ -41,7 +41,7 @@ Read no other topic unless you cannot run the script.
    Record what you cannot confirm as an item of kind \`unknown\` or \`question\`, never as a silent assumption.
 3. Use honest sources.
    Give each part and connection the \`source\` kind of how you know it: \`user-stated\` (the user told you), \`agent-explanation\` (you understood it from material that you read), \`documented-intent\` (a written plan or spec says it; needs a reference), or \`agent-proposal\` (nobody decided it yet).
-   A cited path shows as "cited, not checked": do not write that code does something unless you read it.
+   Anatomy never checks a cited path: do not write that code does something unless you read it.
    A connection of unclear meaning has the kind \`unknown\`.
    Mark what is not built as planned, in \`scope.excludes\` or the text; for a whole plan, one statement in \`scope\` is enough.
    Do not promise a guarantee that the material does not state, such as "never fails" or "is secure".
