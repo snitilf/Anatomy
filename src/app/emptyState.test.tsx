@@ -235,7 +235,7 @@ describe('How to make a board matches the start screen', () => {
     document.querySelector('meta[name="anatomy-bridge"]')?.remove()
   })
 
-  /** `bridge`: the page came from the local server, which writes its token into the page. The hosted copy has none. */
+  /** `bridge`: the page came from the local server, which writes its token into the page. A page from any other server has none. */
   async function dialogSteps(bridge = false) {
     render(<App />)
     if (bridge) {
@@ -263,7 +263,7 @@ describe('How to make a board matches the start screen', () => {
     expect(within(dialog).getByRole('textbox', { name: 'Prompt for your agent', hidden: true })).toHaveValue(AGENT_PROMPT)
   })
 
-  it('on the hosted copy, says to install Anatomy first, as the start screen does', async () => {
+  it('on a page with no token, says to install Anatomy first, as the start screen does', async () => {
     const { steps } = await dialogSteps()
     expect(steps[2]).toContain('Install Anatomy on your computer, then run anatomy in your project to open the map.')
   })
@@ -293,7 +293,7 @@ describe('the start screen of a page of the local server', () => {
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('anatomy'))
   })
 
-  it('offers no command to copy on the hosted copy, which says to install Anatomy', async () => {
+  it('offers no command to copy on a page with no token, which says to install Anatomy', async () => {
     const main = await startPage()
     const steps = await main.findByTestId('start-steps')
     expect(within(steps).getAllByRole('listitem')[0]!.textContent).toContain('Install Anatomy on your computer, then run anatomy in the project folder.')

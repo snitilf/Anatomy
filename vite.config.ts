@@ -34,8 +34,8 @@ const domTests: string[] = [
 
 // Anatomy is a local tool. The dev and preview servers listen on loopback only.
 export default defineConfig({
-  // Every file the built page asks for is relative to the page, so one build runs from the root of a server, from a folder, and from a
-  // subpath such as the hosted copy at /Anatomy/. The release zip, the hosted copy, and `e2e/pages.spec.ts` all use this build.
+  // Every file the built page asks for is relative to the page, so one build runs from the root of a server and from a folder.
+  // The release zip and `e2e/release.spec.ts` use this build.
   // The dev server ignores this value and serves from the root.
   base: './',
   // anatomyCli bundles the `anatomy` tool that the app writes into a project as `.anatomy/anatomy.mjs`.

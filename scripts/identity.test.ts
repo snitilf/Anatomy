@@ -24,7 +24,7 @@ describe('the icon of the page', () => {
   it('is an SVG file that the page links by a path Vite rewrites for a base path', () => {
     expect(icon).toBeDefined()
     expect(attr(icon!, 'type')).toBe('image/svg+xml')
-    // An absolute path in the page source: Vite puts the base path in front of it, so the hosted copy finds it under /Anatomy/.
+    // An absolute path in the page source: Vite puts the base path in front of it, so the page finds it in the folder it is served from.
     expect(attr(icon!, 'href')).toMatch(/^\/[\w-]+\.svg$/)
     expect(existsSync(join(root, 'public', attr(icon!, 'href')!.slice(1)))).toBe(true)
   })

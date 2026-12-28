@@ -6,8 +6,8 @@ import { expect, test } from './test.ts'
 import { watch } from './helpers.ts'
 
 // The release zip is one folder: the build, the server, the command, and `README-run.txt`.
-// This spec stages that folder the way the release workflow does, starts the server the way the instructions say, and opens an example.
-// The same build is served under /Anatomy/ by `e2e/pages.spec.ts`, so one build serves both.
+// This spec stages that folder the way the release workflow does, starts the server the way the instructions say, and opens each example.
+const EXAMPLES = ['How Claude Code works', 'How Anatomy works', 'How a language model works']
 const VERSION = (JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }).version
 const BUILD = 'dist-release'
 const OUT = 'release-test'
@@ -88,25 +88,45 @@ test('the page of the folder server has one bridge token, and the bridge answers
   expect(readFileSync(join(FOLDER, 'dist', 'index.html'), 'utf8')).not.toContain('anatomy-bridge')
 })
 
-test('a built-in example opens from the folder server with no error, no violation, and no outside request', async ({ page }) => {
-  const seen = watch(page)
-  await page.goto(origin)
-  await page.getByRole('button', { name: /^How Anatomy works$/ }).click()
-  await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
-  await expect(page.getByRole('complementary', { name: 'Sidebar' }).getByRole('heading', { level: 2, name: 'How Anatomy works' })).toBeVisible()
-  await page.waitForLoadState('networkidle')
-  expect(seen.errors).toEqual([])
-  expect(seen.failed).toEqual([])
-  // The map and the board load as scripts of their own, relative to the page.
-  expect(seen.requests.some((u) => /\/Canvas-[^/]*\.js$/.test(u))).toBe(true)
-  // Apple devices draw with their system font and never ask for Inter.
-  expect(seen.requests.some((u) => /\.woff2$/.test(u))).toBe(process.platform !== 'darwin')
-  expect(seen.requests.filter((u) => !u.startsWith('data:') && !u.startsWith('blob:') && !u.startsWith(`${origin}/`))).toEqual([])
-})
+for (const example of EXAMPLES) {
+  test(`${example} opens from the folder server with no error, no violation, and no outside request`, async ({ page }) => {
+    const seen = watch(page)
+    await page.goto(origin)
+    await page.getByRole('button', { name: example, exact: true }).click()
+    await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
+    await expect(page.getByRole('complementary', { name: 'Sidebar' }).getByRole('heading', { level: 2, name: example })).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    await page.waitForLoadState('networkidle')
+    expect(seen.errors).toEqual([])
+    expect(seen.failed).toEqual([])
+    // The map and the board load as scripts of their own, relative to the page.
+    expect(seen.requests.some((u) => /\/Canvas-[^/]*\.js$/.test(u))).toBe(true)
+    expect(seen.requests.some((u) => /\/[^/]*\.board-[^/]*\.js$/.test(u))).toBe(true)
+    // Apple devices draw with their system font and never ask for Inter.
+    expect(seen.requests.some((u) => /\.woff2$/.test(u))).toBe(process.platform !== 'darwin')
+    expect(seen.requests.filter((u) => !u.startsWith('data:') && !u.startsWith('blob:') && !u.startsWith(`${origin}/`))).toEqual([])
+  })
+}
 
 test('the icon comes from the folder, not from a site root that the zip does not have', async ({ page, request }) => {
   await page.goto(origin)
   const html = await (await request.get(origin)).text()
   expect(html).toContain('href="./favicon.svg"')
   expect((await request.get(`${origin}/favicon.svg`)).status()).toBe(200)
+})
+
+test('the install manifest and its icons load from the folder, with the right types', async ({ page, request }) => {
+  await page.goto(origin)
+  const href = await page.locator('link[rel="manifest"]').evaluate((el: HTMLLinkElement) => el.href)
+  expect(href).toBe(`${origin}/manifest.webmanifest`)
+  const response = await request.get(href)
+  expect(response.status()).toBe(200)
+  expect(response.headers()['content-type']).toContain('application/manifest+json')
+  const manifest = (await response.json()) as { icons: { src: string }[] }
+  expect(manifest.icons.length).toBeGreaterThanOrEqual(2)
+  for (const icon of manifest.icons) {
+    const file = await request.get(new URL(icon.src, href).href)
+    expect(file.status(), icon.src).toBe(200)
+    expect(file.headers()['content-type']).toBe('image/png')
+  }
 })
