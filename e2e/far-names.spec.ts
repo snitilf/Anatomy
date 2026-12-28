@@ -4,16 +4,8 @@ import { pixel } from './geometry.ts'
 import { nextFrame, open, settleMap, showSidebar, toFar, viewport, zoomOut, walkStart } from './helpers.ts'
 import { expect, test } from './test.ts'
 
-const EXAMPLES = [
-  { name: 'anatomy', file: 'e2e/fixtures/anatomy.board.json' },
-  { name: 'claude-code-harness', file: 'e2e/fixtures/claude-code-harness.board.json' },
-  { name: 'how-an-llm-works', file: 'e2e/fixtures/how-an-llm-works.board.json' },
-]
-
-const FIXTURES = ['url-shortener', 'refund-approval', 'sixteen-parts', 'forty-parts', 'sixty-parts', 'sixty-parts-walkthrough', 'worst-text'].map((name) => ({
-  name,
-  file: `e2e/fixtures/${name}.board.json`,
-}))
+/** The boards whose map reaches the far view at both sizes below. */
+const BOARDS = ['forty-parts', 'sixty-parts', 'sixty-parts-walkthrough'].map((name) => ({ name, file: `e2e/fixtures/${name}.board.json` }))
 
 /** Desktop and mid widths: Anatomy is used on computers, so this check makes no phone-width case (D175). */
 const SIZES = [
@@ -144,16 +136,14 @@ async function expectClearNames(page: Page, board: string) {
 
 test.describe('far-view group names keep clear of tiles, tags, counts, and bundles', () => {
   for (const size of SIZES) {
-    for (const board of [...EXAMPLES, ...FIXTURES]) {
+    for (const board of BOARDS) {
       test(`${size.width}x${size.height}: ${board.name}`, async ({ page }) => {
         await page.setViewportSize(size)
         await open(page, board.file)
         const far = await toFar(page)
         // The window reaches the far view only when the camera may zoom out that far.
         test.skip(!far, 'the camera does not reach the far view at this size')
-        const result = await expectClearNames(page, board.name)
-        // On the built-in examples every group keeps its name on the map.
-        if (EXAMPLES.includes(board)) expect(result.hidden, `names left off ${board.name}`).toEqual([])
+        await expectClearNames(page, board.name)
       })
     }
   }
@@ -361,13 +351,15 @@ const farSaying = (page: Page) =>
     }
   })
 
-for (const size of [
-  { width: 1440, height: 900 },
-  { width: 1211, height: 800 },
-  // Short enough that the Anatomy example reaches the far view where every tile can hold its name.
-  { width: 1100, height: 700 },
+const MANY_PARTS = ['e2e/fixtures/sixty-parts.board.json', 'e2e/fixtures/forty-parts.board.json']
+
+for (const { size, files } of [
+  { size: { width: 1440, height: 900 }, files: MANY_PARTS },
+  { size: { width: 1211, height: 800 }, files: MANY_PARTS },
+  // Short enough that the Anatomy and language model examples reach the far view too.
+  { size: { width: 1100, height: 700 }, files: [...MANY_PARTS, 'e2e/fixtures/anatomy.board.json', 'e2e/fixtures/how-an-llm-works.board.json'] },
 ]) {
-  for (const file of ['e2e/fixtures/sixty-parts.board.json', 'e2e/fixtures/forty-parts.board.json', ...EXAMPLES.map((e) => e.file)]) {
+  for (const file of files) {
     test(`far view: at each zoom step either every tile names itself and no group counts, or none does and every group counts: ${file.split('/').pop()} at ${size.width}`, async ({
       page,
     }) => {

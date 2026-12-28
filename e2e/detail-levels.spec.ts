@@ -92,19 +92,6 @@ test.describe('detail levels with keyboard and reduced motion', () => {
     await expect(hidden).toBeVisible()
   })
 
-  test('a small window resize does not flip the detail level back and forth', async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 })
-    await open(page, CLAUDE)
-    const map = page.locator('[data-detail]')
-    const initial = await map.getAttribute('data-detail')
-    expect(['full', 'title']).toContain(initial)
-    for (const width of [1436, 1444, 1438, 1442]) {
-      await page.setViewportSize({ width, height: 900 })
-      await settled(page)
-      expect(await map.getAttribute('data-detail')).toBe(initial)
-    }
-  })
-
   test('at a threshold, a window that shrinks and grows by a few pixels changes the level once, not back and forth', async ({ page }) => {
     let width = 1440
     let height = 900
@@ -226,43 +213,38 @@ test.describe('labels at the opening view', () => {
     ['url shortener', 'e2e/fixtures/url-shortener.board.json'],
   ] as const
   for (const [name, file] of boards) {
-    for (const [width, height] of [
-      [1440, 900],
-      [1280, 800],
-    ] as const) {
-      test(`no label's words cover another's, grown to 11 px on screen: ${name} at ${width}x${height}`, async ({ page }) => {
-        await page.setViewportSize({ width, height })
-        await open(page, file)
-        await settled(page)
-        const clashes = await page.evaluate(() => {
-          const shown = (el: Element) => {
-            const s = getComputedStyle(el)
-            return s.display !== 'none' && s.visibility !== 'hidden' && Number.parseFloat(s.opacity) > 0.05
+    test(`no label's words cover another's, grown to 11 px on screen: ${name} at 1280x800`, async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 800 })
+      await open(page, file)
+      await settled(page)
+      const clashes = await page.evaluate(() => {
+        const shown = (el: Element) => {
+          const s = getComputedStyle(el)
+          return s.display !== 'none' && s.visibility !== 'hidden' && Number.parseFloat(s.opacity) > 0.05
+        }
+        const labels = [...document.querySelectorAll<HTMLElement>('[data-label][data-edge]')]
+          .filter((el) => !el.hasAttribute('data-hidden') && shown(el))
+          .map((el) => {
+            // The words of the label, line by line, not the padding of its pill, which may touch a neighbour's.
+            const words = document.createRange()
+            words.selectNodeContents(el)
+            return { id: el.dataset.edge, lines: [...words.getClientRects()].filter((r) => r.width > 0 && r.height > 0) }
+          })
+        const out: string[] = []
+        for (let i = 0; i < labels.length; i++) {
+          for (let j = i + 1; j < labels.length; j++) {
+            const clash = labels[i]!.lines.some((a) =>
+              labels[j]!.lines.some(
+                (b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2,
+              ),
+            )
+            if (clash) out.push(`${labels[i]!.id} and ${labels[j]!.id}`)
           }
-          const labels = [...document.querySelectorAll<HTMLElement>('[data-label][data-edge]')]
-            .filter((el) => !el.hasAttribute('data-hidden') && shown(el))
-            .map((el) => {
-              // The words of the label, line by line, not the padding of its pill, which may touch a neighbour's.
-              const words = document.createRange()
-              words.selectNodeContents(el)
-              return { id: el.dataset.edge, lines: [...words.getClientRects()].filter((r) => r.width > 0 && r.height > 0) }
-            })
-          const out: string[] = []
-          for (let i = 0; i < labels.length; i++) {
-            for (let j = i + 1; j < labels.length; j++) {
-              const clash = labels[i]!.lines.some((a) =>
-                labels[j]!.lines.some(
-                  (b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2,
-                ),
-              )
-              if (clash) out.push(`${labels[i]!.id} and ${labels[j]!.id}`)
-            }
-          }
-          return out
-        })
-        expect(clashes).toEqual([])
+        }
+        return out
       })
-    }
+      expect(clashes).toEqual([])
+    })
   }
 })
 

@@ -133,7 +133,8 @@ test('the sidebar has the same left edge and width on the Map and on the Overvie
  * is under the pointer already and the view stays where it is, also when the page loaded on the Overview.
  */
 for (const file of [EXAMPLE, 'e2e/fixtures/refund-approval.board.json', 'e2e/fixtures/url-shortener.board.json', 'e2e/fixtures/sixteen-parts.board.json']) {
-  for (const from of ['Overview', 'Map'] as const) {
+  // The fault this holds came after a load on the Overview, so one board is enough for the start on the Map.
+  for (const from of file === EXAMPLE ? (['Overview', 'Map'] as const) : (['Overview'] as const)) {
     test(`after a reload on the ${from}, a click on a part leaves the map where it is: ${file}`, async ({ page }) => {
       await page.setViewportSize({ width: 1440, height: 900 })
       await open(page, file)

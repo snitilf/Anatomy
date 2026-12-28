@@ -71,8 +71,11 @@ async function begin(page: Page, file: string) {
   return { walk, bar, first: await rested(page) }
 }
 
+/** The boards that Play starts again on: an example, a small one and sixty parts. Every step of every board is held further down. */
+const REPLAYED = ['how claude code works', 'url shortener', 'sixty parts']
+
 // Two tests for a board, so that a board of sixty parts on a slow machine does not need one test for all of it.
-for (const [name, file] of BOARDS) {
+for (const [name, file] of BOARDS.filter(([name]) => REPLAYED.includes(name))) {
   test(`Play starts on the same view after it was finished or closed halfway: ${name}`, async ({ page }) => {
     const { walk, bar, first } = await begin(page, file)
 

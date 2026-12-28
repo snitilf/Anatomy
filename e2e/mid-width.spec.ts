@@ -10,7 +10,6 @@ import { dragMap, drawerRested, nextFrame, open, settleMap, viewport, walkStart 
 
 /** The hub board: one part with a line to almost every other part, and a far view at these sizes. */
 const HARNESS = 'e2e/fixtures/agent-loop-hub.board.json'
-const CLAUDE = 'e2e/fixtures/claude-code-harness.board.json'
 const ENDS = Object.fromEntries(
   (JSON.parse(readFileSync(HARNESS, 'utf8')) as { relationships: { id: string; from: string; to: string }[] }).relationships.map((r) => [r.id, [r.from, r.to]]),
 ) as Record<string, string[]>
@@ -78,7 +77,7 @@ const emptyPoint = (page: Page, from: 'left' | 'right' = 'left') =>
   }, from)
 
 // What the drawer does is the same at every width below 1100px, so it is held in one window. What fits beside the open
-// drawer follows the width, and is held in two, below.
+// drawer follows the width: the controls and Fit board are held in two windows, below.
 test.describe('below 1100px', () => {
   test.use({ viewport: { width: 1024, height: 768 } })
 
@@ -358,28 +357,30 @@ for (const win of WINDOWS) {
   test.describe(`${win.width}x${win.height}`, () => {
     test.use({ viewport: { width: win.width, height: win.height } })
 
-    test('selecting a part opens the drawer on it and moves the part clear of it', async ({ page }) => {
-      await open(page, HARNESS)
-      await card(page, 'context-window').click()
-      await expect(drawer(page)).toBeVisible()
-      await expect(drawer(page).locator('h2').first()).toHaveText('Context and memory files')
-      await expect
-        .poll(async () => {
-          const c = await card(page, 'context-window').boundingBox()
-          const d = await drawer(page).boundingBox()
-          return c && d ? Math.round(d.x - (c.x + c.width)) >= 0 : false
-        })
-        .toBe(true)
+    // What has to move clear of the drawer has the least room in the narrower window.
+    if (win.width === 900) {
+      test('selecting a part opens the drawer on it and moves the part clear of it', async ({ page }) => {
+        await open(page, HARNESS)
+        await card(page, 'context-window').click()
+        await expect(drawer(page)).toBeVisible()
+        await expect(drawer(page).locator('h2').first()).toHaveText('Context and memory files')
+        await expect
+          .poll(async () => {
+            const c = await card(page, 'context-window').boundingBox()
+            const d = await drawer(page).boundingBox()
+            return c && d ? Math.round(d.x - (c.x + c.width)) >= 0 : false
+          })
+          .toBe(true)
 
-      // Another card switches the drawer to it and leaves it open.
-      await card(page, 'tools').click()
-      await expect(drawer(page).locator('h2').first()).toHaveText('Tools')
-      await expect(drawer(page)).toBeVisible()
-    })
+        // Another card switches the drawer to it and leaves it open.
+        await card(page, 'tools').click()
+        await expect(drawer(page).locator('h2').first()).toHaveText('Tools')
+        await expect(drawer(page)).toBeVisible()
+      })
+    }
 
     for (const [name, file] of [
       ['harness', HARNESS],
-      ['claude code', CLAUDE],
       ['sixty parts', SIXTY],
     ] as const) {
       test(`with the drawer open, no control sits under it (${name})`, async ({ page }) => {
@@ -410,7 +411,6 @@ for (const win of WINDOWS) {
 
     for (const [name, file] of [
       ['harness', HARNESS],
-      ['claude code', CLAUDE],
       ['sixty parts', SIXTY],
     ] as const) {
       test(`with the drawer open, Fit board fits the whole board left of it, and closing the drawer fits the whole map (${name})`, async ({ page }) => {
@@ -444,210 +444,214 @@ for (const win of WINDOWS) {
       })
     }
 
-    test('with the drawer open, Zoom to selection frames the part left of it', async ({ page }) => {
-      await open(page, HARNESS)
-      // The part furthest to the right, which a frame on the whole map would center under the drawer.
-      const id = await page.evaluate(() => {
-        let best = { id: '', right: -Infinity }
-        for (const n of document.querySelectorAll<HTMLElement>('.react-flow__node-card')) {
-          const r = n.getBoundingClientRect()
-          if (r.right > best.right) best = { id: n.dataset.id ?? '', right: r.right }
-        }
-        return best.id
-      })
-      await card(page, id).click()
-      await expect(drawer(page)).toBeVisible()
-      await rested(page)
-      await page.keyboard.press('Shift+Digit2')
-      await viewStill(page)
-      await expect
-        .poll(async () => {
-          const c = (await card(page, id).boundingBox())!
-          const d = (await drawer(page).boundingBox())!
-          const map = await mapBox(page)
-          // Whole, left of the drawer, and in the middle of the room it leaves, or as near the middle as the limits let it: the board's right
-          // edge (the part is the rightmost) stands 32 px clear of the drawer and no nearer.
-          const edge = await page.evaluate(() => Math.max(...[...document.querySelectorAll('.react-flow__node')].map((n) => n.getBoundingClientRect().right)))
-          const centered = Math.abs(c.x + c.width / 2 - (map.left + d.x) / 2) < 2
-          return c.x >= map.left && c.x + c.width <= d.x && (centered || Math.abs(d.x - edge - 32) < 2)
-        })
-        .toBe(true)
-    })
-
-    /**
-     * Where the drawer starts, and where a connection's label and its two end cards are, on screen. `whole` is the span of the
-     * three. A span fits when it is narrower than the area left of the drawer by the 32px margin at both sides.
-     */
-    const spanOf = (page: Page, edge?: string) =>
-      page.evaluate(
-        ([edge, ends]) => {
-          const label = (
-            edge ? document.querySelector<HTMLElement>(`[data-label][data-edge="${edge}"]`) : document.querySelector<HTMLElement>('[data-label][data-selected]')
-          )!
-          const id = label.dataset.edge!
-          const rects = [label, ...(ends[id] ?? []).map((c) => document.querySelector<HTMLElement>(`.react-flow__node-card[data-id="${c}"]`)!)].map((el) =>
-            el.getBoundingClientRect(),
-          )
-          const map = document.querySelector('.react-flow')!.getBoundingClientRect()
-          const drawer = document.querySelector('aside[data-drawer]')!.getBoundingClientRect().left
-          const whole = { left: Math.min(...rects.map((r) => r.left)), right: Math.max(...rects.map((r) => r.right)) }
-          return {
-            edge: id,
-            right: label.getBoundingClientRect().right,
-            whole,
-            drawer,
-            fits: whole.right - whole.left <= drawer - map.left - 64 + 0.5,
-            startsAt: map.left,
-          }
-        },
-        [edge, ENDS] as const,
-      )
-    const selectedLabel = (page: Page) => spanOf(page)
-
-    // One connection of Tools that fits left of the drawer ends under it. Every one of Agent loop that fits is already clear.
-    for (const { id, moves } of [
-      { id: 'tools', moves: true },
-      { id: 'agent-loop', moves: false },
-    ]) {
-      test(`a connection of ${id} chosen from the list ends clear of the drawer, and one already clear does not move the map`, async ({ page }) => {
+    if (win.width === 900) {
+      test('with the drawer open, Zoom to selection frames the part left of it', async ({ page }) => {
         await open(page, HARNESS)
-        let kept = 0
-        let wholeMoved = 0
-        if (await drawer(page).isVisible()) {
-          await toggle(page).click()
-          await rested(page)
-        }
-        await page.getByRole('button', { name: 'Fit board' }).click()
-        await viewStill(page)
+        // The part furthest to the right, which a frame on the whole map would center under the drawer.
+        const id = await page.evaluate(() => {
+          let best = { id: '', right: -Infinity }
+          for (const n of document.querySelectorAll<HTMLElement>('.react-flow__node-card')) {
+            const r = n.getBoundingClientRect()
+            if (r.right > best.right) best = { id: n.dataset.id ?? '', right: r.right }
+          }
+          return best.id
+        })
         await card(page, id).click()
         await expect(drawer(page)).toBeVisible()
         await rested(page)
-        const rows = drawer(page).getByRole('region', { name: 'Connections' }).locator('li')
-        const count = await rows.count()
-        expect(count).toBeGreaterThan(0)
-        for (let i = 0; i < count; i++) {
-          // Every row starts from the same view: the whole board fitted with the drawer shut, then the part clicked, which
-          // opens the drawer over the right of the map. The part was on screen when it was clicked, whatever the rows panned.
-          if (i > 0) {
+        await page.keyboard.press('Shift+Digit2')
+        await viewStill(page)
+        await expect
+          .poll(async () => {
+            const c = (await card(page, id).boundingBox())!
+            const d = (await drawer(page).boundingBox())!
+            const map = await mapBox(page)
+            // Whole, left of the drawer, and in the middle of the room it leaves, or as near the middle as the limits let it: the board's right
+            // edge (the part is the rightmost) stands 32 px clear of the drawer and no nearer.
+            const edge = await page.evaluate(() => Math.max(...[...document.querySelectorAll('.react-flow__node')].map((n) => n.getBoundingClientRect().right)))
+            const centered = Math.abs(c.x + c.width / 2 - (map.left + d.x) / 2) < 2
+            return c.x >= map.left && c.x + c.width <= d.x && (centered || Math.abs(d.x - edge - 32) < 2)
+          })
+          .toBe(true)
+      })
+
+      /**
+       * Where the drawer starts, and where a connection's label and its two end cards are, on screen. `whole` is the span of the
+       * three. A span fits when it is narrower than the area left of the drawer by the 32px margin at both sides.
+       */
+      const spanOf = (page: Page, edge?: string) =>
+        page.evaluate(
+          ([edge, ends]) => {
+            const label = (
+              edge
+                ? document.querySelector<HTMLElement>(`[data-label][data-edge="${edge}"]`)
+                : document.querySelector<HTMLElement>('[data-label][data-selected]')
+            )!
+            const id = label.dataset.edge!
+            const rects = [label, ...(ends[id] ?? []).map((c) => document.querySelector<HTMLElement>(`.react-flow__node-card[data-id="${c}"]`)!)].map((el) =>
+              el.getBoundingClientRect(),
+            )
+            const map = document.querySelector('.react-flow')!.getBoundingClientRect()
+            const drawer = document.querySelector('aside[data-drawer]')!.getBoundingClientRect().left
+            const whole = { left: Math.min(...rects.map((r) => r.left)), right: Math.max(...rects.map((r) => r.right)) }
+            return {
+              edge: id,
+              right: label.getBoundingClientRect().right,
+              whole,
+              drawer,
+              fits: whole.right - whole.left <= drawer - map.left - 64 + 0.5,
+              startsAt: map.left,
+            }
+          },
+          [edge, ENDS] as const,
+        )
+      const selectedLabel = (page: Page) => spanOf(page)
+
+      // One connection of Tools that fits left of the drawer ends under it. Every one of Agent loop that fits is already clear.
+      for (const { id, moves } of [
+        { id: 'tools', moves: true },
+        { id: 'agent-loop', moves: false },
+      ]) {
+        test(`a connection of ${id} chosen from the list ends clear of the drawer, and one already clear does not move the map`, async ({ page }) => {
+          await open(page, HARNESS)
+          let kept = 0
+          let wholeMoved = 0
+          if (await drawer(page).isVisible()) {
             await toggle(page).click()
             await rested(page)
-            await page.getByRole('button', { name: 'Fit board' }).click()
-            await viewStill(page)
-            await card(page, id).click()
-            await rested(page)
           }
+          await page.getByRole('button', { name: 'Fit board' }).click()
           await viewStill(page)
-          // Where every label is now, and where the drawer starts, read once.
-          const before = Object.fromEntries(
-            await Promise.all(Object.keys(ENDS).map(async (edge) => [edge, await spanOf(page, edge).catch(() => undefined)] as const)),
-          )
-          const view = await viewport(page)
-          // Every other row by key, which moves the map at once, with no glide.
-          const byKey = i % 2 === 1
-          const row = rows.nth(i).getByRole('button').nth(1)
-          if (byKey) {
-            await row.focus()
-            await page.keyboard.press('Enter')
-          } else await row.click()
-          await expect(page.locator('[data-label][data-selected]')).toHaveCount(1)
-          await nextFrame(page)
-          const first = await viewport(page)
-          await viewStill(page)
-          if (byKey) expect(await viewport(page)).toBe(first)
-          const after = await selectedLabel(page)
-          const was = before[after.edge]!
-          // The label and both end cards clear the drawer when they fit left of it, and otherwise the label does, 32px from it.
-          const clear = was.fits ? was.whole.right <= was.drawer + 0.5 : was.right <= was.drawer + 0.5
-          if (clear) {
-            expect(await viewport(page)).toBe(view)
-            expect(after.right).toBeLessThanOrEqual(after.drawer + 0.5)
-            kept++
-          } else {
-            // Panned, never zoomed, just far enough to leave the fit margin before the drawer.
-            expect(viewOf(await viewport(page)).zoom).toBe(viewOf(view).zoom)
-            if (was.fits) {
-              expect(after.whole.right).toBeLessThanOrEqual(after.drawer + 0.5)
-              expect(Math.abs(after.whole.right - (after.drawer - 32))).toBeLessThan(1)
-              expect(after.whole.left).toBeGreaterThanOrEqual(after.startsAt + 32 - 1)
-              wholeMoved++
-            } else expect(Math.abs(after.right - (after.drawer - 32))).toBeLessThan(1)
-          }
-        }
-        expect(wholeMoved > 0).toBe(moves)
-        expect(kept).toBeGreaterThan(0)
-      })
-    }
-
-    test('a line clicked where it shows, with its label under the drawer, pans the label clear', async ({ page }) => {
-      await open(page, HARNESS)
-      await card(page, 'tools').click()
-      await rested(page)
-      await viewStill(page)
-      // Drag the map right until a label runs under the drawer while a long stretch of its line still shows left of it, whatever the layout put there.
-      // The map stops panning a little past its content, so when no label can be brought there at this zoom, the view zooms in a step, which gives it more room.
-      let spot: { edge: string; x: number; y: number } | undefined
-      for (let attempt = 0; attempt < 3 && !spot; attempt++) {
-        if (attempt > 0) {
-          await page.keyboard.press('ControlOrMeta+Equal')
-          await rested(page)
-          await viewStill(page)
-        }
-        const shift = await page.evaluate(() => {
-          const left = document.querySelector('aside[data-drawer]')!.getBoundingClientRect().left
-          const labels = [...document.querySelectorAll<HTMLElement>('[data-label][data-edge]')].map((l) => {
-            const path = document.querySelector<SVGPathElement>(`g[data-edge="${l.dataset.edge}"] .react-flow__edge-path`)!
-            const toScreen = path.getScreenCTM()!
-            let from = Infinity
-            for (let at = 0; at <= path.getTotalLength(); at += 4) from = Math.min(from, path.getPointAtLength(at).matrixTransform(toScreen).x)
-            return { right: l.getBoundingClientRect().right, from }
-          })
-          // A line that starts at least 120px left of the end of its label keeps a stretch in view once the label is 24px under the drawer.
-          const usable = labels.filter((l) => l.right - l.from >= 120)
-          if (usable.some((l) => l.right > left && l.from < left - 80)) return 0
-          const right = Math.max(...usable.filter((l) => l.right <= left).map((l) => l.right))
-          return Number.isFinite(right) ? Math.ceil(left - right) + 24 : 0
-        })
-        if (shift > 0) {
-          const at = await emptyPoint(page, 'left')
-          if (!at) throw new Error('no empty point on the map')
-          await page.mouse.move(at.x, at.y)
-          await page.mouse.down()
-          await page.mouse.move(at.x + shift / 2, at.y, { steps: 4 })
-          await page.mouse.move(at.x + shift, at.y, { steps: 4 })
-          await page.mouse.up()
+          await card(page, id).click()
           await expect(drawer(page)).toBeVisible()
-          await viewStill(page)
-        }
-        // A point on a line whose label lies under the drawer, on the part of the line that shows.
-        spot = await page.evaluate(() => {
-          const left = document.querySelector('aside[data-drawer]')!.getBoundingClientRect().left
-          for (const label of document.querySelectorAll<HTMLElement>('[data-label][data-edge]')) {
-            if (label.getBoundingClientRect().right <= left) continue
-            const path = document.querySelector<SVGPathElement>(`g[data-edge="${label.dataset.edge}"] .react-flow__edge-path`)
-            if (!path) continue
-            const toScreen = path.getScreenCTM()!
-            for (let at = 0; at <= path.getTotalLength(); at += 4) {
-              const p = path.getPointAtLength(at).matrixTransform(toScreen)
-              if (p.x > left - 40 || p.x < 20) continue
-              if (document.elementFromPoint(p.x, p.y)?.closest(`g[data-edge="${label.dataset.edge}"]`)) return { edge: label.dataset.edge!, x: p.x, y: p.y }
+          await rested(page)
+          const rows = drawer(page).getByRole('region', { name: 'Connections' }).locator('li')
+          const count = await rows.count()
+          expect(count).toBeGreaterThan(0)
+          for (let i = 0; i < count; i++) {
+            // Every row starts from the same view: the whole board fitted with the drawer shut, then the part clicked, which
+            // opens the drawer over the right of the map. The part was on screen when it was clicked, whatever the rows panned.
+            if (i > 0) {
+              await toggle(page).click()
+              await rested(page)
+              await page.getByRole('button', { name: 'Fit board' }).click()
+              await viewStill(page)
+              await card(page, id).click()
+              await rested(page)
+            }
+            await viewStill(page)
+            // Where every label is now, and where the drawer starts, read once.
+            const before = Object.fromEntries(
+              await Promise.all(Object.keys(ENDS).map(async (edge) => [edge, await spanOf(page, edge).catch(() => undefined)] as const)),
+            )
+            const view = await viewport(page)
+            // Every other row by key, which moves the map at once, with no glide.
+            const byKey = i % 2 === 1
+            const row = rows.nth(i).getByRole('button').nth(1)
+            if (byKey) {
+              await row.focus()
+              await page.keyboard.press('Enter')
+            } else await row.click()
+            await expect(page.locator('[data-label][data-selected]')).toHaveCount(1)
+            await nextFrame(page)
+            const first = await viewport(page)
+            await viewStill(page)
+            if (byKey) expect(await viewport(page)).toBe(first)
+            const after = await selectedLabel(page)
+            const was = before[after.edge]!
+            // The label and both end cards clear the drawer when they fit left of it, and otherwise the label does, 32px from it.
+            const clear = was.fits ? was.whole.right <= was.drawer + 0.5 : was.right <= was.drawer + 0.5
+            if (clear) {
+              expect(await viewport(page)).toBe(view)
+              expect(after.right).toBeLessThanOrEqual(after.drawer + 0.5)
+              kept++
+            } else {
+              // Panned, never zoomed, just far enough to leave the fit margin before the drawer.
+              expect(viewOf(await viewport(page)).zoom).toBe(viewOf(view).zoom)
+              if (was.fits) {
+                expect(after.whole.right).toBeLessThanOrEqual(after.drawer + 0.5)
+                expect(Math.abs(after.whole.right - (after.drawer - 32))).toBeLessThan(1)
+                expect(after.whole.left).toBeGreaterThanOrEqual(after.startsAt + 32 - 1)
+                wholeMoved++
+              } else expect(Math.abs(after.right - (after.drawer - 32))).toBeLessThan(1)
             }
           }
-          return undefined
+          expect(wholeMoved > 0).toBe(moves)
+          expect(kept).toBeGreaterThan(0)
         })
       }
-      expect(spot).toBeDefined()
-      const view = viewOf(await viewport(page))
-      await page.mouse.click(spot!.x, spot!.y)
-      await viewStill(page)
-      const after = await selectedLabel(page)
-      expect(after.edge).toBe(spot!.edge)
-      // The label and both end cards clear the drawer when they fit left of it, and otherwise the label does, 32px from it.
-      if (after.fits) {
-        expect(after.whole.right).toBeLessThanOrEqual(after.drawer + 0.5)
-        expect(after.whole.left).toBeGreaterThanOrEqual(after.startsAt + 32 - 1)
-      } else expect(Math.abs(after.right - (after.drawer - 32))).toBeLessThan(1)
-      expect(viewOf(await viewport(page)).zoom).toBe(view.zoom)
-    })
+
+      test('a line clicked where it shows, with its label under the drawer, pans the label clear', async ({ page }) => {
+        await open(page, HARNESS)
+        await card(page, 'tools').click()
+        await rested(page)
+        await viewStill(page)
+        // Drag the map right until a label runs under the drawer while a long stretch of its line still shows left of it, whatever the layout put there.
+        // The map stops panning a little past its content, so when no label can be brought there at this zoom, the view zooms in a step, which gives it more room.
+        let spot: { edge: string; x: number; y: number } | undefined
+        for (let attempt = 0; attempt < 3 && !spot; attempt++) {
+          if (attempt > 0) {
+            await page.keyboard.press('ControlOrMeta+Equal')
+            await rested(page)
+            await viewStill(page)
+          }
+          const shift = await page.evaluate(() => {
+            const left = document.querySelector('aside[data-drawer]')!.getBoundingClientRect().left
+            const labels = [...document.querySelectorAll<HTMLElement>('[data-label][data-edge]')].map((l) => {
+              const path = document.querySelector<SVGPathElement>(`g[data-edge="${l.dataset.edge}"] .react-flow__edge-path`)!
+              const toScreen = path.getScreenCTM()!
+              let from = Infinity
+              for (let at = 0; at <= path.getTotalLength(); at += 4) from = Math.min(from, path.getPointAtLength(at).matrixTransform(toScreen).x)
+              return { right: l.getBoundingClientRect().right, from }
+            })
+            // A line that starts at least 120px left of the end of its label keeps a stretch in view once the label is 24px under the drawer.
+            const usable = labels.filter((l) => l.right - l.from >= 120)
+            if (usable.some((l) => l.right > left && l.from < left - 80)) return 0
+            const right = Math.max(...usable.filter((l) => l.right <= left).map((l) => l.right))
+            return Number.isFinite(right) ? Math.ceil(left - right) + 24 : 0
+          })
+          if (shift > 0) {
+            const at = await emptyPoint(page, 'left')
+            if (!at) throw new Error('no empty point on the map')
+            await page.mouse.move(at.x, at.y)
+            await page.mouse.down()
+            await page.mouse.move(at.x + shift / 2, at.y, { steps: 4 })
+            await page.mouse.move(at.x + shift, at.y, { steps: 4 })
+            await page.mouse.up()
+            await expect(drawer(page)).toBeVisible()
+            await viewStill(page)
+          }
+          // A point on a line whose label lies under the drawer, on the part of the line that shows.
+          spot = await page.evaluate(() => {
+            const left = document.querySelector('aside[data-drawer]')!.getBoundingClientRect().left
+            for (const label of document.querySelectorAll<HTMLElement>('[data-label][data-edge]')) {
+              if (label.getBoundingClientRect().right <= left) continue
+              const path = document.querySelector<SVGPathElement>(`g[data-edge="${label.dataset.edge}"] .react-flow__edge-path`)
+              if (!path) continue
+              const toScreen = path.getScreenCTM()!
+              for (let at = 0; at <= path.getTotalLength(); at += 4) {
+                const p = path.getPointAtLength(at).matrixTransform(toScreen)
+                if (p.x > left - 40 || p.x < 20) continue
+                if (document.elementFromPoint(p.x, p.y)?.closest(`g[data-edge="${label.dataset.edge}"]`)) return { edge: label.dataset.edge!, x: p.x, y: p.y }
+              }
+            }
+            return undefined
+          })
+        }
+        expect(spot).toBeDefined()
+        const view = viewOf(await viewport(page))
+        await page.mouse.click(spot!.x, spot!.y)
+        await viewStill(page)
+        const after = await selectedLabel(page)
+        expect(after.edge).toBe(spot!.edge)
+        // The label and both end cards clear the drawer when they fit left of it, and otherwise the label does, 32px from it.
+        if (after.fits) {
+          expect(after.whole.right).toBeLessThanOrEqual(after.drawer + 0.5)
+          expect(after.whole.left).toBeGreaterThanOrEqual(after.startsAt + 32 - 1)
+        } else expect(Math.abs(after.right - (after.drawer - 32))).toBeLessThan(1)
+        expect(viewOf(await viewport(page)).zoom).toBe(view.zoom)
+      })
+    }
   })
 }
 

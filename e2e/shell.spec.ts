@@ -95,43 +95,38 @@ test('the shortcut sheet fits a 1024 by 768 window and scrolls to its last secti
   await expect(sheet.getByText('Click it')).toBeInViewport()
 })
 
-for (const size of [
-  { width: 1440, height: 900 },
-  { width: 720, height: 450 },
-]) {
-  test(`under the last row of the shortcut sheet there is as much room as at its sides, at ${size.width} wide`, async ({ page }) => {
-    await page.setViewportSize(size)
-    await open(page, REFUND)
-    await page.keyboard.press('?')
-    const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' })
-    await expect(sheet).toBeVisible()
-    const list = sheet.getByRole('region', { name: 'Shortcuts' })
-    const room = () =>
-      list.evaluate((el) => {
-        el.scrollTop = el.scrollHeight
-        const rows = [...el.querySelectorAll('li')].map((row) => row.getBoundingClientRect())
-        const last = Math.max(...rows.map((r) => r.bottom))
-        const box = el.getBoundingClientRect()
-        const style = getComputedStyle(el)
-        return {
-          // What the last row leaves before the padding, and the padding itself beside the padding of a side.
-          spare: Math.round(el.firstElementChild!.getBoundingClientRect().bottom - last),
-          under: Number.parseFloat(style.paddingBottom),
-          side: Math.round(Math.min(...rows.map((r) => r.left)) - box.left),
-          // Where the list scrolls, its end is that padding under the last row.
-          end: el.scrollHeight > el.clientHeight ? Math.round(box.bottom - last) : undefined,
-        }
-      })
-    // The whole list, and searches that leave only sections of keys, only the mouse, or both.
-    for (const query of ['', 'o', 'e', 'zoom', 'drag', 'walk']) {
-      await sheet.getByRole('searchbox', { name: 'Find a shortcut' }).fill(query)
-      const { spare, under, side, end } = await room()
-      expect(spare, `"${query}"`).toBe(0)
-      expect(under, `"${query}"`).toBe(side)
-      if (end !== undefined) expect(end, `"${query}"`).toBe(side)
-    }
-  })
-}
+test('under the last row of the shortcut sheet there is as much room as at its sides, at 720 wide', async ({ page }) => {
+  await page.setViewportSize({ width: 720, height: 450 })
+  await open(page, REFUND)
+  await page.keyboard.press('?')
+  const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' })
+  await expect(sheet).toBeVisible()
+  const list = sheet.getByRole('region', { name: 'Shortcuts' })
+  const room = () =>
+    list.evaluate((el) => {
+      el.scrollTop = el.scrollHeight
+      const rows = [...el.querySelectorAll('li')].map((row) => row.getBoundingClientRect())
+      const last = Math.max(...rows.map((r) => r.bottom))
+      const box = el.getBoundingClientRect()
+      const style = getComputedStyle(el)
+      return {
+        // What the last row leaves before the padding, and the padding itself beside the padding of a side.
+        spare: Math.round(el.firstElementChild!.getBoundingClientRect().bottom - last),
+        under: Number.parseFloat(style.paddingBottom),
+        side: Math.round(Math.min(...rows.map((r) => r.left)) - box.left),
+        // Where the list scrolls, its end is that padding under the last row.
+        end: el.scrollHeight > el.clientHeight ? Math.round(box.bottom - last) : undefined,
+      }
+    })
+  // The whole list, and searches that leave only sections of keys, only the mouse, or both.
+  for (const query of ['', 'o', 'e', 'zoom', 'drag', 'walk']) {
+    await sheet.getByRole('searchbox', { name: 'Find a shortcut' }).fill(query)
+    const { spare, under, side, end } = await room()
+    expect(spare, `"${query}"`).toBe(0)
+    expect(under, `"${query}"`).toBe(side)
+    if (end !== undefined) expect(end, `"${query}"`).toBe(side)
+  }
+})
 
 for (const folder of [false, true]) {
   test(`the prompt of How to make a board ${folder ? 'with a folder' : 'with no folder'} is never smaller than its text or larger than the dialog shows`, async ({

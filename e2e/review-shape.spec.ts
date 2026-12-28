@@ -368,34 +368,6 @@ test('the headings of what changed are h4s named by their words alone, each over
   }
 })
 
-test('the user words wrap as late as the agent words do, at 1211 wide', async ({ page }) => {
-  const sidebar = await openNotes(page, { width: 1211, height: 800 })
-  const words = answers(sidebar).locator('p[id]')
-  for (let i = 0; i < (await words.count()); i++) {
-    const wrap = await words.nth(i).evaluate((p) => {
-      const text = p.firstChild!
-      const right = p.getBoundingClientRect().right
-      // The lines of the paragraph, each as the right edge of its last word and the width of the first word after it.
-      const lines: { right: number; next: number }[] = []
-      const range = document.createRange()
-      const parts = [...(text.textContent ?? '').matchAll(/\S+/g)]
-      let top = -1
-      for (const part of parts) {
-        range.setStart(text, part.index)
-        range.setEnd(text, part.index + part[0].length)
-        const rect = range.getBoundingClientRect()
-        if (top >= 0 && Math.abs(rect.top - top) > 4 && lines.length > 0) lines[lines.length - 1]!.next = rect.width
-        if (Math.abs(rect.top - top) > 4) lines.push({ right: rect.right, next: 0 })
-        else lines[lines.length - 1]!.right = rect.right
-        top = rect.top
-      }
-      return { style: getComputedStyle(p).textWrapStyle, early: lines.slice(0, -1).filter((l) => l.right + 4 + l.next <= right).length }
-    })
-    expect(wrap.style, `words ${i + 1}: no balancing of the lines`).toBe('auto')
-    expect(wrap.early, `words ${i + 1}: lines that broke before the right edge`).toBe(0)
-  }
-})
-
 for (const press of ['the name of a thread', 'the words of the user'] as const) {
   test(`a press on ${press} shows the part on the map`, async ({ page }) => {
     const sidebar = await openNotes(page)

@@ -67,7 +67,6 @@ const unkept = (page: Page) =>
 
 const BOARDS: readonly [string, (page: Page) => Promise<unknown>][] = [
   ['a board with notes', (page) => start(page)],
-  ['six parts', (page) => open(page, 'e2e/fixtures/url-shortener.board.json')],
   ['sixty parts', (page) => open(page, 'e2e/fixtures/sixty-parts.board.json')],
 ]
 

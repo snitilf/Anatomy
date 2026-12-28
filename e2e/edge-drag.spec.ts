@@ -10,7 +10,8 @@ import { cardCenter, dragLine, nextFrame, open, settleMap, viewport, walkStart }
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
-const BOARDS = ['e2e/fixtures/sixteen-parts.board.json', 'e2e/fixtures/url-shortener.board.json']
+const SIXTEEN = 'e2e/fixtures/sixteen-parts.board.json'
+const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
 
 type Point = { x: number; y: number }
@@ -115,31 +116,27 @@ const rightmost = (page: Page) =>
     return { id, x, y }
   })
 
-for (const board of BOARDS) {
-  const name = board.split('/').pop()!.replace('.board.json', '')
+test('a part held at the edge takes the map along: sixteen-parts', async ({ page }) => {
+  await open(page, SIXTEEN)
+  const spot = await rightmost(page)
+  await overTheEdge(page, async () => spot, spot.id)
+})
 
-  test(`a part held at the edge takes the map along: ${name}`, async ({ page }) => {
-    await open(page, board)
-    const spot = await rightmost(page)
-    await overTheEdge(page, async () => spot, spot.id)
-  })
-
-  test(`a box held at the edge takes the map along: ${name}`, async ({ page }) => {
-    await open(page, board)
-    const group = page.locator('[data-group-name]').first()
-    const id = await group.getAttribute('data-group-name')
-    const text = JSON.parse(readFileSync(board, 'utf8')) as { components: { id: string; group?: string }[] }
-    const card = text.components.find((c) => c.group === id)!.id
-    await overTheEdge(
-      page,
-      async () => {
-        const r = (await group.boundingBox())!
-        return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
-      },
-      card,
-    )
-  })
-}
+test('a box held at the edge takes the map along: url-shortener', async ({ page }) => {
+  await open(page, SHORTENER)
+  const group = page.locator('[data-group-name]').first()
+  const id = await group.getAttribute('data-group-name')
+  const text = JSON.parse(readFileSync(SHORTENER, 'utf8')) as { components: { id: string; group?: string }[] }
+  const card = text.components.find((c) => c.group === id)!.id
+  await overTheEdge(
+    page,
+    async () => {
+      const r = (await group.boundingBox())!
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
+    },
+    card,
+  )
+})
 
 test('the end of an arrow held at the edge takes the map along, drawn or moved', async ({ page }) => {
   await open(page, REFUND)

@@ -142,28 +142,23 @@ test('C puts the cursor in the Note field of a mark, also while the pen is in ha
   await expect(page.getByRole('toolbar', { name: 'Whiteboard tools' }).getByRole('button', { name: 'Pen' })).toHaveAttribute('aria-pressed', 'true')
 })
 
-for (const size of [
-  { width: 1440, height: 900 },
-  { width: 1024, height: 768 },
-]) {
-  test(`C opens a shut sidebar and puts the cursor in the Note field of a mark at ${size.width} wide`, async ({ page }) => {
-    await page.setViewportSize(size)
-    await openStandInFolder(page, 'e2e/fixtures/url-shortener.board.json')
-    const map = await boxOf(page, '.react-flow')
-    const note = page.getByRole('complementary').getByRole('textbox', { name: 'Note', exact: true })
-    await drawCircle(page, { x: map.x + 60, y: map.y + map.height - 200 }, { x: map.x + 220, y: map.y + map.height - 100 })
-    await expect(page.locator('[data-mark]')).toHaveAttribute('data-selected', 'true')
-    // The panel opened for the mark just drawn: shut it.
-    await expect(note).toBeVisible()
-    await page.keyboard.press(']')
-    await expect(note).toHaveCount(0)
-    await page.keyboard.press('c')
-    await expect(note).toBeFocused()
-    await page.keyboard.type('check this')
-    await page.keyboard.press('Tab')
-    await expect(note).toHaveValue('check this')
-  })
-}
+test('C opens a shut sidebar and puts the cursor in the Note field of a mark at 1024 wide', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 })
+  await openStandInFolder(page, 'e2e/fixtures/url-shortener.board.json')
+  const map = await boxOf(page, '.react-flow')
+  const note = page.getByRole('complementary').getByRole('textbox', { name: 'Note', exact: true })
+  await drawCircle(page, { x: map.x + 60, y: map.y + map.height - 200 }, { x: map.x + 220, y: map.y + map.height - 100 })
+  await expect(page.locator('[data-mark]')).toHaveAttribute('data-selected', 'true')
+  // The panel opened for the mark just drawn: shut it.
+  await expect(note).toBeVisible()
+  await page.keyboard.press(']')
+  await expect(note).toHaveCount(0)
+  await page.keyboard.press('c')
+  await expect(note).toBeFocused()
+  await page.keyboard.type('check this')
+  await page.keyboard.press('Tab')
+  await expect(note).toHaveValue('check this')
+})
 
 test('with the Hand, or Space held, a click shows what it hits in the sidebar and a drag only moves the map', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })

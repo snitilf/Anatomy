@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { MAP_BOARDS } from './helpers.ts'
+import { boardName, boardsOfRun } from './helpers.ts'
 import { SHORTENER } from './states.ts'
 import { expect, test } from './test.ts'
 import { after, closeLayers, haves, lit, openStand, rest, standOf, STATES, toView, WAYS, type Lit } from './ways.ts'
@@ -35,18 +35,19 @@ test.use({ trace: 'off' })
 
 /**
  * Every pair on every board takes a machine 40 minutes (`EVERY_PAIR=1 npx playwright test e2e/one-focus.spec.ts`). Every run
- * crosses every pair on one board, and on each other board the states with a walkthrough that a thing is chosen over, where two
- * things could be lit.
+ * crosses every state on one board. The states with a walkthrough that a thing is chosen over, where two things could be lit,
+ * run on a board of one part and on one of sixty parts too. The shortener has no bundle, so that state runs on the sixty parts.
  */
+const ONE_PART = 'e2e/fixtures/one-part.board.json'
+const SIXTY = 'e2e/fixtures/sixty-parts-walkthrough.board.json'
 const EVERYWHERE = ['a step', 'a part, over a step']
-const boardsFrom = (state: string) => MAP_BOARDS.filter((file) => process.env.EVERY_PAIR || file === SHORTENER || EVERYWHERE.includes(state))
+const boardsFrom = (state: string) => boardsOfRun(state === 'a bundle' ? [SIXTY] : EVERYWHERE.includes(state) ? [ONE_PART, SIXTY, SHORTENER] : [SHORTENER])
 
 test.describe('one focus, for every way in from every state', () => {
-  // The boards follow each other within a state, so the few large ones, which take the longest, are spread over the shards of CI.
   for (const state of STATES)
     test.describe(`from ${state.name}`, () => {
       for (const file of boardsFrom(state.name))
-        test(file.replace(/^.*\/|\.board\.json$/g, ''), async ({ page }) => {
+        test(boardName(file), async ({ page }) => {
           test.setTimeout(180_000)
           await page.emulateMedia({ reducedMotion: 'reduce' })
           await page.setViewportSize({ width: 1440, height: 900 })

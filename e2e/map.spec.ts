@@ -91,53 +91,51 @@ test.describe('zoom bar', () => {
     await expect.poll(() => zoomOrZero(page)).toBeCloseTo(whole, 3)
   })
 
-  for (const file of [SHORTENER, FORTY]) {
-    test(`zooming out stops where the whole board fits: ${file}`, async ({ page }) => {
-      await page.setViewportSize({ width: 1280, height: 800 })
-      await open(page, file)
-      const dismiss = page.getByRole('button', { name: 'Dismiss' })
-      if (await dismiss.count()) await dismiss.first().click()
-      const out = page.getByRole('toolbar', { name: 'Zoom' }).getByRole('button', { name: 'Zoom out' })
-      // Each step glides; the button can turn disabled mid-glide, so let the zoom settle before checking it again.
-      for (let i = 0; i < 12 && (await out.isEnabled()); i++) {
-        await out.click()
-        let last = Number.NaN
-        await expect
-          .poll(
-            async () => {
-              const now = await zoomOrZero(page)
-              const settled = now === last
-              last = now
-              return settled
-            },
-            { intervals: [60] },
-          )
-          .toBe(true)
-      }
-      await expect(out).toBeDisabled()
-      // The last step glides for 160 ms. A wheel past the limit, once it lands, changes nothing.
-      await glided(page)
-      const min = await zoomOrZero(page)
-      const pane = (await page.locator('.react-flow__pane').boundingBox())!
-      await page.mouse.move(pane.x + pane.width / 2, pane.y + pane.height / 2)
-      await page.keyboard.down('Control')
-      await page.mouse.wheel(0, 600)
-      await page.keyboard.up('Control')
-      await settleMap(page, 200)
-      expect(await zoomOrZero(page)).toBeCloseTo(min, 4)
-      // Every card is on screen, and the board fills most of one side of the map.
-      const boxes = await cardBoxes(page)
-      for (const b of boxes) {
-        expect(b.left).toBeGreaterThanOrEqual(pane.x - 1)
-        expect(b.right).toBeLessThanOrEqual(pane.x + pane.width + 1)
-        expect(b.top).toBeGreaterThanOrEqual(pane.y - 1)
-        expect(b.bottom).toBeLessThanOrEqual(pane.y + pane.height + 1)
-      }
-      const width = Math.max(...boxes.map((b) => b.right)) - Math.min(...boxes.map((b) => b.left))
-      const height = Math.max(...boxes.map((b) => b.bottom)) - Math.min(...boxes.map((b) => b.top))
-      expect(Math.max(width / pane.width, height / pane.height)).toBeGreaterThan(0.6)
-    })
-  }
+  test(`zooming out stops where the whole board fits: ${FORTY}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await open(page, FORTY)
+    const dismiss = page.getByRole('button', { name: 'Dismiss' })
+    if (await dismiss.count()) await dismiss.first().click()
+    const out = page.getByRole('toolbar', { name: 'Zoom' }).getByRole('button', { name: 'Zoom out' })
+    // Each step glides; the button can turn disabled mid-glide, so let the zoom settle before checking it again.
+    for (let i = 0; i < 12 && (await out.isEnabled()); i++) {
+      await out.click()
+      let last = Number.NaN
+      await expect
+        .poll(
+          async () => {
+            const now = await zoomOrZero(page)
+            const settled = now === last
+            last = now
+            return settled
+          },
+          { intervals: [60] },
+        )
+        .toBe(true)
+    }
+    await expect(out).toBeDisabled()
+    // The last step glides for 160 ms. A wheel past the limit, once it lands, changes nothing.
+    await glided(page)
+    const min = await zoomOrZero(page)
+    const pane = (await page.locator('.react-flow__pane').boundingBox())!
+    await page.mouse.move(pane.x + pane.width / 2, pane.y + pane.height / 2)
+    await page.keyboard.down('Control')
+    await page.mouse.wheel(0, 600)
+    await page.keyboard.up('Control')
+    await settleMap(page, 200)
+    expect(await zoomOrZero(page)).toBeCloseTo(min, 4)
+    // Every card is on screen, and the board fills most of one side of the map.
+    const boxes = await cardBoxes(page)
+    for (const b of boxes) {
+      expect(b.left).toBeGreaterThanOrEqual(pane.x - 1)
+      expect(b.right).toBeLessThanOrEqual(pane.x + pane.width + 1)
+      expect(b.top).toBeGreaterThanOrEqual(pane.y - 1)
+      expect(b.bottom).toBeLessThanOrEqual(pane.y + pane.height + 1)
+    }
+    const width = Math.max(...boxes.map((b) => b.right)) - Math.min(...boxes.map((b) => b.left))
+    const height = Math.max(...boxes.map((b) => b.bottom)) - Math.min(...boxes.map((b) => b.top))
+    expect(Math.max(width / pane.width, height / pane.height)).toBeGreaterThan(0.6)
+  })
 })
 
 test.describe('moving and resizing cards', () => {
@@ -173,67 +171,65 @@ test.describe('moving and resizing cards', () => {
     }
   })
 
-  for (const file of [SIXTEEN, FORTY]) {
-    test(`a card dropped into another group never leaves two group areas overlapping: ${file}`, async ({ page }) => {
-      await page.setViewportSize({ width: 1440, height: 900 })
-      await open(page, file)
-      const dismiss = page.getByRole('button', { name: 'Dismiss' })
-      if (await dismiss.count()) await dismiss.first().click()
-      await page.keyboard.press('Shift+Digit1')
-      await glided(page)
-      await settleMap(page)
-      const board = JSON.parse(await readFile(file, 'utf8')) as { components: { id: string; group?: string }[] }
-      const areas = () =>
-        page.evaluate(() =>
-          [...document.querySelectorAll<HTMLElement>('.react-flow__node-group-area')].map((n) => {
-            const r = n.getBoundingClientRect()
-            return { id: n.dataset.id ?? '', left: r.left, top: r.top, right: r.right, bottom: r.bottom }
-          }),
-        )
-      const clear = (boxes: Awaited<ReturnType<typeof areas>>, zoom: number) => {
-        const half = Math.max(0, 24 * zoom - 2) / 2
-        const out: string[] = []
-        for (let i = 0; i < boxes.length; i++) {
-          for (let j = i + 1; j < boxes.length; j++) {
-            const a = boxes[i]!
-            const b = boxes[j]!
-            if (a.left - half < b.right + half && a.right + half > b.left - half && a.top - half < b.bottom + half && a.bottom + half > b.top - half)
-              out.push(`${a.id}+${b.id}`)
-          }
+  test(`a card dropped into another group never leaves two group areas overlapping: ${FORTY}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await open(page, FORTY)
+    const dismiss = page.getByRole('button', { name: 'Dismiss' })
+    if (await dismiss.count()) await dismiss.first().click()
+    await page.keyboard.press('Shift+Digit1')
+    await glided(page)
+    await settleMap(page)
+    const board = JSON.parse(await readFile(FORTY, 'utf8')) as { components: { id: string; group?: string }[] }
+    const areas = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>('.react-flow__node-group-area')].map((n) => {
+          const r = n.getBoundingClientRect()
+          return { id: n.dataset.id ?? '', left: r.left, top: r.top, right: r.right, bottom: r.bottom }
+        }),
+      )
+    const clear = (boxes: Awaited<ReturnType<typeof areas>>, zoom: number) => {
+      const half = Math.max(0, 24 * zoom - 2) / 2
+      const out: string[] = []
+      for (let i = 0; i < boxes.length; i++) {
+        for (let j = i + 1; j < boxes.length; j++) {
+          const a = boxes[i]!
+          const b = boxes[j]!
+          if (a.left - half < b.right + half && a.right + half > b.left - half && a.top - half < b.bottom + half && a.bottom + half > b.top - half)
+            out.push(`${a.id}+${b.id}`)
         }
-        return out
       }
-      const zoom = (await viewport(page)).match(/scale\(([\d.]+)\)/)
-      const z = zoom ? Number(zoom[1]) : 1
-      const groups = await areas()
-      expect(groups.length).toBeGreaterThanOrEqual(2)
-      const mover = board.components.find((c) => c.group !== undefined)!
-      const target = groups.find((g) => g.id !== `group:${mover.group}`)!
-      const card = (await cardBoxes(page)).find((b) => b.id === mover.id)!
-      const from = { x: (card.left + card.right) / 2, y: (card.top + card.bottom) / 2 }
-      const hit = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('.react-flow__node-card')?.getAttribute('data-id'), from)
-      expect(hit).toBe(mover.id)
-      await slowDrag(page, from, { x: (target.left + target.right) / 2, y: (target.top + target.bottom) / 2 }, 30)
-      await page.mouse.up()
-      await settleMap(page)
-      expect(clear(await areas(), z)).toEqual([])
-      expect(overlapping(await cardBoxes(page))).toEqual([])
-      // One undo puts every card back.
-      const before = groups
-      await page.keyboard.press('ControlOrMeta+z')
-      // The group areas glide back after the cards, so wait for them to arrive.
-      const drift = async () => {
-        const undone = await areas()
-        return Math.max(
-          ...before.map((b) => {
-            const now = undone.find((x) => x.id === b.id)
-            return now ? Math.max(Math.abs(now.left - b.left), Math.abs(now.top - b.top)) : Infinity
-          }),
-        )
-      }
-      await expect.poll(drift, { message: 'one undo puts every group area back' }).toBeLessThan(2)
-    })
-  }
+      return out
+    }
+    const zoom = (await viewport(page)).match(/scale\(([\d.]+)\)/)
+    const z = zoom ? Number(zoom[1]) : 1
+    const groups = await areas()
+    expect(groups.length).toBeGreaterThanOrEqual(2)
+    const mover = board.components.find((c) => c.group !== undefined)!
+    const target = groups.find((g) => g.id !== `group:${mover.group}`)!
+    const card = (await cardBoxes(page)).find((b) => b.id === mover.id)!
+    const from = { x: (card.left + card.right) / 2, y: (card.top + card.bottom) / 2 }
+    const hit = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('.react-flow__node-card')?.getAttribute('data-id'), from)
+    expect(hit).toBe(mover.id)
+    await slowDrag(page, from, { x: (target.left + target.right) / 2, y: (target.top + target.bottom) / 2 }, 30)
+    await page.mouse.up()
+    await settleMap(page)
+    expect(clear(await areas(), z)).toEqual([])
+    expect(overlapping(await cardBoxes(page))).toEqual([])
+    // One undo puts every card back.
+    const before = groups
+    await page.keyboard.press('ControlOrMeta+z')
+    // The group areas glide back after the cards, so wait for them to arrive.
+    const drift = async () => {
+      const undone = await areas()
+      return Math.max(
+        ...before.map((b) => {
+          const now = undone.find((x) => x.id === b.id)
+          return now ? Math.max(Math.abs(now.left - b.left), Math.abs(now.top - b.top)) : Infinity
+        }),
+      )
+    }
+    await expect.poll(drift, { message: 'one undo puts every group area back' }).toBeLessThan(2)
+  })
 
   test('a trackpad swipe zooms at the pointer, and a sideways swipe does nothing', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 })

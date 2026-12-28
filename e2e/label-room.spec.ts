@@ -134,7 +134,8 @@ function expectClear(seen: Seen, where: string) {
 
 test.describe('labels and group names at every zoom', () => {
   for (const file of [...EXAMPLES, HUB]) {
-    for (const size of SIZES) {
+    // The hub board is there for the line under a group name, which the wide window shows.
+    for (const size of file === HUB ? SIZES.slice(0, 1) : SIZES) {
       test(`no label covers a card or touches another, and no line runs over a group name (${file}, ${size.width} wide)`, async ({ page }) => {
         await page.setViewportSize(size)
         await open(page, file)

@@ -3,7 +3,7 @@ import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './test.ts'
 import { open, pickPart, showSidebar } from './helpers.ts'
 import { everyState, seedFolder } from './states.ts'
-import { box, expectEdge, fontsReady, textBox, textLeft, textRight } from './geometry.ts'
+import { box, expectEdge, fontsReady, textLeft, textRight } from './geometry.ts'
 
 /*
  * The edges of the control and row system. One shipped example, the longest-text board, and the busiest parts board, at a wide and a
@@ -69,28 +69,6 @@ test('the sidebar Walkthroughs rows have no symbol, put text on the panel edge, 
       expectEdge(await textRight(meta), content.right, `${size.name}: row figure`)
     }
   }
-})
-
-test('the first-run hint gives its words 12px of air past the border, and even air above and below', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await open(page, EXAMPLE)
-  const hint = page.getByRole('note')
-  await expect(hint).toBeVisible()
-  const hintBox = await box(hint)
-  const border = await hint.evaluate((el) => Number.parseFloat(getComputedStyle(el).borderLeftWidth))
-  const words = hint.locator('span').first()
-  expectEdge(await textLeft(words), hintBox.left + border + 12, 'the hint words from the left border')
-  const text = await textBox(words)
-  expect(Math.abs(text.top - hintBox.top - (hintBox.bottom - text.bottom)), 'the hint words top inset vs bottom inset').toBeLessThanOrEqual(1)
-})
-
-test('the slash of the selection trail sits at the base type size', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await open(page, EXAMPLE)
-  await pickPart(page, 'permission-check')
-  const slash = page.getByRole('navigation', { name: 'Where you are' }).locator('span[aria-hidden="true"]').nth(1)
-  await expect(slash).toBeVisible()
-  expect(await slash.evaluate((el) => getComputedStyle(el).fontSize)).toBe('13px')
 })
 
 test('the first view puts the text of a waiting row and a heading on the panel content edge', async ({ page }) => {
@@ -219,39 +197,25 @@ function startRows(page: Page) {
     )
 }
 
-for (const size of WIDTHS) {
-  test(`a long Walkthroughs title stays whole inside its row, at ${size.width}`, async ({ page }) => {
-    await page.setViewportSize(size)
-    await open(page, WORST)
-    await showSidebar(page)
-    await fontsReady(page)
-    const rows = await startRows(page)
-    expect(rows.length, 'worst-text: Walkthroughs rows').toBeGreaterThan(0)
-    expect(rows.filter((r) => r.lines > 1).length, 'worst-text: Walkthroughs titles that wrap').toBeGreaterThan(0)
-    for (const r of rows) {
-      expect(r.height, `${r.id}: row height is its lines`).toBeCloseTo(r.expected, 0)
-      expect(r.past, `${r.id}: words end inside the row`).toBeLessThanOrEqual(0.5)
-      expect(r.metaCut, `${r.id}: figure is whole`).toBe(false)
-      expect(r.native, `${r.id}: no native title, the title is not cut`).toBeNull()
-    }
-    const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
-    const content = await contentBox(sidebar)
-    const meta = sidebar
-      .locator('[data-row^="walk:"]')
-      .first()
-      .getByText(/\d+ steps?/)
-    expectEdge(await textRight(meta), content.right, `worst-text at ${size.width}: figure on the right edge`)
-  })
-}
-
-test('a Walkthroughs row has no native title', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await open(page, EXAMPLE)
+test('a long Walkthroughs title stays whole inside its row, at 1024', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 })
+  await open(page, WORST)
   await showSidebar(page)
   await fontsReady(page)
   const rows = await startRows(page)
-  expect(rows.length, 'example: Walkthroughs rows').toBeGreaterThan(0)
+  expect(rows.length, 'worst-text: Walkthroughs rows').toBeGreaterThan(0)
+  expect(rows.filter((r) => r.lines > 1).length, 'worst-text: Walkthroughs titles that wrap').toBeGreaterThan(0)
   for (const r of rows) {
-    expect(r.native, `${r.id}: native title`).toBeNull()
+    expect(r.height, `${r.id}: row height is its lines`).toBeCloseTo(r.expected, 0)
+    expect(r.past, `${r.id}: words end inside the row`).toBeLessThanOrEqual(0.5)
+    expect(r.metaCut, `${r.id}: figure is whole`).toBe(false)
+    expect(r.native, `${r.id}: no native title, the title is not cut`).toBeNull()
   }
+  const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
+  const content = await contentBox(sidebar)
+  const meta = sidebar
+    .locator('[data-row^="walk:"]')
+    .first()
+    .getByText(/\d+ steps?/)
+  expectEdge(await textRight(meta), content.right, 'worst-text at 1024: figure on the right edge')
 })

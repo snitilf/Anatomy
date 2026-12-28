@@ -34,7 +34,8 @@ function thirty(): DrawnLine[] {
 /** Three lines in each test, so a slow machine has time for every one. */
 const PARTS = 10
 
-for (const part of Array.from({ length: PARTS }, (_, i) => i))
+// Two of the parts hold an arrow in one stroke and in two, a box, a circle, a number and a scribble. `tidy.test.ts` reads many more.
+for (const part of [2, 7])
   test(`the pen makes a clear shape clean, and the first undo gives the drawn line back, part ${part + 1}`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await openStandInFolder(page, 'e2e/fixtures/one-part.board.json')

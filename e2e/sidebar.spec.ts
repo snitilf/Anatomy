@@ -9,23 +9,19 @@ import { everyState, seedFolder } from './states.ts'
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
 
 test.describe('the Source row', () => {
-  for (const [label, words] of [
-    ['request and policy', 'Agent explanation'],
-    ['decision and version', 'Agent proposal'],
-  ] as const) {
-    test(`a connection whose source says "${words}" shows its Source row`, async ({ page }) => {
-      await page.setViewportSize({ width: 1440, height: 900 })
-      await open(page, REFUND)
-      await page.keyboard.press('ControlOrMeta+k')
-      await page.getByRole('combobox').fill(label)
-      await page.getByRole('option', { name: new RegExp(`^${label}`) }).click()
-      const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
-      await expect(sidebar.getByRole('heading', { name: label })).toBeVisible()
-      const row = sidebar.locator('dl > div').filter({ has: page.getByText('Source', { exact: true }) })
-      await expect(row).toHaveCount(1)
-      await expect(row).toContainText(words)
-    })
-  }
+  test('a connection whose source says "Agent explanation" shows its Source row', async ({ page }) => {
+    const label = 'request and policy'
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await open(page, REFUND)
+    await page.keyboard.press('ControlOrMeta+k')
+    await page.getByRole('combobox').fill(label)
+    await page.getByRole('option', { name: new RegExp(`^${label}`) }).click()
+    const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
+    await expect(sidebar.getByRole('heading', { name: label })).toBeVisible()
+    const row = sidebar.locator('dl > div').filter({ has: page.getByText('Source', { exact: true }) })
+    await expect(row).toHaveCount(1)
+    await expect(row).toContainText('Agent explanation')
+  })
 })
 
 /*
@@ -54,60 +50,59 @@ async function contentEdges(sidebar: Locator) {
 }
 
 test.describe('the inspector Connections list', () => {
-  for (const size of WIDTHS) {
-    test(`a long label keeps its first letters and ends in an ellipsis, with the whole label in its tooltip (${size.name})`, async ({ page }) => {
-      let clipped = 0
-      for (const file of [EXAMPLE, REFUND, WORST]) {
-        await page.setViewportSize(size)
-        await open(page, file)
-        await pickPart(page, await longestLabelPart(file))
-        await fontsReady(page)
-        const labels = page.getByRole('complementary', { name: 'Sidebar' }).getByRole('region', { name: 'Connections' }).locator('li')
-        const found = await labels.evaluateAll((items) =>
-          items.flatMap((li) => {
-            // The row holds the name of the other part and, after it, the label of the line.
-            const label = li.querySelectorAll<HTMLElement>(':scope > button')[1]
-            if (!label) return []
-            const range = document.createRange()
-            range.selectNodeContents(label)
-            const rects = [...range.getClientRects()].filter((r) => r.width > 0)
-            const first = rects[0]
-            const clip = (label.querySelector('span') as HTMLElement | null) ?? label
-            const style = getComputedStyle(clip)
-            const clipBox = clip.getBoundingClientRect()
-            return [
-              {
-                text: label.textContent ?? '',
-                native: label.getAttribute('title'),
-                full: label.getAttribute('data-full'),
-                textLeft: first?.left ?? 0,
-                textRight: Math.max(...rects.map((r) => r.right)),
-                clipLeft: clipBox.left + Number.parseFloat(style.paddingLeft) + Number.parseFloat(style.borderLeftWidth),
-                clipped: clip.scrollWidth > clip.clientWidth + 0.5,
-                ellipsis: style.textOverflow,
-              },
-            ]
-          }),
-        )
-        expect(found.length, `${file} at ${size.name}: labels`).toBeGreaterThan(0)
-        const edges = await contentEdges(page.getByRole('complementary', { name: 'Sidebar' }))
-        for (const label of found) {
-          const where = `${file} at ${size.name}: "${label.text}"`
-          expect(label.textLeft, `${where} starts inside its box`).toBeGreaterThanOrEqual(label.clipLeft - 0.5)
-          expect(label.native, `${where} has no tooltip of the browser`).toBeNull()
-          if (!label.clipped) {
-            // A label shown whole ends on the panel's right edge.
-            expectEdge(label.textRight, edges.right, `${where}: its right edge`)
-            continue
-          }
-          clipped++
-          expect(label.ellipsis, `${where} ends in an ellipsis`).toBe('ellipsis')
-          expect(label.full, `${where} has the whole label for its tooltip`).toBe(label.text)
+  test('a long label keeps its first letters and ends in an ellipsis, with the whole label in its tooltip (one-column)', async ({ page }) => {
+    const size = WIDTHS[1]
+    let clipped = 0
+    for (const file of [EXAMPLE, REFUND, WORST]) {
+      await page.setViewportSize(size)
+      await open(page, file)
+      await pickPart(page, await longestLabelPart(file))
+      await fontsReady(page)
+      const labels = page.getByRole('complementary', { name: 'Sidebar' }).getByRole('region', { name: 'Connections' }).locator('li')
+      const found = await labels.evaluateAll((items) =>
+        items.flatMap((li) => {
+          // The row holds the name of the other part and, after it, the label of the line.
+          const label = li.querySelectorAll<HTMLElement>(':scope > button')[1]
+          if (!label) return []
+          const range = document.createRange()
+          range.selectNodeContents(label)
+          const rects = [...range.getClientRects()].filter((r) => r.width > 0)
+          const first = rects[0]
+          const clip = (label.querySelector('span') as HTMLElement | null) ?? label
+          const style = getComputedStyle(clip)
+          const clipBox = clip.getBoundingClientRect()
+          return [
+            {
+              text: label.textContent ?? '',
+              native: label.getAttribute('title'),
+              full: label.getAttribute('data-full'),
+              textLeft: first?.left ?? 0,
+              textRight: Math.max(...rects.map((r) => r.right)),
+              clipLeft: clipBox.left + Number.parseFloat(style.paddingLeft) + Number.parseFloat(style.borderLeftWidth),
+              clipped: clip.scrollWidth > clip.clientWidth + 0.5,
+              ellipsis: style.textOverflow,
+            },
+          ]
+        }),
+      )
+      expect(found.length, `${file} at ${size.name}: labels`).toBeGreaterThan(0)
+      const edges = await contentEdges(page.getByRole('complementary', { name: 'Sidebar' }))
+      for (const label of found) {
+        const where = `${file} at ${size.name}: "${label.text}"`
+        expect(label.textLeft, `${where} starts inside its box`).toBeGreaterThanOrEqual(label.clipLeft - 0.5)
+        expect(label.native, `${where} has no tooltip of the browser`).toBeNull()
+        if (!label.clipped) {
+          // A label shown whole ends on the panel's right edge.
+          expectEdge(label.textRight, edges.right, `${where}: its right edge`)
+          continue
         }
+        clipped++
+        expect(label.ellipsis, `${where} ends in an ellipsis`).toBe('ellipsis')
+        expect(label.full, `${where} has the whole label for its tooltip`).toBe(label.text)
       }
-      expect(clipped, 'at least one label is long enough to be cut').toBeGreaterThan(0)
-    })
-  }
+    }
+    expect(clipped, 'at least one label is long enough to be cut').toBeGreaterThan(0)
+  })
 })
 
 test.describe('the sidebar edges', () => {

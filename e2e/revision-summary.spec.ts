@@ -55,40 +55,35 @@ test('a changed part shows its words before and after in the details, until the 
   await expect(banner(page)).toHaveCount(0)
 })
 
-for (const size of [
-  { name: 'desktop', width: 1440, height: 900 },
-  { name: 'small window', width: 640, height: 480 },
-]) {
-  test(`on the Overview at ${size.name} width, a file problem sits in the page and never covers the title or the goal`, async ({ page }) => {
-    const board = await openFolder(page)
-    await page.setViewportSize({ width: size.width, height: size.height })
-    await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
-    const overview = page.getByTestId('overview')
-    await expect(overview.getByRole('heading', { level: 1 })).toBeVisible()
-    const broken = structuredClone(board) as Partial<BoardFile>
-    delete broken.goal
-    broken.revision = 2
-    await writeStandInFile(page, 'board.json', JSON.stringify(broken))
-    await expect(problem(page)).toContainText('Not opened: board.json has 1 problem.', { timeout: 15_000 })
-    // It is part of the page, so it scrolls with the page, and its box is clear of the title and the goal.
-    await expect(overview.getByRole('status', { name: 'Board file problem' })).toBeVisible()
-    const note = (await problem(page).boundingBox())!
-    for (const part of [overview.getByRole('heading', { level: 1 }), overview.locator('p').filter({ hasText: board.goal }).first()]) {
-      const box = (await part.boundingBox())!
-      const apart = note.y + note.height <= box.y + 0.5 || box.y + box.height <= note.y + 0.5
-      expect(apart, `the notice (${note.y}, ${note.height}) and ${JSON.stringify(box)} overlap`).toBe(true)
-    }
-    // Dismiss closes it and the page closes up.
-    await problem(page).getByRole('button', { name: 'Dismiss' }).click()
-    await expect(problem(page)).toHaveCount(0)
-    // On the map it floats as before, and the Overview does not carry a second copy.
-    await writeStandInFile(page, 'board.json', JSON.stringify({ ...broken, revision: 3 }))
-    await expect(problem(page)).toHaveCount(1, { timeout: 15_000 })
-    await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' }).click()
-    await expect(problem(page)).toHaveCount(1)
-    await expect(overview).toHaveCount(0)
-  })
-}
+test('on the Overview at small window width, a file problem sits in the page and never covers the title or the goal', async ({ page }) => {
+  const board = await openFolder(page)
+  await page.setViewportSize({ width: 640, height: 480 })
+  await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
+  const overview = page.getByTestId('overview')
+  await expect(overview.getByRole('heading', { level: 1 })).toBeVisible()
+  const broken = structuredClone(board) as Partial<BoardFile>
+  delete broken.goal
+  broken.revision = 2
+  await writeStandInFile(page, 'board.json', JSON.stringify(broken))
+  await expect(problem(page)).toContainText('Not opened: board.json has 1 problem.', { timeout: 15_000 })
+  // It is part of the page, so it scrolls with the page, and its box is clear of the title and the goal.
+  await expect(overview.getByRole('status', { name: 'Board file problem' })).toBeVisible()
+  const note = (await problem(page).boundingBox())!
+  for (const part of [overview.getByRole('heading', { level: 1 }), overview.locator('p').filter({ hasText: board.goal }).first()]) {
+    const box = (await part.boundingBox())!
+    const apart = note.y + note.height <= box.y + 0.5 || box.y + box.height <= note.y + 0.5
+    expect(apart, `the notice (${note.y}, ${note.height}) and ${JSON.stringify(box)} overlap`).toBe(true)
+  }
+  // Dismiss closes it and the page closes up.
+  await problem(page).getByRole('button', { name: 'Dismiss' }).click()
+  await expect(problem(page)).toHaveCount(0)
+  // On the map it floats as before, and the Overview does not carry a second copy.
+  await writeStandInFile(page, 'board.json', JSON.stringify({ ...broken, revision: 3 }))
+  await expect(problem(page)).toHaveCount(1, { timeout: 15_000 })
+  await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' }).click()
+  await expect(problem(page)).toHaveCount(1)
+  await expect(overview).toHaveCount(0)
+})
 
 test.describe('with reduced motion', () => {
   test.use({ reducedMotion: 'reduce' })

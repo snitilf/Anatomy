@@ -18,10 +18,16 @@ interface Box {
   bottom: number
 }
 
-const WINDOWS = [
-  { width: 1440, height: 900 },
-  { width: 1024, height: 768 },
-  { width: 640, height: 480 },
+const WIDE = { width: 1440, height: 900 }
+const MIDDLE = { width: 1024, height: 768 }
+const SMALL = { width: 640, height: 480 }
+
+/** The window, whether a walkthrough plays, and whether the first-run hint shows. The hint steps aside only in a wide window. */
+const CASES = [
+  { size: WIDE, bar: false, hint: true },
+  { size: MIDDLE, bar: true, hint: false },
+  { size: SMALL, bar: true, hint: true },
+  { size: SMALL, bar: false, hint: false },
 ]
 
 /** Moves one card, so that Tidy layout has something to put back. */
@@ -79,88 +85,84 @@ const fromCorner = (page: Page) =>
     return [Math.round(edge - t.right), Math.round(window.innerHeight - t.bottom)]
   })
 
-for (const size of WINDOWS) {
-  for (const bar of [false, true]) {
-    for (const hint of [true, false]) {
-      const name = `${size.width}x${size.height}, ${bar ? 'with' : 'without'} a walkthrough bar, ${hint ? 'with' : 'without'} the map hint`
-      test.describe(`a toast sits clear of the map: ${name}`, () => {
-        test.use({ viewport: size, reducedMotion: 'reduce' })
+for (const { size, bar, hint } of CASES) {
+  const name = `${size.width}x${size.height}, ${bar ? 'with' : 'without'} a walkthrough bar, ${hint ? 'with' : 'without'} the map hint`
+  test.describe(`a toast sits clear of the map: ${name}`, () => {
+    test.use({ viewport: size, reducedMotion: 'reduce' })
 
-        test('under the cards, at the bottom right of the map, clear of its controls', async ({ page }, testInfo) => {
-          if (!hint) await page.addInitScript(() => window.localStorage.setItem('anatomy:map-hint-seen', '1'))
-          await openStandInFolder(page, REFUND)
-          if (bar) {
-            await page.keyboard.press('ControlOrMeta+k')
-            const menu = page.getByRole('dialog', { name: 'Command menu' })
-            await menu.getByRole('combobox').fill('Play Approve and pay')
-            await page.keyboard.press('Enter')
-            await expect(page.getByRole('region', { name: 'Walkthrough: Approve and pay' })).toBeVisible()
-            // The camera has put the bar in one of its places.
-            await expect(page.locator('[data-covers-map][data-place]')).toBeVisible()
-          }
-          await revise(page, testInfo, REFUND)
-          await tidyLayout(page)
-          const toast = page.locator('[data-sonner-toast]')
-          await expect(toast).toBeVisible()
-          await expect(toast).toContainText('Layout tidied')
-          // With reduced motion the toast is at rest once it is mounted.
-          await expect(toast).toHaveAttribute('data-mounted', 'true')
-          // The message shows a moment before the map frames the tidied board, so the places are read once the map rests.
-          await settleMap(page)
+    test('under the cards, at the bottom right of the map, clear of its controls', async ({ page }, testInfo) => {
+      if (!hint) await page.addInitScript(() => window.localStorage.setItem('anatomy:map-hint-seen', '1'))
+      await openStandInFolder(page, REFUND)
+      if (bar) {
+        await page.keyboard.press('ControlOrMeta+k')
+        const menu = page.getByRole('dialog', { name: 'Command menu' })
+        await menu.getByRole('combobox').fill('Play Approve and pay')
+        await page.keyboard.press('Enter')
+        await expect(page.getByRole('region', { name: 'Walkthrough: Approve and pay' })).toBeVisible()
+        // The camera has put the bar in one of its places.
+        await expect(page.locator('[data-covers-map][data-place]')).toBeVisible()
+      }
+      await revise(page, testInfo, REFUND)
+      await tidyLayout(page)
+      const toast = page.locator('[data-sonner-toast]')
+      await expect(toast).toBeVisible()
+      await expect(toast).toContainText('Layout tidied')
+      // With reduced motion the toast is at rest once it is mounted.
+      await expect(toast).toHaveAttribute('data-mounted', 'true')
+      // The message shows a moment before the map frames the tidied board, so the places are read once the map rests.
+      await settleMap(page)
 
-          const read = await page.evaluate(() => {
-            const box = (r: DOMRect): Box => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom })
-            const map = box(document.querySelector('.react-flow')!.getBoundingClientRect())
-            const t = box(document.querySelector('[data-sonner-toast]')!.getBoundingClientRect())
-            const shown = (el: Element) => {
-              const r = el.getBoundingClientRect()
-              return r.width > 0 && r.height > 0
-            }
-            const cards = [...document.querySelectorAll('.react-flow__node-card')]
-              .filter(shown)
-              .map((el) => ({ id: (el as HTMLElement).dataset.id ?? '', ...box(el.getBoundingClientRect()) }))
-            const controls = [...document.querySelectorAll('.react-flow [role="toolbar"]')].filter(shown).map((el) => box(el.getBoundingClientRect()))
-            const walkthrough = document.querySelector('section[aria-label^="Walkthrough:"]')
-            const bar = walkthrough ? box(walkthrough.getBoundingClientRect()) : undefined
-            // The lowest edge of the board: of its cards and group areas.
-            const edge = Math.max(...[...document.querySelectorAll('.react-flow__node')].filter(shown).map((el) => el.getBoundingClientRect().bottom))
-            return { map, toast: t, cards, controls, bar, edge }
-          })
-          const overlap = (a: Box, b: Box) =>
-            Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5
-          const t = read.toast
-
-          // On the map, whole.
-          expect(t.left, 'inside the map on the left').toBeGreaterThanOrEqual(read.map.left)
-          expect(t.right, 'inside the map on the right').toBeLessThanOrEqual(read.map.right)
-          expect(t.top, 'inside the map at the top').toBeGreaterThanOrEqual(read.map.top)
-          expect(t.bottom, 'inside the map at the bottom').toBeLessThanOrEqual(read.map.bottom)
-          // At the right of the map, not of the window: the sidebar takes one side of it.
-          expect(Math.abs(read.map.right - t.right - 12), 'at the right of the map').toBeLessThanOrEqual(0.5)
-          // At the bottom of the map too, unless a bar reaches into the corner.
-          if (!bar && size.width > 760) expect(Math.abs(read.map.bottom - t.bottom - 12), 'at the bottom of the map').toBeLessThanOrEqual(0.5)
-          // Above every control at the bottom of the map, and never on one or on the bar.
-          for (const control of read.controls) expect(overlap(t, control), 'not over a toolbar').toBe(false)
-          if (read.bar) expect(overlap(t, read.bar), 'not over the walkthrough bar').toBe(false)
-          // The toast may cover the lowest edge of the board for the seconds it shows, but no card. A walkthrough bar takes the bottom of the map
-          // over the cards, and walkthrough-framing.spec.ts checks the bar against the lit parts, so the cards are checked without it.
-          if (!bar) for (const card of read.cards) expect(overlap(t, card), `not over the card ${card.id}`).toBe(false)
-          if (!bar) {
-            const lowest = Math.max(...read.cards.map((c) => c.bottom))
-            expect(t.top, 'below the last row of cards').toBeGreaterThanOrEqual(lowest)
-            expect(read.edge - t.top, 'on no more than the lowest 20px of the board').toBeLessThanOrEqual(20.5)
-          }
-          // The first-run hint steps aside while the message shows and comes back after.
-          if (hint && size.width > 760) {
-            const note = page.getByRole('note')
-            await expect(note).toBeHidden()
-            await expect(toast).toBeHidden({ timeout: 8000 })
-            await expect(note).toBeVisible()
-          }
-        })
+      const read = await page.evaluate(() => {
+        const box = (r: DOMRect): Box => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom })
+        const map = box(document.querySelector('.react-flow')!.getBoundingClientRect())
+        const t = box(document.querySelector('[data-sonner-toast]')!.getBoundingClientRect())
+        const shown = (el: Element) => {
+          const r = el.getBoundingClientRect()
+          return r.width > 0 && r.height > 0
+        }
+        const cards = [...document.querySelectorAll('.react-flow__node-card')]
+          .filter(shown)
+          .map((el) => ({ id: (el as HTMLElement).dataset.id ?? '', ...box(el.getBoundingClientRect()) }))
+        const controls = [...document.querySelectorAll('.react-flow [role="toolbar"]')].filter(shown).map((el) => box(el.getBoundingClientRect()))
+        const walkthrough = document.querySelector('section[aria-label^="Walkthrough:"]')
+        const bar = walkthrough ? box(walkthrough.getBoundingClientRect()) : undefined
+        // The lowest edge of the board: of its cards and group areas.
+        const edge = Math.max(...[...document.querySelectorAll('.react-flow__node')].filter(shown).map((el) => el.getBoundingClientRect().bottom))
+        return { map, toast: t, cards, controls, bar, edge }
       })
-    }
-  }
+      const overlap = (a: Box, b: Box) =>
+        Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5
+      const t = read.toast
+
+      // On the map, whole.
+      expect(t.left, 'inside the map on the left').toBeGreaterThanOrEqual(read.map.left)
+      expect(t.right, 'inside the map on the right').toBeLessThanOrEqual(read.map.right)
+      expect(t.top, 'inside the map at the top').toBeGreaterThanOrEqual(read.map.top)
+      expect(t.bottom, 'inside the map at the bottom').toBeLessThanOrEqual(read.map.bottom)
+      // At the right of the map, not of the window: the sidebar takes one side of it.
+      expect(Math.abs(read.map.right - t.right - 12), 'at the right of the map').toBeLessThanOrEqual(0.5)
+      // At the bottom of the map too, unless a bar reaches into the corner.
+      if (!bar && size.width > 760) expect(Math.abs(read.map.bottom - t.bottom - 12), 'at the bottom of the map').toBeLessThanOrEqual(0.5)
+      // Above every control at the bottom of the map, and never on one or on the bar.
+      for (const control of read.controls) expect(overlap(t, control), 'not over a toolbar').toBe(false)
+      if (read.bar) expect(overlap(t, read.bar), 'not over the walkthrough bar').toBe(false)
+      // The toast may cover the lowest edge of the board for the seconds it shows, but no card. A walkthrough bar takes the bottom of the map
+      // over the cards, and walkthrough-framing.spec.ts checks the bar against the lit parts, so the cards are checked without it.
+      if (!bar) for (const card of read.cards) expect(overlap(t, card), `not over the card ${card.id}`).toBe(false)
+      if (!bar) {
+        const lowest = Math.max(...read.cards.map((c) => c.bottom))
+        expect(t.top, 'below the last row of cards').toBeGreaterThanOrEqual(lowest)
+        expect(read.edge - t.top, 'on no more than the lowest 20px of the board').toBeLessThanOrEqual(20.5)
+      }
+      // The first-run hint steps aside while the message shows and comes back after.
+      if (hint && size.width > 760) {
+        const note = page.getByRole('note')
+        await expect(note).toBeHidden()
+        await expect(toast).toBeHidden({ timeout: 8000 })
+        await expect(note).toBeVisible()
+      }
+    })
+  })
 }
 
 test.describe('a toast away from the map', () => {
@@ -220,12 +222,14 @@ for (const width of [1024, 1440]) {
       await expect.poll(() => fromCorner(page)).toEqual([12, 12])
     })
 
-    test('an error takes the bottom right of the start page', async ({ page }) => {
-      await page.route('**/how-claude-code-works.board-*.js', (route) => route.abort())
-      await page.goto('/')
-      await page.getByRole('button', { name: 'How Claude Code works', exact: true }).click()
-      await expect.poll(() => fromCorner(page)).toEqual([12, 12])
-    })
+    // The start page has no panel, so one width is enough for it.
+    if (width === 1024)
+      test('an error takes the bottom right of the start page', async ({ page }) => {
+        await page.route('**/how-claude-code-works.board-*.js', (route) => route.abort())
+        await page.goto('/')
+        await page.getByRole('button', { name: 'How Claude Code works', exact: true }).click()
+        await expect.poll(() => fromCorner(page)).toEqual([12, 12])
+      })
   })
 }
 
