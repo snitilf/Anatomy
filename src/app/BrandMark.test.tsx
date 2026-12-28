@@ -5,8 +5,8 @@ import { describe, expect, it } from 'vitest'
 import { BrandMark } from './BrandMark'
 
 /** The drawing on the 24 grid. */
-const BLADE =
-  'M10.26 2.16A1 1 0 0 1 11.21 1.5L12.8 1.5A1 1 0 0 1 13.74 2.16L20.64 21.5A0.75 0.75 0 0 1 19.94 22.5L14.03 22.5A0.75 0.75 0 0 1 13.32 22L9.75 12L6.18 22A0.75 0.75 0 0 1 5.47 22.5L4.06 22.5A0.75 0.75 0 0 1 3.36 21.5Z'
+const BONES =
+  'M16 9.3q1 2.7 1.8 5.1t1.9 4.1.5 2.6-1.2 1-1.2-.3-1.6.3-2.1-.2-.5-2 .2-3.1-1.3-4.5-1.9-4.7-1.3-3 1.4-2 2.8-1 .9 1.2.2 2.4 1.4 4.1zM7.7 9.9q-.6 2.1-1.3 5.1t-1.9 4.2-.8 2 1.4.5 1.4.3 1.1-.1.4-2 .1-3 1.3-4.6.8-3.8-1-2.8-.9.1-.6 4.1z'
 
 const favicon = readFileSync(join(process.cwd(), 'public/favicon.svg'), 'utf8')
 
@@ -18,7 +18,7 @@ describe('BrandMark', () => {
     expect(shapes).toHaveLength(1)
     const path = svg.querySelector('path')!
     expect(path.getAttribute('fill')).toBe('var(--fg)')
-    expect(path.getAttribute('d')).toBe(BLADE)
+    expect(path.getAttribute('d')).toBe(BONES)
     expect(path.hasAttribute('stroke')).toBe(false)
     expect(path.hasAttribute('transform')).toBe(false)
     // One flat ink: never the accent, never amber.
@@ -27,7 +27,7 @@ describe('BrandMark', () => {
 
   it('is the same drawing as the favicon', () => {
     const d = [...favicon.matchAll(/\sd="([^"]*)"/g)].map((m) => m[1])
-    expect(d).toEqual([BLADE])
+    expect(d).toEqual([BONES])
   })
 
   it('is a picture with no name of its own, so what holds it names it', () => {
@@ -37,13 +37,13 @@ describe('BrandMark', () => {
     expect(svg).toHaveAttribute('focusable', 'false')
   })
 
-  it('has no margins and is a whole number of px high, so its top and its foot are sharp and its foot can stand on a line', () => {
+  it('has no margins and is a whole number of px high, so its foot can stand on a line', () => {
     render(<BrandMark />)
     const svg = screen.getByTestId('brand-mark')
     const [x, y, width, height] = svg.getAttribute('viewBox')!.split(' ').map(Number) as [number, number, number, number]
-    // The ink of the path: from its flat top to its flat foot, and from the tip of one leg to the tip of the other.
+    // The ink of the path: from the head of the heavy bone to its foot, and from the side of one foot to the side of the other.
     expect([y, y + height]).toEqual([1.5, 22.5])
-    expect([x, x + width]).toEqual([3.36, 20.64])
+    expect([x, x + width]).toEqual([3.5, 20.5])
     expect(Number(svg.getAttribute('height'))).toSatisfy(Number.isInteger)
     expect(Number(svg.getAttribute('width')) / Number(svg.getAttribute('height'))).toBeCloseTo(width / height, 5)
   })
