@@ -220,6 +220,8 @@ describe('a layer file that somebody else writes', () => {
     act(() => dispatch({ type: 'noteAdded', kind: 'note', text: 'v1', target: { type: 'board' }, id: 'note-aaaaaa', now: new Date() }))
     await waitFor(() => expect(mine(folder)).toEqual(['v1']))
     await saved()
+    // Only the save reads what the other window wrote. A page that had shown it would replace words that the user saw, with no copy.
+    stopLooking(folder)
     addThere(folder, (layer) => ({ ...plus('theirs', 'note-theirs')(layer), notes: [noteOf('w', 'note-aaaaaa'), noteOf('theirs', 'note-theirs')] }))
 
     const gate = gated()
