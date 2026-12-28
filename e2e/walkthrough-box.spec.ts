@@ -179,6 +179,7 @@ test.describe('in a small window', () => {
 
   for (const [how, press] of [
     ['the pointer', (bar: Locator) => main(bar).click()],
+    ['a key', (bar: Locator) => bar.page().keyboard.press('ArrowRight')],
     // The first frame after the press comes when the glide should be over.
     ['a press that keeps the page busy', (bar: Locator) => main(bar).evaluate(busyClick)],
   ] as const)

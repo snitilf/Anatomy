@@ -386,6 +386,8 @@ export const STATES: readonly State[] = [
       Escape: ['selected: -; layers: -; focus: the map'],
       Beside: ['selected: -; layers: -; focus: the map'],
       Enter: [],
+      Space: ['selected: -'],
+      ArrowRight: ['focus: on map code-generator'],
       Tab: ['focus: on map visitor-browser'],
     },
     enter: async (page) => {
@@ -488,6 +490,16 @@ export const STATES: readonly State[] = [
     },
   },
   {
+    name: 'send, over a selected connection',
+    does: { Escape: ['selected: -; focus: the panel heading', 'panel: details; focus: button Notes 6 (3 new answers, 3 not sent)'] },
+    enter: async (page) => {
+      await page.locator('.react-flow__edge').first().focus()
+      await page.keyboard.press('Enter')
+      await page.keyboard.press(`${mod}+Enter`)
+      await expect(sendButton(page)).toBeFocused()
+    },
+  },
+  {
     name: 'boards menu, over a selected part',
     does: {
       Escape: ['layers: -', 'selected: -; focus: the map'],
@@ -534,6 +546,8 @@ export const STATES: readonly State[] = [
       Escape: ['selected: -; focus: the map'],
       Beside: ['selected: -; focus: the map'],
       Enter: [],
+      Space: ['selected: -'],
+      ArrowRight: ['focus: on map code-generator'],
       Tab: ['focus: on map visitor-browser'],
     },
     enter: async (page) => {
