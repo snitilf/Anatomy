@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import anatomyText from '../examples/anatomy.board.json?raw'
-import llmText from '../examples/how-an-llm-works.board.json?raw'
+import anatomyText from '../../e2e/fixtures/anatomy.board.json?raw'
+import llmText from '../../e2e/fixtures/how-an-llm-works.board.json?raw'
 import { inSchemaOrder, keysOf, schemaAt } from './shape'
 
 describe('schemaAt and keysOf', () => {

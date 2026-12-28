@@ -46,7 +46,7 @@ describe('a script that fails to load', () => {
     expect(await screen.findByText('The dialog could not load.')).toBeInTheDocument()
     await waitFor(() => expect(screen.getByRole('heading', { name: 'See your project as a map.' })).toBeInTheDocument())
     // The steps of the start page come with the same script: the examples stay without them.
-    expect(screen.getByRole('button', { name: 'Anatomy itself' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'How Anatomy works' })).toBeInTheDocument()
   })
 
   it('says so when the command menu cannot load, and the app stays', async () => {

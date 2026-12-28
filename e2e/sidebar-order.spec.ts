@@ -7,7 +7,18 @@ import { everyState, seedFolder } from './states.ts'
 const WORST = 'e2e/fixtures/worst-text.board.json'
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
 
-const EXAMPLES = ['How Claude Code works', 'Anatomy itself', 'How a language model works'] as const
+const EXAMPLES = ['How Claude Code works', 'How Anatomy works', 'How a language model works'] as const
+
+/** Boards with a long explanation, and with parts that take in and give out something. */
+const HARNESS = 'e2e/fixtures/claude-code-harness.board.json'
+const ANATOMY = 'e2e/fixtures/anatomy.board.json'
+
+async function openBoard(page: Page, file: string) {
+  await open(page, file)
+  await openedMap(page)
+  const width = page.viewportSize()?.width ?? 0
+  if (width > 760 && width < 1100) await showSidebar(page)
+}
 
 async function openExample(page: Page, title: string) {
   await page.goto('/')
@@ -169,7 +180,7 @@ test.describe('part reading order and above-the-fold visibility', () => {
   ] as const) {
     test(`Permission check shows the first 3 lines of explanation without scrolling at ${width}x${height}`, async ({ page }) => {
       await page.setViewportSize({ width, height })
-      await openExample(page, EXAMPLES[0])
+      await openBoard(page, HARNESS)
       const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
       await pickPart(page, 'permission-check')
       await expect(sidebar.getByRole('heading', { level: 2, name: 'Permission check' })).toBeVisible()
@@ -201,7 +212,7 @@ test.describe('new note visibility and reduced motion', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
   test('after Add by pointer and by Mod+Enter, the new note is fully inside the visible scroll area even with a long explanation', async ({ page }) => {
-    await openExample(page, EXAMPLES[0])
+    await openBoard(page, HARNESS)
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
     await pickPart(page, 'permission-check')
     const scroller = sidebar.locator('[data-scroll]')
@@ -414,7 +425,7 @@ test.describe('the other sidebar views read as Props rows', () => {
   })
 
   test('Takes in and Gives out are bullet lists', async ({ page }) => {
-    await openExample(page, EXAMPLES[1])
+    await openBoard(page, ANATOMY)
     await pickPart(page, 'human-overlay')
     for (const label of ['Takes in', 'Gives out']) {
       const heading = sidebar(page).getByRole('heading', { level: 4, name: label })
@@ -424,7 +435,7 @@ test.describe('the other sidebar views read as Props rows', () => {
   })
 
   test('a part has one gap above each section, and more above Takes in than under it', async ({ page }) => {
-    await openExample(page, EXAMPLES[1])
+    await openBoard(page, ANATOMY)
     await pickPart(page, 'human-overlay')
     const panel = sidebar(page)
     const explanation = panel.getByRole('region', { name: 'Explanation' })

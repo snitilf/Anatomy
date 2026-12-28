@@ -5,8 +5,8 @@ import { expect, test } from './test.ts'
 import { cardTransform, nextFrame, open, openStandInFolder, settleMap, storedLayer } from './helpers.ts'
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
-const CLAUDE = 'src/examples/claude-code-harness.board.json'
-const LLM = 'src/examples/how-an-llm-works.board.json'
+const CLAUDE = 'e2e/fixtures/claude-code-harness.board.json'
+const LLM = 'e2e/fixtures/how-an-llm-works.board.json'
 const SIXTY = 'e2e/fixtures/sixty-parts.board.json'
 /** One lane of the board, in board pixels. */
 const LANE = 16

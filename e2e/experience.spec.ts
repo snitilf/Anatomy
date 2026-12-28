@@ -72,7 +72,7 @@ test('an example chosen from the start screen moves focus to the sidebar heading
 })
 
 test('a part picked by name in the command menu takes focus to its sidebar heading, so Tab goes on into its panel', async ({ page }) => {
-  await open(page, 'src/examples/claude-code-harness.board.json')
+  await open(page, 'e2e/fixtures/claude-code-harness.board.json')
   await page.keyboard.press('ControlOrMeta+k')
   const menu = page.getByRole('dialog', { name: 'Command menu' })
   await menu.getByRole('combobox').fill('Permission check')

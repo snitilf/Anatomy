@@ -263,7 +263,7 @@ test('with the Hand, or Space held, a click shows what it hits in the sidebar an
 })
 
 test('V returns to Select, Space pans with any tool, and the tool bar is gone while a walkthrough plays', async ({ page }) => {
-  await openStandInFolder(page, 'src/examples/anatomy.board.json')
+  await openStandInFolder(page, 'e2e/fixtures/anatomy.board.json')
   const toolbar = page.getByRole('toolbar', { name: 'Whiteboard tools' })
   await page.keyboard.press('p')
   await page.keyboard.down(' ')

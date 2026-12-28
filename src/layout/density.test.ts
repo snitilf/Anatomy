@@ -4,7 +4,7 @@ import type { Board } from '../board/schema'
 import { parseBoard } from '../board/validate'
 import { fitZoomFor } from '../canvas/framing'
 import { textWidth } from '../canvas/textMeasure'
-import { boardSources, fileName, GENERATED_BOARDS, generatedBoard } from '../test/boards'
+import { boardSources, fileName, GENERATED_BOARDS, generatedBoard, unstaged } from '../test/boards'
 import { lineGroupOuterRuns, measureBoard } from '../test/lineMetrics'
 import { backward, clearGap, coverage, lay, lines, overlapsOf } from '../test/layoutMeasure'
 import { autoLayout } from './autoLayout'
@@ -49,7 +49,7 @@ const THRESHOLDS: { window: Window; parts: number; zoom: number; level: string }
 /**
  * What each board measured on the layout before this ratchet: the share of the fitted box that cards cover, the fit zoom
  * at the three windows, connections that run right to left, and lines that cross. A board may only get better.
- * The three examples must cover at least 1.3 times what they did.
+ * The three first examples must cover at least 1.3 times what they did.
  * One baseline moved once, on purpose: the layout opens the gaps its line labels need when the board is fitted (D250), which
  * costs the 13-part board 2 crossings (21 before) for two labels its docked first views no longer leave out.
  * One moved again, on purpose: every group border sits halfway between two lanes (D252), so a group grows by less than a
@@ -68,9 +68,43 @@ const RECORDED: Record<string, Recorded> = {
   'claude-code-harness.board.json': { coverage: 0.129, fit: { '1440x900': 0.562, '1280x800': 0.486, '1024x768': 0.367 }, backward: 4, crossings: 12 },
   'how-an-llm-works.board.json': { coverage: 0.16, fit: { '1440x900': 0.625, '1280x800': 0.524, '1024x768': 0.364 }, backward: 1, crossings: 0 },
   // Cards are drawn as tall as their text, so the lines run through a little more open room: 4 crossings here (3 before).
-  'agent-loop-hub.board.json': { coverage: 0.22, fit: { '1440x900': 0.72, '1280x800': 0.609, '1024x768': 0.431 }, backward: 4, crossings: 4 },
-  'forty-parts.board.json': { coverage: 0.138, fit: { '1440x900': 0.295, '1280x800': 0.255, '1024x768': 0.186 }, backward: 15, crossings: 352 },
-  'refund-approval.board.json': { coverage: 0.175, fit: { '1440x900': 0.815, '1280x800': 0.685, '1024x768': 0.475 }, backward: 2, crossings: 6 },
+  // The built-in examples are staged by hand, so that no line crosses another.
+  'how-anatomy-works.board.json': {
+    coverage: 0.256,
+    fit: { '1440x900': 0.976, '1280x800': 0.825, '1024x768': 0.585 },
+    backward: 2,
+    crossings: 0,
+  },
+  'how-claude-code-works.board.json': {
+    coverage: 0.342,
+    fit: { '1440x900': 0.94, '1280x800': 0.795, '1024x768': 0.563 },
+    backward: 4,
+    crossings: 0,
+  },
+  'how-language-models-work.board.json': {
+    coverage: 0.257,
+    fit: { '1440x900': 0.887, '1280x800': 0.767, '1024x768': 0.572 },
+    backward: 1,
+    crossings: 0,
+  },
+  'agent-loop-hub.board.json': {
+    coverage: 0.22,
+    fit: { '1440x900': 0.72, '1280x800': 0.609, '1024x768': 0.431 },
+    backward: 4,
+    crossings: 4,
+  },
+  'forty-parts.board.json': {
+    coverage: 0.138,
+    fit: { '1440x900': 0.295, '1280x800': 0.255, '1024x768': 0.186 },
+    backward: 15,
+    crossings: 352,
+  },
+  'refund-approval.board.json': {
+    coverage: 0.175,
+    fit: { '1440x900': 0.815, '1280x800': 0.685, '1024x768': 0.475 },
+    backward: 2,
+    crossings: 6,
+  },
   'one-part.board.json': {
     coverage: 1,
     fit: { '1440x900': 4.325, '1280x800': 3.658, '1024x768': 2.592 },
@@ -94,7 +128,8 @@ const RECORDED: Record<string, Recorded> = {
   'rp-ring3.board.json': { coverage: 0.359, fit: { '1440x900': 1.641, '1280x800': 1.378, '1024x768': 0.957 }, backward: 1, crossings: 0 },
   'rp-two-groups.board.json': { coverage: 0.251, fit: { '1440x900': 1.418, '1280x800': 1.19, '1024x768': 0.827 }, backward: 1, crossings: 0 },
 }
-const EXAMPLES = ['anatomy.board.json', 'claude-code-harness.board.json', 'how-an-llm-works.board.json']
+/** The first examples, kept as fixtures. */
+const FIRST = ['anatomy.board.json', 'claude-code-harness.board.json', 'how-an-llm-works.board.json']
 /**
  * A label that a card drawn as tall as its text leaves without a place. The label would sit beside its line, past the end of the
  * line's cards, and the cards no longer reach as far as the frame that Fit shows, which no label may leave.
@@ -154,8 +189,8 @@ function ruled(board: Board) {
 describe('the layout only gets tighter', () => {
   for (const [name, board] of boards) {
     const was = RECORDED[name] as Recorded
-    it(`${name} covers ${EXAMPLES.includes(name) ? 'at least 1.3 times' : 'no less than'} what it did`, () => {
-      const factor = EXAMPLES.includes(name) ? 1.3 : 1
+    it(`${name} covers ${FIRST.includes(name) ? 'at least 1.3 times' : 'no less than'} what it did`, () => {
+      const factor = FIRST.includes(name) ? 1.3 : 1
       expect(coverage(ruled(board))).toBeGreaterThanOrEqual(was.coverage * factor - SLACK)
     })
     it(`${name} fits each window at no smaller a zoom than it did`, () => {
@@ -208,7 +243,7 @@ describe('a group reads left to right', () => {
   it('points every connection inside a group right or straight down, and lines up the cards of a column', () => {
     const problems: string[] = []
     for (const [name, board] of everyBoard) {
-      const { cards } = lay(board)
+      const { cards } = lay(unstaged(board))
       const order = new Map(board.components.map((c, i) => [c.id, i]))
       const groupOf = new Map(board.components.map((c) => [c.id, c.group]))
       for (const r of board.relationships) {

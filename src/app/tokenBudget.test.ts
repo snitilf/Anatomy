@@ -3,6 +3,7 @@ import baselineText from '../../tokens.baseline.json?raw'
 import guideText from '../../docs/authoring-guide.md?raw'
 import skillText from '../../skills/anatomy/SKILL.md?raw'
 import fieldsText from '../../schema/board.v1.fields.txt?raw'
+import boardText from '../../e2e/fixtures/anatomy.board.json?raw'
 import { cliOutputs } from '../../scripts/lib/cliOutputs.ts'
 import { estimateTokens } from '../../scripts/lib/estimate.ts'
 import { splitGuide } from '../cli/topics'
@@ -67,12 +68,7 @@ describe('the agent README size', () => {
   })
 })
 
-const examples = Object.fromEntries(
-  Object.entries(import.meta.glob('../examples/*.board.json', { query: '?raw', import: 'default', eager: true }) as Record<string, string>).map(
-    ([path, text]) => [path.slice(path.lastIndexOf('/') + 1), text],
-  ),
-)
-const outputs = cliOutputs(examples, { guide: guideText, fields: fieldsText }).map((o) => ({
+const outputs = cliOutputs({ 'anatomy.board.json': boardText }, { guide: guideText, fields: fieldsText }).map((o) => ({
   name: o.name,
   characters: o.text.length,
   tokens: estimateTokens(o.text, o.kind),

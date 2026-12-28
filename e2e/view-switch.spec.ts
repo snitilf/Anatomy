@@ -9,7 +9,7 @@ import { grabbable, nextFrame, open, settleMap, showSidebar } from './helpers.ts
  * A logger samples every animation frame, from the first one of the document, and each test reads its log.
  */
 
-const EXAMPLE = 'src/examples/claude-code-harness.board.json'
+const EXAMPLE = 'e2e/fixtures/claude-code-harness.board.json'
 /** The Overview page's script, as the production build names it. */
 const PAGE_SCRIPT = '**/assets/OverviewPage-*.js'
 

@@ -1,0 +1,396 @@
+{
+  "format": "anatomy-board",
+  "schemaVersion": 1,
+  "id": "how-language-models-work",
+  "revision": 2,
+  "title": "How a language model works",
+  "goal": "See how a model like Claude turns your prompt into an answer, one small piece of text at a time.",
+  "scope": {
+    "includes": [
+      "The path from a prompt to an answer",
+      "The loop that writes one token at a time",
+      "How training shapes the model"
+    ],
+    "excludes": [
+      "Images, tools, and the methods that make a model fast",
+      "The inner design of one named model, which most makers do not publish"
+    ]
+  },
+  "groups": [
+    {
+      "id": "reading",
+      "label": "What it reads",
+      "description": "Your words become tokens, and wait in the context window."
+    },
+    {
+      "id": "layers",
+      "label": "Inside the model",
+      "description": "Many layers turn the tokens into one prediction."
+    },
+    {
+      "id": "writing",
+      "label": "What it writes",
+      "description": "One token is picked, and the loop starts again."
+    },
+    {
+      "id": "training",
+      "label": "How it learned",
+      "description": "What happened before your first prompt."
+    }
+  ],
+  "components": [
+    {
+      "id": "tokenizer",
+      "label": "Tokenizer",
+      "group": "reading",
+      "summary": "Cuts your text into tokens: words and pieces of words.",
+      "explanation": "A model reads **tokens**, not words. Each token has a number.\n\nA common word is often one token. A rare word can be several.",
+      "source": {
+        "kind": "agent-explanation"
+      },
+      "position": {
+        "x": 0,
+        "y": 176
+      }
+    },
+    {
+      "id": "context-window",
+      "label": "Context window",
+      "group": "reading",
+      "summary": "All the model can see now: your prompt and the answer so far.",
+      "explanation": "This is the working memory of the model. It holds your prompt, the chat so far, and the answer it is writing.\n\nIt has a limit. What the model learned in training is **not** in here: that is stored in the model itself.",
+      "source": {
+        "kind": "agent-explanation"
+      },
+      "position": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "embeddings",
+      "label": "Embeddings",
+      "group": "layers",
+      "summary": "Turns each token into a list of numbers that holds its meaning.",
+      "explanation": "Such a list is called a **vector**. Words with a similar meaning get similar vectors.\n\nThe model also takes in where each token stands, because the order of words matters.",
+      "source": {
+        "kind": "agent-explanation"
+      },
+      "position": {
+        "x": 400,
+        "y": 128
+      }
+    },
+    {
+      "id": "attention",
+      "label": "Attention",
+      "group": "layers",
+      "summary": "Lets each token look back and pick up what matters to it.",
+      "explanation": "In \"The dog was tired, so it lay down\", attention helps to link \"it\" to \"dog\".\n\nEach token takes in something from the earlier tokens that matter most to it.",
+      "source": {
+        "kind": "agent-explanation"
+      },
+      "position": {
+        "x": 400,
+        "y": 288
+      }
+    },
+    {
+      "id": "feed-forward",
+      "label": "Feed-forward",
+      "group": "layers",
+      "summary": "Works on each token alone, with what the model has learned.",
+      "explanation": "Attention moves information between tokens. This step then works on each token by itself.\n\nThe two steps are one **layer**. A model repeats such layers many times, and each one refines the result.",
+      "source": {
+        "kind": "agent-explanation"
+      },
+      "position": {
+        "x": 400,
+        "y": 448
+      }
+    },
+    {
+      "id": "next-token",
+      "label": "Next-token scores",
+      "group": "writing",
+      "summary": "Scores every possible next token by how well it fits.",
+      "explanation": "This is the one job of the model: given the text so far, say how likely each next token is.\n\nA likely token is not always a true one. That is why a model can be wrong and still sound sure.",
+      "source": {
+        "kind": "agent-explanation"
+      },
+      "position": {
+        "x": 800,
+        "y": 176
+      }
+    },
+    {
+      "id": "sampling",
+      "label": "Pick one token",
+      "group": "writing",
+      "summary": "Takes one likely token. Not always the top one.",
+      "explanation": "This step is called **sampling**. It takes a likely token, with some chance in it.\n\nThat is why the same prompt can give two different answers.",
+      "source": {
+        "kind": "agent-explanation"
+      },
+      "position": {
+        "x": 800,
+        "y": 0
+      }
+    },
+    {
+      "id": "pretraining",
+      "label": "Pretraining",
+      "group": "training",
+      "summary": "Reads a huge amount of text and learns to guess what comes next.",
+      "explanation": "At first, the numbers in the model are random. It guesses the next token, sees the real one, and its numbers change a little. This happens an enormous number of times.\n\nMuch of what the model knows comes from here.",
+      "source": {
+        "kind": "agent-explanation"
+      },
+      "position": {
+        "x": 0,
+        "y": 680
+      }
+    },
+    {
+      "id": "fine-tuning",
+      "label": "Fine-tuning",
+      "group": "training",
+      "summary": "Learns from good examples and feedback to be a helpful assistant.",
+      "explanation": "After pretraining, the model continues text, but it does not reliably follow instructions.\n\nNow it learns from examples of good answers, and from rewards for better ones. People, other AI models, or tests are the judge.",
+      "source": {
+        "kind": "agent-explanation"
+      },
+      "position": {
+        "x": 400,
+        "y": 680
+      }
+    }
+  ],
+  "relationships": [
+    {
+      "id": "tokens-in",
+      "from": "tokenizer",
+      "to": "context-window",
+      "kind": "sends-data-to",
+      "label": "tokens",
+      "explanation": "Your prompt enters the context window as a row of tokens.",
+      "source": {
+        "kind": "agent-explanation"
+      }
+    },
+    {
+      "id": "window-to-layers",
+      "from": "context-window",
+      "to": "embeddings",
+      "kind": "sends-data-to",
+      "label": "all tokens so far",
+      "explanation": "The model reads the whole window for each new token.",
+      "source": {
+        "kind": "agent-explanation"
+      }
+    },
+    {
+      "id": "vectors-to-attention",
+      "from": "embeddings",
+      "to": "attention",
+      "kind": "sends-data-to",
+      "label": "vectors",
+      "explanation": "Now the tokens can be compared with each other.",
+      "source": {
+        "kind": "agent-explanation"
+      }
+    },
+    {
+      "id": "attention-to-feed-forward",
+      "from": "attention",
+      "to": "feed-forward",
+      "kind": "sends-data-to",
+      "label": "with context",
+      "explanation": "Each vector now also holds something from the tokens around it.",
+      "source": {
+        "kind": "agent-explanation"
+      }
+    },
+    {
+      "id": "layers-to-scores",
+      "from": "feed-forward",
+      "to": "next-token",
+      "kind": "sends-data-to",
+      "label": "after the last layer",
+      "explanation": "The vector of the last token is what the scores are made from.",
+      "source": {
+        "kind": "agent-explanation"
+      }
+    },
+    {
+      "id": "scores-to-pick",
+      "from": "next-token",
+      "to": "sampling",
+      "kind": "sends-data-to",
+      "label": "scores",
+      "explanation": "A higher score means a better chance to be picked.",
+      "source": {
+        "kind": "agent-explanation"
+      }
+    },
+    {
+      "id": "pick-to-window",
+      "from": "sampling",
+      "to": "context-window",
+      "kind": "sends-data-to",
+      "label": "the new token",
+      "explanation": "The new token joins the text, and the model reads all of it again. This loop writes the whole answer.",
+      "source": {
+        "kind": "agent-explanation"
+      }
+    },
+    {
+      "id": "pretraining-to-fine-tuning",
+      "from": "pretraining",
+      "to": "fine-tuning",
+      "kind": "sends-data-to",
+      "label": "a model that knows a lot",
+      "explanation": "Fine-tuning starts from the pretrained model and changes it further.",
+      "source": {
+        "kind": "agent-explanation"
+      }
+    },
+    {
+      "id": "training-to-layers",
+      "from": "fine-tuning",
+      "to": "feed-forward",
+      "kind": "sends-data-to",
+      "label": "the learned numbers",
+      "explanation": "Training sets the numbers, called **weights**, in every layer. They stay the same while you chat.",
+      "source": {
+        "kind": "agent-explanation"
+      }
+    }
+  ],
+  "items": [],
+  "scenarios": [
+    {
+      "id": "first-token",
+      "title": "From a prompt to the first word",
+      "summary": "You type \"The capital of France is\". What comes next?",
+      "steps": [
+        {
+          "caption": "Your prompt is cut into tokens, and they go into the context window.",
+          "highlight": [
+            "tokenizer",
+            "tokens-in",
+            "context-window"
+          ]
+        },
+        {
+          "caption": "Each token becomes a vector: a list of numbers that holds its meaning.",
+          "highlight": [
+            "context-window",
+            "window-to-layers",
+            "embeddings"
+          ]
+        },
+        {
+          "caption": "Attention links the words. \"is\" looks back at \"capital\" and \"France\".",
+          "highlight": [
+            "embeddings",
+            "vectors-to-attention",
+            "attention"
+          ]
+        },
+        {
+          "caption": "Feed-forward adds what the model has learned. Both steps repeat, layer after layer.",
+          "highlight": [
+            "attention",
+            "attention-to-feed-forward",
+            "feed-forward"
+          ]
+        },
+        {
+          "caption": "Every possible next token gets a score. \"Paris\" gets a very high one.",
+          "highlight": [
+            "feed-forward",
+            "layers-to-scores",
+            "next-token"
+          ]
+        },
+        {
+          "caption": "One token is picked. Most likely, it is \"Paris\".",
+          "highlight": [
+            "next-token",
+            "scores-to-pick",
+            "sampling"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "the-loop",
+      "title": "One token at a time",
+      "summary": "How one word grows into a whole answer.",
+      "steps": [
+        {
+          "caption": "The new token goes back into the context window, behind your prompt.",
+          "highlight": [
+            "sampling",
+            "pick-to-window",
+            "context-window"
+          ]
+        },
+        {
+          "caption": "The model reads all of it again, now one token longer.",
+          "highlight": [
+            "context-window",
+            "window-to-layers",
+            "embeddings",
+            "vectors-to-attention",
+            "attention",
+            "attention-to-feed-forward",
+            "feed-forward"
+          ]
+        },
+        {
+          "caption": "It scores and picks the next token. The loop ends when the model picks a token that means \"stop\".",
+          "highlight": [
+            "feed-forward",
+            "layers-to-scores",
+            "next-token",
+            "scores-to-pick",
+            "sampling"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "how-it-learned",
+      "title": "How the model learned",
+      "summary": "What happened before your first prompt.",
+      "steps": [
+        {
+          "caption": "In pretraining, the model guesses the next token in a huge amount of text, and corrects itself.",
+          "highlight": [
+            "pretraining"
+          ]
+        },
+        {
+          "caption": "In fine-tuning, good examples and feedback teach it to be a helpful assistant.",
+          "highlight": [
+            "pretraining",
+            "pretraining-to-fine-tuning",
+            "fine-tuning"
+          ]
+        },
+        {
+          "caption": "The numbers it learned fill every layer. They do not change while you chat.",
+          "highlight": [
+            "fine-tuning",
+            "training-to-layers",
+            "embeddings",
+            "attention",
+            "feed-forward"
+          ]
+        }
+      ]
+    }
+  ]
+}

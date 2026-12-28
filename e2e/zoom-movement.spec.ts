@@ -5,7 +5,7 @@ import { expect, test } from './test.ts'
 
 /** The shape of the movement of the map under the zoom buttons and keys, frame by frame. */
 
-const BOARDS = ['e2e/fixtures/sixty-parts.board.json', 'e2e/fixtures/forty-parts.board.json', 'src/examples/anatomy.board.json']
+const BOARDS = ['e2e/fixtures/sixty-parts.board.json', 'e2e/fixtures/forty-parts.board.json', 'e2e/fixtures/anatomy.board.json']
 const FORTY = BOARDS[1]!
 const FRAME = 16
 

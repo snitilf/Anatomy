@@ -6,7 +6,7 @@ import { expect, test } from './test.ts'
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
 /** The hub board fits in the title level at 1440x900, higher in it than the Anatomy example. */
 const HUB = 'e2e/fixtures/agent-loop-hub.board.json'
-const ANATOMY = 'src/examples/anatomy.board.json'
+const ANATOMY = 'e2e/fixtures/anatomy.board.json'
 
 /** The smallest arrowhead a person can read as a direction, in CSS pixels on screen. */
 const MIN_HEAD_PX = 7

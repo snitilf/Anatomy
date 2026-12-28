@@ -34,10 +34,10 @@ test('dragging a card during a walkthrough keeps the panel and never dims the he
 })
 
 const EDGE_BOARDS = [
-  { name: 'Claude Code harness example', file: 'src/examples/claude-code-harness.board.json' },
-  { name: 'Large language model example', file: 'src/examples/how-an-llm-works.board.json' },
+  { name: 'Claude Code harness example', file: 'e2e/fixtures/claude-code-harness.board.json' },
+  { name: 'Large language model example', file: 'e2e/fixtures/how-an-llm-works.board.json' },
   { name: 'Refund approval', file: 'e2e/fixtures/refund-approval.board.json' },
-  { name: 'Anatomy example', file: 'src/examples/anatomy.board.json' },
+  { name: 'Anatomy example', file: 'e2e/fixtures/anatomy.board.json' },
   { name: 'URL shortener', file: 'e2e/fixtures/url-shortener.board.json' },
 ]
 
