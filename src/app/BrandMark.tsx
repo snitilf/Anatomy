@@ -1,11 +1,11 @@
-/** The drawing without its margins. Its foot is flat, so the foot of the picture is the foot of the mark. */
-const INK = { x: 3.36, y: 1.5, width: 17.28, height: 21 }
+/** The drawing without its margins. The foot of the picture is the foot of the heavy leg, the lowest point of the mark. */
+const INK = { x: 3.5, y: 1.5, width: 17, height: 21 }
 
-/** Its height on the screen, in whole px, so its flat top and its foot are sharp. It is a little over the capitals of the name beside it. */
+/** Its height on the screen, in whole px. It is a little over the capitals of the name beside it. */
 const HEIGHT = 12
 
 /**
- * The mark of Anatomy, Blade: an A cut from one solid form, a light leg and a heavy stem under a flat top, open below the middle.
+ * The mark of Anatomy: an A made of two bones, a light one that leans on a heavy one, with a thin gap where they meet.
  * It is one path in the text color, so it follows the theme with the words around it, and it is the same drawing as
  * `public/favicon.svg`, which keeps the margins of the 24 grid. It is a letter in the line of the name: it has no margins here, and
  * what holds it puts its foot on the baseline.
@@ -23,7 +23,7 @@ export function BrandMark() {
     >
       <path
         fill="var(--fg)"
-        d="M10.26 2.16A1 1 0 0 1 11.21 1.5L12.8 1.5A1 1 0 0 1 13.74 2.16L20.64 21.5A0.75 0.75 0 0 1 19.94 22.5L14.03 22.5A0.75 0.75 0 0 1 13.32 22L9.75 12L6.18 22A0.75 0.75 0 0 1 5.47 22.5L4.06 22.5A0.75 0.75 0 0 1 3.36 21.5Z"
+        d="M16 9.3q1 2.7 1.8 5.1t1.9 4.1.5 2.6-1.2 1-1.2-.3-1.6.3-2.1-.2-.5-2 .2-3.1-1.3-4.5-1.9-4.7-1.3-3 1.4-2 2.8-1 .9 1.2.2 2.4 1.4 4.1zM7.7 9.9q-.6 2.1-1.3 5.1t-1.9 4.2-.8 2 1.4.5 1.4.3 1.1-.1.4-2 .1-3 1.3-4.6.8-3.8-1-2.8-.9.1-.6 4.1z"
       />
     </svg>
   )

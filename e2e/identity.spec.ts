@@ -101,7 +101,7 @@ test.describe('the mark of Anatomy', () => {
     await expect(banner.getByText('Anatomy', { exact: true })).toHaveCount(0)
     await expect(page).toHaveTitle(/Anatomy/)
     const m = (await mark.boundingBox())!
-    // A whole number of px, on whole pixels: else the flat top and the foot of the drawing fall between pixels.
+    // A whole number of px, on whole pixels: else the foot of the drawing falls between pixels.
     expect(m.height).toBe(12)
     expect(m.x).toBe(Math.round(m.x))
     expect(m.y).toBe(Math.round(m.y))
