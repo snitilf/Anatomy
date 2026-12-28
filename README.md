@@ -1,9 +1,10 @@
 # Anatomy
 
-**A map of your code you can question.**
+**See the plan before your agent builds it.**
 
-Anatomy is a local browser app that shows the map your coding agent writes from your project.
-You explore it, mark it up, and send your questions back.
+Anatomy is a local browser app.
+Your coding agent lays out a plan, feature, or whole project as a map.
+You mark up what should change and send it back.
 
 Requires Node.js 24 or later.
 
