@@ -52,8 +52,8 @@ The first two rows count only Anatomy's instructions, not your project or board;
 | --- | --- |
 | Reads Anatomy's instructions before a first map | about 2,300 |
 | Reads them before an update | about 2,100 |
-| Lists an example map with `outline`, instead of reading the board file | 180 to 360, not 2,100 to 4,400 |
-| Answers feedback with an `apply` patch, instead of writing the board again | 220 to 240, not 2,300 to 4,700 |
+| Lists an example map with `outline`, instead of reading the board file | 175 to 364, not 2,078 to 4,433 |
+| Answers feedback with an `apply` patch, instead of writing the board again | 220 to 240, not 2,349 to 4,736 |
 
 ## Known limits
 
