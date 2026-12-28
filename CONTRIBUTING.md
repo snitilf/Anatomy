@@ -26,7 +26,7 @@ The dev server and the preview server (`npm run preview`) listen on the loopback
 
 CI runs the checks of `npm run check`, a production build, a schema freshness check, and the browser tests on each pull request.
 A push to `main` runs CI only when no run has passed for the same tree (see [ADR 0010](docs/adr/0010-a-tree-that-passed-is-not-tested-again-on-main.md) and `.github/workflows/main.yml`).
-`.github/workflows/platforms.yml` and `.github/workflows/pages.yml` run on each push to `main`.
+`.github/workflows/platforms.yml` runs on each push to `main`.
 
 ## Performance and stress
 

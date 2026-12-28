@@ -167,7 +167,7 @@ describe('detectFolderAccess', () => {
     expect(detectFolderAccess(withToken())?.launched).toBeTypeOf('function')
   })
 
-  it('has no folder access without the token, as on the hosted copy', () => {
+  it('has no folder access without the token', () => {
     expect(detectFolderAccess(without())).toBeUndefined()
   })
 

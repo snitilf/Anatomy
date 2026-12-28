@@ -235,7 +235,7 @@ describe('How to make a board matches the start screen', () => {
     document.querySelector('meta[name="anatomy-bridge"]')?.remove()
   })
 
-  /** `bridge`: the page came from the local server, which writes its token into the page. The hosted copy has none. */
+  /** `bridge`: the page came from the local server, which writes its token into the page. A page from any other server has none. */
   async function dialogSteps(bridge = false) {
     render(<App />)
     if (bridge) {
@@ -263,7 +263,7 @@ describe('How to make a board matches the start screen', () => {
     expect(within(dialog).getByRole('textbox', { name: 'Prompt for your agent', hidden: true })).toHaveValue(AGENT_PROMPT)
   })
 
-  it('on the hosted copy, ends with the same command, which needs no install', async () => {
+  it('on a page with no token, ends with the same command, which needs no install', async () => {
     const { steps } = await dialogSteps()
     expect(steps[2]).toContain('Run npx @snitilf/anatomy in your project to open the map.')
   })
@@ -293,7 +293,7 @@ describe('the start screen of a page of the local server', () => {
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('npx @snitilf/anatomy'))
   })
 
-  it('offers no command to copy on the hosted copy, which names it', async () => {
+  it('offers no command to copy on a page with no token, which names it', async () => {
     const main = await startPage()
     const steps = await main.findByTestId('start-steps')
     expect(within(steps).getAllByRole('listitem')[0]!.textContent).toContain('Run npx @snitilf/anatomy in the project folder.')

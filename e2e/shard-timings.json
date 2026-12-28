@@ -226,7 +226,6 @@
  "e2e/open-lines.spec.ts": 2.46,
  "e2e/overview-rhythm.spec.ts": 4.15,
  "e2e/overview.spec.ts": 3.66,
- "e2e/pages.spec.ts": 0.81,
  "e2e/panel-opens.spec.ts": {
   "mean": 5.91,
   "tests": {
