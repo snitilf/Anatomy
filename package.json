@@ -17,6 +17,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:site": "tsc -b && node scripts/build-site.ts",
     "preview": "vite preview",
     "typecheck": "tsc -b",
     "format": "oxfmt",

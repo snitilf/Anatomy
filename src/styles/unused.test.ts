@@ -151,8 +151,8 @@ describe('a class that is read from a style sheet', () => {
 
 describe('a custom property', () => {
   it('is read by the product or by a package that ships with it', () => {
-    // The plugins of the build write styles too, and the page has its own.
-    const paths = [...product, ...files.filter((path) => path.endsWith('.css')), ...filesUnder(['scripts/lib', 'index.html'])]
+    // The plugins of the build write styles too, and the page has its own. The website reads what a script writes for it.
+    const paths = [...product, ...files.filter((path) => path.endsWith('.css')), ...filesUnder(['scripts/lib', 'index.html', 'site'])]
     const sources = new Map(paths.map((path) => [path, read(path)]))
     expect(unusedTokens(sources, packageReads()), 'Unused custom properties: nothing reads them. Delete them.').toEqual([])
   })

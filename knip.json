@@ -2,12 +2,15 @@
   "$schema": "./node_modules/knip/schema.json",
   "entry": [
     "scripts/*.ts",
+    "site/main.ts",
+    "vite.site.config.ts",
     "scripts/release/*.mjs",
     ".github/scripts/*.cjs"
   ],
   "project": [
     "src/**/*.{ts,tsx}",
     "scripts/**/*.{ts,mjs}",
+    "site/**/*.ts",
     "bin/**/*.ts",
     "eval/*.ts",
     "e2e/**/*.ts"

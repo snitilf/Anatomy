@@ -1,0 +1,685 @@
+/*
+ * The website. It wears the tokens of the app, and its words are in Inter, which the app bundles.
+ * The first screen is the canvas of a map. Three layouts place the words and the picture of the map on it:
+ * a wide window puts the words beside the map, a narrower one over it, and the smallest one shows part of the map.
+ */
+@import '../src/styles/tokens.css';
+@import './pictures/frame.css';
+
+@font-face {
+  font-family: 'Inter Variable';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2-variations');
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--bg);
+}
+
+body {
+  --font-words: 'Inter Variable', system-ui, sans-serif;
+  --dots: radial-gradient(circle, color-mix(in srgb, var(--fg) 13%, transparent) 0 0.6px, transparent 1.1px);
+  /* The width of the picture of the map, and its height. */
+  --mw: min(945px, 100vw - 24px);
+  --mh: calc(var(--mw) * var(--view-height) / var(--view-width));
+  position: relative;
+  margin: 0;
+  color: var(--fg);
+  font: var(--weight-regular) var(--text-md) / var(--leading-md) var(--font-words);
+  letter-spacing: var(--tracking);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3,
+p,
+ol,
+figure {
+  margin: 0;
+  padding: 0;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: var(--ring-width) solid var(--focus);
+  outline-offset: var(--ring-gap);
+}
+
+[hidden] {
+  display: none !important;
+}
+
+svg {
+  flex: none;
+}
+
+/* Without script, a button that would do nothing is not shown. */
+html:not(.js) :is(.copy, .play, .pill span) {
+  display: none;
+}
+
+html:not(.js) .command {
+  padding-block: var(--space-2);
+}
+
+/* Name and links */
+.top {
+  position: absolute;
+  z-index: 2;
+  top: var(--space-3);
+  left: calc((100% - var(--mw)) / 2 + var(--space-1));
+  right: calc((100% - var(--mw)) / 2 + var(--space-1));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-strong);
+  line-height: var(--control-lg);
+  border-radius: var(--radius-sm);
+}
+
+.brand svg {
+  width: 11.5px;
+  height: 14px;
+}
+
+nav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+nav a {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--control-lg);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--fg-2);
+  font-weight: var(--weight-medium);
+}
+
+nav a:hover {
+  background: var(--hover-raised);
+  color: var(--fg);
+}
+
+nav a.demo {
+  margin-left: var(--space-2);
+  border: 1px solid var(--border-strong);
+  background: var(--raised);
+  color: var(--fg);
+}
+
+/* The first screen: the canvas with its dots, one step of the grid of the map apart. */
+.screen {
+  position: relative;
+  overflow: hidden;
+  padding: 56px 0 var(--space-6);
+  border-bottom: 1px solid var(--border-strong);
+  background-image: var(--dots);
+  background-size: calc(var(--mw) * 24 / var(--view-width)) calc(var(--mw) * 24 / var(--view-width));
+}
+
+/* The words: the headline, and beside it the sentence and the command. The command ends where the words end. */
+.words {
+  display: grid;
+  grid-template-columns: auto minmax(0, 468px);
+  justify-content: space-between;
+  align-items: end;
+  column-gap: 40px;
+  width: calc(var(--mw) - var(--space-2));
+  margin: 0 auto;
+}
+
+h1 {
+  font-size: clamp(28px, 3vw, 36px);
+  line-height: 1.16;
+  letter-spacing: -0.022em;
+  font-weight: var(--weight-strong);
+}
+
+h1 span {
+  display: block;
+  white-space: nowrap;
+}
+
+.lede {
+  color: var(--fg-2);
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
+  text-wrap: pretty;
+}
+
+.start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.command {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 3px 3px 3px var(--space-3);
+  background: var(--raised);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+}
+
+code {
+  padding-right: var(--space-1);
+  font-family: var(--font-mono);
+  font-size: var(--text-lg);
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.copy {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: 84px;
+  height: var(--control-lg);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--accent-fill);
+  color: var(--on-accent);
+  font-weight: var(--weight-medium);
+}
+
+.copy:hover {
+  background: var(--fg-2);
+}
+
+.needs {
+  color: var(--fg-3);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  white-space: nowrap;
+}
+
+/* What the status says is heard and not seen: the button shows it. */
+.said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/*
+ * The map. Its Play bar stands on the line of the top edge of the green group, 12px under the words, so the picture
+ * starts that much higher than the bar.
+ */
+.map {
+  position: relative;
+  width: var(--mw);
+  margin: calc(var(--space-3) - var(--mh) * var(--green-line)) auto 0;
+}
+
+.picture {
+  position: relative;
+  display: block;
+  border-radius: var(--radius-lg);
+}
+
+.picture img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.picture .step {
+  position: absolute;
+  inset: 0;
+}
+
+/* A step of the walkthrough lies where the map lies, so the map under it is not seen. */
+.map[data-playing] .base {
+  visibility: hidden;
+}
+
+.pill {
+  position: absolute;
+  z-index: 1;
+  left: 51.1%;
+  top: calc(var(--green-line) * 100%);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-1) 6px var(--space-1) 14px;
+  white-space: nowrap;
+  background: var(--raised);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-float);
+}
+
+.pill b {
+  display: block;
+  font-weight: var(--weight-medium);
+  line-height: 18px;
+}
+
+.pill span {
+  display: block;
+  color: var(--fg-3);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
+html:not(.js) .pill {
+  padding: var(--space-2) 14px;
+}
+
+.button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  height: var(--control-md);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font-weight: var(--weight-medium);
+}
+
+.button:hover {
+  background: var(--hover-raised);
+}
+
+.button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* The bar of the walkthrough, as the app draws it at the foot of the map. */
+.player {
+  position: fixed;
+  z-index: 4;
+  left: 50%;
+  bottom: var(--space-3);
+  transform: translateX(-50%);
+  width: min(456px, 100vw - 32px);
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--raised);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-float);
+  animation: arrive var(--dur-base) var(--ease-out);
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    translate: 0 var(--space-2);
+  }
+}
+
+.player .caption {
+  min-height: calc(2 * var(--leading-md));
+  max-width: 390px;
+  text-wrap: pretty;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.row b {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.count {
+  margin-right: auto;
+  padding: 0 var(--space-2);
+  color: var(--fg-3);
+  font-size: var(--text-sm);
+}
+
+.button.quiet {
+  border: 0;
+  padding: 0 var(--space-2);
+}
+
+kbd {
+  min-width: var(--keycap);
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-xs);
+  background: var(--active);
+  color: var(--fg-2);
+  font: var(--weight-medium) 11px / var(--keycap) var(--font-words);
+  text-align: center;
+}
+
+.button.main {
+  min-width: 72px;
+  border: 0;
+  background: var(--accent-fill);
+  color: var(--on-accent);
+}
+
+/*
+ * A window too small to show the parts of a step above the bar: the walkthrough takes the window, and the picture moves to
+ * those parts. The script places it.
+ */
+.framing :is(.top, .words, .after, .facts, footer) {
+  visibility: hidden;
+}
+
+.framing .screen::before {
+  content: '';
+  position: fixed;
+  z-index: 3;
+  inset: 0;
+  background: var(--bg);
+}
+
+.framing .map {
+  position: fixed;
+  z-index: 3;
+  margin: 0;
+}
+
+/* After the command */
+.after {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-6) 0;
+}
+
+h2 {
+  padding-bottom: var(--space-6);
+  font-size: var(--text-xl);
+  line-height: var(--leading-xl);
+  letter-spacing: var(--tracking-title);
+  font-weight: var(--weight-strong);
+}
+
+ol {
+  list-style: none;
+  counter-reset: step;
+}
+
+li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 520px);
+  align-items: start;
+  gap: var(--space-4) var(--space-12);
+  padding: var(--space-8) 0;
+  border-top: 1px solid var(--border-strong);
+  counter-increment: step;
+}
+
+li h3::before {
+  content: counter(step);
+  display: block;
+  padding-bottom: var(--space-2);
+  color: var(--fg-3);
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+}
+
+h3 {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: var(--weight-medium);
+  text-wrap: balance;
+}
+
+li p {
+  padding-top: var(--space-2);
+  color: var(--fg-2);
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
+  text-wrap: pretty;
+}
+
+/* A picture of the app, on the ground that it has there. */
+figure {
+  display: flex;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+}
+
+figure.folder {
+  padding: var(--space-2);
+  background: var(--bg);
+}
+
+figure.notes {
+  padding: var(--space-4) var(--space-4) var(--space-2);
+  background: var(--panel);
+}
+
+figure img {
+  max-width: 100%;
+  height: auto;
+}
+
+.facts {
+  padding: var(--space-8) var(--space-6) var(--space-12);
+  color: var(--fg-2);
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
+  text-align: center;
+}
+
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-6);
+  border-top: 1px solid var(--border);
+}
+
+footer a {
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--fg-3);
+}
+
+footer a:hover {
+  color: var(--fg);
+}
+
+/* The smallest window, such as a laptop at 200% zoom: the part of the map with the loop in it, at a size that still reads. */
+@media (max-width: 975px) {
+  body {
+    --mw: 945px;
+  }
+
+  .top {
+    left: var(--space-6);
+    right: var(--space-4);
+  }
+
+  .words {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--space-6);
+    width: auto;
+    margin: 0 var(--space-6);
+  }
+
+  h1 {
+    font-size: 28px;
+  }
+
+  .map {
+    margin-right: 0;
+    margin-left: calc(100vw - 972px);
+  }
+
+  .after li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 699px) {
+  .words {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--space-2);
+  }
+}
+
+/* A wide window: the words stand in the calm part of the canvas, and the map beside them. */
+@media (min-width: 1360px) and (min-height: 740px) {
+  body {
+    /* Past 2200px the composition stops growing and stands in the middle. */
+    --wide: max(0px, (100vw - 2200px) / 2);
+    --rm: calc(clamp(16px, 12.63vw - 166px, 112px) + var(--wide));
+    --side: calc(clamp(392px, 37.9vw - 134px, 700px) + var(--wide));
+    --pad: calc(clamp(40px, 9.47vw - 96px, 112px) + var(--wide));
+    /* The width of the column of words. */
+    --col: calc(var(--side) - var(--pad) - 52px);
+    /* How much of the next section shows under the first screen. */
+    --peek: 72px;
+    --mw: min(1388px, 100vw - var(--side) - var(--rm), (100vh - var(--peek) - 80px) * var(--view-width) / var(--view-height));
+    --mx: calc(100vw - var(--rm) - var(--mw));
+    --my: max(52px, (100vh - var(--peek) - var(--mh)) / 2);
+  }
+
+  .top {
+    top: var(--space-6);
+    left: var(--pad);
+    right: calc(var(--rm) + var(--space-1));
+  }
+
+  .screen {
+    height: calc(100vh - var(--peek));
+    padding: 0;
+    background-position: var(--mx) var(--my);
+  }
+
+  .words {
+    display: block;
+    position: absolute;
+    z-index: 2;
+    left: var(--pad);
+    top: 47%;
+    transform: translateY(-50%);
+    width: var(--col);
+    margin: 0;
+  }
+
+  h1 {
+    font-size: clamp(28px, var(--col) * 0.098, 54px);
+  }
+
+  .lede {
+    max-width: 42ch;
+    margin-top: var(--space-4);
+    font-size: clamp(15px, (var(--side) - var(--pad)) * 0.045, 20px);
+    line-height: 1.55;
+  }
+
+  .start {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-3);
+    margin-top: var(--space-6);
+  }
+
+  .map {
+    position: absolute;
+    left: var(--mx);
+    top: var(--my);
+    margin: 0;
+  }
+
+  /* The bar of the walkthrough stands under the map, not under the window. */
+  body:not(.framing) .player {
+    left: calc(var(--mx) + var(--mw) / 2);
+  }
+}
+
+/* A large window reads from further away. */
+@media (min-width: 1800px) and (min-height: 1000px) {
+  code {
+    font-size: 17px;
+  }
+
+  .command {
+    gap: var(--space-6);
+    padding: 6px 6px 6px var(--space-4);
+  }
+
+  .copy {
+    height: 40px;
+  }
+
+  .needs {
+    font-size: var(--text-md);
+  }
+
+  .lede {
+    margin-top: var(--space-6);
+  }
+
+  .start {
+    margin-top: 40px;
+  }
+
+  .top {
+    top: 40px;
+  }
+
+  .brand {
+    font-size: 16px;
+  }
+
+  nav {
+    font-size: var(--text-lg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .player {
+    animation: none;
+  }
+}

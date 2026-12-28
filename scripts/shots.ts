@@ -11,12 +11,18 @@
 //
 // It takes only the picture in the README and writes it to `docs/images/anatomy-map.webp`, 2880 by 1800 pixels.
 // Run it after a change to the look of the map or the side panel, look at the picture, and commit it.
+//
+//   npm run shots -- --site
+//
+// It takes the pictures of the website (`site/`) and writes them into `site/pictures/` and `site/public/og.png`.
+// Run it after the same kind of change, look at the pictures, and commit them.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { chromium, type Browser, type Page } from '@playwright/test'
 import { build, preview } from 'vite'
+import { sitePictures } from './lib/sitePictures.ts'
 
 const SIZES = [
   { width: 1440, height: 900 },
@@ -157,9 +163,12 @@ async function readmePicture(browser: Browser, baseURL: string) {
 }
 
 async function main() {
-  const { values } = parseArgs({ args: process.argv.slice(2), options: { out: { type: 'string' }, readme: { type: 'boolean' } } })
+  const { values } = parseArgs({ args: process.argv.slice(2), options: { out: { type: 'string' }, readme: { type: 'boolean' }, site: { type: 'boolean' } } })
   const outDir = resolve(root, values.out ?? 'shots')
   const dist = mkdtempSync(join(tmpdir(), 'anatomy-shots-'))
+  // An app data folder of this run, so the server never reads the one of the user. It is set before the server reads its config.
+  const home = mkdtempSync(join(tmpdir(), 'anatomy-shots-home-'))
+  process.env.ANATOMY_HOME = home
   let server: Awaited<ReturnType<typeof preview>> | undefined
   let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined
   let count = 0
@@ -170,6 +179,7 @@ async function main() {
     const address = server.httpServer.address()
     const port = typeof address === 'object' && address ? address.port : 0
     if (values.readme) return await readmePicture(browser, `http://127.0.0.1:${port}`)
+    if (values.site) return await sitePictures(browser, `http://127.0.0.1:${port}`, root, home)
     mkdirSync(outDir, { recursive: true })
     for (const { width, height } of SIZES) {
       const context = await browser.newContext({
@@ -191,6 +201,7 @@ async function main() {
   } finally {
     await Promise.allSettled([browser?.close(), server?.close()])
     rmSync(dist, { recursive: true, force: true })
+    rmSync(home, { recursive: true, force: true })
   }
 }
 
