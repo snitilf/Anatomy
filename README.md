@@ -20,10 +20,6 @@ Requires Node.js 24 or later.
 npx @snitilf/anatomy
 ```
 
-<p align="center">
-  <img src="docs/images/anatomy-map.webp" alt="Anatomy maps how Claude Code works, with one part chosen on the map and its explanation and connections in the side panel." width="880">
-</p>
-
 ## What it is for
 
 - **Understand a codebase.** Ask your agent how something works, and follow it from part to part instead of from file to file.

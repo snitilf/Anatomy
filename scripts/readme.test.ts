@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { trackedFiles, trackedText } from './lib/tracked.ts'
@@ -36,21 +36,6 @@ function linksOf(markdown: string): string[] {
   const inline = [...text.matchAll(/\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)].map((m) => m[1] ?? '')
   const reference = [...text.matchAll(/^\[[^\]]+\]:\s*(\S+)/gm)].map((m) => m[1] ?? '')
   return [...inline, ...reference].filter((href) => !/^[a-z][a-z0-9+.-]*:/i.test(href))
-}
-
-/** The format and the size in pixels that the first bytes of a PNG or a WebP give, or undefined for any other file. */
-function pixelsOf(file: Buffer): { format: 'png' | 'webp'; width: number; height: number } | undefined {
-  const text = (from: number, to: number) => file.subarray(from, to).toString('latin1')
-  // A PNG starts with its signature, and its first chunk holds the width and the height.
-  if (text(0, 8) === '\x89PNG\r\n\x1a\n' && text(12, 16) === 'IHDR') return { format: 'png', width: file.readUInt32BE(16), height: file.readUInt32BE(20) }
-  if (text(0, 4) !== 'RIFF' || text(8, 12) !== 'WEBP') return undefined
-  // The first chunk of a WebP is its extended header, or its lossy or lossless picture. Each holds the size in its own way.
-  const chunk = text(12, 16)
-  if (chunk === 'VP8X') return { format: 'webp', width: file.readUIntLE(24, 3) + 1, height: file.readUIntLE(27, 3) + 1 }
-  if (chunk === 'VP8 ') return { format: 'webp', width: file.readUInt16LE(26) & 0x3fff, height: file.readUInt16LE(28) & 0x3fff }
-  if (chunk !== 'VP8L') return undefined
-  const sizes = file.readUInt32LE(21)
-  return { format: 'webp', width: (sizes & 0x3fff) + 1, height: ((sizes >>> 14) & 0x3fff) + 1 }
 }
 
 /** Every tracked Markdown file, with its text. The tasks of the evaluation set are prompts for an agent and hold no links of the repository. */
@@ -129,46 +114,16 @@ describe('the versions of the packages', () => {
 })
 
 describe('README.md', () => {
-  describe('the still of the app under the command', () => {
-    // The logo at the top is an image too, so the still is found by its folder.
-    const img = /<img\b[^>]*\bsrc="docs\/images\/[^>]*>/.exec(readme)?.[0] ?? ''
-    const attr = (name: string) => new RegExp(`${name}="([^"]*)"`).exec(img)?.[1] ?? ''
-
-    it('comes after the headline, the command, and the Node version that it needs, and before "Quick start"', () => {
-      expect(img).not.toBe('')
-      const headline = readme.search(/^#\s|<h1\b/m)
-      const command = readme.indexOf('\nnpx @snitilf/anatomy\n')
-      const node = readme.search(/\bNode(\.js)? 24\b/)
-      const at = readme.indexOf(img)
-      expect(headline).toBeGreaterThanOrEqual(0)
-      expect(command).toBeGreaterThan(headline)
-      expect(node).toBeGreaterThan(headline)
-      expect(at).toBeGreaterThan(command)
-      expect(at).toBeGreaterThan(node)
-      expect(readme.indexOf('\n## Quick start\n')).toBeGreaterThan(at)
-    })
-
-    it('is a sharp WebP or PNG of 2880 by 1800 pixels and stays under 400 kB', () => {
-      const path = attr('src')
-      expect(path).toMatch(/^docs\/images\/[a-z-]+\.(webp|png)$/)
-      expect(existsSync(join(root, path)), `${path} does not exist`).toBe(true)
-      const file = readFileSync(join(root, path))
-      expect(pixelsOf(file), `${path} is not the format that its name says, or has another size`).toEqual({
-        format: path.slice(path.lastIndexOf('.') + 1),
-        width: 2880,
-        height: 1800,
-      })
-      expect(statSync(join(root, path)).size, `${path} is 400 kB or more`).toBeLessThan(400 * 1000)
-    })
-
-    it('has a width of 880, and alt text of one plain sentence', () => {
-      expect(attr('width')).toBe('880')
-      const alt = attr('alt')
-      expect(alt.length).toBeGreaterThan(20)
-      expect(alt.endsWith('.')).toBe(true)
-      expect(alt.slice(0, -1)).not.toMatch(/[.!?]/)
-      expect(alt).not.toMatch(/\b(image|picture|screenshot|video|animation)\b/i)
-    })
+  it('opens with the headline, the Node version that it needs, and the command before "Quick start"', () => {
+    const headline = readme.search(/^#\s|<h1\b/m)
+    const command = readme.indexOf('\nnpx @snitilf/anatomy\n')
+    const node = readme.search(/\bNode(\.js)? 24\b/)
+    const quickStart = readme.indexOf('\n## Quick start\n')
+    expect(headline).toBeGreaterThanOrEqual(0)
+    expect(node).toBeGreaterThan(headline)
+    expect(command).toBeGreaterThan(headline)
+    expect(quickStart).toBeGreaterThan(command)
+    expect(quickStart).toBeGreaterThan(node)
   })
 })
 
