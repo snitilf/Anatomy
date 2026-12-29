@@ -56,22 +56,15 @@ Commit the map, `.anatomy/board.json`, with your code ([what to ignore](docs/com
 
 ## Light on tokens
 
-| Your agent | Tokens |
-| --- | --- |
-| Reads Anatomy's instructions before a first map | about 2,300 |
-| Reads them before an update | about 2,100 |
-| Lists an example map with `outline`, instead of reading the board file | 175 to 364, not 2,078 to 4,433 |
-| Answers feedback with an `apply` patch, instead of writing the board again | 220 to 240, not 2,349 to 4,736 |
-
-All numbers are estimates (characters / 4).
-The first two rows count only Anatomy's instructions, and [a test](src/app/tokenBudget.test.ts) holds their size.
+Anatomy's instructions take about 2,300 tokens before a first map and about 2,100 before an update.
+Both numbers are estimates (characters / 4), and [a test](src/app/tokenBudget.test.ts) keeps them under that cap.
+To inspect or update a map, your agent uses `outline` and `apply` patches instead of reading or writing the board again.
 
 ## Good to know
 
 - Anatomy does not read your code. Your agent does, so there is no map until it writes one.
 - A map holds up to 60 parts and 200 connections.
 - It is made for desktop browsers, with a dark theme. Windows is best effort.
-- The local server stops after 5 minutes without a request. Run the command again to go on.
 
 ## Documentation
 
